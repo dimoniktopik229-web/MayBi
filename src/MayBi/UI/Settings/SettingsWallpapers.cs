@@ -1185,6 +1185,10 @@ public sealed partial class SettingsWindow
         put.Margin=new(0,12,0,0);put.Padding=new(12,9,12,10);put.HorizontalAlignment=HorizontalAlignment.Stretch;put.FontSize=14*Accessibility.TextScale;
         desktopSettings.Children.Add(put);
         activationState.Margin=new(0,8,0,0);playbackState.Margin=new(0,4,0,0);
+        // With nothing to say the two lines take no room between the button and what follows.
+        var silent=new Style(typeof(TextBlock),activationState.Style);
+        silent.Triggers.Add(new Trigger{Property=TextBlock.TextProperty,Value="",Setters={new Setter(VisibilityProperty,Visibility.Collapsed)}});
+        activationState.Style=silent;
         // "Nothing is playing" is no news under a picture that stands still.
         void ShowPlayback()=>playbackState.Visibility=manager.HasVideos?Visibility.Visible:Visibility.Collapsed;
         ShowPlayback();

@@ -191,6 +191,7 @@ public sealed partial class SettingsWindow
                 CardRow(RowLayout(RowHeading(RowBadge("Fast-forward step"),RowTitle("Fast-forward step"),"The button or the Right key."),forward,pills:true)));
         MarkUnfinished(tools);
         var player=new StackPanel{Children={tools,PageCard("Player menu colours¦win",colors)}};
+        // Each colour is a row of its own, so the card draws a line between them.
         var which=StartChoice("What opens them or the player¦win",[Localization.Text("What opens them¦win"),Localization.Text("MayBi player¦win")],
             windowsPlayerView?1:0,index=>selectWindowsMediaView?.Invoke(index==1));
         which.HorizontalAlignment=HorizontalAlignment.Left;which.Margin=new(0,8,0,0);
@@ -219,9 +220,9 @@ public sealed partial class SettingsWindow
     }
 
     // Three ready colours and «Own», which opens the full picker under the row.
-    private StackPanel MediaMenuColorRows(StackPanel colors)
+    private UIElement[] MediaMenuColorRows(StackPanel colors)
     {
-        var pickers=colors.Children.OfType<ColorPicker>().ToArray();colors.Children.Clear();colors.Margin=new(0);
+        var pickers=colors.Children.OfType<ColorPicker>().ToArray();colors.Children.Clear();var rows=new List<UIElement>();
         var names=new[]{"Menu background","Menu selection"};
         var ready=new[]{new[]{"#242527","#1C292D","#F3F0EB"},new[]{"#40464B","#3F5F63","#DED8CF"}};
         var values=new Func<string>[]{()=>Draft.LocalMediaMenuColor,()=>Draft.LocalMediaMenuSelection};
@@ -235,9 +236,9 @@ public sealed partial class SettingsWindow
             foreach(string color in ready[i])
             {
                 var dot=new System.Windows.Shapes.Ellipse{Width=30,Height=30,Fill=UI.Brush(color),Stroke=UI.Brush("#33FFFFFF"),StrokeThickness=1};
-                var ring=new Border{Child=dot,CornerRadius=new(19),BorderThickness=new(2),Padding=new(2),Margin=new(0,0,6,0)};
+                var ring=new Border{Child=dot,CornerRadius=new(19),BorderThickness=new(2),Padding=new(2),Margin=new(0,0,2,0)};
                 var button=UI.Button(name+" "+color,()=>{picker.Choose(color);Mark();});
-                button.Content=ring;button.Padding=new(0);button.MinHeight=38;button.Background=Brushes.Transparent;button.BorderThickness=new(0);
+                button.Content=ring;button.Padding=new(0);button.MinHeight=38;button.MinWidth=0;button.Background=Brushes.Transparent;button.BorderThickness=new(0);
                 MayFinderAppearance.Preserve(dot);
                 rings.Add((ring,color));dots.Children.Add(button);
             }
@@ -245,10 +246,9 @@ public sealed partial class SettingsWindow
             own.Content=Localization.Text("Own¦wallpaper");own.Margin=new(10,0,0,0);UI.LocalizedName(own,name+" color picker");
             dots.Children.Add(own);
             picker.PreviewValueChanged+=Mark;Mark();
-            colors.Children.Add(CardRow(RowLayout(RowHeading(RowBadge(name),RowTitle(name),""),dots)));
-            colors.Children.Add(picker);
+            rows.Add(new StackPanel{Children={CardRow(RowLayout(RowHeading(RowBadge(name),RowTitle(name),""),dots)),picker}});
         }
-        return colors;
+        return rows.ToArray();
     }
 
     private StackPanel WindowsExplorerTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)

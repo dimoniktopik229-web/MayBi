@@ -156,19 +156,22 @@ public sealed partial class SettingsWindow
     }
 
     // A small menu in the corner, or a larger one growing from the dock.
+    // The little dark menu of mockup mk61: a search line and two rows of programs.
+    private static Border StartMenuSketch(double width,double square)
+    {
+        var apps=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,HorizontalAlignment=HorizontalAlignment.Center};
+        foreach(string color in new[]{"#E0A93E","#2F80D8","#5563D6","#22A055","#8A4FD1","#D9534A","#3FB0C0","#DB8A2B"})
+            apps.Children.Add(new Border{Width=square,Height=square,CornerRadius=new(square*.24),Background=UI.Brush(color),Margin=new(2)});
+        var search=new Border{Height=7,CornerRadius=new(3.5),Background=UI.Brush("#2EFFFFFF"),Margin=new(2,0,2,6)};
+        return new Border{Width=width,Padding=new(7,8,7,8),CornerRadius=new(9),Background=UI.Brush("#F01A1C22"),BorderBrush=UI.Brush("#30FFFFFF"),BorderThickness=new(1),
+            Child=new StackPanel{Children={search,apps}}};
+    }
+
     private static Border StartPlacePicture(bool dock)
     {
-        string[] colors=["#E0A93E","#2F80D8","#5563D6","#22A055","#8A4FD1","#D9534A","#3FB0C0","#DB8A2B"];
-        Border Square(double size,string color,bool ringed=false)=>new(){Width=size,Height=size,CornerRadius=new(size*.24),Background=UI.Brush(color),Margin=new(2),
+                Border Square(double size,string color,bool ringed=false)=>new(){Width=size,Height=size,CornerRadius=new(size*.24),Background=UI.Brush(color),Margin=new(2),
             BorderBrush=SettingsTheme.NeutralAccent,BorderThickness=new(ringed?1.5:0)};
-        Border Menu(double width,double square)
-        {
-            var apps=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,HorizontalAlignment=HorizontalAlignment.Center};
-            foreach(string color in colors)apps.Children.Add(Square(square,color));
-            var search=new Border{Height=7,CornerRadius=new(3.5),Background=UI.Brush("#2EFFFFFF"),Margin=new(2,0,2,6)};
-            return new Border{Width=width,Padding=new(7,8,7,8),CornerRadius=new(9),Background=UI.Brush("#F01A1C22"),BorderBrush=UI.Brush("#30FFFFFF"),BorderThickness=new(1),
-                Child=new StackPanel{Children={search,apps}}};
-        }
+        Border Menu(double width,double square)=>StartMenuSketch(width,square);
         var scene=new Grid{Height=116};
         if(dock)
         {

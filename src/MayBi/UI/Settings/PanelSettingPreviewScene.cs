@@ -644,8 +644,13 @@ internal static partial class PanelSettingPreviewScene
             var pins=content.Items.Where(item=>item.App!=null).Take(3).Select(item=>item.Id).ToHashSet();
             foreach(var (item,_) in panelItems)
                 if(item.Element.Tag is string id&&pins.Contains(id))
-                    At(tileHost,new Ellipse{Width=4,Height=4,Fill=Brushes.White,Opacity=s.MayDockIndicatorOpacity/100d,
-                        IsHitTestVisible=false},Axis(contentStart+item.Center-2,railDepth+railCross-6));
+                {
+                    // A line under the program as the real dock draws it, a dot for the other shapes.
+                    bool line=s.MayDockIndicatorStyle=="Line";
+                    double along=line?Math.Min(s.MayDockIndicatorLength,iconSize*.6):4,thick=line?Math.Max(2,s.MayDockIndicatorThickness):4;
+                    At(tileHost,new System.Windows.Shapes.Rectangle{Width=horizontal?along:thick,Height=horizontal?thick:along,RadiusX=thick/2,RadiusY=thick/2,Fill=Brushes.White,Opacity=s.MayDockIndicatorOpacity/100d,
+                        IsHitTestVisible=false},Axis(contentStart+item.Center-along/2,railDepth+railCross-6));
+                }
         }
         host.Width=horizontal?length:cross;host.Height=horizontal?cross:length;
         var visible=DockPlacement.Place(work,host.Width*scale,host.Height*scale,s.MayDockEdge,8*scale);
@@ -886,7 +891,8 @@ internal static partial class PanelSettingPreviewScene
             At(host,controls,new((page.Width-controls.Width)/2,height));
             height+=controls.Height;
         }
-        if(active!=null)
+        // The page's own picture shows the thumbnails alone: no small icon under them (owner, mockup 9).
+        if(active!=null&&key!=StagePageKey)
         {
             height+=MayStageWindow.CardGap;
             var icon=new Grid();

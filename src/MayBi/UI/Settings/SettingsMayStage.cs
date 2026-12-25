@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace MayBi;
 
@@ -35,6 +37,9 @@ public sealed partial class SettingsWindow
             CardBlock("Style¦stage","",StageTiles("Stage card style",new[]{("Glass","Glass cards","The desktop shows through"),("Soft","Soft cards","A shadow without a border"),("Framed","Framed cards¦stage","A crisp edge")}
                 .Select(style=>(style.Item2,style.Item3,(FrameworkElement)PanelSettingPreviewScene.StageCardStyle(style.Item1),
                     (Func<bool>)(()=>shared.MayStageCardStyle==style.Item1),(Action)(()=>shared.MayStageCardStyle=style.Item1))).ToArray())))));
+
+        // Mockup mk62: works without the stage too, so it is never greyed with it.
+        page.Children.Add(TaggedCard("Stage look",WindowZonesCard(shared)));
 
         page.Children.Add(PageCard("Never show these programs¦card",
             CardBlock("Exceptions¦stage","Their windows stay out of the stage.",ProgramChips("Add a program the stage leaves out",shared.MayStageExcludedApps,
@@ -160,5 +165,46 @@ public sealed partial class SettingsWindow
         }
         Fill();
         return PageCard("Program rules¦card",CardBlock("Programs set up by hand","Right-click a thumbnail in the stage.",rules));
+    }
+
+    private Border WindowZonesCard(Settings s)
+    {
+        var tiles=new List<(string Id,Button Tile)>();
+        var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=4};
+        foreach(var (id,label,lit) in new[]{("Main","Large and two¦zones",1),("Halves","Two halves¦zones",0),("Thirds","Three columns¦zones",1),("Quarters","Four parts¦zones",3)})
+        {
+            string layout=id;
+            var tile=PetTile(WindowZonesPicture(layout,lit),label,null,s.WindowZoneLayout==layout,()=>
+            {
+                s.WindowZoneLayout=layout;
+                foreach(var (other,button) in tiles)MarkTile(button,other==layout);
+                Save();
+            },captionLeft:true);
+            AutomationProperties.SetAutomationId(tile,"window-zones:"+layout);
+            tiles.Add((layout,tile));grid.Children.Add(tile);
+        }
+        // A layout of the person's own has no tile and stays as it is.
+        var split=CardBlock("How to split the screen","On an upright screen the zones turn by themselves.",grid);
+        void Paint()=>DependRows(split,s.WindowZonesEnabled,"Zones while dragging","MayStage","Stage look","Zones while dragging");
+        var enable=CardRow("Zones while dragging","Drag a window and hold Shift. Let go over a zone, and the window fills it.",
+            GestureSwitch("Zones while dragging",s.WindowZonesEnabled,value=>{s.WindowZonesEnabled=value;Paint();}));
+        Paint();
+        return PageCard("Window zones¦card",enable,split);
+    }
+
+    private static Border WindowZonesPicture(string layout,int lit)
+    {
+        var canvas=new Canvas{Width=150,Height=100};
+        var shapes=WindowZonePolicy.Shapes(new Settings{WindowZoneLayout=layout},false);
+        var places=WindowZonePolicy.Place(new System.Drawing.Rectangle(0,0,150,100),shapes,.5);
+        for(int i=0;i<places.Length;i++)
+        {
+            var zone=new Border{Width=places[i].Width,Height=places[i].Height,CornerRadius=new(5),BorderThickness=new(i==lit?1.6:1),
+                BorderBrush=i==lit?SettingsTheme.NeutralAccent:UI.Brush("#A0FFFFFF"),Background=UI.Brush(i==lit?"#55EFA27E":"#14FFFFFF")};
+            Canvas.SetLeft(zone,places[i].X);Canvas.SetTop(zone,places[i].Y);canvas.Children.Add(zone);
+        }
+        var picture=new Border{Child=new Viewbox{Child=canvas,Stretch=Stretch.Uniform},CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,Background=PreviewCardWallpaper};
+        MayFinderAppearance.Preserve(picture);
+        return picture;
     }
 }

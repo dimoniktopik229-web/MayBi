@@ -142,7 +142,7 @@ public sealed partial class SettingsWindow
         var words=UI.Text(Localization.Text("More for this wallpaper¦wallpaper"),13,SettingsTheme.Bone);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;words.TextWrapping=TextWrapping.Wrap;
         var row=new DockPanel();DockPanel.SetDock(icon,Dock.Left);DockPanel.SetDock(arrow,Dock.Right);row.Children.Add(icon);row.Children.Add(arrow);row.Children.Add(words);
         var line=UI.CaptionButton("More actions",()=>more.IsExpanded=!more.IsExpanded);
-        line.Content=row;line.HorizontalAlignment=HorizontalAlignment.Stretch;line.HorizontalContentAlignment=HorizontalAlignment.Stretch;line.Margin=new(0,8,0,0);line.Padding=new(11,9,13,10);
+        line.Content=row;line.HorizontalAlignment=HorizontalAlignment.Stretch;line.HorizontalContentAlignment=HorizontalAlignment.Stretch;line.Margin=new(0,12,0,0);line.Padding=new(11,9,13,10);
         line.Background=SettingsTheme.CardRaised;line.BorderBrush=SettingsTheme.LineSoft;line.BorderThickness=new(1);line.Tag=new CornerRadius(10);
         UI.LocalizedName(line,"More actions");
         void Show()

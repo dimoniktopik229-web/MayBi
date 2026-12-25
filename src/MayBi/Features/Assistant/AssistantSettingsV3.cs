@@ -123,10 +123,13 @@ internal sealed partial class AssistantProviderSettings
     {
         var cards=new StackPanel();UI.LocalizedName(cards,"Chat provider");
         connectionStatus.Margin=new(0,8,0,0);connectionStatus.TextWrapping=TextWrapping.Wrap;
-        var chips=new WrapPanel();
+        var chips=new Grid();
         foreach(var (label,name) in new[]{("OpenAI","OpenAI"),("Anthropic","Anthropic"),("Google Gemini","Google Gemini"),("xAI","xAI"),("Ollama","Ollama"),("LM Studio","LM Studio"),("Own address","Custom Chat Completions")})
         {
-            string chosen=name;var chip=Action(label,()=>{preset.SelectedItem=chosen;AddProvider();});chip.Margin=new(0,0,8,8);chips.Children.Add(chip);
+            string chosen=name;var chip=Action(label,()=>{preset.SelectedItem=chosen;AddProvider();});
+            // One row across the card, longer names get more room.
+            chips.ColumnDefinitions.Add(new(){Width=new GridLength(label.Length+5,GridUnitType.Star)});Grid.SetColumn(chip,chips.ColumnDefinitions.Count-1);
+            chip.Margin=new(0,0,label=="Own address"?0:8,8);chip.MinWidth=0;chip.HorizontalAlignment=HorizontalAlignment.Stretch;chips.Children.Add(chip);
         }
         // The two lists keep their selection handlers; the cards above are what the person clicks.
         var kept=new StackPanel{Visibility=Visibility.Collapsed,Children={chatProvider,list,preset}};

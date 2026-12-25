@@ -259,9 +259,57 @@ public sealed partial class SettingsWindow
         var head=RowHeading(RowBadge("Run window look¦win"),RowTitle("Run window look¦win"),"");head.Margin=new(2,6,0,8);
         var body=new StackPanel{Children={head,looks,under,custom}};
         looks.Margin=new(RowTextInset,0,0,0);
-        return PageCard("Run window¦win",
-            CardRow("New Run window",available?"Opens with Win + R. Use Apply to save the changes.":"Run dialog styling is unavailable in this installation.",toggle),
-            body);
+        // MayBi's own window needs no mod: the switch works for it on any installation.
+        var row=CardRow("New Run window",available?"Opens with Win + R. Use Apply to save the changes.":"Run dialog styling is unavailable in this installation.",toggle);
+        var kinds=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
+        var choices=new List<(string Key,Button Tile)>();
+        void PaintKind()
+        {
+            bool own=Draft.RunDialogKind=="MayBi";
+            foreach(var (key,button) in choices)MarkTile(button,key==Draft.RunDialogKind);
+            toggle.IsEnabled=own||available||Draft.NativeRunDialogEnabled;
+            DependRows(body,!own,"Window from a mod",WindowsIntegrationCategory,"Windows appearance mods","run-kind:Windows","Choose “{0}” first¦need");
+        }
+        foreach(var (key,label,note) in new[]{("MayBi","MayBi window","Suggestions while you type, colour and corners from the MayBi theme"),("Windows","Window from a mod","Recent commands, three looks and its own themes")})
+        {
+            string value=key;
+            var tile=PetTile(RunKindSpecimen(value),label,note,Draft.RunDialogKind==value,()=>{Draft.RunDialogKind=value;PaintKind();Save();},captionLeft:true);
+            AutomationProperties.SetAutomationId(tile,"run-kind:"+value);
+            choices.Add((value,tile));kinds.Children.Add(tile);
+        }
+        var which=CardBlock("Which window to open","",kinds);
+        PaintKind();
+        return PageCard("Run window¦win",row,which,body);
+    }
+
+    // The two Run windows, sketched: MayBi's with what it suggests, the mod's with its history over the bar.
+    private static Border RunKindSpecimen(string kind)
+    {
+        Border Line(string color,string words,bool lit=false)
+        {
+            var line=new StackPanel{Orientation=Orientation.Horizontal};
+            line.Children.Add(new Border{Width=10,Height=10,CornerRadius=new(3),Background=UI.Brush(color),Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center});
+            line.Children.Add(new TextBlock{Text=words,FontSize=9,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center});
+            return new(){Child=line,Padding=new(7,3,7,3),CornerRadius=new(7),Background=lit?UI.Brush("#30FFFFFF"):Brushes.Transparent};
+        }
+        var list=new StackPanel();
+        var scene=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Width=230};
+        if(kind=="MayBi")
+        {
+            var field=new Border{Padding=new(9,5,9,5),CornerRadius=new(8),Background=UI.Brush("#22FFFFFF"),Margin=new(0,0,0,5),
+                Child=new TextBlock{Text="cmd",FontSize=10,Foreground=Brushes.White}};
+            list.Children.Add(field);list.Children.Add(Line("#3A3B42","cmd",true));list.Children.Add(Line("#2F86D8","control"));list.Children.Add(Line("#8A4FD1","calc"));
+            scene.Children.Add(new Border{Child=list,Padding=new(9),CornerRadius=new(14),Background=UI.Brush("#F01A1C22"),BorderBrush=UI.Brush("#30FFFFFF"),BorderThickness=new(1)});
+        }
+        else
+        {
+            list.Children.Add(Line("#101014","cmd"));list.Children.Add(Line("#3FB0C0","regedit"));list.Children.Add(Line("#2F80D8","powershell"));
+            scene.Children.Add(new Border{Child=list,Padding=new(5),CornerRadius=new(10),Background=UI.Brush("#E01A1C22"),Margin=new(0,0,0,8)});
+            var bar=RunSpecimen("classic");bar.Height=34;bar.Margin=new(0);scene.Children.Add(bar);
+        }
+        var picture=new Border{Child=scene,Height=150,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,Background=PreviewCardWallpaper};
+        MayFinderAppearance.Preserve(picture);
+        return picture;
     }
 
     // The bar of the Run window in its three layouts, drawn to scale.

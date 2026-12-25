@@ -11240,5 +11240,20 @@
   "The translation did not work.": "Перевести не получилось.",
   "This text cannot be changed here.": "Этот текст здесь нельзя изменить.",
   "The program did not take the text. Copy the translation and paste it yourself.": "Программа не приняла текст. Скопируй перевод и вставь его вручную.",
-  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст."
+  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст.",
+  "Window zones¦card": "Зоны для окон",
+  "Zones while dragging": "Зоны при перетаскивании",
+  "Drag a window and hold Shift. Let go over a zone, and the window fills it.": "Тащите окно и держите Shift. Отпустите над зоной, и окно займёт её.",
+  "How to split the screen": "Как поделить экран",
+  "On an upright screen the zones turn by themselves.": "На вертикальном экране зоны повернутся сами.",
+  "Large and two¦zones": "Большая и две",
+  "Two halves¦zones": "Две половины",
+  "Three columns¦zones": "Три колонки",
+  "Four parts¦zones": "Четыре части",
+  "Which window to open": "Какое окно открывать",
+  "MayBi window": "Окно MayBi",
+  "Suggestions while you type, colour and corners from the MayBi theme": "Подсказки по мере ввода, цвет и углы из темы MayBi",
+  "Window from a mod": "Окно из мода",
+  "Recent commands, three looks and its own themes": "Недавние команды, три вида и свои темы",
+  "Choose “{0}” first¦need": "Сначала выберите «{0}»"
 }

@@ -126,6 +126,8 @@ public sealed partial class SettingsWindow
         })Add(title,"Motion",section,title,terms);
         Add("Where Start opens","StartMenu","Start position","Where Start opens","corner dock center угол док центр пуск");
         Add("Long names","StartMenu","Start sections","Long names","two lines captions подписи ярлыков две строки");
+        Add("Zones while dragging","MayStage","Stage look","Zones while dragging","window zones snap shift зоны для окон прилипание");
+        Add("How to split the screen","MayStage","Stage look","window-zones:Main","window zones layout columns halves зоны разметка колонки половины");
         Add("Disk activity","StartMenu","Start monitoring","Show disk activity widget","disk activity read write load storage диск нагрузка чтение запись активность");
         Add("Open disk activity","StartMenu","Start monitoring","Open disk activity","disk monitor read write диск нагрузка мониторинг");
         foreach(var side in new[]{"Left","Right"})foreach(var dimension in new[]{"width","height"})Add(side+" capsule "+dimension,"MayFinder","Capsule sizes",side+" capsule "+dimension,"capsule size width height resize left right капсула размер ширина высота слева справа");
@@ -244,6 +246,7 @@ public sealed partial class SettingsWindow
                 };
                 Add(option.Title,WindowsIntegrationCategory,group.Section,GeneralControlId(option.Id),option.Description+terms);
             }
+        Add("Which window to open",WindowsIntegrationCategory,"Windows appearance mods","run-kind:MayBi","run dialog win r выполнить окно запуска команды");
         Add("Beauty or speed","Performance","Interface effects","Beauty or speed","beauty speed performance красота скорость производительность");
         Add("Image input & support test","AI","AI companion","Image input","image input vision send pictures photo support test");
         Add("Test microphone and speech","AI","AI companion","Speech checks","microphone not working test transcription asr tts play sample speaker voice");
