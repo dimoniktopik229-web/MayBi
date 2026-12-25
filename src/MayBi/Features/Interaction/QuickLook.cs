@@ -67,7 +67,17 @@ internal static class QuickLook
 
     private static async Task<BitmapSource?> Small(string path, int pixels)
     {
-        try { return await AppIconCache.Thumbnail(path, pixels); }
+        try
+        {
+            // Explorer may be told to show icons only; a picture still gets its own small copy then.
+            if (Picture(path))
+            {
+                if (await AppIconCache.Thumbnail(path, pixels, true) is { } ready) return ready;
+                try { return (await Task.Run(() => LocalPhotoViewerWindow.Decode(path, pixels))).Item1; }
+                catch (Exception ex) when (Unreadable(ex)) { /* The icon of its kind remains. */ }
+            }
+            return await AppIconCache.Thumbnail(path, pixels);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or ArgumentException or NotSupportedException) { return null; }
     }
 

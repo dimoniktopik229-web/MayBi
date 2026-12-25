@@ -68,6 +68,9 @@ internal static class RunDialogDiagnostics
         check("MayBi Run clears the seeded and simulated history", !suggestions.IsVisible && !Find<Button>("run-dialog-history").IsEnabled);
         window.Close();
 
+        string language = app.Settings.UiLanguage, style = app.Settings.MayFinderStyle;
+        app.Settings.UiLanguage = "ru"; app.Settings.MayFinderStyle = "Glass"; Localization.Configure(app.Settings); app.ChangeSettings();
+        var wall = new System.Windows.Media.ImageBrush(AssistantLookDiagnostics.Lake(1920, 1080)) { Stretch = System.Windows.Media.Stretch.UniformToFill };
         // The approved picture: the same letters typed, a program, another program and a folder opened yesterday.
         var sample = new RunDialogHistory(null);
         sample.Update(@"D:\Notes", DateTime.Now.AddDays(-1));
@@ -79,7 +82,7 @@ internal static class RunDialogDiagnostics
         suggestions = Find<ListBox>("run-dialog-suggestions");
         check("MayBi Run marks the first match while the letters are not a command", Texts().SequenceEqual(["notepad.exe", "notepad++.exe", @"D:\Notes"]) && suggestions.SelectedIndex == 0);
         await Task.Delay(60);
-        StartVisualDiagnostics.Save(window, Path.Combine(directory, "run-mockup.png"), 2);
+        StartVisualDiagnostics.Save(window, Path.Combine(directory, "run-mockup.png"), 2, wall);
         Find<TextBox>("run-dialog-command").Text = "notepad";
         check("MayBi Run leaves a complete command alone", suggestions.SelectedIndex == -1);
         window.Close();
@@ -97,7 +100,8 @@ internal static class RunDialogDiagnostics
 
         await TrayMenuPictures(app, directory, check);
 
-        await QuickLookPictures(directory, check);
+        await QuickLookPictures(directory, wall, check);
+        app.Settings.UiLanguage = language; app.Settings.MayFinderStyle = style; Localization.Configure(app.Settings); app.ChangeSettings();
 
         string profile = Path.Combine(directory, "run-history-profile");
         Directory.CreateDirectory(profile);
@@ -146,22 +150,14 @@ internal static class RunDialogDiagnostics
     }
 
     // The approved picture: five landscapes, the second one shown; then a text and a file without a preview.
-    private static async Task QuickLookPictures(string directory, Action<string, bool> check)
+    private static async Task QuickLookPictures(string directory, System.Windows.Media.Brush wall, Action<string, bool> check)
     {
         string folder = Path.Combine(directory, "quick-look-files");
         Directory.CreateDirectory(folder);
         string[] names = ["Горы.png", "Фото с озера.png", "Лодки.png", "Берег.png", "Закат.png"];
-        string[][] skies = [["#7FB2E8", "#4F8A4C"], ["#6FA3E0", "#F3A48B"], ["#F29B52", "#3B4A5C"], ["#9CC3D8", "#C9B48A"], ["#2C86A8", "#E2703A"]];
         for (int i = 0; i < names.Length; i++)
         {
-            var visual = new System.Windows.Media.DrawingVisual();
-            using (var draw = visual.RenderOpen())
-            {
-                draw.DrawRectangle(new System.Windows.Media.LinearGradientBrush(((System.Windows.Media.SolidColorBrush)UI.Brush(skies[i][0])).Color, ((System.Windows.Media.SolidColorBrush)UI.Brush(skies[i][1])).Color, 90), null, new Rect(0, 0, 1920, 1080));
-                draw.DrawEllipse(UI.Brush("#66FFFFFF"), null, new Point(420 + 260 * i, 420), 120, 120);
-            }
-            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(1920, 1080, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-            bitmap.Render(visual);
+            var bitmap = (System.Windows.Media.Imaging.BitmapSource)SampleWindows.Photo(new[] { 0, 9, 1, 3, 6 }[i], 1920, 1080);
             var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
             png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
             using var stream = File.Create(Path.Combine(folder, names[i]));
@@ -176,7 +172,7 @@ internal static class RunDialogDiagnostics
         var window = new QuickLookWindow(paths.Append(note).Select(QuickLook.File).ToArray(), 1, live: false);
         window.Present();
         await Task.Delay(1500);
-        StartVisualDiagnostics.Save(window, Path.Combine(directory, "look-mockup.png"), 2);
+        StartVisualDiagnostics.Save(window, Path.Combine(directory, "look-mockup.png"), 2, wall);
         var text = Diagnostics.Descendants(window).OfType<TextBlock>().Select(block => block.Text).ToArray();
         check("Quick look names the file and its place in the row", text.Contains(names[1]) && text.Any(line => line.StartsWith(QuickLookWindow.Position(1, 6, ""), StringComparison.Ordinal) && line.EndsWith("1920 × 1080", StringComparison.Ordinal)));
         Press(window, System.Windows.Input.Key.Right);
@@ -184,7 +180,7 @@ internal static class RunDialogDiagnostics
         Press(window, System.Windows.Input.Key.End);
         await Task.Delay(700);
         check("Quick look shows the text of a file", window.Index == 5 && Diagnostics.Descendants(window).OfType<TextBlock>().Any(block => block.IsVisible && block.Text.StartsWith("1. ", StringComparison.Ordinal)));
-        StartVisualDiagnostics.Save(window, Path.Combine(directory, "look-text.png"), 2);
+        StartVisualDiagnostics.Save(window, Path.Combine(directory, "look-text.png"), 2, wall);
         Press(window, System.Windows.Input.Key.Right);
         check("Quick look stops at the last file", window.Index == 5);
         Press(window, System.Windows.Input.Key.Space);

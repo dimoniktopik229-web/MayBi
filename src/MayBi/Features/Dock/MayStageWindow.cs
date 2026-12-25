@@ -12,7 +12,7 @@ using System.Windows.Threading;
 namespace MayBi;
 
 // Each visible card is a native compositor relationship, not a capture loop.
-// There are no copied frames, background screen grabs or per-window timers.
+// Nothing is copied here; the stills for rounded corners and stacks are in MayStageWindow.Stack.cs.
 internal sealed class NativeDockThumbnail:IDisposable
 {
     private IntPtr thumbnail;
@@ -24,42 +24,55 @@ internal sealed class NativeDockThumbnail:IDisposable
     internal Rect LastFit {get;private set;}
     internal Size SourceSize {get;private set;}
     internal NativeDockThumbnail(IntPtr destination,IntPtr source)
-    {if(destination!=IntPtr.Zero&&source!=IntPtr.Zero&&DwmRegisterThumbnail(destination,source,out var handle)==0)thumbnail=handle;}
-    internal bool Update(Rect target)
+    {destinationWindow=destination;sourceWindow=source;if(destination!=IntPtr.Zero&&source!=IntPtr.Zero&&DwmRegisterThumbnail(destination,source,out var handle)==0)thumbnail=handle;}
+    // The bands above and below the main picture, used only when the corners stay free.
+    private IntPtr upper,lower;
+    private readonly IntPtr destinationWindow,sourceWindow;
+    private int appliedCorner;
+    private Size appliedSource;
+    // The compositor can only draw rectangles. With a corner size the picture is drawn as a cross that leaves its four
+    // corners free, so that a rounded frame below shows there.
+    internal bool Update(Rect target,double corner=0)
     {
         if(thumbnail==IntPtr.Zero||target.Width<1||target.Height<1){Hide();return false;}
         if(DwmQueryThumbnailSourceSize(thumbnail,out var size)!=0||size.Width<1||size.Height<1){Hide();return false;}
         SourceSize=new(size.Width,size.Height);var fit=Fit(target,size.Width,size.Height);LastFit=fit;
         var destination=new Rect(new Point(Math.Round(fit.Left),Math.Round(fit.Top)),new Point(Math.Round(fit.Right),Math.Round(fit.Bottom)));
+        int c=(int)Math.Ceiling(corner);if(c<1||destination.Width<=2*c||destination.Height<=2*c)c=0;
         // DWM keeps the source live itself. A caption, focus or inventory
         // refresh does not require resending unchanged compositor properties.
-        if(Rendered&&destination==appliedDestination)return true;
-        var properties=new Properties{Flags=1|4|8|16,Destination=new(){Left=(int)Math.Round(fit.Left),Top=(int)Math.Round(fit.Top),Right=(int)Math.Round(fit.Right),Bottom=(int)Math.Round(fit.Bottom)},Opacity=255,Visible=true,SourceClientAreaOnly=false};
+        if(Rendered&&destination==appliedDestination&&c==appliedCorner&&SourceSize==appliedSource)return true;
         if(MayFinderGlass.Measure)PropertyWrites++;
-        bool updated=DwmUpdateThumbnailProperties(thumbnail,ref properties)==0;
-        if(updated){Rendered=true;hidden=false;appliedDestination=destination;}else Hide();return updated;
+        if(c>0&&upper==IntPtr.Zero&&DwmRegisterThumbnail(destinationWindow,sourceWindow,out var above)==0)upper=above;
+        if(c>0&&lower==IntPtr.Zero&&DwmRegisterThumbnail(destinationWindow,sourceWindow,out var below)==0)lower=below;
+        if(upper==IntPtr.Zero||lower==IntPtr.Zero)c=0;
+        bool updated=Part(thumbnail,destination,new(destination.X,destination.Y+c,destination.Width,destination.Height-2*c));
+        if(c>0)updated&=Part(upper,destination,new(destination.X+c,destination.Y,destination.Width-2*c,c))&Part(lower,destination,new(destination.X+c,destination.Bottom-c,destination.Width-2*c,c));
+        else foreach(var band in new[]{upper,lower})Off(band);
+        if(updated){Rendered=true;hidden=false;appliedDestination=destination;appliedCorner=c;appliedSource=SourceSize;}else Hide();return updated;
     }
-    private (Rect Destination,Rect Source,byte Opacity) appliedCrop;
-    // Shows one part of the source, darker than the source by the given opacity over what lies behind.
-    internal bool Crop(Rect destination,Func<Size,Rect> part,byte opacity)
+    private bool Part(IntPtr picture,Rect whole,Rect part)
     {
-        if(thumbnail==IntPtr.Zero||destination.Width<1||destination.Height<1||DwmQueryThumbnailSourceSize(thumbnail,out var size)!=0||size.Width<1||size.Height<1){Hide();return false;}
-        var source=part(new(size.Width,size.Height));var wanted=(destination,source,opacity);
-        if(Rendered&&wanted==appliedCrop)return true;
-        static Native.Rect Whole(Rect r)=>new(){Left=(int)Math.Round(r.Left),Top=(int)Math.Round(r.Top),Right=(int)Math.Round(r.Right),Bottom=(int)Math.Round(r.Bottom)};
-        var properties=new Properties{Flags=1|2|4|8|16,Destination=Whole(destination),Source=Whole(source),Opacity=opacity,Visible=true};
-        if(MayFinderGlass.Measure)PropertyWrites++;
-        if(DwmUpdateThumbnailProperties(thumbnail,ref properties)!=0){Hide();return false;}
-        Rendered=true;hidden=false;appliedCrop=wanted;return true;
+        double x=SourceSize.Width/whole.Width,y=SourceSize.Height/whole.Height;
+        static Native.Rect Whole(double l,double t,double r,double b)=>new(){Left=(int)Math.Round(l),Top=(int)Math.Round(t),Right=(int)Math.Round(r),Bottom=(int)Math.Round(b)};
+        var properties=new Properties{Flags=1|2|4|8|16,Destination=Whole(part.Left,part.Top,part.Right,part.Bottom),
+            Source=Whole((part.Left-whole.Left)*x,(part.Top-whole.Top)*y,(part.Right-whole.Left)*x,(part.Bottom-whole.Top)*y),Opacity=255,Visible=true};
+        return DwmUpdateThumbnailProperties(picture,ref properties)==0;
     }
+    private static bool Off(IntPtr picture)
+    {if(picture==IntPtr.Zero)return true;var properties=new Properties{Flags=8,Visible=false};return DwmUpdateThumbnailProperties(picture,ref properties)==0;}
     internal static Rect Fit(Rect area,int width,int height)
     {
         double scale=Math.Min(area.Width/Math.Max(1,width),area.Height/Math.Max(1,height));
         double w=width*scale,h=height*scale;return new(area.X+(area.Width-w)/2,area.Y+(area.Height-h)/2,w,h);
     }
     internal void Hide()
-    {Rendered=false;if(thumbnail!=IntPtr.Zero&&!hidden){if(MayFinderGlass.Measure)PropertyWrites++;var properties=new Properties{Flags=8,Visible=false};hidden=DwmUpdateThumbnailProperties(thumbnail,ref properties)==0;}}
-    public void Dispose(){if(thumbnail!=IntPtr.Zero){DwmUnregisterThumbnail(thumbnail);thumbnail=IntPtr.Zero;}}
+    {Rendered=false;if(thumbnail!=IntPtr.Zero&&!hidden){if(MayFinderGlass.Measure)PropertyWrites++;var properties=new Properties{Flags=8,Visible=false};hidden=DwmUpdateThumbnailProperties(thumbnail,ref properties)==0&Off(upper)&Off(lower);}}
+    public void Dispose()
+    {
+        foreach(var part in new[]{thumbnail,upper,lower})if(part!=IntPtr.Zero)DwmUnregisterThumbnail(part);
+        thumbnail=upper=lower=IntPtr.Zero;
+    }
     [StructLayout(LayoutKind.Sequential)]private struct SizeNative{public int Width,Height;}
     [StructLayout(LayoutKind.Sequential)]private struct Properties
     {
@@ -78,7 +91,7 @@ internal sealed class NativeDockThumbnail:IDisposable
 // is genuinely outside the HWND (and not an opaque or input-blocking rail).
 internal sealed partial class MayStageWindow:DockSurface
 {
-    internal const double CardGap=12,ShadowRoom=7,PageWidth=104,PageHeight=27,ActiveChipSize=32;
+    internal const double CardGap=12,ShadowRoom=18,PageWidth=104,PageHeight=27,ActiveChipSize=32;
     private StageLook look=StageLook.Default;
     internal StageLook Look=>look;
     private readonly Dictionary<IntPtr,long> recentUse=[];
@@ -472,6 +485,7 @@ internal sealed partial class MayStageWindow:DockSurface
                 // The outline ring sits one pixel outside the preview frame.
                 Add(Shift(layout.Outline),look.Radius+1);
                 if(!layout.GroupFrame&&!Accessibility.HighContrast)Add(Shift(layout.Shade),look.Radius+ShadowRoom);
+                if(!Accessibility.HighContrast)foreach(var layer in layout.Layers)Add(Shift(CardLayout.Shadow(layer)),look.Radius+ShadowRoom);
                 Add(Shift(layout.Badge),look.BadgeRadius);
                 foreach(var layer in layout.Layers)Add(Shift(layer),look.Radius);
                 if(layout.ShowTitle&&layout.Title.Width>0)Add(Shift(layout.Title),look.TitleRadius);
@@ -517,10 +531,9 @@ internal sealed partial class MayStageWindow:DockSurface
         if(!SurfaceSettings.MayStageLivePreviews){ReleaseThumbnails();return;}var destination=new WindowInteropHelper(this).Handle;if(destination==IntPtr.Zero)return;
         foreach(var stale in thumbnails.Keys.Where(h=>!visual.ContainsKey(h)).ToArray()){thumbnails[stale].Dispose();thumbnails.Remove(stale);}
         double dpi=VisualTreeHelper.GetDpi(this).DpiScaleX,dpiY=VisualTreeHelper.GetDpi(this).DpiScaleY;
-        bool resize=false;var layered=new HashSet<(IntPtr,int,bool)>();
+        bool resize=false;
         foreach(var (hwnd,card) in visual)
         {
-            UpdateStackLayers(destination,hwnd,card,dpi,dpiY,layered);
             if(MayStagePolicy.Private(app.Settings,card.Window)){if(thumbnails.Remove(hwnd,out var privatePreview))privatePreview.Dispose();card.PreviewAvailable(false);continue;}
             if(!MayStageLiveSource(card.Window))
             {if(thumbnails.Remove(hwnd,out var stale))stale.Dispose();card.PreviewAvailable(false);continue;}
@@ -530,11 +543,7 @@ internal sealed partial class MayStageWindow:DockSurface
             {
                 var origin=card.Preview.TranslatePoint(new(0,0),this);
                 double width=card.Preview.ActualWidth,height=card.Preview.ActualHeight;
-                // DWM paints a rectangle above WPF. Tuck its corners inside
-                // the rounded frame, including compositor pixel quantization.
-                double inset=Math.Min(look.ThumbnailInset,Math.Max(0,(Math.Min(width,height)-1)/2));
-                var rect=new Rect((origin.X+inset)*dpi,(origin.Y+inset)*dpiY,(width-2*inset)*dpi,(height-2*inset)*dpiY);
-                bool available=native.Update(rect);card.PreviewAvailable(available);
+                bool available=native.Update(new(origin.X*dpi,origin.Y*dpiY,width*dpi,height*dpiY),look.Radius*Math.Max(dpi,dpiY));card.PreviewAvailable(available);
                 if(!available&&card.Preview.ActualWidth>=1&&card.Preview.ActualHeight>=1)
                 {native.Dispose();thumbnails.Remove(hwnd);continue;} // retry a failed relationship at the next catalog/geometry refresh
                 if(available&&native.SourceSize.Width>0&&native.SourceSize.Height>0&&(!sourceSizes.TryGetValue(hwnd,out var known)||known.Size!=native.SourceSize||!SameSource(known.Window,card.Window)))
@@ -542,7 +551,7 @@ internal sealed partial class MayStageWindow:DockSurface
             }
             catch(InvalidOperationException){card.PreviewAvailable(false);}
         }
-        foreach(var stale in stackLayers.Keys.Where(key=>!layered.Contains(key)).ToArray()){stackLayers[stale].Thumbnail.Dispose();stackLayers.Remove(stale);}
+        UpdateStills();
         if(resize)Rebuild();
     }
     internal static bool SameSource(DockWindow a,DockWindow b)=>a.Pid==b.Pid&&a.SourceWidth==b.SourceWidth&&a.SourceHeight==b.SourceHeight&&a.Minimized==b.Minimized;
@@ -552,7 +561,7 @@ internal sealed partial class MayStageWindow:DockSurface
     [DllImport("user32.dll")]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowDisplayAffinity(IntPtr window,out uint affinity);
-    private void ReleaseThumbnails(){foreach(var thumb in thumbnails.Values)thumb.Dispose();thumbnails.Clear();foreach(var layer in stackLayers.Values)layer.Thumbnail.Dispose();stackLayers.Clear();foreach(var card in visual.Values){card.PreviewAvailable(false);card.LayersLive(0);}}
+    private void ReleaseThumbnails(){foreach(var thumb in thumbnails.Values)thumb.Dispose();thumbnails.Clear();foreach(var card in visual.Values)card.PreviewAvailable(false);ReleaseStills();}
     protected override void OnHideStarted()=>CloseStageMenu();
     protected override void BeforeHide(){CloseStageMenu();foreach(var card in visual.Values)card.Root.CancelPress();activeButton.CancelPress();CancelNativePress();beforeMouseActivation=default;nativeMousePress=default;confirmedActivation=default;ReleaseThumbnails();}
     internal override void DisposeSurface(){closed=true;collectionHover?.Stop();CancelNativePress();ReleaseThumbnails();base.DisposeSurface();}
@@ -578,7 +587,7 @@ internal sealed partial class MayStageWindow:DockSurface
         internal bool GroupFrame {get;init;}
         internal bool TitleOnHover {get;init;}
         // The mockup lifts every window of a stack by a fifteenth of the card, up and towards the desktop.
-        internal const double CaptionGap=7;
+        internal const double CaptionGap=11;
         internal int StackCount {get;init;}=3;
         internal static double Step(double size)=>Math.Clamp(Math.Round(size*.067),8,18);
         internal static double Room(double size,int windows)=>windows<2?0:Step(size)*Math.Min(2,windows-1);
@@ -587,18 +596,19 @@ internal sealed partial class MayStageWindow:DockSurface
         internal static CardLayout Create(double size,bool left,double sourceWidth,double sourceHeight,double availableHeight,bool title=false)
         {
             if(sourceWidth<=0||sourceHeight<=0){sourceWidth=16;sourceHeight=10;}
-            double badge=Math.Clamp(Math.Round(size*.16),28,36),limit=Math.Max(1,availableHeight-badge-CaptionGap);
+            double badge=Math.Clamp(Math.Round(size*.126),28,36),limit=Math.Max(1,availableHeight-badge-CaptionGap);
             double factor=Math.Min(size/Math.Max(sourceWidth,sourceHeight),limit/sourceHeight);
             return new(size,left,sourceWidth*factor,sourceHeight*factor,title);
         }
         internal double Width=>Math.Max(PreviewWidth+Lift,ShowTitle?Math.Max(TitleWidth,BadgeSize):BadgeSize);
-        internal double BadgeSize=>Math.Clamp(Math.Round(Size*.16),28,36);
+        internal double BadgeSize=>Math.Clamp(Math.Round(Size*.126),28,36);
         internal double Height=>PreviewHeight+CaptionGap+BadgeSize+Lift;
         internal Rect Frame=>new(BadgeLeft?0:Width-PreviewWidth,Lift,PreviewWidth,PreviewHeight);
         internal Rect Outline{get{var bounds=Frame;bounds.Inflate(1,1);return bounds;}}
-        internal Rect Shade{get{var bounds=Outline;return new(bounds.X-ShadowRoom+1,bounds.Y,bounds.Width+2*ShadowRoom-2,bounds.Height+ShadowRoom);}}
+        internal Rect Shade=>Shadow(Frame);
+        internal static Rect Shadow(Rect picture)=>new(picture.X-ShadowRoom,picture.Y,picture.Width+2*ShadowRoom,picture.Height+ShadowRoom);
         internal Rect Badge=>new(BadgeLeft?0:Width-BadgeSize,PreviewHeight+CaptionGap+Lift,BadgeSize,BadgeSize);
-        internal Rect Title=>new(BadgeLeft?BadgeSize+5:0,PreviewHeight+CaptionGap+3+Lift,Math.Max(0,Width-BadgeSize-5),BadgeSize-6);
+        internal Rect Title=>new(BadgeLeft?BadgeSize+5:0,PreviewHeight+CaptionGap+Lift,Math.Max(0,Width-BadgeSize-5),BadgeSize);
         internal Rect[] Layers=>Stack?Enumerable.Range(1,Math.Clamp(StackCount-1,1,2)).Reverse().Select(Layer).ToArray():[]; // the farthest first
         private Rect Layer(int depth){var front=Frame;front.Offset((BadgeLeft?1:-1)*depth*LayerStep,-depth*LayerStep);return front;}
     }
@@ -616,7 +626,10 @@ internal sealed partial class MayStageWindow:DockSurface
         private readonly Border titleBackground;
         private readonly Border previewOutline;
         private readonly Border[] layers;
-        private readonly Border shade,count;
+        private readonly Border shade,edge,count;
+        private readonly Border[] dims;
+        private Brush? still;
+        private bool live;
         private readonly TextBlock countText;
         private readonly Grid caption=new();
         private readonly Grid mini,largeIcon;
@@ -640,11 +653,13 @@ internal sealed partial class MayStageWindow:DockSurface
             double size=dimensions.PreviewWidth;content=new Canvas{Width=dimensions.Width,Height=dimensions.Height};
             void Place(FrameworkElement element,Rect rectangle)
             {element.Width=rectangle.Width;element.Height=rectangle.Height;Canvas.SetLeft(element,rectangle.X);Canvas.SetTop(element,rectangle.Y);content.Children.Add(element);}
-            layers=Enumerable.Range(0,2).Select(_=>new Border{Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.8),CornerRadius=new(look.Radius),Visibility=Visibility.Collapsed}).ToArray();
+            dims=new[]{.28,.14}.Select(dark=>new Border{Background=Brushes.Black,Opacity=dark}).ToArray();
+            layers=dims.Select(dim=>new Border{Background=CardMaterial,BorderBrush=EdgeLight,BorderThickness=new(1),CornerRadius=new(look.Radius),Visibility=Visibility.Collapsed,Child=dim,Effect=Accessibility.HighContrast?null:Shadow()}).ToArray();
             foreach(var layer in layers)content.Children.Add(layer);
             // A soft shadow and a hair-thin light edge under the picture.
-            shade=new Border{Background=Brushes.Black,BorderBrush=UI.Brush("#2BFFFFFF"),BorderThickness=new(1),IsHitTestVisible=false,Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,Opacity=.5,BlurRadius=12,ShadowDepth=3,Direction=270}};
-            Place(shade,dimensions.Outline);
+            shade=new Border{Background=Brushes.Black,IsHitTestVisible=false,Effect=Shadow()};
+            edge=new Border{BorderBrush=EdgeLight,BorderThickness=new(1),IsHitTestVisible=false};
+            Place(shade,Under(dimensions.Frame));Place(edge,dimensions.Outline);
             Preview=new Border{Background=PreviewMaterial,CornerRadius=new(look.Radius),ClipToBounds=true};
             fallback=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
             largeIcon=new Grid{Width=29,Height=29};largeIcon.Children.Add(Icons.Create("screen",22,MayFinderAppearance.Muted));fallback.Children.Add(largeIcon);
@@ -660,11 +675,11 @@ internal sealed partial class MayStageWindow:DockSurface
             }
             Place(Preview,dimensions.Frame);
             // DWM draws above WPF inside Frame. Keep this outline just outside it.
-            previewOutline=new Border{BorderBrush=PreviewOutlineMaterial,BorderThickness=new(1),CornerRadius=new(look.Radius+1),IsHitTestVisible=false};
+            previewOutline=new Border{BorderBrush=PreviewOutlineMaterial,BorderThickness=new(1),IsHitTestVisible=false};
             Place(previewOutline,dimensions.Outline);
-            windowTitle=UI.Text(window.Title,13,MayFinderAppearance.Ink);windowTitle.FontFamily=MayDockMenuLook.CardFont;windowTitle.FontWeight=FontWeights.Bold;windowTitle.TextWrapping=TextWrapping.NoWrap;windowTitle.TextTrimming=TextTrimming.CharacterEllipsis;windowTitle.VerticalAlignment=VerticalAlignment.Center;windowTitle.Margin=new(3,0,0,0);
-            countText=UI.Text("",11,Brushes.White);countText.FontFamily=MayDockMenuLook.CardFont;countText.FontWeight=FontWeights.Bold;countText.VerticalAlignment=VerticalAlignment.Center;countText.HorizontalAlignment=HorizontalAlignment.Center;
-            count=new Border{Child=countText,MinWidth=20,Height=20,Padding=new(6,0,6,0),CornerRadius=new(10),Background=UI.Brush("#40FFFFFF"),Margin=new(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,Visibility=Visibility.Collapsed};
+            windowTitle=UI.Text(window.Title,16,MayFinderAppearance.Ink);windowTitle.FontFamily=MayDockMenuLook.CardFont;windowTitle.FontWeight=FontWeights.Bold;windowTitle.TextWrapping=TextWrapping.NoWrap;windowTitle.TextTrimming=TextTrimming.CharacterEllipsis;windowTitle.VerticalAlignment=VerticalAlignment.Center;windowTitle.Margin=new(3,0,0,0);
+            countText=UI.Text("",13,Brushes.White);countText.FontFamily=MayDockMenuLook.CardFont;countText.FontWeight=FontWeights.Bold;countText.VerticalAlignment=VerticalAlignment.Center;countText.HorizontalAlignment=HorizontalAlignment.Center;
+            count=new Border{Child=countText,MinWidth=22,Height=22,Padding=new(6,0,6,0),CornerRadius=new(11),Background=UI.Brush("#2EFFFFFF"),Margin=new(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,Visibility=Visibility.Collapsed};
             caption.ColumnDefinitions.Add(new(){Width=GridLength.Auto});caption.ColumnDefinitions.Add(new(){Width=GridLength.Auto});caption.HorizontalAlignment=dimensions.BadgeLeft?HorizontalAlignment.Left:HorizontalAlignment.Right;
             Grid.SetColumn(count,1);caption.Children.Add(windowTitle);caption.Children.Add(count);
             titleBackground=new Border{CornerRadius=new(look.TitleRadius),Background=CardMaterial,BorderBrush=CardEdge,BorderThickness=new(.7),Child=caption};
@@ -705,11 +720,11 @@ internal sealed partial class MayStageWindow:DockSurface
                 static void Position(FrameworkElement element,Rect rectangle)
                 {element.Width=rectangle.Width;element.Height=rectangle.Height;Canvas.SetLeft(element,rectangle.X);Canvas.SetTop(element,rectangle.Y);}
                 Position(Preview,dimensions.Frame);Position(badge,dimensions.Badge);Position(titleBackground,dimensions.Title);
-                Position(previewOutline,dimensions.Outline);
                 count.Visibility=dimensions.Stack?Visibility.Visible:Visibility.Collapsed;countText.Text=dimensions.StackCount.ToString();
                 caption.HorizontalAlignment=dimensions.BadgeLeft?HorizontalAlignment.Left:HorizontalAlignment.Right;
-                windowTitle.MaxWidth=Math.Max(0,dimensions.Title.Width-(dimensions.Stack?36:0)-6);Position(shade,dimensions.Outline);
-                shade.Visibility=dimensions.GroupFrame||Accessibility.HighContrast?Visibility.Collapsed:Visibility.Visible;
+                windowTitle.MaxWidth=Math.Max(0,dimensions.Title.Width-(dimensions.Stack?36:0)-6);Position(shade,Under(dimensions.Frame));Position(edge,dimensions.Outline);
+                Preview.Clip=Rounded(dimensions.Frame.Size,look.Radius);
+                edge.Visibility=shade.Visibility=dimensions.GroupFrame||Accessibility.HighContrast?Visibility.Collapsed:Visibility.Visible;
                 titleBackground.Visibility=dimensions.ShowTitle?Visibility.Visible:Visibility.Collapsed;
                 var rectangles=dimensions.Layers;
                 for(int i=0;i<layers.Length;i++){layers[i].Visibility=i<rectangles.Length?Visibility.Visible:Visibility.Collapsed;if(i<rectangles.Length)Position(layers[i],rectangles[i]);}
@@ -725,21 +740,21 @@ internal sealed partial class MayStageWindow:DockSurface
             Preview.Child=privatePreview?fallback:settings.MayStageLivePreviews&&sampleBody!=null?sampleBody:mockPreview??(FrameworkElement)fallback;
             if(materialChanged)
             {
-                foreach(var layer in layers){layer.Background=CardMaterial;layer.BorderBrush=CardEdge;}
+                for(int i=0;i<layers.Length;i++)if(i>=pictures.Length||pictures[i]==null)layers[i].Background=CardMaterial;
                 unavailable.Foreground=MayFinderAppearance.Muted;
             }
             // The icon and the name stand on the wallpaper itself; inside a group frame they stand on the frame.
             bool plate=Accessibility.HighContrast,framed=dimensions.GroupFrame;
             badge.Background=titleBackground.Background=plate?CardMaterial:Brushes.Transparent;badge.BorderThickness=new(plate?.8:0);titleBackground.BorderThickness=new(plate?.7:0);titleBackground.BorderBrush=CardEdge;
             windowTitle.Foreground=plate||framed?MayFinderAppearance.Ink:Brushes.White;
-            caption.Effect=plate||framed?null:new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,Opacity=.8,BlurRadius=6,ShadowDepth=1,Direction=270};
+            caption.Effect=plate||framed?null:new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,Opacity=.8,BlurRadius=5,ShadowDepth=1,Direction=270};
             updated=false;
             UpdateOutline(highlighted);
         }
         private void ApplyLook()
         {
-            shade.CornerRadius=new(look.Radius+1);
-            Preview.CornerRadius=new(look.Radius);previewOutline.CornerRadius=new(look.Radius+1);
+            shade.CornerRadius=Preview.CornerRadius=new(look.Radius);edge.CornerRadius=new(look.Radius+1);
+            foreach(var dim in dims)dim.CornerRadius=new(Math.Max(0,look.Radius-1));
             titleBackground.CornerRadius=new(look.TitleRadius);badge.CornerRadius=new(look.BadgeRadius);
             foreach(var layer in layers)layer.CornerRadius=new(look.Radius);
         }
@@ -757,7 +772,9 @@ internal sealed partial class MayStageWindow:DockSurface
             badge.BorderBrush=isActive?ActiveOutline:highlighted?MayFinderAppearance.Ink:CardEdge;
             var ring=Ring(look,Dimensions.GroupFrame,isActive,highlighted);
             previewOutline.Visibility=ring.Visible?Visibility.Visible:Visibility.Collapsed;
-            previewOutline.BorderThickness=new(ring.Thickness);
+            // The live picture covers everything inside the frame, so a thicker ring grows outwards.
+            var around=Dimensions.Frame;around.Inflate(ring.Thickness,ring.Thickness);previewOutline.Width=around.Width;previewOutline.Height=around.Height;Canvas.SetLeft(previewOutline,around.X);Canvas.SetTop(previewOutline,around.Y);
+            previewOutline.CornerRadius=new(look.Radius+ring.Thickness);previewOutline.BorderThickness=new(ring.Thickness);
             previewOutline.BorderBrush=ring.Accent?ActiveOutline:highlighted?MayFinderAppearance.Ink:PreviewOutlineMaterial;
             if(Dimensions.ShowTitle)titleBackground.Opacity=!Dimensions.TitleOnHover||highlighted||isActive&&look.HighlightActive?1:0;
         }
@@ -785,11 +802,24 @@ internal sealed partial class MayStageWindow:DockSurface
             return new Border{Width=width,Height=height,CornerRadius=new(6),Background=CardMaterial,BorderBrush=MayFinderAppearance.Line,BorderThickness=new(1),Child=icon};
         }
         internal Border? Layer(int index)=>index<Dimensions.Layers.Length?layers[index]:null;
-        // Black behind a live layer turns its opacity into shade.
-        internal void LayersLive(int mask)
-        {for(int i=0;i<layers.Length;i++){var wanted=(mask&1<<i)!=0?Brushes.Black:CardMaterial;if(!ReferenceEquals(layers[i].Background,wanted))layers[i].Background=wanted;}}
+        private Brush?[] pictures=[];
+        internal int LayerPictures=>pictures.Count(picture=>picture!=null);
+        // Stills of this window, for its rounded corners, and of the windows behind it, the farthest first.
+        internal void Pictures(Brush? front,Brush?[] behind)
+        {
+            still=front;pictures=behind;PreviewAvailable(live);
+            for(int i=0;i<layers.Length;i++){var wanted=i<behind.Length&&behind[i] is {} picture?picture:CardMaterial;if(!ReferenceEquals(layers[i].Background,wanted))layers[i].Background=wanted;}
+        }
         internal void PreviewAvailable(bool available)
-        {fallback.Visibility=available?Visibility.Hidden:Visibility.Visible;Preview.Background=available?Brushes.Transparent:PreviewMaterial;}
+        {
+            live=available;fallback.Visibility=available?Visibility.Hidden:Visibility.Visible;
+            var wanted=available&&still!=null?still:PreviewMaterial;if(!ReferenceEquals(Preview.Background,wanted))Preview.Background=wanted;
+        }
+        private static readonly Brush EdgeLight=UI.Brush("#2BFFFFFF");
+        private static System.Windows.Media.Effects.DropShadowEffect Shadow()=>new(){Color=Colors.Black,Opacity=.55,BlurRadius=22,ShadowDepth=7,Direction=270};
+        // Half a pixel smaller than the picture, so that no black shows around its rounded corners.
+        private static Rect Under(Rect frame){if(frame.Width>2&&frame.Height>2)frame.Inflate(-1,-1);return frame;}
+        private static Geometry Rounded(Size size,double radius){var shape=new RectangleGeometry(new Rect(size),radius,radius);shape.Freeze();return shape;}
     }
     // WPF ButtonBase normally calls Focus() on mouse-down, even on a
     // MA_NOACTIVATE window. Keep the real foreground app instead, while

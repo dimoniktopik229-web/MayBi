@@ -26,7 +26,7 @@ internal static class StartPreviewDiagnostics
         var backdrop=new LinearGradientBrush(Color.FromRgb(0x5B,0x6E,0x8C),Color.FromRgb(0xC9,0x8E,0x6A),new Point(0,0),new Point(1,1));backdrop.Freeze();
         void Save(FrameworkElement element,string name)=>StartVisualDiagnostics.Save(element,Path.Combine(folder,name+".png"),2,backdrop);
         var zones=new WindowZoneOverlay();zones.DiagnosticShow(new Settings(),new System.Drawing.Rectangle(0,0,1200,600),1);
-        var zoneBoard=zones.Board;zones.Content=null;var zonePicture=new Grid{Width=1200,Height=600,Background=backdrop};zonePicture.Children.Add(zoneBoard);
+        var zoneBoard=zones.Board;zones.Content=null;var zonePicture=new Grid{Width=1200,Height=600,Background=new ImageBrush(AssistantLookDiagnostics.Lake(1200,675)){Stretch=Stretch.UniformToFill}};zonePicture.Children.Add(zoneBoard);
         zonePicture.Measure(new Size(1200,600));zonePicture.Arrange(new Rect(0,0,1200,600));zonePicture.UpdateLayout();
         StartVisualDiagnostics.Save(zonePicture,Path.Combine(folder,"window-zones.png"),2);zones.Close();
         foreach(string style in new[]{"Glass","Dark","Light"})

@@ -69,15 +69,7 @@ internal static class MayStageCollectionTests
             {
                 var card=MayStageWindow.CardLayout.Create(200,left,1600,1000,600,true) with{Stack=true,StackCount=count};var rear=card.Layers;
                 Assert(rear.Length==Math.Min(2,count-1)&&rear.All(r=>r.Size==card.Frame.Size&&r.Left>=0&&r.Right<=card.Width+.001&&r.Top>=0),"The windows behind leave the card.");
-                var closest=rear[^1];
-                foreach(bool side in new[]{false,true})
-                {
-                    var edge=MayStageWindow.StackEdge(card.PreviewWidth,card.PreviewHeight,card.LayerStep,2,left,side);
-                    Assert(new Rect(0,0,card.PreviewWidth,card.PreviewHeight).Contains(edge),"An edge leaves its window.");
-                    edge.Offset(closest.X,closest.Y);Assert(Rect.Intersect(edge,card.Frame) is var over&&(over.IsEmpty||over.Width*over.Height<.001),"An edge covers the window in front.");
-                    var part=MayStageWindow.StackSource(MayStageWindow.StackEdge(card.PreviewWidth,card.PreviewHeight,card.LayerStep,2,left,side),card.PreviewWidth,card.PreviewHeight,new(900,1400));
-                    Assert(part.Left>=0&&part.Top>=0&&part.Right<=900.001&&part.Bottom<=1400.001,"A part outside the window was asked for.");
-                }
+                Assert(rear[^1].Top<card.Frame.Top&&(left?rear[^1].Right>card.Frame.Right:rear[^1].Left<card.Frame.Left),"The window behind does not stick out up and to the side.");
             }
         });
         test("MayStage adaptive sizes shrink with window count and compact layer geometry fits the card",()=>
