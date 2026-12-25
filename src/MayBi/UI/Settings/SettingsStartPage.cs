@@ -352,7 +352,8 @@ public sealed partial class SettingsWindow
     private static bool UsesOwnCards(string category)=>UsesStartStage(category)||category is "MayStage" or "System" or "MayFinder" or "Motion" or "Ambience" or "Weather" or "FrameGlow" or "Content" or "Clipboard" or "CaptureTools" or "DesktopTools" or "OrganizationTools" or "Effects" or "Wallpapers" or "Cursors" or "WidgetBuilder" or "Audio" or "Notifications" or "SmartWarnings" or "Updates" or "Application" or "Performance" or "ModeFeatures" or WindowsIntegrationCategory;
     private static bool UsesStartStage(string category)=>category is "StartMenu" or StartMenuAppearanceCategory or StartPetCategory or "Launch";
 
-    private string? DefaultStartPart=>startStageSection=="Start search"?"search":null;
+    // Nothing is outlined until a row is pointed at: the search field has its own ring.
+    private static string? DefaultStartPart=>null;
 
     private void ShowStartStage()
     {

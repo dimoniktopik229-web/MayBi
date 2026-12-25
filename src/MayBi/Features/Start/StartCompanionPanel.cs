@@ -329,7 +329,8 @@ internal sealed partial class StartCompanionPanel:StableWindow
         hero.Margin=new(0);
         hero.Content=frame;
         hero.ToolTip=Localization.Text("Open phone screen");
-        var deviceView=new Viewbox{Child=hero,StretchDirection=StretchDirection.DownOnly,Margin=new(0,8,0,8)};
+        // The phone takes the room between its name and the buttons, so it grows and shrinks with Start.
+        var deviceView=new Viewbox{Child=hero,Margin=new(0,8,0,8)};
         if(resized!=null)deviceView.SizeChanged+=(_,_)=>resized();
         Grid.SetRow(deviceView,1);
         body.Children.Add(deviceView);

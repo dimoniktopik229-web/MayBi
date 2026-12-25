@@ -396,6 +396,15 @@ internal static class StartVisualDiagnostics
                         labels.Where(text=>text.Text.Length>0).All(text=>text.Effect==null)&&
                         TextOptions.GetTextRenderingMode(phoneText)==TextRenderingMode.Grayscale&&phoneText.Effect==null);
                     foreach(double scale in new[]{1d,1.25,1.5})SavePair(menu,phone,directory,"start-phone-paired-"+(int)(scale*100),scale);
+                    // The phone follows the size of Start: a small and a large one.
+                    foreach(var (size,wide,tall) in new[]{("small",480d,480d),("large",900d,900d)})
+                    {
+                        menu.ResizeTo(wide,tall);await Task.Delay(300);
+                        phone.Place(80,80,VisualTreeHelper.GetDpi(menu).DpiScaleX,menu.Height,1);await Task.Delay(180);
+                        menu.UpdateLayout();phone.UpdateLayout();SavePair(menu,phone,directory,"start-phone-size-"+size,1);
+                    }
+                    app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;menu.ResizeTo(580,520);app.Settings.StartMenuWidth=app.Settings.StartMenuHeight=0;await Task.Delay(300);
+                    phone.Place(80,80,VisualTreeHelper.GetDpi(menu).DpiScaleX,menu.Height,1);await Task.Delay(180);
                 }
                 else if(variant is "Custom" or "Light" or "Dark" or "HighContrast")
                     SavePair(menu,phone,directory,"start-phone-paired-"+variant.ToLowerInvariant(),1);
