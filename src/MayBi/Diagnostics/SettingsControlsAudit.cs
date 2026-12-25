@@ -354,9 +354,10 @@ internal static class SettingsControlsAudit
                     }
                     ((Action<bool>)typeof(SettingsWindow).GetField("selectWindowsMediaView",Hidden)!.GetValue(window)!)(false);
                 }
-                if(id is "ModeFeatures" or "IslandPet")
+                if(id is "ModeFeatures" or "IslandPet" or "Weather" or "MayDock" or "WidgetBuilder")
                 {
-                    // Two states the mockups draw: a profile that is on with rules under it, and Spark's weather with a chosen city.
+                    // States the mockups draw that the plain profile does not have: a profile that is on with rules under it, a chosen city,
+                    // hot corners switched on and squares of the colored look on the desktop.
                     var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
                     void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
                     if(id=="ModeFeatures")
@@ -366,6 +367,11 @@ internal static class SettingsControlsAudit
                         draft.LocalModeRules.Add(new LocalModeRule{Name="Рабочие часы",Enabled=true,StartTime="09:00",EndTime="18:00"});
                         draft.LocalModeRules.Add(new LocalModeRule{Name="Вечер",Enabled=true,StartTime="21:00",EndTime="23:00",Target="Rest"});
                     }
+                    else if(id=="MayDock"){draft.HotCornersEnabled=true;draft.HotCornerBottomLeft="Start";}
+                    else if(id=="WidgetBuilder")
+                    {
+                        draft.MiniWidgetLook="Tile";draft.MiniWidgetValuesBelow=true;draft.MayFinderEdgeCpuEnabled=draft.MayFinderEdgeRamEnabled=draft.MayFinderEdgeGpuEnabled=draft.MayFinderEdgeNetworkEnabled=true;
+                    }
                     else draft.WeatherCity="Душанбе";
                     Call("Save");window.OpenCategory(id);await Task.Delay(300);
                     if(id=="IslandPet")
@@ -374,7 +380,7 @@ internal static class SettingsControlsAudit
                             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         await Task.Delay(300);
                     }
-                    for(int step=0;step<=4;step++)
+                    for(int step=0;step<=20;step++)
                     {
                         scroll.ScrollToVerticalOffset(Math.Min(step*scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Task.Delay(220);window.UpdateLayout();
                         Shot(window,Path.Combine(directory,id+"-filled-s"+step+".png"));
