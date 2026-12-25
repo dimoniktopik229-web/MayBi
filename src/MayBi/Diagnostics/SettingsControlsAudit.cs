@@ -321,6 +321,34 @@ internal static class SettingsControlsAudit
                     Shot(window,Path.Combine(directory,id+"-shortcuts.png"));
                     window.OpenCategory(id);await Task.Delay(100);
                 }
+                if(id is "ModeFeatures" or "IslandPet")
+                {
+                    // Two states the mockups draw: a profile that is on with rules under it, and Spark's weather with a chosen city.
+                    var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+                    void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+                    if(id=="ModeFeatures")
+                    {
+                        draft.ModeProfiles.First(item=>item.Id=="Normal").Values=ModeSnapshot.Capture(draft);
+                        draft.LocalRulesEnabled=true;
+                        draft.LocalModeRules.Add(new LocalModeRule{Name="Рабочие часы",Enabled=true,StartTime="09:00",EndTime="18:00"});
+                        draft.LocalModeRules.Add(new LocalModeRule{Name="Вечер",Enabled=true,StartTime="21:00",EndTime="23:00",Target="Rest"});
+                    }
+                    else draft.WeatherCity="Душанбе";
+                    Call("Save");window.OpenCategory(id);await Task.Delay(300);
+                    if(id=="IslandPet")
+                    {
+                        Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="pet-tab:reactions")
+                            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        await Task.Delay(300);
+                    }
+                    for(int step=0;step<=4;step++)
+                    {
+                        scroll.ScrollToVerticalOffset(Math.Min(step*scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Task.Delay(220);window.UpdateLayout();
+                        Shot(window,Path.Combine(directory,id+"-filled-s"+step+".png"));
+                        if(scroll.VerticalOffset>=scroll.ScrollableHeight-16)break;
+                    }
+                    Call("DiscardSettingsDraft");await Task.Delay(100);
+                }
                 if(id=="Content")await ContentScenario(app,window,directory,check);
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
