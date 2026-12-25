@@ -27,11 +27,12 @@ internal sealed class AssistantAttachmentView : UserControl
     private int requestedPixels;
     internal bool PreviewRealized=>preview.Source!=null;
     internal Image PreviewImage=>preview;
-    internal AssistantAttachmentView(AssistantRuntime ai,AssistantAttachment file,bool draft=false)
+    internal AssistantAttachmentView(AssistantRuntime ai,AssistantAttachment file,bool draft=false,AssistantLook? look=null,bool mine=false)
     {
         this.ai=ai;this.file=file;this.draft=draft;previewSource=file.IsImage?file.Source:file.Frames is {Count:>0}?file.Frames[0]:"";
         manualLoad=!draft && previewSource.Length>0 && !previewSource.StartsWith("data:",StringComparison.Ordinal) && !AssistantTransport.SameOrigin(previewSource,file.Origin);
         if(previewSource.Length>0 && !draft)preview.NaturalSize=AssistantPreviewGeometry.Read(file,previewSource);
+        if(mine&&look!=null&&file.IsImage&&previewSource.Length>0&&!manualLoad){Content=Picture(look);Observe();return;}
         var body=new StackPanel();var row=new Grid();row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var icon=Icons.Create(file.IsImage?"image":"file-text",15,UI.Muted);icon.Margin=new(0,0,8,0);
         if(draft && previewSource.Length>0){preview.Width=40;preview.Height=40;preview.Margin=new(0,0,8,0);row.Children.Add(preview);}else row.Children.Add(icon);
@@ -60,8 +61,24 @@ internal sealed class AssistantAttachmentView : UserControl
             if(file.IsImage){var copy=AssistantControls.Action("Copy image","copy",()=>_=Copy());copy.Margin=new(0,0,5,0);actions.Children.Add(copy);}
             actions.Children.Add(AssistantControls.Action("Save…","folder",()=>_=Save()));body.Children.Add(actions);
         }
-        Content=new Border{Child=body,Background=UI.Brush("#171A20"),BorderBrush=UI.Brush("#2B3039"),BorderThickness=new(1),CornerRadius=new(10),Padding=new(10),Margin=new(0,4,draft?6:0,4)};
+        Content=new Border{Child=body,Background=look?.Raised??UI.Brush("#171A20"),BorderBrush=look?.Line??UI.Brush("#2B3039"),BorderThickness=new(1),CornerRadius=new(10),Padding=new(10),Margin=new(0,4,draft?6:0,4)};
         if(draft)Width=240;else MaxWidth=460;
+        Observe();
+    }
+    // A picture the person sent fills their bubble; what can be done with it is in its menu.
+    private FrameworkElement Picture(AssistantLook look)
+    {
+        preview.MaxHeight=260;preview.MaxWidth=300;UI.Named(preview,file.Name+" preview");preview.ToolTip=file.Name;preview.Cursor=System.Windows.Input.Cursors.Hand;preview.MouseLeftButtonUp+=(_,_)=>_=Enlarge();
+        preview.SizeChanged+=(_,_)=>preview.Clip=new RectangleGeometry(new Rect(0,0,preview.ActualWidth,preview.ActualHeight),12,12);
+        var menu=new ContextMenu();
+        void Item(string text,Action action){var item=new MenuItem{Header=Localization.Text(text)};UI.LocalizedName(item,text);item.Click+=(_,_)=>action();menu.Items.Add(item);}
+        Item("Open preview",()=>_=Enlarge());Item("Copy image",()=>_=Copy());Item("Save…",()=>_=Save());preview.ContextMenu=menu;
+        detail.Foreground=look.OnAccent;detail.Margin=new(8,5,8,0);detail.Visibility=Visibility.Collapsed;
+        return new StackPanel{Children={preview,detail}};
+    }
+    private void Say(string text){detail.Text=text;detail.Visibility=Visibility.Visible;}
+    private void Observe()
+    {
         Loaded+=(_,_)=>Watch();
         Unloaded+=(_,_)=>Unwatch();
         IsVisibleChanged+=(_,_)=>{if(IsVisible && IsLoaded)Watch();else if(!IsVisible)Unwatch();};
@@ -132,13 +149,13 @@ internal sealed class AssistantAttachmentView : UserControl
             preview.Source=bitmap;
         }
         catch(OperationCanceledException){}
-        catch{if(ReferenceEquals(loading,request)){failed=true;detail.Text=file.Note+Localization.Text(" · Preview unavailable");detail.ToolTip=Localization.Text("The image may require a different codec, or its link may have expired. Save the file to view it.");}}
+        catch{if(ReferenceEquals(loading,request)){failed=true;Say(file.Note+Localization.Text(" · Preview unavailable"));detail.ToolTip=Localization.Text("The image may require a different codec, or its link may have expired. Save the file to view it.");}}
         finally{if(ReferenceEquals(loading,request))loading=null;}
     }
     private async Task Copy()
     {
-        try{byte[] bytes=await Read(CancellationToken.None);await AssistantClipboard.CopyImage(bytes);detail.Text=Localization.Text("Image copied");}
-        catch{detail.Text=Localization.Text("Could not copy this image. Try Save instead.");}
+        try{byte[] bytes=await Read(CancellationToken.None);await AssistantClipboard.CopyImage(bytes);Say(Localization.Text("Image copied"));}
+        catch{Say(Localization.Text("Could not copy this image. Try Save instead."));}
     }
     private async Task Save()
     {
@@ -147,8 +164,8 @@ internal sealed class AssistantAttachmentView : UserControl
         if(!name.EndsWith(extension,StringComparison.OrdinalIgnoreCase))name=Path.GetFileNameWithoutExtension(name)+extension;
         var dialog=new SaveFileDialog{Title=Localization.Text("Save attachment"),FileName=name,DefaultExt=extension,Filter="Attachment (*"+extension+")|*"+extension,AddExtension=true,OverwritePrompt=true};
         if(dialog.ShowDialog(Window.GetWindow(this))!=true)return;
-        try{byte[] bytes=await Read(CancellationToken.None);await File.WriteAllBytesAsync(dialog.FileName,bytes);detail.Text=Localization.Text("Saved");}
-        catch{detail.Text=Localization.Text("Could not save the file. Check its link and the save folder.");}
+        try{byte[] bytes=await Read(CancellationToken.None);await File.WriteAllBytesAsync(dialog.FileName,bytes);Say(Localization.Text("Saved"));}
+        catch{Say(Localization.Text("Could not save the file. Check its link and the save folder."));}
     }
     private async Task Enlarge()
     {
@@ -158,6 +175,6 @@ internal sealed class AssistantAttachmentView : UserControl
             var image=new Image{Source=bitmap,Stretch=Stretch.Uniform};var owner=Window.GetWindow(this);var window=new Window{Title=file.Name,Width=Math.Min(960,SystemParameters.WorkArea.Width-60),Height=Math.Min(720,SystemParameters.WorkArea.Height-60),MinWidth=240,MinHeight=200,Background=UI.Brush("#101215"),Content=new ScrollViewer{Content=image,Padding=new(18),HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},WindowStartupLocation=WindowStartupLocation.CenterScreen};
             if(owner!=null)window.Owner=owner;window.Show();
         }
-        catch{detail.Text=Localization.Text("Could not open the image preview. Try Save instead.");}
+        catch{Say(Localization.Text("Could not open the image preview. Try Save instead."));}
     }
 }

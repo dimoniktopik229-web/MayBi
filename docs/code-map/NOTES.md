@@ -43,3 +43,4 @@
 - The tray menu is WPF (`App.TrayMenu.cs`): an invisible `TrayMenuHost` window takes the focus so that a click elsewhere closes it; the shape of dock menus sits in resources of `MayDockMenu.xaml` (`DockMenuRounding` and others), another menu overrides them.
 - Long names of pinned apps in Start: `StartPinnedName.cs`, key `StartNameLines` (One, Two). No tooltip there on purpose: the owner wants no plate behind the name.
 - One download under the pointer: `IslandDownloads.cs` (mockup v3-25: ring, last files, «Вся история»); several transfers or copying keep the rows with a line (`ProgressIsland.cs`, mockup mk28-bars).
+- May Ai chat look (mockup mk42-ai): sizes and colours live in `Features/Assistant/AssistantLook.cs`; the window (`AssistantWindow.cs`) has no title bar of its own, its buttons are in the chat header. The header shows the model and where it runs; as soon as a microphone, the wake word or screen sharing is on it shows the capture state instead.
