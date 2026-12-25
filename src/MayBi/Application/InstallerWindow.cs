@@ -113,7 +113,7 @@ internal static class InstallerWindow
         var mark=Mark(66);mark.HorizontalAlignment=HorizontalAlignment.Left;mark.VerticalAlignment=VerticalAlignment.Top;mark.Margin=new Thickness(30,40,0,0);side.Children.Add(mark);
         var words=new StackPanel{VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(30,0,30,38)};
         words.Children.Add(Words("MayBi",40,Ink,true));
-        var line=Words(Localization.Text("A little space. More possibilities."),16,UI.Brush("#E6DDD5"));line.LineHeight=22.5;line.MaxWidth=200;line.HorizontalAlignment=HorizontalAlignment.Left;words.Children.Add(line);
+        var line=Words(Localization.Text("A little space. More possibilities.").Replace(". ",".\n"),16,UI.Brush("#E6DDD5"));line.LineHeight=22.5;line.MaxWidth=200;line.HorizontalAlignment=HorizontalAlignment.Left;words.Children.Add(line);
         var version=Words(Localization.Format("Version {0}",OfficialUpdates.InstalledVersion),14,Soft);version.Margin=new Thickness(0,16,0,0);words.Children.Add(version);
         side.Children.Add(words);return side;
     }
