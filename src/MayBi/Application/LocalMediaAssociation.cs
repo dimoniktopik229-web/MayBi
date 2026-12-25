@@ -29,6 +29,16 @@ internal sealed class LocalMediaAssociation(IExplorerRoutingRegistry registry, s
 
     internal bool HasCandidate() => registry.ReadValue(RegisteredApplications, ApplicationName) == Value(Capabilities);
 
+    // The copy of MayBi that Windows starts for media files, or null when nothing readable is registered.
+    internal string? Owner() => Quoted(OpenCommand, "") ?? Quoted(Capabilities, "ApplicationIcon");
+
+    private string? Quoted(string path, string name)
+    {
+        string text = registry.ReadValue(path, name).ToObject() as string ?? "";
+        int end = text.Length > 1 && text[0] == '"' ? text.IndexOf('"', 1) : -1;
+        return end > 1 ? text[1..end] : null;
+    }
+
     internal bool HasPreviousDefaultsSnapshot() => registry.ReadValue(PreviousDefaults, SnapshotInitialized) == Value("1");
 
     internal void RememberPreviousDefaults(Func<string, string?> readDefault, bool fillMissingOnly = false)

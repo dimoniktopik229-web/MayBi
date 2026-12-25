@@ -11240,5 +11240,6 @@
   "The translation did not work.": "Перевести не получилось.",
   "This text cannot be changed here.": "Этот текст здесь нельзя изменить.",
   "The program did not take the text. Copy the translation and paste it yourself.": "Программа не приняла текст. Скопируй перевод и вставь его вручную.",
-  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст."
+  "The model from May Ai translates. Only the selected text is sent to it.": "Переводит модель из May Ai. Ей уходит только выделенный текст.",
+  "Volume indicator": "Индикатор громкости"
 }
