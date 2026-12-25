@@ -42,7 +42,7 @@ public sealed partial class SettingsWindow
         {
             Navigation("group-"+SidebarGroupPicture(key),SidebarLabelKey(label));
             if(pages.Contains("MayDock"))
-                foreach(string id in pages.Take(4))Navigation("page-"+id,id=="StartMenu"?"MayBi Start":id,true);
+                foreach(string id in new[]{"StartMenu","MayDock","MayStage","MayFinder"}.Where(pages.Contains))Navigation("page-"+id,id=="StartMenu"?"MayBi Start":id,true);
         }
 
         var page=new StackPanel{Margin=new(24,18,24,0)};
