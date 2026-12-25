@@ -473,7 +473,7 @@ internal static partial class PanelSettingPreviewScene
         host.RenderTransform=new ScaleTransform(scale,scale);
         AutomationProperties.SetAutomationId(host,"MayDockSettingsRail");
         var panelItems=new List<(MayDockWindow.DockMotionItem Item,bool Divider)>();
-        double restLength=0,restCross=0;
+        double restLength=0,restCross=0,inner=0,outer=0;
         var sample=PanelSampleWindow(1,1,L("Design notes"));
         FrameworkElement? activeWindow=null;
         if(key=="MayDockClickMinimize")
@@ -518,8 +518,8 @@ internal static partial class PanelSettingPreviewScene
             bool group=item.Group!=null;
             double size=group?iconSize*s.MayDockPinnedSizePercent/100d:MayDockWindow.UtilitySize(s);
             string caption=DockPersonalization.Name(s,item.Id,item.Group?.Name??L(item.UtilityCaption??""));
-            var button=MayDockWindow.CreateTileButton(caption,group?size+(horizontal?4:10):size+5,
-                group?size+(horizontal?10:4)+(s.MayDockShowNames?15:0):size+6,horizontal,s.MayDockSpacing);
+            var button=MayDockWindow.CreateTileButton(caption,group?DockTileAir.Width(s,size):size+5,
+                group?DockTileAir.Height(s,size):size+6,horizontal,s.MayDockSpacing);
             button.Focusable=false;
             var glyph=new Grid{Width=size,Height=size};
             if(item.Group is {} appGroup)glyph.Children.Add(SafeGroupIcon(shared,s,appGroup,size));
@@ -536,15 +536,10 @@ internal static partial class PanelSettingPreviewScene
                     DockIconVisual.SetIdle(artwork,idle&&s.MayDockIdleMonochrome&&!Accessibility.HighContrast,0);
                 });
             }
-            if(group&&s.MayDockShowNames)
-            {
-                var stack=new StackPanel();stack.Children.Add(glyph);
-                var title=UI.Text(caption,10,MayFinderAppearance.Ink);title.Width=size+12;
-                title.TextAlignment=TextAlignment.Center;title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
-                stack.Children.Add(title);button.Content=stack;
-            }
-            else button.Content=glyph;
-            return new(button,glyph,size,s.MayDockEdge);
+            button.Content=group?DockTileAir.Group(s,glyph,size,caption):glyph;
+            var motion=new MayDockWindow.DockMotionItem(button,glyph,size,s.MayDockEdge);
+            if(group)motion.SetCrossRoom(DockTileAir.Room(s));
+            return motion;
         }
 
         void Add(MayDockWindow.DockMotionItem item,bool divider=false)
@@ -554,7 +549,7 @@ internal static partial class PanelSettingPreviewScene
             item.Length=horizontal?child.Width+margin.Left+margin.Right:child.Height+margin.Top+margin.Bottom;
             item.Center=restLength+item.Length/2;
             restLength+=item.Length;
-            restCross=Math.Max(restCross,horizontal?child.Height+margin.Top+margin.Bottom:child.Width+margin.Left+margin.Right);
+            var air=item.CrossRoom(horizontal);inner=Math.Max(inner,air.Inner);outer=Math.Max(outer,air.Outer);
             panelItems.Add((item,divider));
         }
 
@@ -585,7 +580,7 @@ internal static partial class PanelSettingPreviewScene
         double maximum=(targetsWave||s.MayDockMagnify)&&motionEnabled?s.MayDockMagnification/100d:0;
         double reserve=8+Math.Ceiling(iconSize*maximum*2.2);
         restLength=Math.Max(64,restLength);
-        restCross=Math.Max(24,restCross);
+        restCross=Math.Max(24,inner+outer);
         var screens=System.Windows.Forms.Screen.AllScreens;
         var screen=screens.FirstOrDefault(candidate=>candidate.DeviceName.Equals(s.MayDockMonitor,StringComparison.OrdinalIgnoreCase))
             ??screens.FirstOrDefault(candidate=>candidate.Primary);
@@ -624,7 +619,7 @@ internal static partial class PanelSettingPreviewScene
             var child=item.Element;
             child.Margin=new(0);
             var point=Axis(contentStart+item.Center-(horizontal?child.Width:child.Height)/2,
-                crossStart+(restCross-(horizontal?child.Height:child.Width))/2);
+                crossStart+(near?outer-item.CrossRoom(horizontal).Outer:inner-item.CrossRoom(horizontal).Inner));
             At(tileHost,child,point);
             item.FrameOpacity=idle&&!Accessibility.HighContrast?s.MayDockIdleOpacity/100d:1;
             item.SetFrame(0,horizontal);

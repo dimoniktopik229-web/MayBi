@@ -120,6 +120,9 @@ internal static class DockCardsDiagnostics
             StartVisualDiagnostics.Save((FrameworkElement)dock.Content,Path.Combine(folder,name+".png"),scale:2,backdrop:wallpaper);
             var widths=Diagnostics.Descendants(dock).OfType<Button>().Select(b=>Diagnostics.Descendants(b).OfType<Border>().FirstOrDefault(x=>Math.Abs(x.CornerRadius.TopLeft-x.Width*DockTileLook.Radius)<.01)?.Width??0).Where(x=>x>0).ToArray();
             check(name+": "+(icons=="Rounded"?"every tile has one size":"plain icons keep their sizes"),widths.Length>=8&&(widths.Max()-widths.Min()<.01)==(icons=="Rounded"));
+            var air=dock.DiagnosticIconLine();double tile=s.MayDockIconSize;
+            check($"{name}: every icon stands on one line with the approved room ({air.Spread:0.##}, {air.Inner:0.#}, {air.Outer:0.#})",
+                air.Spread<.6&&(icons!="Rounded"||Math.Abs(air.Inner/tile-.21)<.04&&Math.Abs(air.Outer/tile-.31)<.04));
         }
         s.MayDockIconStyle="Rounded";app.ChangeSettings();
     }

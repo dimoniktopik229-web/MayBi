@@ -118,6 +118,17 @@ internal sealed partial class MayDockWindow:DockSurface
     internal int TileCount=>tiles.Count;
     internal string[] DiagnosticVisibleOrder()=>coordinator.Fixture?visibleOrder.ToArray():[];
     internal FrameworkElement? DiagnosticTileRoot(string id)=>coordinator.Fixture&&tiles.TryGetValue(id,out var tile)?tile.Root:null;
+    // How far the icon centres stray from one line, and the room between the icons and both long sides of the rail.
+    internal (double Spread,double Inner,double Outer) DiagnosticIconLine()
+    {
+        if(!coordinator.Fixture)throw new InvalidOperationException();
+        var icons=idleArtwork.Values.Where(icon=>icon.IsVisible).Select(icon=>icon.TransformToAncestor(surface).TransformBounds(new Rect(icon.RenderSize))).ToArray();
+        var body=rail.TransformToAncestor(surface).TransformBounds(new Rect(rail.RenderSize));
+        double Centre(Rect r)=>horizontal?r.Y+r.Height/2:r.X+r.Width/2;
+        double low=horizontal?icons.Min(r=>r.Y)-body.Y:icons.Min(r=>r.X)-body.X,high=horizontal?body.Bottom-icons.Max(r=>r.Bottom):body.Right-icons.Max(r=>r.Right);
+        bool near=SurfaceSettings.MayDockEdge is "Top" or "Left";
+        return(icons.Max(Centre)-icons.Min(Centre),near?high:low,near?low:high);
+    }
     internal bool DiagnosticHasReflow=>coordinator.Fixture&&motionItems.Any(m=>Math.Abs(m.ReflowOffset)>.25);
     // Where the dock will stand once it is out, also while it is still hidden.
     internal StartDockAnchor? StartAnchor()
@@ -415,13 +426,23 @@ internal sealed partial class MayDockWindow:DockSurface
     private void PlaceLayout()
     {
         var s=SurfaceSettings;
-        restLength=0;restCross=0;
+        restLength=0;restCross=0;double inner=0,outer=0;
         foreach(FrameworkElement child in line.Children)
         {
             var margin=child.Margin;
             double length=horizontal?child.Width+margin.Left+margin.Right:child.Height+margin.Top+margin.Bottom;
             var item=motionItems.First(x=>ReferenceEquals(x.Element,child));item.Center=restLength+length/2;item.Length=length;restLength+=length;
-            restCross=Math.Max(restCross,horizontal?child.Height+margin.Top+margin.Bottom:child.Width+margin.Left+margin.Right);
+            var air=item.CrossRoom(horizontal);inner=Math.Max(inner,air.Inner);outer=Math.Max(outer,air.Outer);
+        }
+        restCross=inner+outer;
+        // Every icon centre lies on one line, whatever stands below or above the icon.
+        foreach(var item in motionItems)
+        {
+            var child=item.Element;var margin=child.Margin;double lift=outer-item.CrossRoom(horizontal).Outer;
+            child.Margin=s.MayDockEdge switch{"Top"=>new(margin.Left,lift,margin.Right,0),"Left"=>new(lift,margin.Top,0,margin.Bottom),
+                "Right"=>new(0,margin.Top,lift,margin.Bottom),_=>new(margin.Left,0,margin.Right,lift)};
+            if(horizontal)child.VerticalAlignment=s.MayDockEdge=="Top"?VerticalAlignment.Top:VerticalAlignment.Bottom;
+            else child.HorizontalAlignment=s.MayDockEdge=="Left"?HorizontalAlignment.Left:HorizontalAlignment.Right;
         }
         double maximum=Magnification;
         // A stable, invisible reserve accommodates the neighboring icons'
@@ -508,15 +529,13 @@ internal sealed partial class MayDockWindow:DockSurface
     {
         double size=iconSize*SurfaceSettings.MayDockPinnedSizePercent/100d;
         string id=DockAppGroupPolicy.Identity(group),caption=DockPersonalization.Name(SurfaceSettings,id,group.Name);
-        var button=CreateButton(caption,size+(horizontal?4:10),size+(horizontal?10:4)+(SurfaceSettings.MayDockShowNames?15:0));button.Tag=GroupSignature(group);
-        var stack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        var frame=DockAppGroupArtwork.Create(app,group,size,SurfaceSettings);var groupHost=new Grid{Width=size,Height=size};groupHost.Children.Add(frame);stack.Children.Add(groupHost);idleArtwork[button]=frame;DockAppearancePolicy.ApplyArtwork(frame,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);
-        if(SurfaceSettings.MayDockShowNames){var label=UI.Text(caption,10,MayFinderAppearance.Ink);label.Width=size+12;label.TextAlignment=TextAlignment.Center;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;stack.Children.Add(label);}
-        button.Content=stack;bool suppressed=false;
+        var button=CreateButton(caption,DockTileAir.Width(SurfaceSettings,size),DockTileAir.Height(SurfaceSettings,size));button.Tag=GroupSignature(group);
+        var frame=DockAppGroupArtwork.Create(app,group,size,SurfaceSettings);var groupHost=new Grid{Width=size,Height=size};groupHost.Children.Add(frame);idleArtwork[button]=frame;DockAppearancePolicy.ApplyArtwork(frame,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);
+        button.Content=DockTileAir.Group(SurfaceSettings,groupHost,size,caption);bool suppressed=false;
         button.Click+=(_,_)=>{if(!suppressed){if(group.Kind==MayDockAppGroupKind.Folder)OpenFolderCard(button,id);else coordinator.OpenAppGroup(this,id);}suppressed=false;};
         button.PreviewMouseRightButtonUp+=(_,e)=>{GroupMenu(button,group);e.Handled=true;};
         SetAppGroupTooltip(button,group,caption);
-        RegisterMotion(button,groupHost,size);WireDrag(button,id,frame,()=>suppressed=true,()=>suppressed=false);return button;
+        RegisterMotion(button,groupHost,size);motionItems[^1].SetCrossRoom(DockTileAir.Room(SurfaceSettings));WireDrag(button,id,frame,()=>suppressed=true,()=>suppressed=false);return button;
     }
     private MenuItem AddToGroupMenu(Shortcut item)
     {
@@ -1086,13 +1105,12 @@ internal sealed partial class MayDockWindow:DockSurface
         {
             this.owner=owner;this.themeSettings=themeSettings;this.settings=settings;this.sampleCaption=sampleCaption;Entry=entry;
             bool horizontal=DockPlacement.Horizontal(settings.MayDockEdge);
-            double width=size+(horizontal?4:10),height=size+(horizontal?10:4)+(names?15:0);
+            double width=DockTileAir.Width(settings,size),height=DockTileAir.Height(settings,size);
             string indicatorStyle=settings.MayDockIndicatorStyle;
             if(indicatorStyle=="Count")
             {
                 double countWidth=DockPanelOptions.CountWidth(settings);
-                if(horizontal){width=Math.Max(width,countWidth+4);height+=DockPanelOptions.CountHeight(settings)-2;}
-                else width+=countWidth-2;
+                if(horizontal)width=Math.Max(width,countWidth+4);
             }
             string id=ItemId(entry),caption=owner?.ItemName(id,entry.Shortcut.Name)??sampleCaption??entry.Shortcut.Name;
             Root=owner?.CreateButton(caption,width,height,IsActiveToggleTarget)??CreateTileButton(caption,width,height,horizontal,settings.MayDockSpacing);
@@ -1113,27 +1131,31 @@ internal sealed partial class MayDockWindow:DockSurface
             var badge=new Border{CornerRadius=new(7),Background=MayFinderAppearance.Surface,BorderBrush=MayFinderAppearance.Line,BorderThickness=new(.7),Padding=new(4,1,4,1),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Child=count};lifted.Children.Add(badge);count.Text="";badge.Visibility=Visibility.Collapsed;CountBadge=badge;
             lifted.Children.Add(pinBadge);
             var edge=settings.MayDockEdge;
-            indicator=new Border{Width=horizontal?8:2,Height=horizontal?2:8,Margin=edge switch{"Top"=>new(0,0,0,4),"Left"=>new(0,0,4,0),"Right"=>new(4,0,0,0),_=>new(0,4,0,0)},CornerRadius=new(1),Background=MayFinderAppearance.Muted,Opacity=0,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            indicator=new Border{Width=horizontal?8:2,Height=horizontal?2:8,CornerRadius=new(1),Background=MayFinderAppearance.Muted,Opacity=0,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             if(indicatorStyle=="Count")
             {
                 edgeCount=UI.Text("",9,MayFinderAppearance.Ink);edgeCount.FontWeight=FontWeights.SemiBold;edgeCount.HorizontalAlignment=HorizontalAlignment.Center;edgeCount.VerticalAlignment=VerticalAlignment.Center;
                 indicator.Child=edgeCount;indicator.Background=MayFinderAppearance.Surface;indicator.BorderThickness=new(.8);
             }
             TextBlock? name=null;
-            if(names){name=UI.Text(caption,9,MayFinderAppearance.Ink);name.TextAlignment=TextAlignment.Center;name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.Width=size;}
+            if(names){name=UI.Text(caption,9,MayFinderAppearance.Ink);name.TextAlignment=TextAlignment.Center;name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.Width=size;name.Height=DockTileAir.NameHeight;}
+            var band=DockTileAir.Band(settings,size,indicator);
             if(horizontal)
             {
-                if(edge=="Top"){if(name!=null)stack.Children.Add(name);stack.Children.Add(indicator);stack.Children.Add(iconHost);}
-                else{stack.Children.Add(iconHost);stack.Children.Add(indicator);if(name!=null)stack.Children.Add(name);}
+                iconHost.Margin=DockTileAir.Margin(settings,size,false);
+                if(edge=="Top"){if(name!=null)stack.Children.Add(name);stack.Children.Add(band);stack.Children.Add(iconHost);}
+                else{stack.Children.Add(iconHost);stack.Children.Add(band);if(name!=null)stack.Children.Add(name);}
                 Root.Content=stack;MotionItem=new(Root,iconHost,size,edge);
             }
             else
             {
                 stack.Children.Add(iconHost);if(name!=null)stack.Children.Add(name);
                 var side=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-                if(edge=="Left")side.Children.Add(indicator);side.Children.Add(stack);if(edge=="Right")side.Children.Add(indicator);
-                Root.Content=side;MotionItem=new(Root,side,size+(names?15:0),edge);
+                stack.Margin=DockTileAir.Margin(settings,size,false);
+                if(edge=="Left")side.Children.Add(band);side.Children.Add(stack);if(edge=="Right")side.Children.Add(band);
+                Root.Content=side;MotionItem=new(Root,stack,size+(names?15:0),edge);
             }
+            MotionItem.SetCrossRoom(DockTileAir.Room(settings));
             if(owner==null)return;
             owner.motionItems.Add(MotionItem);
             Root.Click+=(_,_)=>{if(!suppressClick)owner.Activate(this);suppressClick=false;};
@@ -1201,6 +1223,14 @@ internal sealed partial class MayDockWindow:DockSurface
         internal double Center,Length,FrameScale=1,FrameOpacity=1,TargetScale=1,ReflowOffset,TargetReflow;
         private readonly TranslateTransform translate=new();
         private readonly ScaleTransform scale=new(1,1);
+        private (double Inner,double Outer)? crossRoom;
+        internal void SetCrossRoom((double Inner,double Outer) room)=>crossRoom=room;
+        // How far the item reaches from its icon's centre towards the desktop and towards the screen edge.
+        internal (double Inner,double Outer) CrossRoom(bool horizontal)
+        {
+            if(crossRoom is {} room)return room;
+            double half=(horizontal?Element.Height:Element.Width)/2;return(half,half);
+        }
         internal double CurrentScale=>scale.ScaleX;
         internal double CurrentOffset(bool horizontal)=>horizontal?translate.X:translate.Y;
         internal DockMotionItem(FrameworkElement element,FrameworkElement? icon,double size,string edge)
@@ -1226,6 +1256,55 @@ internal sealed partial class MayDockWindow:DockSurface
             if(duration>0&&Math.Abs(previous-value)>.012)
                 target.BeginAnimation(property,new DoubleAnimation(previous,value,TimeSpan.FromMilliseconds(duration)){EasingFunction=new ExponentialEase{Exponent=4,EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
         }
+    }
+}
+
+/// Room around a dock tile (approved mockup mk38-look): a fifth of the icon on the
+/// desktop side, almost a third on the screen edge side, with the running mark centred in it.
+internal static class DockTileAir
+{
+    internal const double RailRim=3,NameHeight=15;
+    private static bool Horizontal(IMayDockSurfaceSettings s)=>DockPlacement.Horizontal(s.MayDockEdge);
+    internal static double Inner(double icon)=>Math.Max(2,Math.Round(icon*.21)-RailRim);
+    internal static double Outer(IMayDockSurfaceSettings s)
+        =>Math.Max(Math.Round(s.MayDockIconSize*.31)-RailRim,MarkDepth(s)+RailRim+2);
+    private static double MarkDepth(IMayDockSurfaceSettings s)=>s.MayDockIndicatorStyle switch
+    {
+        "None" or "Halo"=>0,
+        "Count"=>Horizontal(s)?DockPanelOptions.CountHeight(s):DockPanelOptions.CountWidth(s),
+        "Dot" or "Square"=>Math.Max(4,s.MayDockIndicatorThickness+2),
+        _=>s.MayDockIndicatorThickness
+    };
+    internal static (double Inner,double Outer) Room(IMayDockSurfaceSettings s)
+        =>(s.MayDockIconSize/2d+Inner(s.MayDockIconSize),s.MayDockIconSize/2d+Outer(s)+(Horizontal(s)&&s.MayDockShowNames?NameHeight:0));
+    private static double Depth(IMayDockSurfaceSettings s){var room=Room(s);return room.Inner+room.Outer;}
+    internal static double Width(IMayDockSurfaceSettings s,double size)=>Horizontal(s)?size+4:Depth(s);
+    internal static double Height(IMayDockSurfaceSettings s,double size)=>Horizontal(s)?Depth(s):size+4+(s.MayDockShowNames?NameHeight:0);
+    // A smaller tile keeps its centre on the common line, so it gets half the difference on both sides.
+    internal static Thickness Margin(IMayDockSurfaceSettings s,double size,bool outside)
+    {
+        double rest=(s.MayDockIconSize-size)/2,inner=Inner(s.MayDockIconSize)+rest,outer=outside?Outer(s)+rest:0;
+        return s.MayDockEdge switch{"Top"=>new(0,outer,0,inner),"Left"=>new(outer,0,inner,0),"Right"=>new(inner,0,outer,0),_=>new(0,inner,0,outer)};
+    }
+    internal static Grid Band(IMayDockSurfaceSettings s,double size,FrameworkElement mark)
+    {
+        double rest=(s.MayDockIconSize-size)/2,depth=Outer(s)+rest,near=RailRim+rest;
+        var band=new Grid();if(Horizontal(s))band.Height=depth;else band.Width=depth;
+        // The rail reaches RailRim past the tile; the mark stands in the middle of the whole space.
+        mark.Margin=s.MayDockEdge switch{"Top"=>new(0,0,0,near),"Left"=>new(0,0,near,0),"Right"=>new(near,0,0,0),_=>new(0,near,0,0)};
+        band.Children.Add(mark);return band;
+    }
+    internal static StackPanel Group(IMayDockSurfaceSettings s,FrameworkElement icon,double size,string caption)
+    {
+        var stack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        icon.Margin=Margin(s,size,true);stack.Children.Add(icon);
+        if(s.MayDockShowNames)
+        {
+            var label=UI.Text(caption,9,MayFinderAppearance.Ink);label.Width=size;label.Height=NameHeight;
+            label.TextAlignment=TextAlignment.Center;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;
+            if(s.MayDockEdge=="Top")stack.Children.Insert(0,label);else stack.Children.Add(label);
+        }
+        return stack;
     }
 }
 
