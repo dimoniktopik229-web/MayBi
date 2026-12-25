@@ -53,7 +53,7 @@ internal sealed partial class MediaTimelineWindow
         var properties = BuildInspector(); properties.Margin = new Thickness(10, 0, 0, 0); Grid.SetColumn(properties, 2); workspace.Children.Add(properties);
         Grid.SetRow(workspace, 1); root.Children.Add(workspace);
         var tracks = BuildTracks(); Grid.SetRow(tracks, 2); root.Children.Add(tracks);
-        Grid.SetRow(exportProgress, 3); exportProgress.Margin = new Thickness(0, 8, 0, 0); exportProgress.Foreground = Accent; root.Children.Add(exportProgress);
+        Grid.SetRow(exportProgress, 3); exportProgress.Margin = new Thickness(0, 8, 0, 0); exportProgress.Foreground = AccentLine; root.Children.Add(exportProgress);
 
         var footer = new DockPanel { Margin = new Thickness(4, 10, 4, 0) };
         var exportActions = new StackPanel { Orientation = Orientation.Horizontal };
@@ -112,9 +112,9 @@ internal sealed partial class MediaTimelineWindow
         previewHeading.Children.Add(Caption("Program preview", 12, true));
         previewNotice.TextWrapping = TextWrapping.Wrap; previewHeading.Children.Add(previewNotice);
         heading.Children.Add(previewHeading); center.Children.Add(heading);
-        var stage = new Grid { Background = Brushes.Black, ClipToBounds = true };
+        var stage = new Grid { Background = MediaPalette.Frame, ClipToBounds = true };
         UI.LocalizedName(stage, "Timeline preview");
-        emptyPreview.Text = Localization.Text("Your story starts here"); emptyPreview.Foreground = UI.Brush("#C5D3D8"); emptyPreview.FontSize = 40;
+        emptyPreview.Text = Localization.Text("Your story starts here"); emptyPreview.Foreground = MediaPalette.StageMuted; emptyPreview.FontSize = 40;
         programCanvas.Children.Add(video); programCanvas.Children.Add(photo); programCanvas.Children.Add(renderedPlayer);
         programCanvas.Children.Add(emptyPreview); programCanvas.Children.Add(textOverlay); programCanvas.Children.Add(cropLayer);
         stage.Children.Add(new Viewbox { Child = programCanvas, Stretch = Stretch.Uniform });

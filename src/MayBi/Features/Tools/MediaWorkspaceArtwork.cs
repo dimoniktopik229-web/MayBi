@@ -127,6 +127,7 @@ internal sealed partial class MediaWorkspaceWindow
         }
         menu.Items.Add(new Separator());
         menu.Items.Add(MediaMenuItem("Remove from media library", () => RunCatalog(() => catalog.Remove(path))));
+        MediaPalette.Dress(menu);
         return menu;
     }
 

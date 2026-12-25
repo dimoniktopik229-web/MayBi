@@ -39,7 +39,7 @@ internal sealed partial class MediaTimelineWindow
         string caption = start ? "Trim clip start" : "Trim clip end";
         var handle = new Button
         {
-            Content = TimelineToolIcon("trim", Ink), Width = 16, MinWidth = 0, Padding = new Thickness(0),
+            Content = TimelineToolIcon("trim", Accessibility.HighContrast ? Ink : MediaPalette.OnPicture), Width = 16, MinWidth = 0, Padding = new Thickness(0),
             HorizontalAlignment = start ? HorizontalAlignment.Left : HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Stretch, Cursor = Cursors.SizeWE,
             Background = Accessibility.HighContrast ? SystemColors.ControlBrush : UI.Brush("#EB22333E"),
@@ -82,7 +82,7 @@ internal sealed partial class MediaTimelineWindow
             if (trackTrimGesture is { } gesture && ReferenceEquals(gesture.Handle, handle)) FinishTrackTrim(false);
             else BeginTrackTrim(item.Id, start, handle, true);
         };
-        handle.GotKeyboardFocus += (_, _) => { handle.BorderBrush = Accent; handle.BorderThickness = new Thickness(2); };
+        handle.GotKeyboardFocus += (_, _) => { handle.BorderBrush = AccentLine; handle.BorderThickness = new Thickness(2); };
         handle.LostKeyboardFocus += (_, _) =>
         {
             handle.BorderBrush = Line; handle.BorderThickness = new Thickness(1);
@@ -100,7 +100,7 @@ internal sealed partial class MediaTimelineWindow
         StopPlayback(); selectedId = id; RenderInspector();
         foreach (var entry in trackClipVisuals)
         {
-            entry.Value.Clip.BorderBrush = entry.Key == id ? Accent : Line;
+            entry.Value.Clip.BorderBrush = entry.Key == id ? AccentLine : Line;
             entry.Value.Clip.BorderThickness = new Thickness(entry.Key == id ? 2 : 1);
         }
         trackTrimGesture = new(item, project.Items.ToArray(), handle, start, keyboard,
@@ -187,7 +187,7 @@ internal sealed partial class MediaTimelineWindow
             var band = new Border
             {
                 Height = 52, Background = Accessibility.HighContrast ? Brushes.Transparent : UI.Brush("#5534AFC6"),
-                BorderBrush = Accent, BorderThickness = new Thickness(1, 0, 1, 0), IsHitTestVisible = false
+                BorderBrush = AccentLine, BorderThickness = new Thickness(1, 0, 1, 0), IsHitTestVisible = false
             };
             var button = ActionButton("Edit track transition", () => { selectedId = first.Id; RenderInspector(); ShowTrackTransition(first.Id); });
             button.Content = "↔"; button.Width = 24; button.Height = 20; button.MinHeight = 20;
@@ -250,7 +250,7 @@ internal sealed partial class MediaTimelineWindow
         trimIn.Text = Number(gesture.In); trimOut.Text = Number(gesture.Out);
         if (trackTrimReadout == null)
         {
-            trackTrimReadout = new Border { Background = Surface, BorderBrush = Accent, BorderThickness = new Thickness(1), Padding = new Thickness(7, 4, 7, 4), CornerRadius = new CornerRadius(4), IsHitTestVisible = false };
+            trackTrimReadout = new Border { Background = Surface, BorderBrush = AccentLine, BorderThickness = new Thickness(1), Padding = new Thickness(7, 4, 7, 4), CornerRadius = new CornerRadius(4), IsHitTestVisible = false };
             System.Windows.Controls.Panel.SetZIndex(trackTrimReadout, 30); timeline.Children.Add(trackTrimReadout);
         }
         trackTrimReadout.Child = UI.Text(string.Format(Localization.DisplayCulture,

@@ -20,12 +20,12 @@ internal sealed class LocalMediaDisclosure
     private const uint KeepActivationAndZOrder = 0x0014;
     internal const int WmSizing = 0x0214;
     internal const int WmExitSizeMove = 0x0232;
-    internal static Brush StageFill => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#0D1014");
-    internal static Brush PanelFill => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#1A2028");
-    internal static Brush TileFill => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#262F3B");
-    internal static Brush PanelText => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#EFF3F8");
-    internal static Brush PanelMutedText => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#AEBACA");
-    internal static Brush Separator => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#3C4858");
+    internal static Brush StageFill => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#1E1E1D");
+    internal static Brush PanelFill => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#2D2C2A");
+    internal static Brush TileFill => Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush("#383734");
+    internal static Brush PanelText => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#F6F3EE");
+    internal static Brush PanelMutedText => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#BCB9B2");
+    internal static Brush Separator => Accessibility.HighContrast ? SystemColors.WindowTextBrush : UI.Brush("#4A4945");
     private readonly Window owner;
     private readonly DockPanel layout;
     private readonly Border handle;
@@ -39,12 +39,14 @@ internal sealed class LocalMediaDisclosure
     private (int Width, int Height)? manualResizeStart;
     internal bool Expanded { get; private set; }
 
-    internal static WindowChrome ApplyWindowChrome(Window window)
+    // "themed" is for the media library and its editors; the viewer and the players stay dark in every theme.
+    internal static WindowChrome ApplyWindowChrome(Window window, bool themed = false)
     {
         window.WindowStyle = WindowStyle.None;
         window.ResizeMode = ResizeMode.CanResize;
-        window.Background = StageFill;
-        ThemeInk.KeepDark(window);
+        window.Background = themed ? MediaPalette.Back : StageFill;
+        if (themed) MediaPalette.Follow(window);
+        else ThemeInk.KeepDark(window);
         window.UseLayoutRounding = true;
         var chrome = new WindowChrome
         {

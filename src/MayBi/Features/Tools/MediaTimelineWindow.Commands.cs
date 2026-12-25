@@ -79,7 +79,7 @@ internal sealed partial class MediaTimelineWindow
             if (closed) return;
             RenderBin(); RenderInspector(); RenderTimeline();
             status.Text = string.Format(Localization.DisplayCulture, Localization.Text("Imported: {0}. Unsupported or unavailable: {1}."), added, rejected);
-            status.Foreground = rejected > 0 && added == 0 && !Accessibility.HighContrast ? UI.Brush("#FFBDB5") : Muted;
+            status.Foreground = rejected > 0 && added == 0 ? MediaPalette.Error : Muted;
         }
         catch (OperationCanceledException) { }
         finally { importing = false; }
