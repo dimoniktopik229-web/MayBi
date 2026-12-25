@@ -32,6 +32,25 @@ internal static class CaptureExpansionTests
                 new[] { regularPath, compactPath, fallbackPath }.Any(path => path.Length > CaptureNativeBootstrap.MaximumLoadPathLength))
                 throw new Exception("The recorder extraction path did not shorten without losing the full content hash.");
         });
+        test("The native recorder goes to the temporary folder when the data folder refuses new files", () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), "MayBiExtract-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                byte[] bytes = [1, 2, 3], checksum = System.Security.Cryptography.SHA256.HashData(bytes);
+                string data = Path.Combine(root, "Data"), temporary = Path.Combine(root, "Temp"), digest = Convert.ToHexString(checksum);
+                var places = CaptureNativeBootstrap.ComponentPaths(data, digest, temporary);
+                if (CaptureNativeBootstrap.Extract(places, bytes, checksum) != places[0] || !File.ReadAllBytes(places[0]).SequenceEqual(bytes)) throw new Exception("The data folder was passed over.");
+                Directory.Delete(data, true);
+                File.WriteAllText(data, "a file where the folder belongs");
+                if (places.Length != 2 || CaptureNativeBootstrap.Extract(places, bytes, checksum) != places[1] || !File.ReadAllBytes(places[1]).SequenceEqual(bytes)) throw new Exception("The recorder found no other place.");
+                try { CaptureNativeBootstrap.Extract([places[0]], bytes, checksum); }
+                catch (IOException error) when (error.InnerException != null) { return; }
+                throw new Exception("A refusal everywhere was not reported.");
+            }
+            finally { Directory.Delete(root, true); }
+        });
         test("Selected shelf files travel in one local ZIP and the temporary archive is removed on cancellation", () =>
             Task.Run(PhonePackageTests.RoundTrip).GetAwaiter().GetResult());
         test("Capture expansion clamps settings without granting audio consent", () =>
