@@ -184,7 +184,7 @@ public sealed partial class SettingsWindow
             var mark=Glyph(glyph,ink,12);mark.Margin=new(0,0,4,0);DockPanel.SetDock(mark,Dock.Left);line.Children.Add(mark);
             var second=Words(under,7.5);second.Foreground=quiet;
             line.Children.Add(new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={Words(name,9.5),second}});
-            rows.Children.Add(new Border{Height=31,CornerRadius=new(6),Background=soft,Margin=new(0,5,0,0),Padding=new(9,0,6,0),Child=line});
+            rows.Children.Add(new Border{Height=29,CornerRadius=new(6),Background=soft,Margin=new(0,4,0,0),Padding=new(9,0,6,0),Child=line});
         }
         var top=new DockPanel{Height=30,Margin=new(12,0,4,0)};
         var buttons=new StackPanel{Orientation=Orientation.Horizontal};
