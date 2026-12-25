@@ -19,8 +19,7 @@ public sealed partial class SettingsWindow
         void Stage(){Save();Navigate(current);}
         var cards=new List<UIElement>();
 
-        var genieScene=MayDockGenieAnimationPreview();
-        cards.Add(PageCard(null,genieScene));
+        cards.Add(WindowsGenieScene());
 
         var genieSwitch=(CheckBox)Item("macos-minimize-animation");
         var genie=DockGenieOptions.From(Draft);
@@ -77,13 +76,31 @@ public sealed partial class SettingsWindow
         return WindowsView("Windows appearance mods",cards.ToArray());
     }
 
+    // The head of the tab, as on the other pages (mockup mk35-31-bit): the desktop, what is shown, and the motion itself.
+    private Border WindowsGenieScene()
+    {
+        var parts=(StackPanel)MayDockGenieAnimationPreview();
+        var animation=(DockGeniePreview)parts.Children[0];var replay=(Button)parts.Children[1];
+        parts.Children.Clear();
+        animation.OnWallpaper=true;animation.Width=420;animation.LayoutTransform=new ScaleTransform(1.7,1.7);
+        animation.HorizontalAlignment=HorizontalAlignment.Center;animation.VerticalAlignment=VerticalAlignment.Bottom;
+        Pill(replay,false);replay.HorizontalAlignment=HorizontalAlignment.Right;replay.VerticalAlignment=VerticalAlignment.Top;replay.Margin=new(12);
+        var scene=new Grid{Height=280,ClipToBounds=true,Children={animation,DesktopPreviewLabel("Genie minimise"),replay}};
+        var card=new Border{Child=scene,CornerRadius=new(24),Margin=new(0,0,0,10),
+            Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill}};
+        card.SizeChanged+=(_,e)=>scene.Clip=new RectangleGeometry(new Rect(e.NewSize),24,24);
+        MayFinderAppearance.Preserve(card);
+        return card;
+    }
+
     // A drawn window, with the thin system outline or without it.
+    // One large corner of a window, so that the difference the outline makes is seen.
     private static Border FrameSpecimen(bool framed)
     {
-        var title=new Border{Height=16,CornerRadius=new(8,8,0,0),Background=UI.Brush("#3A3A3D")};
-        var window=new Border{Width=150,Height=82,CornerRadius=new(9),Background=UI.Brush("#2A2A2D"),BorderThickness=new(framed?2:0),BorderBrush=UI.Brush("#B9C4D6"),
-            Child=new StackPanel{Children={title}},HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        return new Border{Height=110,CornerRadius=new(14),Background=new LinearGradientBrush(Color.FromRgb(0x4A,0x6A,0x8C),Color.FromRgb(0x1F,0x2A,0x3A),90),Child=window};
+        var title=new Border{Height=34,CornerRadius=new(14,0,0,0),Background=UI.Brush("#3A3A3D")};
+        var window=new Border{CornerRadius=new(16,0,0,0),Background=UI.Brush("#2A2A2D"),BorderThickness=new(framed?3:0,framed?3:0,0,0),BorderBrush=UI.Brush("#B9C4D6"),
+            Child=new StackPanel{Children={title}},Margin=new(46,28,0,0)};
+        return new Border{Height=110,CornerRadius=new(14),ClipToBounds=true,Background=new LinearGradientBrush(Color.FromRgb(0x4A,0x6A,0x8C),Color.FromRgb(0x1F,0x2A,0x3A),90),Child=window};
     }
 
     private Border WindowsSettingsThemeCard(Control toggle)
@@ -98,10 +115,17 @@ public sealed partial class SettingsWindow
             picture.Content=WindhawkAuthorPreview.Create(reference,app.DiagnosticMode);
             foreach(var (key,button) in buttons)MarkTile(button,key==id);
         }
-        foreach(var theme in NativeSettingsStylerThemes.All)
+        string[] order=["Translucent Seamless","Translucent Settings11","WindowGlass","StoreFrame11","OLED (Modrinth Green)","OLED (System Ascent)","ClassicSearchBar","Blue","Densy"];
+        string[] tints=["#35503F","#1E4A63","#D8E2EC","#27352B","#10201A","#050505","#E9E9EC","#1F6FE0","#C9D2D0"];
+        foreach(var theme in NativeSettingsStylerThemes.All.OrderBy(theme=>Array.IndexOf(order,theme.Title) is >=0 and var at?at:order.Length))
         {
             string id=theme.Id;
             var button=PagePill(theme.Title,()=>{StageSettingsStylerTheme(id);Save();Show(id);});
+            var thumb=new Border{Width=38,Height=26,CornerRadius=new(6),BorderThickness=new(1),BorderBrush=UI.Brush("#2EFFFFFF"),Margin=new(0,0,10,0),
+                Background=UI.Brush(Array.IndexOf(order,theme.Title) is >=0 and var tint?tints[tint]:"#3A3B42")};
+            // The mark after the name keeps "Blue" from being translated.
+            var name=UI.Caption("",12.5,SettingsTheme.Bone);name.Text=theme.Title+"\u200B";name.VerticalAlignment=VerticalAlignment.Center;
+            button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={thumb,name}};
             button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Margin=new(0,0,0,4);
             AutomationProperties.SetAutomationId(button,"windows-settings-theme:"+id);
             buttons[id]=button;list.Children.Add(button);
@@ -159,15 +183,19 @@ public sealed partial class SettingsWindow
     // The bar of the Run window in its three layouts, drawn to scale.
     private static Border RunSpecimen(string layout)
     {
-        Border Part(double width,string fill,double radius)=>new(){Width=width,Height=14,CornerRadius=new(radius),Background=UI.Brush(fill),Margin=new(3,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        Border Key(string words,string fill,double radius)
+        {
+            var text=new TextBlock{Text=words.Length==0?"":Localization.Text(words),FontSize=8,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+            return new(){MinWidth=14,Height=15,Padding=new(words.Length==0?0:5,0,words.Length==0?0:5,0),CornerRadius=new(radius),Background=UI.Brush(fill),Margin=new(3,0,0,0),VerticalAlignment=VerticalAlignment.Center,Child=text};
+        }
         var line=new DockPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new(8,0,6,0),LastChildFill=true};
         var keys=new StackPanel{Orientation=Orientation.Horizontal};
-        if(layout=="classic"){keys.Children.Add(Part(30,"#3A3B42",7));keys.Children.Add(Part(36,"#1874CC",7));keys.Children.Add(Part(30,"#4A1F29",7));}
-        else if(layout=="pill"){keys.Children.Add(Part(14,"#3A3B42",7));keys.Children.Add(Part(14,"#1874CC",7));}
-        else{keys.Children.Add(Part(12,"#3A3B42",2));keys.Children.Add(Part(44,"#3A3B42",2));keys.Children.Add(Part(12,"#3A3B42",2));}
+        if(layout=="classic"){keys.Children.Add(Key("Browse¦run","#3A3B42",7));keys.Children.Add(Key("Run¦sample","#1874CC",7));keys.Children.Add(Key("Close¦run","#4A1F29",7));}
+        else if(layout=="pill"){keys.Children.Add(Key("","#3A3B42",7));keys.Children.Add(Key("","#1874CC",7));}
+        else{keys.Children.Add(Key("","#3A3B42",2));keys.Children.Add(Key("Run¦sample","#3A3B42",2));keys.Children.Add(Key("","#3A3B42",2));}
         DockPanel.SetDock(keys,Dock.Right);line.Children.Add(keys);
-        line.Children.Add(new Border{Height=3,CornerRadius=new(1.5),Background=UI.Brush("#66FFFFFF"),Margin=new(0,0,10,0),VerticalAlignment=VerticalAlignment.Center});
-        var bar=new Border{Height=28,Margin=new(10,0,10,0),CornerRadius=new(layout=="pill"?14:7),Background=UI.Brush("#F01C1D21"),BorderBrush=UI.Brush("#24FFFFFF"),BorderThickness=new(1),Child=line,VerticalAlignment=VerticalAlignment.Center};
+        line.Children.Add(new TextBlock{Text=Localization.Text("Command or path¦sample"),FontSize=8.5,Foreground=UI.Brush("#99FFFFFF"),TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center});
+        var bar=new Border{Height=28,Margin=new(6,0,6,0),CornerRadius=new(layout=="pill"?14:7),Background=UI.Brush("#F01C1D21"),BorderBrush=UI.Brush("#24FFFFFF"),BorderThickness=new(1),Child=line,VerticalAlignment=VerticalAlignment.Center};
         return new Border{Height=90,CornerRadius=new(14),Background=new LinearGradientBrush(Color.FromRgb(0x6B,0x5A,0x78),Color.FromRgb(0x24,0x22,0x33),90),Child=bar};
     }
 
@@ -199,20 +227,54 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(tile,"file-operation-look:"+value);
             grid.Children.Add(tile);
         }
-        var button=(Button)open;button.Content=UI.Caption("Open sample¦win",13);Pill(button,false);button.HorizontalAlignment=HorizontalAlignment.Right;
-        return PageCard("File copy window · only a sample for now¦win",
-            CardRow("Window style","File Explorer still shows the usual Windows window.",button),
-            grid,
-            RareSettings("More file window settings¦win","2 settings: colours, ring and font, MayFiles",PageCard(null,advanced)));
+        var button=(Button)open;button.Content=UI.Caption("Open sample¦win",13);Pill(button,false);button.HorizontalAlignment=HorizontalAlignment.Right;button.Margin=new(0,2,6,4);
+        // Three switches the mockup shows as rows leave the rare group and keep their identity.
+        var shown=new List<UIElement>{CardRow("Window style","File Explorer still shows the usual Windows window.",new Border()),grid,button};
+        foreach(var (key,title) in new[]{("showCurrentFileProgressBar","Current file bar¦win"),("hideSmallControlButtons","Hide small pause and cancel buttons"),("hideTitleBarPercentage","Hide title-bar percentage")})
+        {
+            var check=SettingTree(advanced).OfType<CheckBox>().FirstOrDefault(box=>AutomationProperties.GetAutomationId(box)=="file-operation-"+key);
+            if(check==null)continue;
+            DependencyObject field=check;
+            while(LogicalTreeHelper.GetParent(field) is {} holder&&holder is not GeneralPreviewGrid)field=holder;
+            if(check.Parent is Panel owner)owner.Children.Remove(check);else if(check.Parent is Decorator box)box.Child=null;else continue;
+            if(field is UIElement emptied&&LogicalTreeHelper.GetParent(emptied) is Panel mosaic)mosaic.Children.Remove(emptied);
+            check.Margin=new(0);check.IsEnabled=FileOperationPreviewSession.IsAvailable;
+            shown.Add(CardRow(title,"",check));
+        }
+        shown.Add(RareSettings("More file window settings¦win","2 settings: colours, ring and font, MayFiles",PageCard(null,advanced)));
+        var card=PageCard("File copy window¦win",shown.ToArray());
+        // "Only a sample for now" stands beside the title as its own mark.
+        if(card.Child is StackPanel {Children.Count:>0} body&&body.Children[0] is TextBlock heading)
+        {
+            body.Children.RemoveAt(0);
+            var mark=new Border{CornerRadius=new(9),Padding=new(9,1,9,2),Margin=new(12,0,0,6),Background=SettingsTheme.NeutralAccent,VerticalAlignment=VerticalAlignment.Center,
+                Child=UI.Caption("Only a sample for now¦win",10.5,SettingsTheme.NeutralAccentInk)};
+            MayFinderAppearance.Preserve(mark);
+            body.Children.Insert(0,new StackPanel{Orientation=Orientation.Horizontal,Children={heading,mark}});
+        }
+        return card;
     }
 
+    // The copy window as Windows lays it out, in the colours of the look. The words are those of the real window.
     private static Border CopySpecimen(string window,string ink,string accent)
     {
-        var ring=new System.Windows.Shapes.Ellipse{Width=38,Height=38,Stroke=UI.Brush(accent),StrokeThickness=4,VerticalAlignment=VerticalAlignment.Center};
-        Border Line(double width,string fill,double height=4)=>new(){Width=width,Height=height,CornerRadius=new(height/2),Background=UI.Brush(fill),Margin=new(0,0,0,6),HorizontalAlignment=HorizontalAlignment.Left};
-        var words=new StackPanel{Margin=new(10,0,0,0),VerticalAlignment=VerticalAlignment.Center,Children={Line(72,ink),Line(52,ink,7),Line(64,ink),Line(78,accent)}};
-        var body=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={ring,words}};
-        var card=new Border{Width=160,Height=76,CornerRadius=new(8),Background=UI.Brush(window),Child=body};
+        TextBlock Words(string text,double size,double opacity=1)=>new(){Text=text,FontSize=size,Foreground=UI.Brush(ink),Opacity=opacity,Margin=new(0,0,0,1)};
+        var ring=new Grid{Width=46,Height=46,VerticalAlignment=VerticalAlignment.Center,Children=
+        {
+            new System.Windows.Shapes.Ellipse{Stroke=UI.Brush(ink),Opacity=.18,StrokeThickness=3},
+            new System.Windows.Shapes.Path{Data=Geometry.Parse("M23,1.5 A21.5,21.5 0 0 1 42.6,31.9"),Stroke=UI.Brush(accent),StrokeThickness=3},
+            new TextBlock{Text="34%",FontSize=11,Foreground=UI.Brush(ink),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}
+        }};
+        var track=new Grid{Height=4,Width=92,Margin=new(0,3,0,0),HorizontalAlignment=HorizontalAlignment.Left,Children=
+        {
+            new Border{CornerRadius=new(2),Background=UI.Brush(ink),Opacity=.18},
+            new Border{CornerRadius=new(2),Background=UI.Brush(accent),Width=31,HorizontalAlignment=HorizontalAlignment.Left}
+        }};
+        var words=new StackPanel{Margin=new(9,0,0,0),VerticalAlignment=VerticalAlignment.Center,
+            Children={Words("Copying 3 items\u200B",7.5,.7),Words("283 MB / 833 MB",11),Words("10.9 MB/s · 0:51",7.5,.7),track}};
+        var head=Words("34% complete\u200B",7.5,.8);head.Margin=new(8,4,0,0);
+        var body=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,3,0,0),Children={ring,words}};
+        var card=new Border{Width=168,Height=80,CornerRadius=new(8),Background=UI.Brush(window),Child=new StackPanel{Children={head,body}}};
         return new Border{Height=104,CornerRadius=new(14),Background=new LinearGradientBrush(Color.FromRgb(0x4A,0x6A,0x8C),Color.FromRgb(0x1F,0x2A,0x3A),90),Child=card};
     }
 }

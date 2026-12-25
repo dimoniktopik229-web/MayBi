@@ -108,6 +108,9 @@ internal sealed class DockGeniePreview : FrameworkElement
         IsVisibleChanged += (_, _) => { if (!IsVisible) Stop(); };
     }
 
+    // Over a wallpaper the drawing keeps its own plate out of the way.
+    internal bool OnWallpaper { get; set; }
+
     internal static DockGeniePreview Create(Func<bool> motionAllowed, Func<DockGenieOptions> readOptions) =>
         new(motionAllowed, readOptions);
 
@@ -151,7 +154,7 @@ internal sealed class DockGeniePreview : FrameworkElement
     protected override void OnRender(DrawingContext context)
     {
         if (ActualWidth < 90 || ActualHeight < 90) return;
-        context.DrawRoundedRectangle(Backdrop, null, new Rect(RenderSize), 11, 11);
+        if (!OnWallpaper) context.DrawRoundedRectangle(Backdrop, null, new Rect(RenderSize), 11, 11);
         double center = ActualWidth / 2;
         var rail = new Rect(center - 49, ActualHeight - 28, 98, 21);
         context.DrawRoundedRectangle(Rail, null, rail, 8, 8);
