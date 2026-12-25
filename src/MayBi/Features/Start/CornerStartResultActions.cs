@@ -50,29 +50,37 @@ internal sealed partial class CornerStartWindow
         buttons.Children.Add(UI.CaptionButton("Copy selected paths",()=>CopySelected(false)));
         buttons.Children.Add(UI.CaptionButton("Copy selection for PowerShell",()=>CopySelected(true)));
         entries.Children.Add(batch);
+        var reveal=new List<Action>();
         foreach(string path in paths)
         {
             string name=Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
             var shortcut=new Shortcut{Name=name.Length>0?name:path,Target=path};
-            var row=SearchRow(shortcut.Name,path,shortcut,()=>ShortcutService.Open(shortcut),identity:"file:"+path);
-            row.Margin=new(0);
-            var selector=new CheckBox{IsChecked=selectedSearchPaths.Contains(path),VerticalAlignment=VerticalAlignment.Center,Margin=new(4,0,8,0)};
+            var row=SearchResult(shortcut.Name,ShortPlace(path),SearchFileTile(path,SearchTile,!diagnostic||diagnosticIcons,MayFinderAppearance.Live),()=>ShortcutService.Open(shortcut),"file:"+path);
+            row.ToolTip=path;
+            var selector=new CheckBox{IsChecked=selectedSearchPaths.Contains(path),VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,4,0)};
             System.Windows.Automation.AutomationProperties.SetName(selector,Localization.Format("Select {0}",shortcut.Name));
-            selector.Click+=(_,_)=>
-            {
-                if(selector.IsChecked==true)selectedSearchPaths.Add(path);else selectedSearchPaths.Remove(path);
-                searchBatchStatus="";Update();
-            };
             var menu=CreateFilePathMenu(row,path);
             Button? more=null;
             more=UI.CaptionButton("File actions",()=>{menu.PlacementTarget=more;menu.Placement=PlacementMode.Bottom;menu.IsOpen=true;});
-            more.Content="···";more.MinWidth=34;more.Margin=new(5,0,0,0);more.ToolTip=Localization.Text("File actions");
+            more.Content="···";more.MinWidth=34;more.Margin=new(0);more.ToolTip=Localization.Text("File actions");
             row.ContextMenu=menu;
             row.ContextMenuOpening+=(_,_)=>{menu.PlacementTarget=row;menu.Placement=PlacementMode.Bottom;};
-            var line=new DockPanel{Margin=new(0,0,0,5)};
+            // The checkbox and the menu button appear under the pointer or the keyboard, and stay while files are chosen.
+            var tools=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,12,0),Children={selector,more}};
+            var line=new Grid();line.Children.Add(row);line.Children.Add(tools);
+            void Reveal()
+            {
+                bool shown=line.IsMouseOver||line.IsKeyboardFocusWithin||selectedSearchPaths.Count>0;tools.Opacity=shown?1:0;
+                if(searchKeys.TryGetValue(row,out var key))key.Opacity=shown?0:1;
+            }
+            reveal.Add(Reveal);line.MouseEnter+=(_,_)=>Reveal();line.MouseLeave+=(_,_)=>Reveal();line.IsKeyboardFocusWithinChanged+=(_,_)=>Reveal();Reveal();
+            selector.Click+=(_,_)=>
+            {
+                if(selector.IsChecked==true)selectedSearchPaths.Add(path);else selectedSearchPaths.Remove(path);
+                searchBatchStatus="";Update();foreach(var update in reveal)update();
+            };
             KeyboardNavigation.SetTabNavigation(line,KeyboardNavigationMode.Local);
             row.TabIndex=0;more.TabIndex=1;selector.TabIndex=2;
-            line.Children.Add(selector);DockPanel.SetDock(more,Dock.Right);line.Children.Add(more);line.Children.Add(row);
             entries.Children.Add(line);SearchExtraCount++;
         }
         Update();
@@ -84,8 +92,7 @@ internal sealed partial class CornerStartWindow
     {
         if(StartUniversalSearch.MatchAlias(app.Settings.StartCommandAliases,query) is not StartMayBiCommand target)return;
         Action open=()=>{if(target.Id=="notifications")app.OpenNotifications();else app.OpenStartFeature(target.Id);};
-        var row=SearchRow(Localization.Text(target.Title),Localization.Format("Your phrase: {0}",query),
-            new Shortcut{Name=target.Title,Target="ms-settings:"},open,identity:"alias:"+target.Id);
+        var row=SearchResult(Localization.Text(target.Title),Localization.Format("Your phrase: {0}",query),ToolTile("star"),open,"alias:"+target.Id);row.Margin=new(0,10,0,0);
         entries.Children.Add(row);
     }
 
@@ -121,7 +128,7 @@ internal sealed partial class CornerStartWindow
             RegisterSearchResult(button,timer,"calculation:timer",primary:false);
         }
         body.Children.Add(actions);
-        var surface=new Border{Child=body,Padding=new(12),CornerRadius=new(12),Margin=new(0,0,0,12),BorderBrush=MayFinderAppearance.Line,BorderThickness=new(1),Background=TileFill};
+        var surface=new Border{Child=body,Padding=new(16,12,16,12),CornerRadius=new(StartCards.Radius),Margin=new(0,12,0,0),BorderBrush=StartCards.Line(MayFinderAppearance.Live),BorderThickness=new(1),Background=StartCards.Fill(MayFinderAppearance.Live)};
         entries.Children.Add(surface);
     }
 

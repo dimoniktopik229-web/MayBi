@@ -320,7 +320,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
             if(dock!=null)
             {
                 bool stopped=DockPlacement.GameBlocked(snapshot,dock.Monitor);
-                bool normal=!stopped&&DockPlacement.NormallyVisible(s.MayDockVisibility,snapshot,dock.Monitor,dock.DesiredPixels,desktop);
+                bool normal=!stopped&&DockPlacement.NormallyVisible(s.MayDockVisibility,snapshot,dock.Monitor,dock.DesiredPixels,desktop)||!stopped&&app.StartHoldsDock(dock.Monitor);
                 var state=session.DockReveal;
                 bool reveal=CheckReveal(dock,normal,stopped,pointer,point,now,ref state.Overridden,ref state.Leave,ref state.Entered,s.MayDockEdge);
                 dock.SetVisible(reveal||(!stopped&&Library?.IsVisible==true&&ReferenceEquals(LibraryDock,dock)),stopped);needWake|=!stopped&&!normal;
@@ -533,7 +533,10 @@ internal sealed partial class MayDockCoordinator:IDisposable
         app.ShowSettings("MayStage");
         if(Settings.MayDockIndependentDisplays&&source.SurfaceSettings is MayDockDisplayProfile profile)app.ActiveSettingsWindow?.OpenMayStageProfile(profile.MonitorId);
     }
-    internal void OpenStart()=>app.OpenStartMenu();
+    internal void OpenStart()=>app.ToggleStartFromDock();
+    // The dock on the wanted display, otherwise the first one there is.
+    internal StartDockAnchor? StartAnchor(string monitor)
+        =>(sessions.Values.Select(s=>s.Dock).FirstOrDefault(d=>d?.Monitor==monitor)??Dock)?.StartAnchor();
     internal void OpenRecycleBin()
     {if(fixture)return;try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true});}catch(Exception ex){app.Notify(Localization.Text("Could not open item"),ex.Message);}}
     internal void SetFixture(DockWindow[] entries)
@@ -572,6 +575,7 @@ internal abstract class DockSurface:StableWindow
     internal Rect WorkPixels {get;private set;}=Rect.Empty;
     internal Rect ScreenPixels {get;private set;}=Rect.Empty;
     internal double Scale {get;private set;}=1;
+    internal bool Sliding=>sliding;
     internal bool MenuOpen {get;set;}
     internal bool Dragging {get;set;}
     internal bool Pressing {get;set;}

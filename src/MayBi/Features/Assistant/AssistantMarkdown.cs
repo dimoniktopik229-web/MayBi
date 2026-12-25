@@ -13,40 +13,48 @@ namespace MayBi;
 internal static class AssistantMarkdown
 {
     private static readonly Regex inline=new(@"(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\(https?://[^\s)]+\)|https?://[^\s)<>]*[^\s)<>.,;:!?])",RegexOptions.Compiled,TimeSpan.FromMilliseconds(100));
-    internal static FrameworkElement Render(string source)
+    internal static FrameworkElement Render(string source,AssistantLook? look=null)
     {
-        try{return RenderCore(source);}catch(RegexMatchTimeoutException){return UI.Text(source[..Math.Min(source.Length,24000)],13);}
+        try{return RenderCore(source,look);}catch(RegexMatchTimeoutException){return UI.Text(source[..Math.Min(source.Length,24000)],13);}
     }
-    private static FrameworkElement RenderCore(string source)
+    private static FrameworkElement RenderCore(string source,AssistantLook? look)
     {
         var page=new StackPanel();string text=source.Length>24000?source[..24000]+"\n\n[Long reply shortened here. Use Copy message for the full text.]":source;
         bool fenced=false;var code=new StringBuilder();
         void Code()
         {
-            var box=UI.Input("Code block",code.ToString().TrimEnd());box.IsReadOnly=true;box.AcceptsReturn=true;box.TextWrapping=TextWrapping.Wrap;box.FontFamily=new FontFamily("Cascadia Mono, Consolas");box.FontSize=11;box.MaxHeight=240;box.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;box.Background=UI.Brush("#171B22");box.BorderThickness=new(0);box.Padding=new(10);box.Margin=new(0,7,0,9);page.Children.Add(box);code.Clear();
+            var box=UI.Input("Code block",code.ToString().TrimEnd());box.IsReadOnly=true;box.AcceptsReturn=true;box.TextWrapping=TextWrapping.Wrap;box.FontFamily=new FontFamily("Cascadia Mono, Consolas");box.FontSize=11;box.MaxHeight=240;box.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;box.Background=look?.Raised??UI.Brush("#171B22");box.BorderThickness=new(0);box.Padding=new(10);box.Margin=new(0,7,0,9);page.Children.Add(box);code.Clear();
         }
         foreach(string raw in text.Replace("\r","").Split('\n').Take(600))
         {
             string line=raw.TrimEnd();if(line.TrimStart().StartsWith("```")){if(fenced)Code();fenced=!fenced;continue;}
             if(fenced){code.AppendLine(line);continue;}
             if(line.Length==0){page.Children.Add(new Border{Height=6});continue;}
-            if(Regex.IsMatch(line,@"^\s*[-*_]{3,}\s*$",RegexOptions.None,TimeSpan.FromMilliseconds(100))){page.Children.Add(new Border{Height=1,Background=UI.Brush("#343A45"),Margin=new(0,7,0,7)});continue;}
+            if(Regex.IsMatch(line,@"^\s*[-*_]{3,}\s*$",RegexOptions.None,TimeSpan.FromMilliseconds(100))){page.Children.Add(new Border{Height=1,Background=look?.Raised??UI.Brush("#343A45"),Margin=new(0,7,0,7)});continue;}
             int heading=line.TakeWhile(c=>c=='#').Count();bool title=heading is >=1 and <=6 && line.Length>heading && line[heading]==' ';
-            var label=UI.Text(Localization.Text(""),title?heading<=2?17:14:13);label.LineHeight=title?24:20;label.Margin=new(0,title?10:2,0,title?5:2);label.VerticalAlignment=VerticalAlignment.Top;
+            var label=UI.Text(Localization.Text(""),title?heading<=2?17:14:look==null?13:13.5);if(look!=null)label.Foreground=look.Ink;label.LineHeight=title?24:20;label.Margin=new(0,title?10:2,0,title?5:2);label.VerticalAlignment=VerticalAlignment.Top;
             if(title){line=line[(heading+1)..];label.FontWeight=FontWeights.SemiBold;}
-            bool quote=line.TrimStart().StartsWith(">");if(quote){line=line.TrimStart()[1..].TrimStart();label.Foreground=UI.Muted;}
+            bool quote=line.TrimStart().StartsWith(">");if(quote){line=line.TrimStart()[1..].TrimStart();label.Foreground=look?.Muted??UI.Muted;}
             var bullet=Regex.Match(line,@"^\s*(?:[-*+] |(\d+)\. )(.*)$",RegexOptions.None,TimeSpan.FromMilliseconds(100));
+            // Steps of an answer get their number in a circle, as on the chat mockup.
+            if(look!=null&&!quote&&bullet.Success&&bullet.Groups[1].Success&&bullet.Groups[1].Length<=2)
+            {
+                var step=new Grid{Margin=new(0,4,0,4)};step.ColumnDefinitions.Add(new(){Width=GridLength.Auto});step.ColumnDefinitions.Add(new());
+                var number=UI.Text(bullet.Groups[1].Value,11,look.Ink);number.FontWeight=FontWeights.Bold;number.HorizontalAlignment=HorizontalAlignment.Center;number.VerticalAlignment=VerticalAlignment.Center;
+                double circle=20*Accessibility.TextScale;step.Children.Add(new Border{Width=circle,Height=circle,CornerRadius=new(circle/2),Background=look.Raised,Child=number,VerticalAlignment=VerticalAlignment.Top});
+                label.Margin=new(8,0,0,0);Fill(label,bullet.Groups[2].Value,look);Grid.SetColumn(label,1);step.Children.Add(label);page.Children.Add(step);continue;
+            }
             if(bullet.Success){line=(bullet.Groups[1].Success?bullet.Groups[1].Value+". ":"• ")+bullet.Groups[2].Value;label.Margin=new(10,3,0,3);}
-            Fill(label,line);page.Children.Add(quote?new Border{Child=label,BorderBrush=UI.Brush("#5C6C81"),BorderThickness=new(2,0,0,0),Padding=new(10,0,0,0),Margin=new(0,4,0,4)}:label);
+            Fill(label,line,look);page.Children.Add(quote?new Border{Child=label,BorderBrush=UI.Brush("#5C6C81"),BorderThickness=new(2,0,0,0),Padding=new(10,0,0,0),Margin=new(0,4,0,4)}:label);
         }
         if(fenced && code.Length>0)Code();return page;
     }
-    private static void Fill(TextBlock target,string text)
+    private static void Fill(TextBlock target,string text,AssistantLook? look)
     {
         int end=0;foreach(Match match in inline.Matches(text))
         {
             if(match.Index>end)target.Inlines.Add(new Run(text[end..match.Index]));string value=match.Value;
-            if(value.StartsWith('`'))target.Inlines.Add(new Run(value[1..^1]){FontFamily=new FontFamily("Consolas"),Background=UI.Brush("#282E38")});
+            if(value.StartsWith('`'))target.Inlines.Add(new Run(value[1..^1]){FontFamily=new FontFamily("Consolas"),Background=look?.Raised??UI.Brush("#282E38")});
             else if(value.StartsWith("**") || value.StartsWith("__"))target.Inlines.Add(new Bold(new Run(value[2..^2])));
             else if(value.StartsWith('*'))target.Inlines.Add(new Italic(new Run(value[1..^1])));
             else if(value.StartsWith("http",StringComparison.Ordinal))
