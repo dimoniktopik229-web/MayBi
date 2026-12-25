@@ -40,7 +40,7 @@ internal static class CaptionPreviewDiagnostics
         {
             overlay.Reveal();Select(page);await Task.Delay(1200);
             var clip=((RectangleGeometry)typeof(OverlayWindow).GetField("dockBoundary",Hidden)!.GetValue(overlay)!).Rect;var root=(FrameworkElement)overlay.Content;
-            check($"EDGE {page} window {overlay.ActualWidth}x{overlay.ActualHeight} set {overlay.Width}x{overlay.Height} content {root.ActualWidth}x{root.ActualHeight} boundary {clip} windowclip {VisualTreeHelper.GetClip(overlay)?.Bounds} rootclip {VisualTreeHelper.GetClip(root)?.Bounds} child {VisualTreeHelper.GetClip(VisualTreeHelper.GetChild(overlay,0))} painted {overlay.PaintedWidth}x{overlay.PaintedHeight}",true);
+            check($"EDGE {page} window {overlay.ActualWidth}x{overlay.ActualHeight} set {overlay.Width}x{overlay.Height} content {root.ActualWidth}x{root.ActualHeight} boundary {clip} windowclip {VisualTreeHelper.GetClip(overlay)?.Bounds} rootclip {VisualTreeHelper.GetClip(root)?.Bounds} child {VisualTreeHelper.GetClip((Visual)VisualTreeHelper.GetChild(overlay,0))} painted {overlay.PaintedWidth}x{overlay.PaintedHeight}",true);
             Save(overlay,directory,"edge-"+page+"-window");Save(root,directory,"edge-"+page+"-content");
             var corner=overlay.PointToScreen(new Point(0,0));using var shot=new System.Drawing.Bitmap((int)overlay.ActualWidth,(int)overlay.ActualHeight);
             using(var graphics=System.Drawing.Graphics.FromImage(shot))graphics.CopyFromScreen((int)corner.X,(int)corner.Y,0,0,shot.Size);
