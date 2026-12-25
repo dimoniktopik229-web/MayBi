@@ -12,12 +12,15 @@ namespace MayBi;
 // The tab "Appearance" of the Windows page (mockup mk35-31-bit).
 public sealed partial class SettingsWindow
 {
+    private readonly List<UIElement> appearanceRare=new();
+
     private StackPanel WindowsAppearanceTab(Dictionary<string,Control> controls,Dictionary<string,FrameworkElement> supplements,
         Func<string,Control,Control> named)
     {
         Control Item(string id)=>named(id,controls[id]);
         void Stage(){Save();Navigate(current);}
         var cards=new List<UIElement>();
+        appearanceRare.Clear();
 
         cards.Add(WindowsGenieScene());
 
@@ -61,8 +64,8 @@ public sealed partial class SettingsWindow
         cards.Add(PageCard("Window frame¦win",
             CardRow("Windows without a frame","Rounded corners stay.",borders),
             frames,
-            CardRow("Dialogs and tool windows too","",special),
-            RareSettings("Window frame preview¦win","1 setting: live preview of the border",PageCard(null,CardRow("Preview the Windows border","",framePreview)))));
+            CardRow("Dialogs and tool windows too","",special)));
+        appearanceRare.Add(CardRow("Preview the Windows border","",framePreview));
 
         cards.Add(WindowsSettingsThemeCard(Item("windows-11-settings-styler")));
         cards.Add(WindowsRunCard((CheckBox)Item("modern-run-dialog-ui")));
@@ -73,19 +76,54 @@ public sealed partial class SettingsWindow
             Draft.MayDockGenieAnimationEnabled=false;Draft.InvisibleWindowBordersEnabled=false;app.WindowBorders?.UpdatePreview(false);
             Draft.SettingsStylerEnabled=false;Draft.NativeRunDialogEnabled=false;Draft.SteamExplorerEnabled=false;Draft.MayFilesOperationStyleEnabled=false;
         }));
+        cards.Add(RareSettings("Rare appearance settings¦win","3 rare settings: border preview, the real Settings, your own icon file",PageCard(null,appearanceRare.ToArray())));
         return WindowsView("Windows appearance mods",cards.ToArray());
     }
 
     // The head of the tab, as on the other pages (mockup mk35-31-bit): the desktop, what is shown, and the motion itself.
     private Border WindowsGenieScene()
     {
-        var parts=(StackPanel)MayDockGenieAnimationPreview();
-        var animation=(DockGeniePreview)parts.Children[0];var replay=(Button)parts.Children[1];
-        parts.Children.Clear();
+        bool saved=false;
+        bool Motion()=>!Draft.ReduceMotion&&SystemParameters.ClientAreaAnimation;
+        var animation=DockGeniePreview.Create(Motion,()=>DockGenieOptions.From(saved?app.Settings:Draft));
+        AutomationProperties.SetAutomationId(animation,"maydock-genie-preview");
+        animation.Loaded+=(_,_)=>animation.Replay();
         animation.OnWallpaper=true;animation.Height=280;
         animation.HorizontalAlignment=HorizontalAlignment.Stretch;
-        Pill(replay,false);replay.Background=UI.Brush("#D11E1F24");replay.Foreground=Brushes.White;replay.Opacity=1;replay.HorizontalAlignment=HorizontalAlignment.Right;replay.VerticalAlignment=VerticalAlignment.Top;replay.Margin=new(12);
-        var scene=new Grid{Height=280,ClipToBounds=true,Children={animation,DesktopPreviewLabel("Genie minimise"),replay}};
+        var replay=GeneralAction("Replay animation","Replay animation",animation.Replay);
+        replay.IsEnabled=Motion();
+        Pill(replay,false);replay.Background=UI.Brush("#D815181D");replay.Foreground=Brushes.White;replay.Margin=new(0,0,8,0);
+        var scene=new Grid{Height=280,ClipToBounds=true};
+        Button Tool(string label,string glyph,string id,string? filled=null)
+        {
+            var button=UI.CaptionButton(label,()=>{});button.Content=PreviewToolGlyph(glyph,filled);button.ToolTip=Localization.Text(label);
+            button.Background=UI.Brush("#14FFFFFF");button.BorderThickness=new(0);button.Padding=new(10,3,10,4);button.MinHeight=28;button.Tag=new CornerRadius(12);button.Margin=new(2,0,2,0);
+            AutomationProperties.SetAutomationId(button,id);
+            return button;
+        }
+        void Compare(bool on){if(saved==on)return;saved=on;animation.Replay();}
+        var compare=Tool("Hold to compare with saved settings","M10,3.4 H14.2 A2.4,2.4 0 0 1 16.6,5.8 V14.2 A2.4,2.4 0 0 1 14.2,16.6 H10 M10,1.4 V18.6","genie-compare",
+            "M10,3.4 H5.8 A2.4,2.4 0 0 0 3.4,5.8 V14.2 A2.4,2.4 0 0 0 5.8,16.6 H10 Z");
+        compare.PreviewMouseLeftButtonDown+=(_,_)=>Compare(true);
+        compare.PreviewMouseLeftButtonUp+=(_,_)=>Compare(false);
+        compare.LostMouseCapture+=(_,_)=>Compare(false);
+        compare.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Space)Compare(true);};
+        compare.PreviewKeyUp+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Space)Compare(false);};
+        compare.LostKeyboardFocus+=(_,_)=>Compare(false);
+        var collapse=Tool("Collapse preview","M3.4,3.4 H16.6 M10,17 V7.6 M5.8,11.6 L10,7.4 14.2,11.6","genie-collapse");
+        collapse.Click+=(_,_)=>
+        {
+            bool small=scene.Height<280;scene.Height=animation.Height=small?280:150;
+            string label=small?"Collapse preview":"Show preview";
+            UI.LocalizedName(collapse,label);collapse.ToolTip=Localization.Text(label);
+        };
+        var full=Tool("Open full-screen preview","M11.8,3.2 H16.8 V8.2 M16.6,3.4 L11.2,8.8 M8.2,16.8 H3.2 V11.8 M3.4,16.6 L8.8,11.2","genie-full-screen");
+        full.Click+=(_,_)=>OpenDesktopStudio();
+        var tools=new Border{CornerRadius=new(13),Padding=new(3,4,3,4),Background=UI.Brush("#D815181D"),BorderThickness=new(.8),
+            BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,collapse,full}}};
+        MayFinderAppearance.Preserve(tools);
+        var corner=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(10),Children={replay,tools}};
+        scene.Children.Add(animation);scene.Children.Add(DesktopPreviewLabel("Genie minimise"));scene.Children.Add(corner);
         var card=new Border{Child=scene,CornerRadius=new(24),Margin=new(0,0,0,10),
             Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill}};
         card.SizeChanged+=(_,e)=>scene.Clip=new RectangleGeometry(new Rect(e.NewSize),24,24);
@@ -111,16 +149,32 @@ public sealed partial class SettingsWindow
     {
         var color=(Color)ColorConverter.ConvertFromString(tint);
         bool light=color.R*.3+color.G*.6+color.B*.1>150;
-        Brush ink=UI.Brush(light?"#1F2023":"#F0F0F2"),soft=UI.Brush(light?"#14000000":"#14FFFFFF");
+        Color Shade(double by)=>Color.FromRgb((byte)Math.Clamp(color.R+by,0,255),(byte)Math.Clamp(color.G+by,0,255),(byte)Math.Clamp(color.B+by,0,255));
+        Brush ink=UI.Brush(light?"#1F2023":"#F0F0F2"),soft=UI.Brush(light?"#14000000":"#14FFFFFF"),picked=UI.Brush(light?"#26000000":"#2EFFFFFF");
         TextBlock Words(string text,double size)=>new(){Text=Localization.Text(text),FontSize=size,Foreground=ink,VerticalAlignment=VerticalAlignment.Center};
-        var menu=new StackPanel{Margin=new(10,8,6,0)};
-        foreach(var (name,dot) in new[]{("Home¦sample","#E2A24A"),("System¦sample","#4A90E2"),("Network¦sample","#3FB28F"),("Personalisation¦sample","#C58DF9"),("Apps¦sample","#FF7A59"),("Accounts¦sample","#5FC0D0")})
-            menu.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,0,0,9),Children={new Border{Width=10,Height=10,CornerRadius=new(3),Background=UI.Brush(dot),Margin=new(0,0,7,0)},Words(name,9.5)}});
-        var rows=new StackPanel{Margin=new(8,8,10,0),Children={Words("Apps¦sample",14)}};
-        foreach(var name in new[]{"Installed apps¦sample","Default apps¦sample","Startup¦sample","Video playback¦sample","Offline maps¦sample"})
-            rows.Children.Add(new Border{Height=30,CornerRadius=new(7),Background=soft,Margin=new(0,6,0,0),Padding=new(10,0,10,0),Child=Words(name,10)});
-        var body=new DockPanel();DockPanel.SetDock(menu,Dock.Left);menu.Width=104;body.Children.Add(menu);body.Children.Add(rows);
-        return new Border{Height=236,CornerRadius=new(10),Background=new SolidColorBrush(color),BorderThickness=new(1),BorderBrush=UI.Brush("#2EFFFFFF"),ClipToBounds=true,Child=body};
+        TextBlock Glyph(string code,string fill,double size)=>new(){Text=code,FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=size,Foreground=UI.Brush(fill),Width=size+6,VerticalAlignment=VerticalAlignment.Center};
+        var menu=new StackPanel{Margin=new(8,6,4,0),Width=118};
+        foreach(var (name,glyph,fill) in new[]{("Home¦sample","\uE80F","#E2A24A"),("System¦sample","\uE770","#4A90E2"),("Network¦sample","\uE701","#3FB28F"),("Personalisation¦sample","\uE771","#C58DF9"),("Apps¦sample","\uE71D","#FF7A59"),("Accounts¦sample","\uE77B","#5FC0D0")})
+            menu.Children.Add(new Border{Height=27,CornerRadius=new(6),Padding=new(7,0,4,0),Background=name=="Apps¦sample"?picked:Brushes.Transparent,
+                Child=new StackPanel{Orientation=Orientation.Horizontal,Children={Glyph(glyph,fill,11),Words(name,9.5)}}});
+        var rows=new StackPanel{Margin=new(8,6,10,0),Children={Words("Apps¦sample",15)}};
+        foreach(var (name,glyph) in new[]{("Installed apps¦sample","\uE71D"),("Default apps¦sample","\uE7AC"),("Startup¦sample","\uE768"),("Video playback¦sample","\uE714"),("Offline maps¦sample","\uE707")})
+        {
+            var line=new DockPanel();
+            var more=Glyph("\uE76C",light?"#55585F":"#A9ABB2",8);DockPanel.SetDock(more,Dock.Right);line.Children.Add(more);
+            line.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Children={Glyph(glyph,light?"#33363C":"#D8D9DE",12),Words(name,10.5)}});
+            rows.Children.Add(new Border{Height=38,CornerRadius=new(7),Background=soft,Margin=new(0,7,0,0),Padding=new(9,0,6,0),Child=line});
+        }
+        var top=new DockPanel{Height=28,Margin=new(12,0,4,0)};
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal};
+        foreach(var code in new[]{"\uE921","\uE922","\uE8BB"}){var glyph=Glyph(code,light?"#1F2023":"#F0F0F2",8);glyph.Width=24;buttons.Children.Add(glyph);}
+        DockPanel.SetDock(buttons,Dock.Right);top.Children.Add(buttons);top.Children.Add(Words("Settings¦sample",10));
+        var body=new DockPanel();DockPanel.SetDock(menu,Dock.Left);body.Children.Add(menu);body.Children.Add(rows);
+        var inside=new DockPanel();DockPanel.SetDock(top,Dock.Top);inside.Children.Add(top);inside.Children.Add(body);
+        var window=new Border{Margin=new(16),CornerRadius=new(9),BorderThickness=new(1),BorderBrush=UI.Brush("#3DFFFFFF"),ClipToBounds=true,Child=inside,
+            Background=new LinearGradientBrush(Color.FromArgb(244,Shade(34).R,Shade(34).G,Shade(34).B),Color.FromArgb(244,Shade(-14).R,Shade(-14).G,Shade(-14).B),55),
+            Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=20,ShadowDepth=5,Opacity=.45,Color=Colors.Black}};
+        return new Border{Height=330,CornerRadius=new(10),Background=MountainBackdrop(),Child=window};
     }
 
     private Border WindowsSettingsThemeCard(Control toggle)
@@ -160,8 +214,8 @@ public sealed partial class SettingsWindow
             ?"Themes were made for the author’s Windows, some pages may differ. Nothing is downloaded or sent."
             :"This Windows does not suit it yet. The themes can be seen, not turned on.",toggle);
         if(!app.NativeSettingsStylerAvailable)change.Opacity=.55;
-        return PageCard("Windows Settings¦win",change,gallery,
-            RareSettings("Real Settings comparison¦win","1 setting: open the real Settings",PageCard(null,CardRow("Compare with the real Settings","",open))));
+        appearanceRare.Add(CardRow("Compare with the real Settings","",open));
+        return PageCard("Windows Settings¦win",change,gallery);
     }
 
     private Border WindowsRunCard(CheckBox toggle)
@@ -181,8 +235,15 @@ public sealed partial class SettingsWindow
             tiles.Add((value,tile));looks.Children.Add(tile);
         }
         var theme=IllustratedChoice(RunDialogThemeChoices,Draft.NativeRunDialogTheme,value=>{Draft.NativeRunDialogTheme=value;app.UpdateNativeRunDialogPreview(Draft);});
+        // The box says what it chooses, and the usual width is called usual.
+        foreach(ComboBoxItem item in theme.Items)item.Content=Localization.Text("Theme¦run")+": "+item.Content;
         UI.LocalizedName(theme,"Run dialog theme");AutomationProperties.SetAutomationId(theme,"native-run-dialog-theme");
         var width=IllustratedChoice(RunDialogWidthChoices,Draft.NativeRunDialogWidth,value=>{Draft.NativeRunDialogWidth=value;app.UpdateNativeRunDialogPreview(Draft);});
+        foreach(ComboBoxItem item in width.Items)
+        {
+            string words=Equals(item.Tag,"default")?Localization.Text("Usual¦run width"):(string)item.Content;
+            item.Content=Localization.Text("Width¦run")+": "+words.ToLower(Localization.DisplayCulture);
+        }
         UI.LocalizedName(width,"Run dialog width");AutomationProperties.SetAutomationId(width,"native-run-dialog-width");
         var custom=CreateNativeRunDialogCustomOptions();custom.Visibility=Visibility.Visible;custom.Margin=new(RowTextInset,0,0,0);
         theme.SelectionChanged+=(_,_)=>custom.Visibility=Draft.NativeRunDialogTheme=="custom"?Visibility.Visible:Visibility.Collapsed;

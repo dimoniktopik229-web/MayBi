@@ -15,7 +15,8 @@ internal sealed class DockGenieRenderer
     private readonly double[] offsets;
     private readonly (Point Start, Point End)[] contours;
 
-    internal DockGenieRenderer(BitmapSource image, string edge, bool modern)
+    // The still picture in Settings asks for thinner strips than the running animation needs.
+    internal DockGenieRenderer(BitmapSource image, string edge, bool modern, int maximumBands = MaximumBands)
     {
         this.image = image;
         this.edge = edge;
@@ -23,7 +24,7 @@ internal sealed class DockGenieRenderer
         vertical = DockGenieGeometry.Vertical(edge);
         bool reversed = DockGenieGeometry.ReverseSlices(edge);
         int pixels = vertical ? image.PixelHeight : image.PixelWidth;
-        bands = new BitmapSource[Math.Min(pixels, MaximumBands)];
+        bands = new BitmapSource[Math.Min(pixels, maximumBands)];
         offsets = new double[bands.Length + 1];
         contours = new (Point Start, Point End)[bands.Length + 1];
         for (int index = 0; index < bands.Length; index++)
@@ -180,8 +181,8 @@ internal sealed class DockGeniePreview : FrameworkElement
 
     // Mockup mk35-31-bit: the Notes window pours into its own icon among seven others. Still pictures catch it half way.
     private static readonly BitmapSource NotesImage = CreateNotesImage();
-    private static readonly DockGenieRenderer NotesClassic = new(NotesImage, "Bottom", modern: false);
-    private static readonly DockGenieRenderer NotesModern = new(NotesImage, "Bottom", modern: true);
+    private static readonly DockGenieRenderer NotesClassic = new(NotesImage, "Bottom", modern: false, 340);
+    private static readonly DockGenieRenderer NotesModern = new(NotesImage, "Bottom", modern: true, 340);
     private static readonly (string Fill, Geometry Glyph)[] Programs =
     [
         ("#C09428", Geometry.Parse("F1 M2 5.5A2.5 2.5 0 0 1 4.5 3h2.48c.47 0 .91.18 1.24.51L9.5 4.8 7.44 6.85a.5.5 0 0 1-.35.15H2zM2 8v6.5A2.5 2.5 0 0 0 4.5 17h11a2.5 2.5 0 0 0 2.5-2.5v-7A2.5 2.5 0 0 0 15.5 5h-4.8L8.16 7.56A1.5 1.5 0 0 1 7.09 8z")),
@@ -201,12 +202,14 @@ internal sealed class DockGeniePreview : FrameworkElement
         var source = new Rect(center - 215, 14, 430, Math.Max(60, rail.Top - 34));
         var target = new Rect(rail.Left + 12 + 4 * (tile + gap), rail.Top + 8, tile, tile);
         double duration = options.DurationMs;
-        double progress = !rendering ? .42 : elapsed < duration ? elapsed / duration : 1;
+        double progress = !rendering ? .6 : elapsed < duration ? elapsed / duration : 1;
         if (rendering && options.AnimateRestore && elapsed > duration + 210)
             progress = Math.Clamp((duration * 2 + 210 - elapsed) / duration, 0, 1);
+        // The narrow end passes over the dock's plate and goes into its own icon.
+        context.DrawRoundedRectangle(UI.Brush("#C71E1F24"), new Pen(UI.Brush("#2EFFFFFF"), 1), rail, 16, 16);
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         (options.Modern ? NotesModern : NotesClassic).Draw(context, source, DockGenieGeometry.Target(target), progress,
             1 - DockGenieGeometry.Ease(Math.Clamp((progress - .9) / .1, 0, 1)));
-        context.DrawRoundedRectangle(UI.Brush("#C71E1F24"), new Pen(UI.Brush("#2EFFFFFF"), 1), rail, 16, 16);
         for (int index = 0; index < Programs.Length; index++)
         {
             var place = new Rect(rail.Left + 12 + index * (tile + gap), rail.Top + 8, tile, tile);
@@ -250,7 +253,7 @@ internal sealed class DockGeniePreview : FrameworkElement
             }
             context.Pop();
         }
-        var bitmap = new RenderTargetBitmap(860, 340, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(1720, 680, 192, 192, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;

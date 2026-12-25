@@ -33,6 +33,7 @@ internal static class WindhawkAuthorPreview
         private int frame;
         private bool attempted;
         private readonly FrameworkElement? meanwhile;
+        private readonly UIElement heading;
 
         internal Surface(WindhawkCatalogEntry entry,bool diagnostics,FrameworkElement? meanwhile)
         {
@@ -43,8 +44,10 @@ internal static class WindhawkAuthorPreview
             AutomationProperties.SetAutomationId(this,"windhawk-author-preview:"+entry.ModId);
             AutomationProperties.SetName(this,Localization.Text("Author preview")+": "+entry.Title);
             var body=new StackPanel();
-            body.Children.Add(UI.Caption("Author preview",12,SettingsTheme.Bone));
-            var stage=new Grid{MinHeight=120,MaxHeight=240,Margin=new(0,10,0,10)};
+            // A drawing of our own is not the author's picture and is not called one.
+            var title=UI.Caption("Author preview",12,SettingsTheme.Bone);if(meanwhile!=null)title.Visibility=Visibility.Collapsed;
+            heading=title;body.Children.Add(title);
+            var stage=new Grid{MinHeight=120,MaxHeight=meanwhile==null?240:340,Margin=new(0,10,0,10)};
             if(meanwhile!=null)stage.Children.Add(meanwhile);stage.Children.Add(image);stage.Children.Add(status);body.Children.Add(stage);
             status.HorizontalAlignment=HorizontalAlignment.Center;status.VerticalAlignment=VerticalAlignment.Center;
             body.Children.Add(UI.Text(Localization.Text("Author: {author}").Replace("{author}",entry.Author,StringComparison.Ordinal),11,SettingsTheme.Quiet));
@@ -88,7 +91,7 @@ internal static class WindhawkAuthorPreview
                 var decoded=await Task.Run(()=>WallpaperPreviewFrames.Decode(bytes,loading.Token,animate),loading.Token);
                 if(loading.IsCancellationRequested||!ReferenceEquals(request,loading)||!IsLoaded||!IsVisible)return;
                 frames=decoded;frame=0;image.Source=decoded.Frames[0];status.Visibility=Visibility.Collapsed;
-                if(meanwhile!=null)meanwhile.Visibility=Visibility.Collapsed;
+                if(meanwhile!=null){meanwhile.Visibility=Visibility.Collapsed;heading.Visibility=Visibility.Visible;}
                 if(animate&&decoded.Frames.Length>1){timer.Interval=decoded.Delays[0];timer.Start();}
             }
             catch(OperationCanceledException)
