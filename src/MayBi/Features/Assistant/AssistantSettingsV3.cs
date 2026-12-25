@@ -143,7 +143,7 @@ internal sealed partial class AssistantProviderSettings
             Follow();cards.Children.Clear();
             foreach(var provider in ai.Options.Providers)cards.Children.Add(ConnectionCard(provider));
             connectionStatus.Visibility=ai.Options.Providers.Count==0?Visibility.Collapsed:Visibility.Visible;
-            if(ai.Options.Providers.Count==0){var none=UI.Caption("No connections yet. Add one below.",12,SettingsTheme.Quiet);none.Margin=new(2,0,0,8);cards.Children.Add(none);}
+            if(ai.Options.Providers.Count==0){var none=UI.Caption("No connections yet. Add one below.",12,SettingsTheme.Quiet);SettingsWindow.KeepPlain(none);cards.Children.Add(new Border{Child=none,Padding=new(0,0,0,8)});}
         };
     }
     private Border ConnectionCard(AssistantProvider provider)

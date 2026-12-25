@@ -57,10 +57,10 @@ UI.LocalizedName(choices,"Voice processing location");
                 track.Children.Add(chip);
             }
             UI.LocalizedName(track,"Voice processing location");
-            var trackFrame=new Border{Child=track,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),Margin=new(44,8,0,4)};
+            var trackFrame=new Border{Child=track,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),Margin=new(46,8,0,4)};
             trackFrame.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");trackFrame.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
             var row=new Grid{Margin=new(2,4,0,10)};
-            row.ColumnDefinitions.Add(new(){Width=new GridLength(44)});row.ColumnDefinitions.Add(new());
+            row.ColumnDefinitions.Add(new(){Width=new GridLength(46)});row.ColumnDefinitions.Add(new());
             row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});
             var tile=SettingsRowIcons.SectionBadge("Voice processing location",Icons.Create("mic",16,Brushes.White));tile.VerticalAlignment=VerticalAlignment.Center;
             var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
