@@ -14,7 +14,16 @@ internal static class SelfTests
         int reportAt=Array.IndexOf(args,"--report");string? progressPath=reportAt>=0 && reportAt+1<args.Length?args[reportAt+1]+".progress":null;
         int filterAt=Array.IndexOf(args,"--test-filter");string? filter=filterAt>=0 && filterAt+1<args.Length?args[filterAt+1]:null;
         void Test(string name,Action test)
-        {if(filter!=null && !name.Contains(filter,StringComparison.OrdinalIgnoreCase))return;if(progressPath!=null)File.WriteAllText(progressPath,name);try{test();checks.Add("PASS  "+name);}catch(Exception ex){failed++;checks.Add("FAIL  "+name+": "+ex.Message);}}
+        {if(filter!=null && !name.Contains(filter,StringComparison.OrdinalIgnoreCase))return;if(progressPath!=null)File.WriteAllText(progressPath,name);try{test();checks.Add("PASS  "+name);}catch(Exception ex){failed++;checks.Add("FAIL  "+name+": "+Describe(ex));}}
+        // A plain failed check says why in its message; anything else also names its type, its causes and the place it came from.
+        static string Describe(Exception ex)
+        {
+            if(ex.GetType()==typeof(Exception)&&ex.InnerException==null&&ex.Message.Length>0)return ex.Message;
+            var text=new List<string>();
+            for(Exception? cause=ex;cause!=null&&text.Count<6;cause=cause.InnerException)text.Add($"{cause.GetType().FullName} 0x{cause.HResult:X8} {cause.Message.ReplaceLineEndings(" ")}");
+            string? place=ex.StackTrace is {} trace?string.Join(" ",trace.Split('\n').Take(4).Select(line=>line.Trim())):null;
+            return string.Join(" <- ",text)+(place!=null?" "+place:"");
+        }
         static void Assert(bool condition,string reason="Assertion failed") {if(!condition)throw new Exception(reason);}
         void Finish()
         {
