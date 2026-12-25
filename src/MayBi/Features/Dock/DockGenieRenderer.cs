@@ -42,7 +42,9 @@ internal sealed class DockGenieRenderer
         offsets[^1] = 1;
     }
 
-    internal void Draw(DrawingContext context, Rect source, Rect target, double progress, double opacity = 1)
+    // A still picture may give its own outline instead of a moment of the motion.
+    internal void Draw(DrawingContext context, Rect source, Rect target, double progress, double opacity = 1,
+        Func<double, (Point Start, Point End)>? shape = null)
     {
         if (source.IsEmpty || opacity <= 0) return;
         context.PushOpacity(opacity);
@@ -54,7 +56,7 @@ internal sealed class DockGenieRenderer
         }
 
         for (int index = 0; index < contours.Length; index++)
-            contours[index] = DockGenieGeometry.Slice(source, target, edge, progress, offsets[index], modern);
+            contours[index] = shape?.Invoke(offsets[index]) ?? DockGenieGeometry.Slice(source, target, edge, progress, offsets[index], modern);
 
         // Clip the slightly overlapping strips to their shared outline so the
         // warp has smooth edges and no transparent lines between the strips.
@@ -203,14 +205,22 @@ internal sealed class DockGeniePreview : FrameworkElement
         var target = new Rect(rail.Left + 12 + 4 * (tile + gap), rail.Top + 8, tile, tile);
         var source = new Rect(center - 215, 14, 430, Math.Max(60, target.Bottom - 14));
         double duration = options.DurationMs;
-        double progress = !rendering ? .52 : elapsed < duration ? elapsed / duration : 1;
+        double progress = !rendering ? .33 : elapsed < duration ? elapsed / duration : 1;
         if (rendering && options.AnimateRestore && elapsed > duration + 210)
             progress = Math.Clamp((duration * 2 + 210 - elapsed) / duration, 0, 1);
         // The narrow end passes over the dock's plate and goes into its own icon.
         context.DrawRoundedRectangle(UI.Brush("#C71E1F24"), new Pen(UI.Brush("#2EFFFFFF"), 1), rail, 16, 16);
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        // Standing still, as the mockup shows it: the window is still large and readable, only its foot flows into the icon.
+        Func<double, (Point Start, Point End)>? still = rendering ? null : fraction =>
+        {
+            double pinch = DockGenieGeometry.Ease(Math.Clamp((fraction - .42) / .58, 0, 1));
+            double y = source.Top + (target.Top + 6 - source.Top) * fraction;
+            return (new Point(source.Left + (target.Left + 4 - source.Left) * pinch, y),
+                new Point(source.Right + (target.Right - 4 - source.Right) * pinch, y));
+        };
         (options.Modern ? NotesModern : NotesClassic).Draw(context, source, DockGenieGeometry.Target(target), progress,
-            1 - DockGenieGeometry.Ease(Math.Clamp((progress - .9) / .1, 0, 1)));
+            1 - DockGenieGeometry.Ease(Math.Clamp((progress - .9) / .1, 0, 1)), still);
         for (int index = 0; index < Programs.Length; index++)
         {
             var place = new Rect(rail.Left + 12 + index * (tile + gap), rail.Top + 8, tile, tile);
