@@ -241,6 +241,8 @@ internal static class SettingsControlsAudit
         app.Settings.LocalActivityHistory=app.Settings.PersistNotificationHistory=true;app.Settings.UiSoundsEnabled=true;
         app.Settings.SmartDiskWarnings=app.Settings.SmartRamWarnings=app.Settings.SmartHungWarnings=true;
         app.Settings.HomePinnedSettings=["dock.library-icon-size","appearance.island-opacity","island.hover-preview"];app.ChangeSettings();
+        // So that Home has its "Recent pages" to compare.
+        app.Store.Save("recent-pages",new System.Collections.Generic.List<string>{"MayDock","Appearance","Motion","Layout"});
         var window=new SettingsWindow(app){Width=1230,Height=750,ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-20000,Top=0};
         typeof(SettingsWindow).GetField("fittingBounds",Hidden)!.SetValue(window,true);
         // A build machine's screen can be narrower than the window; Windows would then shrink it to the screen.
