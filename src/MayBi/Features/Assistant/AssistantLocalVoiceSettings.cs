@@ -46,24 +46,25 @@ UI.LocalizedName(choices,"Voice processing location");
             // Inside settings: one v3 row, the four sources in a single segmented track under the name.
             foreach(var heading in p.Children.OfType<TextBlock>().ToArray())p.Children.Remove(heading);
             choices.Children.Clear();
-            var track=new WrapPanel();
+            var track=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
+            string[] shortTitles={"Internet","This PC","External server","My model files"};
             for(int i=0;i<choiceButtons.Count;i++)
             {
                 var chip=choiceButtons[i];
-                var label=UI.Caption(titles[i],12.5,SettingsTheme.Quiet);chip.Content=label;
+                var label=UI.Caption(shortTitles[i],12.5,SettingsTheme.Quiet);label.TextAlignment=TextAlignment.Center;chip.Content=label;
                 chip.Padding=new(13,5,13,6);chip.MinHeight=30;chip.Margin=new(0,1,2,1);chip.Tag=new CornerRadius(15);chip.BorderThickness=new(0);
                 chip.HorizontalContentAlignment=HorizontalAlignment.Center;Grid.SetRow(chip,0);Grid.SetColumn(chip,0);
                 track.Children.Add(chip);
             }
             UI.LocalizedName(track,"Voice processing location");
-            var trackFrame=new Border{Child=track,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),HorizontalAlignment=HorizontalAlignment.Left,Margin=new(44,8,0,4)};
+            var trackFrame=new Border{Child=track,CornerRadius=new(18),Padding=new(3,2,1,2),BorderThickness=new(1),Margin=new(44,8,0,4)};
             trackFrame.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");trackFrame.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
             var row=new Grid{Margin=new(2,4,0,10)};
             row.ColumnDefinitions.Add(new(){Width=new GridLength(44)});row.ColumnDefinitions.Add(new());
             row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});
             var tile=SettingsRowIcons.SectionBadge("Voice processing location",Icons.Create("mic",16,Brushes.White));tile.VerticalAlignment=VerticalAlignment.Center;
             var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-            var name=UI.Caption("Voice processing location",14,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;names.Children.Add(name);
+            var name=UI.Caption("Where to process voice",14,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;names.Children.Add(name);
             sourceHint=UI.Caption("",12,SettingsTheme.Quiet);sourceHint.Margin=new(0,3,0,0);sourceHint.TextWrapping=TextWrapping.Wrap;names.Children.Add(sourceHint);
             Grid.SetColumn(names,1);Grid.SetRow(trackFrame,1);Grid.SetColumnSpan(trackFrame,2);
             row.Children.Add(tile);row.Children.Add(names);row.Children.Add(trackFrame);
@@ -145,7 +146,14 @@ UI.LocalizedName(choices,"Voice processing location");
                 ai.Options.LocalVoice=next;if(!SaveConfiguration("Voice setup")){speechStatus.Text=status.Text;return;}speechStatus.Text=Localization.Text("Voice setup saved. Open Voice mode and choose Start conversation.");
             }
             catch(Exception ex){speechStatus.Text=ex.Message;}
-        },true);p.Children.Add(saveVoice);void SaveVisibility()=>saveVoice.Visibility=mode.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;mode.SelectionChanged+=(_,_)=>SaveVisibility();SaveVisibility();
+        },true);p.Children.Add(saveVoice);
+        // Inside settings the button shows only when there is something to save: the online choice has no fields of its own.
+        void SaveVisibility()
+        {
+            var saved=ai.Options.LocalVoice;
+            saveVoice.Visibility=mode.SelectedIndex==1||embeddedLook&&mode.SelectedIndex==0&&!saved.Enabled?Visibility.Collapsed:Visibility.Visible;
+        }
+        mode.SelectionChanged+=(_,_)=>SaveVisibility();saveVoice.Click+=(_,_)=>SaveVisibility();SaveVisibility();
         speechStatus.Margin=new(0,8,0,10);p.Children.Add(speechStatus);
         var streaming=new CheckBox{Content=Localization.Text("Stream replies for faster speech"),IsChecked=options.StreamReplies,Margin=new(0,6,0,8)};
         streaming.ToolTip=Localization.Text("Uses streamed text when your chat endpoint supports it. Saving ends the current voice session.");

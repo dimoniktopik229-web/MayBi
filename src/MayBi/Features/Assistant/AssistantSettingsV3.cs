@@ -221,7 +221,7 @@ internal sealed partial class AssistantProviderSettings
             Row("Connect other programs","Hermes and programs that support MCP.","preview","link",Action("Copy setup",()=>CopyMcpSetup(false)),Action("Save file…",SaveMcpSetup)),
             SettingsWindow.RareSettings("More connection options","More connection options",McpHelp())));
         instructions.AcceptsReturn=true;instructions.TextWrapping=TextWrapping.Wrap;instructions.MinHeight=72;instructions.MaxHeight=200;instructions.MaxLength=8000;
-        instructions.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;instructions.Text=ai.Options.Instructions;
+        instructions.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;SettingsWindow.KeepPlain(instructions);instructions.Text=ai.Options.Instructions;
         instructions.LostKeyboardFocus+=(_,_)=>{if(instructions.Text!=ai.Options.Instructions){ai.Options.Instructions=instructions.Text;SaveConfiguration("Assistant instructions");}};
         page.Children.Add(SettingsWindow.PageCard("Instructions",Block("How to answer","May Ai keeps this in mind in every conversation. Saved when you leave the box.","preview","notes",instructions)));
         refreshToggles=()=>{enabled.IsChecked=ai.Options.Enabled;character.IsChecked=ai.Options.IslandCharacter;widgets.IsChecked=ai.Options.WidgetNavigation;};

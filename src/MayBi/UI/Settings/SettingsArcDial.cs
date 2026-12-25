@@ -267,6 +267,9 @@ public sealed partial class SettingsWindow
     private void AddArcDials(StackPanel target,params (string Label,double Value,double Min,double Max,Action<double> Change,string Unit,double Step)[] dials)
         =>target.Children.Add(DialPair(dials.Select(d=>ArcDialCard(d.Label,d.Value,d.Min,d.Max,d.Change,d.Unit,d.Step)).ToArray()));
 
+    // A field that already stands under its own heading gets no second picture from the row scanner.
+    internal static void KeepPlain(FrameworkElement control)=>control.SetValue(PrecisePreviewAttachedProperty,true);
+
     private Border ArcDialCard(string label,double value,double min,double max,Action<double> change,string unit,double step,string? note=null,string? art=null)
     {
         var dial=new ArcDial{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step*5,
