@@ -107,10 +107,18 @@ internal sealed class FrameGlowPreview:FrameworkElement
     }
 
     // A picture of the light for a tile: the chosen parts glow, all of them are drawn.
-    internal static BitmapSource Picture(FrameGlowLook look,Size size,double unit,IReadOnlyCollection<string> parts,double span)
+    internal static BitmapSource Picture(FrameGlowLook look,Size size,double unit,IReadOnlyCollection<string> parts,double span,bool whole=false)
     {
         const double Scale=2;
         var (island,left,right,activity)=Layout(size.Width,unit);
+        if(whole)
+        {
+            // The "What glows" tiles of mockup 13: everything fits in, the activity is a small one under the island.
+            double width=size.Width,height=size.Height;
+            Geometry Hanging(double x,double w,double h)=>IslandGeometry.Create(w,h,h*.45,true,x);
+            island=Hanging(width*.33,width*.34,height*.34);left=Hanging(width*.05,width*.22,height*.3);right=Hanging(width*.73,width*.22,height*.3);
+            activity=parts.Contains("Activities")?new RectangleGeometry(new Rect(width*.33,height*.55,width*.34,height*.32),height*.16,height*.16):Geometry.Empty;
+        }
         var lit=new List<Geometry>();
         foreach(var (id,shape) in new[]{("Island",island),("LeftCapsule",left),("RightCapsule",right),("Activities",activity)})
             if(parts.Contains(id))lit.Add(shape);
@@ -129,7 +137,12 @@ internal sealed class FrameGlowPreview:FrameworkElement
             dc.DrawDrawing(scene.Drawing);
             foreach(var shape in new[]{island,left,right,activity})dc.DrawGeometry(Glass,null,shape);
             var time=new FormattedText("12:30",System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,new Typeface(new FontFamily("Segoe UI"),FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal),12.5*Math.Max(unit,.8),Brushes.White,Scale);
-            dc.DrawText(time,new Point(size.Width/2-time.Width/2,18*unit-time.Height/2));
+            dc.DrawText(time,new Point(size.Width/2-time.Width/2,(whole?size.Height*.17:18*unit)-time.Height/2));
+            if(whole&&parts.Contains("Activities"))
+            {
+                var loading=new FormattedText("↓ 64 %",System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),9.5,Brushes.White,1);
+                dc.DrawText(loading,new Point(size.Width/2-loading.Width/2,size.Height*.71-loading.Height/2));
+            }
             dc.Pop();dc.Pop();
         }
         var bitmap=new RenderTargetBitmap((int)(size.Width*Scale),(int)(size.Height*Scale),96,96,PixelFormats.Pbgra32);

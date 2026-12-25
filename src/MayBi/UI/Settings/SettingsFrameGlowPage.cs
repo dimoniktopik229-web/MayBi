@@ -43,7 +43,7 @@ public sealed partial class SettingsWindow
         {
             for(int i=0;i<forms.Length;i++)formPictures[i].Source=FrameGlowPreview.Picture(GlowLook(s,form:forms[i]),new(560,126),1,FrameGlowParts,s.FrameGlowEdgeSpan/100d);
             for(int i=0;i<stylePictures.Length;i++)stylePictures[i].Source=FrameGlowPreview.Picture(GlowLook(s,FrameGlowPresets.All[i].Id),new(180,76),.62,["Edge","Island","LeftCapsule","RightCapsule"],1);
-            for(int i=0;i<partPictures.Length;i++)partPictures[i].Source=FrameGlowPreview.Picture(GlowLook(s),new(FrameGlowParts[i]=="Activities"?250:180,FrameGlowParts[i]=="Activities"?105:76),FrameGlowParts[i]=="Activities"?.74:.62,[FrameGlowParts[i]],1);
+            for(int i=0;i<partPictures.Length;i++)partPictures[i].Source=FrameGlowPreview.Picture(GlowLook(s),new(180,76),.62,[FrameGlowParts[i]],1,whole:true);
         }
         void ShowState()
         {
