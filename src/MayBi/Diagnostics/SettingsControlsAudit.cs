@@ -296,7 +296,7 @@ internal static class SettingsControlsAudit
                     string name=id+(tab==0?"":"-tab"+tab);
                     scroll.ScrollToVerticalOffset(0);await Task.Delay(150);window.UpdateLayout();
                     Shot(window,Path.Combine(directory,name+".png"));
-                    for(int step=1;step<=12&&scroll.VerticalOffset<scroll.ScrollableHeight-16;step++)
+                    for(int step=1;step<=24&&scroll.VerticalOffset<scroll.ScrollableHeight-16;step++)
                     {
                         double next=Math.Min(scroll.VerticalOffset+scroll.ViewportHeight*.85,scroll.ScrollableHeight);
                         scroll.ScrollToVerticalOffset(next);await Task.Delay(220);window.UpdateLayout();
@@ -551,6 +551,9 @@ internal static class SettingsControlsAudit
         Click(ById<Button>("effect-Snow"));await Settle();
         check("Effects: a click changes the draft and the preview",Draft().DesktopEffect=="Snow"&&app.Settings.DesktopEffect==before&&Playing()=="Snow");
         Save("snow");
+        // The card with the look of the snow, lit while the snow is chosen.
+        SettingsWindow.SettingTree(window).OfType<FrameworkElement>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="effect-style-Depth").BringIntoView();
+        await Settle();Save("snow-card");
         Call("DiscardSettingsDraft");await Settle();
         check("Effects: cancel returns the choice",Draft().DesktopEffect==before);
         Click(ById<Button>("effect-Snow"));Click(ById<Button>("effect-style-Depth"));await Settle();

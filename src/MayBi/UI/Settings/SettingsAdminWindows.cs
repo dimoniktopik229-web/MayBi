@@ -77,7 +77,8 @@ public sealed partial class SettingsWindow
     private static Border AdminPicture(FrameworkElement scene,string title,string note,bool left)
     {
         var stage=new Border{Height=170,CornerRadius=new(14,14,0,0),Background=PreviewCardWallpaper,IsHitTestVisible=false,ClipToBounds=true,
-            Child=new Viewbox{StretchDirection=StretchDirection.DownOnly,Child=scene}};
+            // A scene with the island in it hangs from the top edge, the question stands in the middle.
+            Child=new Viewbox{StretchDirection=StretchDirection.DownOnly,Child=scene,VerticalAlignment=left?VerticalAlignment.Center:VerticalAlignment.Top}};
         MayFinderAppearance.Preserve(stage);
         var name=UI.Text(Localization.Text(title),13,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;name.TextWrapping=TextWrapping.Wrap;
         var about=UI.Text(Localization.Text(note),11.5,SettingsTheme.Quiet);about.TextWrapping=TextWrapping.Wrap;about.Margin=new(0,2,0,0);
@@ -127,8 +128,13 @@ public sealed partial class SettingsWindow
                 new Border{CornerRadius=new(2),Background=UI.Brush("#24FFFFFF")},new Border{Width=130*share,HorizontalAlignment=HorizontalAlignment.Left,CornerRadius=new(2),Background=UI.Brush(color)}}};
             row.Children.Add(track);lines.Children.Add(row);
         }
-        var title=AdminWords("Task Manager",11,"#FFFFFF",FontWeights.SemiBold);title.Margin=new(12,8,12,2);
-        var window=new Border{Width=230,Margin=new(0,12,0,8),CornerRadius=new(8),Background=UI.Brush("#F01D1F25"),Child=new StackPanel{Children={title,lines}}};
+        var title=new DockPanel{Margin=new(10,7,10,2)};
+        var badge=new Border{Width=16,Height=16,CornerRadius=new(4),Background=UI.Brush("#3B7DD8"),Margin=new(0,0,7,0),Child=new TextBlock{Text="\uE9D9",FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=9,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        DockPanel.SetDock(badge,Dock.Left);title.Children.Add(badge);
+        var buttons=new TextBlock{Text="\uE921   \uE922   \uE8BB",FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=7.5,Foreground=UI.Brush("#8E919A"),VerticalAlignment=VerticalAlignment.Center};
+        DockPanel.SetDock(buttons,Dock.Right);title.Children.Add(buttons);
+        var caption=AdminWords("Task Manager",11,"#FFFFFF",FontWeights.SemiBold);caption.VerticalAlignment=VerticalAlignment.Center;title.Children.Add(caption);
+        var window=new Border{Width=230,Margin=new(0,12,0,8),CornerRadius=new(8),Background=UI.Brush("#F01D1F25"),Child=new StackPanel{Children={title,lines}},RenderTransformOrigin=new(.5,.5),RenderTransform=new RotateTransform(1)};
         var scene=new StackPanel{Width=300,Children={island,window}};
         MayFinderAppearance.Preserve(scene);return scene;
     }
