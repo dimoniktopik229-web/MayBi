@@ -33,7 +33,7 @@ public sealed partial class SettingsWindow
         }
         language.Loaded+=(_,_)=>
         {
-            if(language.ItemContainerStyle!=null||language.TryFindResource("SettingsChoiceMenuItem") is not Style plain)return;
+            if(language.ReadLocalValue(ItemsControl.ItemContainerStyleProperty)!=DependencyProperty.UnsetValue||language.TryFindResource("SettingsChoiceMenuItem") is not Style plain)return;
             var item=new Style(typeof(ComboBoxItem),plain);
             item.Setters.Add(new Setter(Control.FontSizeProperty,14d));
             item.Setters.Add(new Setter(Control.FontWeightProperty,FontWeights.Medium));
@@ -43,7 +43,12 @@ public sealed partial class SettingsWindow
             language.ItemContainerStyle=item;
         };
         // Four names never scroll; without this the list keeps room for a bar on the right.
-        language.DropDownOpened+=(_,_)=>{if(language.Template.FindName("PopupScroll",language) is ScrollViewer scroll)scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Disabled;};
+        language.DropDownOpened+=(_,_)=>
+        {
+            if(language.Template.FindName("PopupScroll",language) is not ScrollViewer scroll)return;
+            scroll.ApplyTemplate();
+            if(scroll.Template.FindName("ScrollGutter",scroll) is ColumnDefinition gutter)gutter.Width=new GridLength(0);
+        };
         language.SelectionChanged+=(_,_) =>
         {
             if(language.SelectedIndex<0) return;

@@ -54,7 +54,8 @@ public sealed partial class SettingsWindow
         badge.Opacity=met?1:.55;
         if(heading.Parent is Panel holder)
             foreach(UIElement other in holder.Children)
-                if(!ReferenceEquals(other,heading)){other.IsEnabled=met;other.Opacity=met?1:.45;}
+                // Mockup mk34-dep: what is switched off stays readable.
+                if(!ReferenceEquals(other,heading)){other.IsEnabled=met;other.Opacity=met?1:.7;}
     }
 
     // Every row of a card or a group. What has no row is only greyed.

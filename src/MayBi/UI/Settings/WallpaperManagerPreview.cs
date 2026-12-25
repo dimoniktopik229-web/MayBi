@@ -29,6 +29,9 @@ public sealed partial class SettingsWindow
         private readonly Viewbox desktopShell;
         private readonly Image wallpaper;
         private readonly Grid locked = new();
+        // MayBi's own lock screen draws its clock itself; the Windows-like one steps aside.
+        private readonly Viewbox own = new() { Stretch = Stretch.UniformToFill, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private string ownKey = "";
         private readonly StackPanel clock;
         private readonly StackPanel widgets;
         private readonly Grid signIn;
@@ -74,6 +77,7 @@ public sealed partial class SettingsWindow
                 BorderBrush = GlassLine, BorderThickness = new(1), CornerRadius = new(frameRadius), IsHitTestVisible = false
             });
             chrome.Children.Add(locked);
+            screen.Children.Insert(screen.Children.IndexOf(shell), own);
 
             lockTime.FontWeight = FontWeights.SemiBold;
             lockTime.Effect = TextShadow();
@@ -167,9 +171,25 @@ public sealed partial class SettingsWindow
             clock.Visibility = VisibilityFor(showLockClock && !showSignIn);
             widgets.Visibility = VisibilityFor(showLockWidgets && !showSignIn);
             signIn.Visibility = VisibilityFor(showSignIn);
+            ShowOwnClock(lockScreen && showChrome && showLockClock && !showSignIn && desktopSettings is { WallpaperLiveLockEnabled: true } ? desktopSettings : null);
             desiredDesktop = showChrome && !lockScreen ? monitor : null;
             RefreshDesktop();
             Arrange();
+        }
+
+        private void ShowOwnClock(Settings? settings)
+        {
+            own.Visibility = VisibilityFor(settings != null);
+            locked.Visibility = VisibilityFor(settings == null);
+            if (settings == null) return;
+            var now = DateTime.Now;
+            string key = string.Join("|", settings.WallpaperLiveLockClock, settings.WallpaperLiveLockDate, settings.WallpaperLiveLockWeather,
+                settings.WallpaperLiveLockMusic, settings.WallpaperLiveLockEvent, settings.WallpaperLiveLockHint, now.ToString("g"), Localization.DisplayCulture.Name);
+            if (key == ownKey) return;
+            ownKey = key;
+            var face = new LiveLockFace(PreferenceReset.CloneOf(settings), true) { IsHitTestVisible = false };
+            face.Update(LockSample(now));
+            own.Child = new Grid { Width = LiveLockFace.UnitWidth, Height = LiveLockFace.UnitHeight, Children = { face } };
         }
 
         private void RefreshDesktop()
