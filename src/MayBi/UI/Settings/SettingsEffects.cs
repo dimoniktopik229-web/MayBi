@@ -32,12 +32,25 @@ public sealed partial class SettingsWindow
             EffectSlider("Speed¦effects","Speed",nameof(Settings.DesktopEffectSpeed),s.DesktopEffectSpeed,25,200,100,value=>s.DesktopEffectSpeed=value),
             EffectSlider("Size¦effects","Size",nameof(Settings.DesktopEffectSize),s.DesktopEffectSize,50,200,100,value=>s.DesktopEffectSize=value),
             EffectSlider("Wind¦effects","Wind",nameof(Settings.DesktopEffectWind),s.DesktopEffectWind,-100,100,0,value=>s.DesktopEffectWind=value));
+        // Snow and rain come in three looks and may settle on windows (mockups mk45-settle, mk58-weload).
+        var styles=new List<(Button Tile,string Style)>();
+        Border weather=null!,rest=null!;
+        var looks=new UniformGrid{Columns=3};UI.LocalizedName(looks,"Snow and rain look");
+        foreach(var (style,label,note) in new[]{("Classic","As now¦effects","Dots and straight strokes¦effects"),("Soft","Soft¦effects","Higher load¦effects"),("Depth","With depth¦effects","Noticeably higher load¦effects")})
+        {
+            var tile=PetTile(WeatherStylePicture(style),label,note,false,()=>{s.DesktopEffectParticleStyle=style;Paint();Save();},captionLeft:true);
+            AutomationProperties.SetAutomationId(tile,"effect-style-"+style);
+            styles.Add((tile,style));looks.Children.Add(tile);
+        }
+        weather=PageCard("Snow and rain¦effects",
+            CardBlock("How snow and rain look¦effects","",looks),
+            CardRow("Snow settles on windows and the dock¦effects","Raindrops break against them.¦effects",GeneralSwitch(s.DesktopEffectSettle,on=>s.DesktopEffectSettle=on)));
         var pauses=new UniformGrid{Columns=2};UI.LocalizedName(pauses,"When the effect rests");
         pauses.Children.Add(PauseTile("Pause the effect in full-screen programs","A program on the whole screen¦effects","A film, a game, a presentation¦effects",PausePicture("film"),s.DesktopEffectPauseFullscreen,on=>s.DesktopEffectPauseFullscreen=on));
         pauses.Children.Add(PauseTile("Pause the effect during games and in Gaming mode","Games¦effects","And in Gaming mode¦effects",PausePicture("game"),s.DesktopEffectPauseGames,on=>s.DesktopEffectPauseGames=on));
         pauses.Children.Add(PauseTile("Pause the effect on battery power","On battery¦effects","When the laptop is not charging¦effects",PausePicture("battery"),s.DesktopEffectPauseBattery,on=>s.DesktopEffectPauseBattery=on));
         pauses.Children.Add(PauseTile("Pause the effect under a maximized window","A maximized window¦effects","The desktop is covered anyway¦effects",PausePicture("window"),s.DesktopEffectPauseMaximized,on=>s.DesktopEffectPauseMaximized=on));
-        var rest=PageCard("When to rest¦effects",CardBlock("Stop the effect¦effects","",pauses));
+        rest=PageCard("When to rest¦effects",CardBlock("Stop the effect¦effects","",pauses));
 
         void Paint()
         {
@@ -45,6 +58,11 @@ public sealed partial class SettingsWindow
             {
                 MarkTile(tile,kind==s.DesktopEffect);
                 AutomationProperties.SetItemStatus(tile,kind==s.DesktopEffect?Localization.Text("Selected"):"");
+            }
+            foreach(var (tile,style) in styles)
+            {
+                MarkTile(tile,style==s.DesktopEffectParticleStyle);
+                AutomationProperties.SetItemStatus(tile,style==s.DesktopEffectParticleStyle?Localization.Text("Selected"):"");
             }
             string falls=EffectNow(s);
             now.Text=s.DesktopEffect switch
@@ -56,7 +74,7 @@ public sealed partial class SettingsWindow
                 _=>""
             };
             now.Visibility=now.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
-            foreach(var card in new[]{tuning,rest})DependRows(card,s.DesktopEffect!="None","","Effects","Effect","effect-Seasons","Choose an effect first¦need");
+            foreach(var card in new[]{tuning,weather,rest})DependRows(card,s.DesktopEffect!="None","","Effects","Effect","effect-Seasons","Choose an effect first¦need");
             effectsStage?.Show(s,EffectNow(s));
         }
         Button Tile(string kind,string label,string? note,FrameworkElement art)
@@ -85,9 +103,10 @@ public sealed partial class SettingsWindow
         page.Children.Add(TaggedCard("Effect",PageCard("Effect¦effects",CardBlock("What falls on the desktop¦effects","Point at a tile and the effect plays on the preview. The badge shows the load.",choices))));
         page.Children.Add(TaggedCard("Automatic effect",PageCard("Let MayBi choose¦effects",CardBlock("Instead of your own choice¦effects","",picks),now)));
         page.Children.Add(TaggedCard("Effect look",tuning));
+        page.Children.Add(TaggedCard("Effect look",weather));
         page.Children.Add(TaggedCard("Pause",rest));
         var soft=SoftWindowsCards(s);
-        foreach(var part in new[]{choices,(FrameworkElement)picks,tuning,rest})part.MouseEnter+=(_,_)=>ShowSoftWindows(false);
+        foreach(var part in new[]{choices,(FrameworkElement)picks,tuning,weather,rest})part.MouseEnter+=(_,_)=>ShowSoftWindows(false);
         page.Children.Add(TaggedCard("Soft windows",soft));
         Paint();
 
@@ -104,6 +123,24 @@ public sealed partial class SettingsWindow
     };
 
     // The same wallpaper on every tile with the real particles on it, standing still.
+    // One style as it looks: snow above, rain below, over our own drawn mountain.
+    private static Border WeatherStylePicture(string style)
+    {
+        var both=new UniformGrid{Columns=1,Rows=2,Height=232};
+        foreach(var (kind,label) in new[]{("Snow","Snow"),("Rain","Rain")})
+        {
+            var scene=new Grid{ClipToBounds=true,Margin=new(0,0,0,kind=="Snow"?2:0),
+                Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill}};
+            scene.Children.Add(new DesktopEffectLayer(new(kind,90,100,130,kind=="Rain"?12:0,style),420){Still=true});
+            var chip=CardScene.Chip(Localization.Text(label));chip.HorizontalAlignment=HorizontalAlignment.Left;chip.VerticalAlignment=VerticalAlignment.Top;chip.Margin=new(10,10,0,0);
+            scene.Children.Add(chip);both.Children.Add(scene);
+        }
+        var picture=new Border{Child=both,CornerRadius=new(14),IsHitTestVisible=false};
+        picture.SizeChanged+=(_,_)=>picture.Clip=new RectangleGeometry(new(0,0,picture.ActualWidth,picture.ActualHeight),14,14);
+        MayFinderAppearance.Preserve(picture);
+        return picture;
+    }
+
     private static Border EffectPicture(double height,string load,params string[] kinds)
     {
         var scene=new Grid();

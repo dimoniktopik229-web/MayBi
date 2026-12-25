@@ -86,7 +86,7 @@ internal sealed class DesktopEffectLayer:FrameworkElement
         Stop();ParticleCount=0;
         double width=ActualWidth,height=ActualHeight;
         bool active=IsLoaded&&IsVisible&&width>0&&height>0&&Draws(look.Kind)&&!Accessibility.HighContrast;
-        bool fine=!Still&&DesktopWeather.Draws(look);
+        bool fine=DesktopWeather.Draws(look);
         if(active&&fine){weather.Build(look,width,height);ParticleCount=weather.ParticleCount;}else weather.Clear();
         foreach(var layer in layers)
         {

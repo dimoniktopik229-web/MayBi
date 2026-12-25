@@ -77,7 +77,7 @@ internal static class SettingsChangeFeedback
         ["CollapsedSameColor"]="Use same color for both states",["CursorShadow"]="Soft shadow",["CursorTrailEnabled"]="Show a trail behind the pointer",
         ["CursorTrailHideFromCapture"]="Hide the trail from screenshots and screen sharing",["CursorTrailPauseBattery"]="Pause on battery power",["CursorTrailPauseFullscreen"]="Pause in full-screen apps",
         ["CursorTrailPauseGames"]="Pause during games and in Gaming mode",["DesktopEffect"]="What falls on the desktop¦effects",["DesktopEffectIntensity"]="How many particles¦effects",
-        ["DesktopEffectSize"]="Size¦effects",["DesktopEffectSpeed"]="Speed¦effects",["DesktopEffectWind"]="Wind¦effects",
+        ["DesktopEffectSize"]="Size¦effects",["DesktopEffectSpeed"]="Speed¦effects",["DesktopEffectWind"]="Wind¦effects",["DesktopEffectParticleStyle"]="How snow and rain look¦effects",["DesktopEffectSettle"]="Snow settles on windows and the dock¦effects",
         ["DesktopEffectPauseFullscreen"]="Pause the effect in full-screen programs",["DesktopEffectPauseGames"]="Pause the effect during games and in Gaming mode",["DesktopEffectPauseBattery"]="Pause the effect on battery power",
         ["DesktopEffectPauseMaximized"]="Pause the effect under a maximized window",["DockAttentionBounce"]="Bounce when an app needs attention",["DockNotificationBadges"]="Notification counts on icons",
         ["FloatingNoteAutoHide"]="Auto-hide floating notes",["FloatingNoteEnabled"]="Notes on the desktop¦tools",["FloatingNoteSnapToGrid"]="Align notes to widget grid",

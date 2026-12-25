@@ -553,6 +553,10 @@ internal static class SettingsControlsAudit
         Save("snow");
         Call("DiscardSettingsDraft");await Settle();
         check("Effects: cancel returns the choice",Draft().DesktopEffect==before);
+        Click(ById<Button>("effect-Snow"));Click(ById<Button>("effect-style-Depth"));await Settle();
+        check("Effects: the snow style changes in the draft alone",Draft().DesktopEffectParticleStyle=="Depth"&&app.Settings.DesktopEffectParticleStyle=="Soft");
+        Save("style");
+        Call("DiscardSettingsDraft");await Settle();
 
         Click(ById<Button>("effect-Snow"));
         bool full=app.Settings.DesktopEffectPauseFullscreen,wide=app.Settings.DesktopEffectPauseMaximized;
