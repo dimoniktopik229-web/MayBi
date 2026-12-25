@@ -452,7 +452,8 @@ public sealed partial class SettingsWindow
             MayFinderAppearance.Preserve(heading);
             // The mockups space these capitals out; WPF has no tracking, so each letter is nudged.
             var spacing=new TextEffectCollection();
-            for(int letter=1;letter<heading.Text.Length;letter++)spacing.Add(new TextEffect(new TranslateTransform(letter*.7,0),null,null,letter,1));
+            // A heading that ends with a quoted name draws its last letters over each other when nudged.
+            for(int letter=1;letter<heading.Text.Length&&!heading.Text.EndsWith('»');letter++)spacing.Add(new TextEffect(new TranslateTransform(letter*.7,0),null,null,letter,1));
             heading.TextEffects=spacing;
             body.Children.Add(heading);
         }

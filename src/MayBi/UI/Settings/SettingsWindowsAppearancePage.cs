@@ -92,7 +92,7 @@ public sealed partial class SettingsWindow
         animation.HorizontalAlignment=HorizontalAlignment.Stretch;
         var replay=GeneralAction("Replay animation","Replay animation",animation.Replay);
         replay.IsEnabled=Motion();
-        Pill(replay,false);replay.Background=UI.Brush("#D815181D");replay.Foreground=Brushes.White;replay.Margin=new(0,0,8,0);
+        Pill(replay,false);replay.Background=UI.Brush("#D815181D");replay.Foreground=Brushes.White;replay.Margin=new(10);
         var scene=new Grid{Height=280,ClipToBounds=true};
         Button Tool(string label,string glyph,string id,string? filled=null)
         {
@@ -122,8 +122,10 @@ public sealed partial class SettingsWindow
         var tools=new Border{CornerRadius=new(13),Padding=new(3,4,3,4),Background=UI.Brush("#D815181D"),BorderThickness=new(.8),
             BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,collapse,full}}};
         MayFinderAppearance.Preserve(tools);
-        var corner=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(10),Children={replay,tools}};
-        scene.Children.Add(animation);scene.Children.Add(DesktopPreviewLabel("Genie minimise"));scene.Children.Add(corner);
+        var corner=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(10),Children={tools}};
+        // The mockup has the three tools alone up here; replay waits in the free corner below, off the window.
+        replay.HorizontalAlignment=HorizontalAlignment.Right;replay.VerticalAlignment=VerticalAlignment.Bottom;
+        scene.Children.Add(animation);scene.Children.Add(DesktopPreviewLabel("Genie minimise"));scene.Children.Add(corner);scene.Children.Add(replay);
         var card=new Border{Child=scene,CornerRadius=new(24),Margin=new(0,0,0,10),
             Background=new ImageBrush(new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"))){Stretch=Stretch.UniformToFill}};
         card.SizeChanged+=(_,e)=>scene.Clip=new RectangleGeometry(new Rect(e.NewSize),24,24);
