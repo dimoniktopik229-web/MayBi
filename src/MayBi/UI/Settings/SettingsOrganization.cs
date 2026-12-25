@@ -32,7 +32,7 @@ public sealed partial class SettingsWindow
             WireSettingPreview(box,name);string help=SettingDescription(name);if(help.Length>0)box.ToolTip=help;
         }
         foreach(var section in sections)
-            CompactSettingRows(section);
+            if(!Equals(section.Tag,"Content places"))CompactSettingRows(section);
         AttachPrecisePreviews(sections);
         if(current=="MayDock"){ArrangeDockTabs(sections);return;}
         if(current=="Visibility")sections=GroupIslandHideShortcuts(sections);
@@ -52,7 +52,7 @@ public sealed partial class SettingsWindow
         string title=current!="Visibility"?FriendlySection(id):id switch
         {
             "Automatic tucking"=>"Edge¦tab","Cinema mode"=>"Forced hiding¦tab","Island hide shortcuts"=>"Shortcuts¦tab",
-            "Automatic activity"=>"Preview¦tab","Floating widget visibility"=>"Widgets¦tab",_=>FriendlySection(id)
+            "Content places"=>"Content places","Automatic activity"=>"Preview¦tab","Floating widget visibility"=>"Widgets¦tab",_=>FriendlySection(id)
         };
         section.Child=SectionDisclosure(id,title,description,body,out var disclosure);
         disclosure.IsExpanded=initiallyOpen;

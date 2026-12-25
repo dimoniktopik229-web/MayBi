@@ -290,6 +290,8 @@ public sealed partial class SettingsWindow
         foreach(var section in sections)
         {
             string title=(string)section.Tag;
+            // Picture tiles with their own three choices: no row art or previews are added to them.
+            if(title=="Content places")continue;
             bool newSectionDefault=!reset;
             var options=PanelSettingPreviews.All.Where(item=>item.Category==current && item.Section==title).ToDictionary(item=>item.Control);
             var attached=new HashSet<FrameworkElement>();

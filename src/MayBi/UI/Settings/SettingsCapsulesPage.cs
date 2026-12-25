@@ -143,7 +143,10 @@ public sealed partial class SettingsWindow
         rows.SizeChanged+=(_,_)=>rows.Columns=rows.ActualWidth<560*Accessibility.TextScale?1:2;
         var view=new StackPanel();
         view.Children.Add(PageCard(null,CardBlock("Who comes first when there are several¦caps","Drag a row. The others are scrolled with the wheel.¦caps",rows)));
-        view.Children.Add(ContentPlaceCards(kind=>{capsuleMoved=kind;ShowCapsuleStage();}));
+        // The choices themselves live on "Show and hide" (mockup mk34-caps-jump): one row that leads there.
+        var go=UI.Button(Localization.Text("Go¦jump"),()=>JumpTo("Content places","Visibility","Content places","content-timer"));
+        AutomationProperties.SetAutomationId(go,"capsule-content-jump");
+        view.Children.Add(PageCard(null,CardRow("What to show in the island and what in a capsule","",go)));
 
         // Everything the mockup does not show: the left capsule and the event countdown.
         var more=new List<UIElement>();
