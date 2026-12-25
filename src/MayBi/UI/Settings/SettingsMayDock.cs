@@ -96,15 +96,17 @@ public sealed partial class SettingsWindow
         AddArcDials(style,("Dock icon size",s.MayDockIconSize,28,76,v=>s.MayDockIconSize=(int)v," px",2),
             ("Dock icon spacing",s.MayDockSpacing,2,14,v=>s.MayDockSpacing=(int)v," px",1));
         SelectPanelOption(style,"Dock icon style",[("Original","Original¦shape"),("Rounded","Rounded"),("Circle","Circle"),("Square","Square")],s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
-        SelectPanelOption(style,"Dock icon color",new[]{("Colored","Colored"),("Accent","Follow accent"),("Muted","Subdued")},s.MayDockIconColor,v=>s.MayDockIconColor=v);
         SelectPanelOption(style,"Dock icon labels",[("Always","Always"),("Hover","On hover"),("Never","Never")],s.MayDockLabelMode,v=>s.MayDockLabelMode=v);
+        // Mockup v3-2: one switch for the magnification with its strength and wave under it, then the indicator.
+        style.Children.Add(Check("Magnify icons on hover",s.MayDockMagnify,v=>{s.MayDockMagnify=v;zoom.Visibility=v?Visibility.Visible:Visibility.Collapsed;}));
+        AddSlider(zoom,"Dock magnification",s.MayDockMagnification,0,100,v=>s.MayDockMagnification=(int)v,"%",5);
+        AddSlider(zoom,"Hover wave width",s.MayDockWaveWidth,40,300,v=>s.MayDockWaveWidth=(int)v,"%",10);
+        style.Children.Add(zoom);
+        SelectPanelOption(style,"Running indicator shape",[("Line","Line"),("Dot","Dot"),("Square","Square"),("Count","Window count"),("Halo","Soft halo"),("None","Hidden")],s.MayDockIndicatorStyle,value=>s.MayDockIndicatorStyle=value);
+        SelectPanelOption(style,"Dock icon color",new[]{("Colored","Colored"),("Accent","Follow accent"),("Muted","Subdued")},s.MayDockIconColor,v=>s.MayDockIconColor=v);
         SelectPanelOption(style,"Dock background material",[("Glass","Glass"),("Acrylic","Acrylic"),("Solid","Solid")],s.MayDockMaterial,v=>s.MayDockMaterial=v);
-        var radius=new StackPanel();var opacity=new StackPanel();
-        AddSlider(radius,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
-        AddSlider(opacity,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
-        var background=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Children={radius,opacity}};
-        background.SizeChanged+=(_,e)=>background.Columns=e.NewSize.Width>=720*Accessibility.TextScale?2:1;
-        style.Children.Add(background);
+        AddSlider(style,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
+        AddSlider(style,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
         fine.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
         AddSlider(fine,"Idle icon opacity",s.MayDockIdleOpacity,20,100,v=>s.MayDockIdleOpacity=(int)v,"%",5);
         fine.Children.Add(Check("Show dock rail while idle",s.MayDockIdleRail,v=>s.MayDockIdleRail=v));
@@ -125,14 +127,11 @@ public sealed partial class SettingsWindow
         actions.Children.Add(Check("Show live window previews on hover",s.MayDockHoverPreviews,v=>{s.MayDockHoverPreviews=v;delay.Visibility=v?Visibility.Visible:Visibility.Collapsed;}));
         AddSlider(delay,"Window preview delay",s.MayDockPreviewDelayMs,150,1200,v=>s.MayDockPreviewDelayMs=(int)v," ms",50);
         actions.Children.Add(delay);
-        actions.Children.Add(Check("Magnify icons on hover",s.MayDockMagnify,v=>{s.MayDockMagnify=v;zoom.Visibility=v?Visibility.Visible:Visibility.Collapsed;}));
-        AddSlider(zoom,"Dock magnification",s.MayDockMagnification,0,100,v=>s.MayDockMagnification=(int)v,"%",5);
-        actions.Children.Add(zoom);
         AddSlider(actions,"Hover animation duration",s.MayDockHoverAnimationMs,60,500,v=>s.MayDockHoverAnimationMs=(int)v," ms",20);
         AddSlider(actions,"Dock hide animation duration",s.MayDockHideAnimationMs,80,650,v=>s.MayDockHideAnimationMs=(int)v," ms",20);
-        MayDockAdvancedOptions(style,s);
-        style.Children.Add(Advanced("Dock appearance",fine));
-        dock.Children.Add(Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v));
+        style.Children.Add(RareSettings("Rare dock settings","Rare settings: offsets, sections, indicator and idle icons¦dock",MayDockAdvancedOptions(s),fine));
+        // The switch in the page header mirrors this one; a second copy on every tab is not shown.
+        dock.Children.Add(new StackPanel{Visibility=Visibility.Collapsed,Children={Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v)}});
         page.Children.Add(Section("MayDock",dock));
 
         var utilities=new WrapPanel();
