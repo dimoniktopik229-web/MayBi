@@ -34,7 +34,8 @@ internal sealed class LocalMediaAssociation(IExplorerRoutingRegistry registry, s
 
     private string? Quoted(string path, string name)
     {
-        string text = registry.ReadValue(path, name).ToObject() as string ?? "";
+        var value = registry.ReadValue(path, name);
+        string text = value.Exists && value.Kind == RegistryValueKind.String ? value.ToObject() as string ?? "" : "";
         int end = text.Length > 1 && text[0] == '"' ? text.IndexOf('"', 1) : -1;
         return end > 1 ? text[1..end] : null;
     }
