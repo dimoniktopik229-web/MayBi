@@ -53,7 +53,7 @@ public sealed partial class App : Application
     internal CornerStartWindow? StartMenu=>startMenu;
     internal StartPowerTimer PowerTimer {get;private set;}=null!;
     internal void OpenPowerTimer(){OpenStartMenu();startMenu?.OpenPowerTimer();}
-    internal void OpenStartMenu(){if(!Settings.StartMenuEnabled){Settings.StartMenuEnabled=true;ChangeSettings();}if(startMenu==null){startMenu=new CornerStartWindow(this,diagnosticMode);startMenu.Show();}startMenu.Open();}
+    internal void OpenStartMenu(){ShowInterface();if(!Settings.StartMenuEnabled){Settings.StartMenuEnabled=true;ChangeSettings();}if(startMenu==null){startMenu=new CornerStartWindow(this,diagnosticMode);startMenu.Show();}startMenu.Open();}
     // The Start icon of the dock closes the Start that stands over it.
     internal void ToggleStartFromDock(){if(startMenu?.OpenFromDock==true)startMenu.Collapse();else OpenStartMenu();}
     internal bool StartHoldsDock(string monitor)=>startMenu?.HoldsDock(monitor)==true;

@@ -293,14 +293,16 @@ public sealed partial class SettingsWindow
         library.Children.Add(Check("Run actions in screen corners",shared.HotCornersEnabled,v=>{shared.HotCornersEnabled=v;OpenCategory("MayDock");}));
         if(shared.HotCornersEnabled)
         {
-            foreach(var (corner,caption) in new[]{(HotCorner.TopLeft,"Top left corner"),(HotCorner.TopRight,"Top right corner"),(HotCorner.BottomLeft,"Bottom left corner"),(HotCorner.BottomRight,"Bottom right corner")})
-                SelectPanelOption(library,caption,HotCornerPolicy.Actions,HotCornerPolicy.Action(shared,corner),value=>
+            foreach(var (corner,caption) in new[]{(HotCorner.TopLeft,"Top left corner"),(HotCorner.TopRight,"Top right corner"),(HotCorner.BottomLeft,"Bottom left corner"),(HotCorner.BottomRight,"Bottom right corner"),(HotCorner.LeftMiddle,"Middle of the left edge"),(HotCorner.RightMiddle,"Middle of the right edge")})
+                SelectPanelOption(library,caption,HotCornerPolicy.Actions.Where(action=>action.Id is not ("Open" or "Keys")).ToArray(),HotCornerPolicy.Action(shared,corner),value=>
                 {
                     switch(corner)
                     {
                         case HotCorner.TopLeft:shared.HotCornerTopLeft=value;break;
                         case HotCorner.TopRight:shared.HotCornerTopRight=value;break;
                         case HotCorner.BottomLeft:shared.HotCornerBottomLeft=value;break;
+                        case HotCorner.LeftMiddle:shared.HotCornerLeft=value;break;
+                        case HotCorner.RightMiddle:shared.HotCornerRight=value;break;
                         default:shared.HotCornerBottomRight=value;break;
                     }
                 });

@@ -19,6 +19,20 @@ internal sealed partial class MayBiTools
         try{await task;}catch(Exception ex){App.Store.Log(ex);}
         finally{if(ReferenceEquals(pendingWindowSnapshot,task))pendingWindowSnapshot=null;}
     }
+    // Straight to the area picker, without the page: for hot corners.
+    internal async Task ScreenshotArea()
+    {
+        if(IsDisposed||App.DiagnosticMode||screenshotBusy)return;screenshotBusy=true;
+        try
+        {
+            App.MayFinder?.HidePanel();
+            if(await CaptureRegionPicker.Pick() is not {} area||IsDisposed)return;
+            await Task.Delay(180);var image=await Task.Run(()=>ScreenshotImage.Capture(area));if(IsDisposed)return;
+            var editor=new ScreenshotEditorWindow(image);TrackCaptureWindow(editor);editor.Show();editor.Activate();
+        }
+        catch(Exception ex){App.Store.Log(ex);App.Notify(Localization.Text("Screenshot"),CaptureError(ex));}
+        finally{screenshotBusy=false;}
+    }
     private FrameworkElement ScreenshotPage(ToolPageNavigation? navigation)
     {
         bool compact=navigation!=null;

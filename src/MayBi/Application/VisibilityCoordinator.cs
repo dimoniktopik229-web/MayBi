@@ -108,6 +108,11 @@ internal sealed class VisibilityCoordinator:IDisposable
     }
     private VisibilitySnapshot ManageFullscreen(VisibilitySnapshot snapshot)
     {
+        if(app.InterfaceHidden)
+        {
+            fullscreen.Prepare(FullscreenSurfaceVisibility.Everywhere,IntPtr.Zero);
+            return snapshot with{FullscreenManaged=true,FullscreenRevealed=fullscreen.Revealed,Forced=false,ForcedTuck=false};
+        }
         // Maximized browsers on auto-hide-taskbar desktops can cover the exact
         // display rectangle while retaining their title frame. They keep the
         // existing maximized tuck preferences rather than the fullscreen mask.

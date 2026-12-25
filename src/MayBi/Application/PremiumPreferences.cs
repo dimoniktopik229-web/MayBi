@@ -56,6 +56,14 @@ internal static class NotificationPolicy
         if(s.NotificationsSnoozedUntil is {} pause&&pause>now&&(end==null||pause.ToLocalTime().DateTime>end))end=pause.ToLocalTime().DateTime;
         return end;
     }
+    // One press: silence now until the quiet hours would end, or sound again whatever kept it quiet.
+    internal static void ToggleQuiet(Settings s,DateTimeOffset now)
+    {
+        if(Quiet(s,now)){s.NotificationsSnoozedUntil=null;s.ModeQuietNotifications=false;if(Quiet(s,now))s.QuietHours=false;return;}
+        if(!s.QuietHours){s.QuietHours=true;if(Quiet(s,now))return;s.QuietHours=false;}
+        var local=now.ToLocalTime();var end=new DateTimeOffset(local.Date.AddHours(s.QuietEnd),local.Offset);if(end<=now)end=end.AddDays(1);
+        s.NotificationsSnoozedUntil=s.QuietStart==s.QuietEnd?now.AddHours(1):end;
+    }
     internal static bool Quiet(Settings s,DateTimeOffset now)
     {
         if(s.ModeQuietNotifications||s.VideoModeEnabled&&s.VideoQuietNotifications)return true;

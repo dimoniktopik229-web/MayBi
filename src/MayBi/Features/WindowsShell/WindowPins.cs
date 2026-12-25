@@ -142,7 +142,7 @@ internal sealed class WindowPins:IDisposable
                 badges[h]=badge=new(()=>{Release(id,true);Remember();app.DesktopDock?.RefreshPins();});
                 if(!hooks.ContainsKey(id.Pid))hooks[id.Pid]=SetWinEventHook(0x800B,0x800B,0,windowMoved,id.Pid,0,0);
             }
-            badge.Follow(h,color,false);
+            badge.Follow(h,color,app.InterfaceHidden);
         }
     }
     // Moves arrive as they happen, so the pin does not trail behind a dragged window.
@@ -154,7 +154,7 @@ internal sealed class WindowPins:IDisposable
     {
         if(obj!=0||child!=0||!badges.TryGetValue(window,out var badge))return;
         // An exception must never escape a native callback.
-        try{badge.Follow(window,color,false);}catch(Exception ex){app.Store.Log(ex);}
+        try{badge.Follow(window,color,app.InterfaceHidden);}catch(Exception ex){app.Store.Log(ex);}
     }
     private static string Title(nint h){var text=new System.Text.StringBuilder(80);GetWindowText(h,text,text.Capacity);return text.Length>0?text.ToString():Localization.Text("The app");}
     // Kept in the session file, so pins come back after MayBi restarts. Closing MayBi itself does not forget them.
