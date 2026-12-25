@@ -129,15 +129,63 @@ public sealed partial class SettingsWindow
             if(monitor.SelectedIndex<0)return;
             s.StartMenuMonitor=monitor.SelectedIndex==0?"":screens[monitor.SelectedIndex-1].DeviceName;Save();
         };
+        // Mockup mk61-start: two pictures for the place; the corner waits while Start comes from the dock.
+        var places=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};UI.LocalizedName(places,"Where Start opens");
+        var corner=CardBlock("Screen corner¦start","If “In the corner” is chosen.¦start",StartCornerTiles());
+        var placeTiles=new List<(Button Tile,string Place)>();
+        void PaintPlace()
+        {
+            foreach(var (tile,place) in placeTiles){MarkTile(tile,place==s.StartPlace);AutomationProperties.SetItemStatus(tile,place==s.StartPlace?Localization.Text("Selected"):"");}
+            corner.IsEnabled=s.StartPlace!="Dock";corner.Opacity=corner.IsEnabled?1:.45;
+        }
+        foreach(var (place,label,note) in new[]{("Corner","In the corner¦startplace","The menu stands in the chosen corner¦startplace"),("Dock","From the dock¦startplace","Grows from the dock icon, in the middle¦startplace")})
+        {
+            var tile=PetTile(StartPlacePicture(place=="Dock"),label,note,false,()=>{s.StartPlace=place;PaintPlace();Save();},captionLeft:true);
+            AutomationProperties.SetAutomationId(tile,"start-place-"+place);
+            placeTiles.Add((tile,place));places.Children.Add(tile);
+        }
+        PaintPlace();
         return
         [
             PageCard("Where it opens",
-                CardRow("Where Start opens","From the dock it opens in the middle; MayDock must be on.",StartChoice("Where Start opens",["In the corner¦startplace","From the dock¦startplace"],s.StartPlace=="Dock"?1:0,
-                    index=>s.StartPlace=index==1?"Dock":"Corner")),
-                CardBlock("Screen corner¦start","",StartCornerTiles()),
+                CardBlock("Where Start opens","",places),
+                corner,
                 CardRow("Screen¦start","",monitor),
                 CardRow("Menu size","Drag the free edges of the open menu.",StartPill("Reset Start size","Reset",()=>{s.StartMenuWidth=s.StartMenuHeight=0;Save();})))
         ];
+    }
+
+    // A small menu in the corner, or a larger one growing from the dock.
+    private static Border StartPlacePicture(bool dock)
+    {
+        string[] colors=["#E0A93E","#2F80D8","#5563D6","#22A055","#8A4FD1","#D9534A","#3FB0C0","#DB8A2B"];
+        Border Square(double size,string color,bool ringed=false)=>new(){Width=size,Height=size,CornerRadius=new(size*.24),Background=UI.Brush(color),Margin=new(2),
+            BorderBrush=SettingsTheme.NeutralAccent,BorderThickness=new(ringed?1.5:0)};
+        Border Menu(double width,double square)
+        {
+            var apps=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,HorizontalAlignment=HorizontalAlignment.Center};
+            foreach(string color in colors)apps.Children.Add(Square(square,color));
+            var search=new Border{Height=7,CornerRadius=new(3.5),Background=UI.Brush("#2EFFFFFF"),Margin=new(2,0,2,6)};
+            return new Border{Width=width,Padding=new(7,8,7,8),CornerRadius=new(9),Background=UI.Brush("#F01A1C22"),BorderBrush=UI.Brush("#30FFFFFF"),BorderThickness=new(1),
+                Child=new StackPanel{Children={search,apps}}};
+        }
+        var scene=new Grid{Height=116};
+        if(dock)
+        {
+            var menu=Menu(108,19);menu.HorizontalAlignment=HorizontalAlignment.Center;menu.VerticalAlignment=VerticalAlignment.Top;menu.Margin=new(0,6,0,0);
+            var icons=new StackPanel{Orientation=Orientation.Horizontal};
+            foreach(var (color,ringed) in new[]{("#E0A93E",false),("#2F80D8",false),("#F4EFE8",true),("#22A055",false),("#8A4FD1",false)})icons.Children.Add(Square(12,color,ringed));
+            var bar=new Border{Child=icons,Padding=new(4,2,4,2),CornerRadius=new(8),Background=UI.Brush("#E016181D"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,4)};
+            scene.Children.Add(menu);scene.Children.Add(bar);
+        }
+        else
+        {
+            var menu=Menu(82,11);menu.HorizontalAlignment=HorizontalAlignment.Right;menu.VerticalAlignment=VerticalAlignment.Bottom;menu.Margin=new(0,0,12,10);
+            scene.Children.Add(menu);
+        }
+        var picture=new Border{Child=scene,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,Background=PreviewCardWallpaper};
+        MayFinderAppearance.Preserve(picture);
+        return picture;
     }
 
     private void PickStartCorner(string corner)
