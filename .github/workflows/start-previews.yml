@@ -7,6 +7,7 @@ on:
       - 'src/MayBi/Features/Start/**'
       - 'src/MayBi/Features/Assistant/**'
       - 'src/MayBi/Diagnostics/StartPreviewDiagnostics.cs'
+      - 'src/MayBi/Diagnostics/SparkLookDiagnostics.cs'
       - '.github/workflows/start-previews.yml'
   # Also by hand, to look at the combined build.
   workflow_dispatch:
@@ -67,6 +68,24 @@ jobs:
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews/selected-text'
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--selected-text-look-only') -PassThru
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+      - name: Draw Spark, its shadow and the way between poses
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews/spark'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--spark-look-only') -PassThru
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+      - name: Check Spark on the island
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'pets'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--pet-characters-only') -PassThru
           if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
           Write-Output "exit: $($p.ExitCode)"
           Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
