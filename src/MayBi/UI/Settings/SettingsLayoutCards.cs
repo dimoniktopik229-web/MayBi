@@ -325,7 +325,8 @@ public sealed partial class SettingsWindow
             {
                 var row=Block(Word("Timer",10));
                 var time=Word("04:12",10);time.Foreground=accent;time.HorizontalAlignment=HorizontalAlignment.Right;time.Margin=new(0,0,9,0);
-                row.Child=new Grid{Children={(UIElement)row.Child,time}};
+                var words=row.Child;row.Child=null;
+                row.Child=new Grid{Children={words,time}};
                 return row;
             }
         }
