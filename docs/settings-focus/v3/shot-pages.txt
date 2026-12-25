@@ -1,6 +1,0 @@
-MayFinder
-FrameGlow
-OrganizationTools
-Application
-Updates
-Wallpapers
