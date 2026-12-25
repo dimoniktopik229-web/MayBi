@@ -126,7 +126,7 @@ internal sealed partial class AssistantProviderSettings
             for(int i=0;i<4;i++)
             {
                 // A drawn tick sits in the middle of the circle; the text one hangs below it.
-                marks[i].Circle.Child=done[i]?new System.Windows.Shapes.Path{Data=Geometry.Parse("M0,5 L4.5,9.5 L13,0"),Stroke=Good,StrokeThickness=2.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}:marks[i].Number;
+                marks[i].Circle.Child=done[i]?new System.Windows.Shapes.Path{Data=System.Windows.Media.Geometry.Parse("M0,5 L4.5,9.5 L13,0"),Stroke=Good,StrokeThickness=2.4,StrokeStartLineCap=System.Windows.Media.PenLineCap.Round,StrokeEndLineCap=System.Windows.Media.PenLineCap.Round,StrokeLineJoin=System.Windows.Media.PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}:marks[i].Number;
                 marks[i].Circle.Background=done[i]?UI.Brush("#334ADE80"):SettingsTheme.LineSoft;
             }
         }
