@@ -135,7 +135,7 @@ internal sealed class WeatherView : UserControl
         retry.Content=Icons.Create("reset",15,MayFinderAppearance.Ink);
         retry.Margin=new(8,0,0,0);DockPanel.SetDock(retry,Dock.Right);footer.Children.Add(retry);
         var credit=UI.CaptionButton("Open-Meteo",()=>ShortcutService.Open(new(){Target="https://open-meteo.com/"}));
-        credit.FontSize=10.5;credit.FontWeight=FontWeights.Medium;credit.Tag=new CornerRadius(15);
+        credit.FontSize=11;credit.FontWeight=FontWeights.Medium;credit.Tag=new CornerRadius(15);
         credit.Padding=new(10,4,10,4);credit.MinHeight=30;credit.Margin=new(6,0,0,0);
         DockPanel.SetDock(credit,Dock.Right);footer.Children.Add(credit);
         status.FontSize=11;status.FontWeight=FontWeights.Medium;

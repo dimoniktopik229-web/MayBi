@@ -666,7 +666,7 @@ internal sealed partial class MayStageWindow:DockSurface
             fallback=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
             largeIcon=new Grid{Width=29,Height=29};largeIcon.Children.Add(Icons.Create("screen",22,MayFinderAppearance.Muted));fallback.Children.Add(largeIcon);
             bool privatePreview=owner!=null&&MayStagePolicy.Private(owner.app.Settings,window);
-            unavailable=UI.Caption(privatePreview?"Private preview":settings.MayStageLivePreviews?"Preview unavailable":"Live preview disabled",10,MayFinderAppearance.Muted);unavailable.Margin=new(0,5,0,0);fallback.Children.Add(unavailable);Preview.Child=fallback;
+            unavailable=UI.Caption(privatePreview?"Private preview":settings.MayStageLivePreviews?"Preview unavailable":"Live preview disabled",11,MayFinderAppearance.Muted);unavailable.Margin=new(0,5,0,0);fallback.Children.Add(unavailable);Preview.Child=fallback;
             if(owner?.coordinator.Headless==true)
             {
                 var mock=new StackPanel{Margin=new(9)};mock.Children.Add(UI.Caption("Synthetic preview",10,Brushes.White));

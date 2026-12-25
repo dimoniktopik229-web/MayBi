@@ -23,7 +23,7 @@ public sealed partial class OverlayWindow
         {
             var apps=new WrapPanel();foreach(var shortcut in app.Settings.Shortcuts.Take(4)){var target=shortcut;var b=PlainPeekButton("Launch "+target.Name,()=>ShortcutService.Open(target));b.Content=UI.Text(target.Name,11);b.Padding=new(7,3,7,3);apps.Children.Add(b);}page.Children.Add(apps);
         }
-        var open=PlainPeekButton("Open "+PeekName(id),OpenPeekPage);open.Content=Localization.Text("Open ")+Localization.Text(PeekName(id));open.FontSize=10;open.Foreground=UI.Muted;open.HorizontalAlignment=HorizontalAlignment.Left;page.Children.Add(open);return page;
+        var open=PlainPeekButton("Open "+PeekName(id),OpenPeekPage);open.Content=Localization.Text("Open ")+Localization.Text(PeekName(id));open.FontSize=11;open.Foreground=UI.Muted;open.HorizontalAlignment=HorizontalAlignment.Left;page.Children.Add(open);return page;
     }
     private void UpdateExtraPeek()
     {
