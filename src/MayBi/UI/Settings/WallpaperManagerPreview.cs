@@ -30,7 +30,7 @@ public sealed partial class SettingsWindow
         private readonly Image wallpaper;
         private readonly Grid locked = new();
         // MayBi's own lock screen draws its clock itself; the Windows-like one steps aside.
-        private readonly Viewbox own = new() { Stretch = Stretch.UniformToFill, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private readonly Viewbox own = new() { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private string ownKey = "";
         private readonly StackPanel clock;
         private readonly StackPanel widgets;
@@ -132,6 +132,16 @@ public sealed partial class SettingsWindow
             screen.Height = height;
             screen.Clip = new RectangleGeometry(new Rect(0, 0, width, height), frameRadius, frameRadius);
             View.Height = height;
+            FitOwnClock();
+        }
+
+        // The face is laid out in the preview's own shape, so nothing on it is cut off.
+        private void FitOwnClock()
+        {
+            if (own.Child is not FrameworkElement face || !(screen.Width > 0 && screen.Height > 0)) return;
+            double shape = screen.Width / screen.Height, design = LiveLockFace.UnitWidth / LiveLockFace.UnitHeight;
+            face.Width = shape > design ? LiveLockFace.UnitHeight * shape : LiveLockFace.UnitWidth;
+            face.Height = shape > design ? LiveLockFace.UnitHeight : LiveLockFace.UnitWidth / shape;
         }
 
         internal void Update(bool lockScreen, bool showChrome, string name, string type, WallpaperMonitor? monitor = null,
@@ -189,7 +199,8 @@ public sealed partial class SettingsWindow
             ownKey = key;
             var face = new LiveLockFace(PreferenceReset.CloneOf(settings), true) { IsHitTestVisible = false };
             face.Update(LockSample(now));
-            own.Child = new Grid { Width = LiveLockFace.UnitWidth, Height = LiveLockFace.UnitHeight, Children = { face } };
+            own.Child = new Grid { Children = { face } };
+            FitOwnClock();
         }
 
         private void RefreshDesktop()
