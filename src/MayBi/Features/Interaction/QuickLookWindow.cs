@@ -204,6 +204,8 @@ internal sealed class QuickLookWindow : Window
         detail.Text = Position(index, items.Length, view.Detail);
         bool fills = view.Image is { } image && Fills(image.PixelWidth, image.PixelHeight) && image.PixelWidth >= PaneWidth / 2;
         photo.ImageSource = fills ? view.Image : null;
+        // An emptied brush can keep its last picture on the screen.
+        picture.Visibility = fills ? Visibility.Visible : Visibility.Collapsed;
         whole.Source = fills ? null : view.Image;
         words.Text = view.Text ?? "";
         page.Visibility = view.Text != null ? Visibility.Visible : Visibility.Collapsed;

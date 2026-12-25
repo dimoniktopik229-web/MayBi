@@ -91,7 +91,7 @@ internal sealed class NativeDockThumbnail:IDisposable
 // is genuinely outside the HWND (and not an opaque or input-blocking rail).
 internal sealed partial class MayStageWindow:DockSurface
 {
-    internal const double CardGap=12,ShadowRoom=18,PageWidth=104,PageHeight=27,ActiveChipSize=32;
+    internal const double CardGap=12,ShadowRoom=18,ShadowTop=10,PageWidth=104,PageHeight=27,ActiveChipSize=32;
     private StageLook look=StageLook.Default;
     internal StageLook Look=>look;
     private readonly Dictionary<IntPtr,long> recentUse=[];
@@ -268,7 +268,9 @@ internal sealed partial class MayStageWindow:DockSurface
         activeButton.Click+=(_,_)=>{if(activeEntry is {} selected)SelectTarget(selected,true,activeButton.ClickPress??new DockWindowPress(new WindowInteropHelper(this).Handle,default));};
         activeButton.Unloaded+=(_,_)=>activeButton.CancelPress();
         cardHost.Children.Add(groupFrames);cardHost.Children.Add(cards);
-        root.Children.Add(cardHost);root.Children.Add(pageBar);root.Children.Add(activeButton);Content=root;
+        root.Children.Add(cardHost);root.Children.Add(pageBar);root.Children.Add(activeButton);
+        // On a canvas: a window one pixel too narrow would otherwise cut the shadows along the cards.
+        Content=new Canvas{Children={root}};
         PreviewMouseWheel+=(_,e)=>{Page(e.Delta<0?1:-1);e.Handled=true;};
         IsVisibleChanged+=(_,_)=>{if(IsVisible){MayFinderGlass.QueueShape(this);QueueNative();}else{CloseStageMenu();ReleaseThumbnails();}};
         SizeChanged+=(_,_)=>QueueNative();
@@ -468,7 +470,7 @@ internal sealed partial class MayStageWindow:DockSurface
         double height=Math.Max(1,previewHeight+(chip?ActiveChipSize+(previewHeight>0?CardGap:0):0));
         activeButton.HorizontalAlignment=left?HorizontalAlignment.Left:HorizontalAlignment.Right;
         activeButton.Margin=new(0,previewHeight>0?CardGap:0,0,0);
-        root.Width=width;root.Margin=new(ShadowRoom,0,ShadowRoom,0);cardHost.Height=layoutPage.Height;
+        root.Width=width;root.Margin=new(ShadowRoom,ShadowTop,ShadowRoom,0);cardHost.Height=layoutPage.Height;
         pageBar.Margin=new(0,CardGap,0,0);
         string frameKey=geometryKey+"/"+presentationKey+"/"+string.Join("|",layoutPage.Groups.Select(g=>$"{g.Group.Id}/{g.Group.Name}/{g.Group.Windows.Length}"));
         if(frameKey!=groupFrameSignature){groupFrameSignature=frameKey;RenderGroupFrames(layoutPage.Groups);}
@@ -476,7 +478,7 @@ internal sealed partial class MayStageWindow:DockSurface
         if(geometryKey!=contourSignature)
         {
             contourSignature=geometryKey;var shape=new GeometryGroup{FillRule=FillRule.Nonzero};
-            void Add(Rect rect,double radius){rect.X+=ShadowRoom;shape.Children.Add(new RectangleGeometry(rect,radius,radius));}
+            void Add(Rect rect,double radius){rect.X+=ShadowRoom;rect.Y+=ShadowTop;shape.Children.Add(new RectangleGeometry(rect,radius,radius));}
             foreach(var group in layoutPage.Groups)Add(group.Bounds,10);
             for(int i=0;i<layouts.Length;i++)
             {
@@ -495,7 +497,7 @@ internal sealed partial class MayStageWindow:DockSurface
             shape.Freeze();contour=shape;MayFinderGlass.QueueShape(this);
         }
         var previousPlacement=DesiredPixels;
-        Layout(s.MayStageMonitor,s.MayStageEdge,width+2*ShadowRoom,height);
+        Layout(s.MayStageMonitor,s.MayStageEdge,width+2*ShadowRoom,height+ShadowTop);
         if(s.MayStageVisibility=="Smart"&&previousPlacement!=DesiredPixels)coordinator.RequestStageVisibility();
         if(openMenu!=null&&!Monitor.Equals(menuMonitor,StringComparison.OrdinalIgnoreCase))CloseStageMenu();
         QueueNative();
@@ -606,7 +608,7 @@ internal sealed partial class MayStageWindow:DockSurface
         internal Rect Frame=>new(BadgeLeft?0:Width-PreviewWidth,Lift,PreviewWidth,PreviewHeight);
         internal Rect Outline{get{var bounds=Frame;bounds.Inflate(1,1);return bounds;}}
         internal Rect Shade=>Shadow(Frame);
-        internal static Rect Shadow(Rect picture)=>new(picture.X-ShadowRoom,picture.Y,picture.Width+2*ShadowRoom,picture.Height+ShadowRoom);
+        internal static Rect Shadow(Rect picture)=>new(picture.X-ShadowRoom,picture.Y-ShadowTop,picture.Width+2*ShadowRoom,picture.Height+ShadowTop+ShadowRoom);
         internal Rect Badge=>new(BadgeLeft?0:Width-BadgeSize,PreviewHeight+CaptionGap+Lift,BadgeSize,BadgeSize);
         internal Rect Title=>new(BadgeLeft?BadgeSize+5:0,PreviewHeight+CaptionGap+Lift,Math.Max(0,Width-BadgeSize-5),BadgeSize);
         internal Rect[] Layers=>Stack?Enumerable.Range(1,Math.Clamp(StackCount-1,1,2)).Reverse().Select(Layer).ToArray():[]; // the farthest first

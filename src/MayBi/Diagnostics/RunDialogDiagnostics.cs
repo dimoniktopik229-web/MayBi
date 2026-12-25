@@ -79,6 +79,7 @@ internal static class RunDialogDiagnostics
         window.Show();
         await Task.Delay(120);
         Find<TextBox>("run-dialog-command").Text = "note";
+        Find<TextBox>("run-dialog-command").CaretIndex = 4;
         suggestions = Find<ListBox>("run-dialog-suggestions");
         check("MayBi Run marks the first match while the letters are not a command", Texts().SequenceEqual(["notepad.exe", "notepad++.exe", @"D:\Notes"]) && suggestions.SelectedIndex == 0);
         await Task.Delay(60);
