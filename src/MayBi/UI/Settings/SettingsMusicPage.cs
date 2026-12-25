@@ -357,7 +357,7 @@ public sealed partial class SettingsWindow
         if(!closed)
         {
             // The cover itself behind the player replaces the colours taken from it, as on the real island.
-            if(s.AlbumCoverBackdrop)surface.AlbumCover=PreviewArtwork.Coast;
+            if(s.AlbumCoverBackdrop)surface.AlbumCover=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/Art/maybi-mountain.jpg"));
             surface.AlbumTint=IslandMockupStyle.ApplyColors(island.Resources,s.AlbumAccent&&!s.AlbumCoverBackdrop?MusicCover.Primary:null);
         }
         return (island,size);
@@ -483,7 +483,9 @@ public sealed partial class SettingsWindow
             }
             if(tab==2)
             {
-                var made=OpenTab(window.app,shown,"media",played);
+                // The words tab shows the words, also while they are switched off.
+                var words=PreferenceReset.CloneOf(shown);words.LyricsEnabled=true;
+                var made=OpenTab(window.app,words,"media",played);
                 var surface=made.Island.Children.OfType<IslandSurface>().First();
                 surface.AlbumTint=IslandMockupStyle.ApplyColors(made.Island.Resources,shown.AlbumAccent?MusicCover.Primary:null);
                 Hang(made,Math.Min((CardScene.DesignHeight-14)/made.Size.Height,(width-150)/made.Size.Width),.5);
