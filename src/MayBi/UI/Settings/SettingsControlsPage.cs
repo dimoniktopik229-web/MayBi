@@ -441,6 +441,14 @@ public sealed partial class SettingsWindow
 
     // A card groups rows by meaning under a short heading in the accent colour; a hairline parts the rows.
     private static readonly object PageCardBody=new();
+    // The mockups space these capitals out; WPF has no tracking, so each letter is nudged.
+    // Call it again after the words change: the nudges are tied to the letters they were made for.
+    private static void SpaceCapitals(TextBlock heading)
+    {
+        var spacing=new TextEffectCollection();
+        for(int letter=1;letter<heading.Text.Length;letter++)spacing.Add(new TextEffect(new TranslateTransform(letter*.7,0),null,null,letter,1));
+        heading.TextEffects=spacing;
+    }
     internal static Border PageCard(string? title,params UIElement[] rows)
     {
         var body=new StackPanel{Tag=PageCardBody};
@@ -450,11 +458,7 @@ public sealed partial class SettingsWindow
             heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,2,0,6);
             AutomationProperties.SetName(heading,Localization.Text(title));AutomationProperties.SetHeadingLevel(heading,AutomationHeadingLevel.Level2);
             MayFinderAppearance.Preserve(heading);
-            // The mockups space these capitals out; WPF has no tracking, so each letter is nudged.
-            var spacing=new TextEffectCollection();
-            // A heading that ends with a quoted name draws its last letters over each other when nudged.
-            for(int letter=1;letter<heading.Text.Length&&!heading.Text.EndsWith('»');letter++)spacing.Add(new TextEffect(new TranslateTransform(letter*.7,0),null,null,letter,1));
-            heading.TextEffects=spacing;
+            SpaceCapitals(heading);
             body.Children.Add(heading);
         }
         for(int i=0;i<rows.Length;i++)

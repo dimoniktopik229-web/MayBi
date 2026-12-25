@@ -97,7 +97,7 @@ public sealed partial class SettingsWindow
                 StartPill(ready?"Restore recording set":"Delete recording set",ready?"Bring back¦capture":"Delete¦capture",()=>{CapturePresets.Remove(s,chosen.Id);Save();Again(ready?"capture-set:"+chosen.Id:"capture-set-add");})));
         }
         var card=PageCard("The recording¦capture",rows.ToArray());
-        if(chosen!=null&&SettingTree(card).OfType<TextBlock>().FirstOrDefault() is {} heading)heading.Text=Localization.Format("Set up “{0}”",chosen.Name).ToUpper(Localization.DisplayCulture);
+        if(chosen!=null&&SettingTree(card).OfType<TextBlock>().FirstOrDefault() is {} heading){heading.Text=Localization.Format("Set up “{0}”",chosen.Name).ToUpper(Localization.DisplayCulture);SpaceCapitals(heading);}
         body.Children.Add(TaggedCard("Screen recording",card));
 
         // ---- Sound and start

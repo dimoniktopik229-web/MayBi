@@ -109,7 +109,7 @@ public sealed partial class SettingsWindow
         });
         var restore=GeneralAction("Restore Windows taskbars","Restore now",()=>
         {
-            if(!app.DiagnosticMode)app.WindowsShell?.Restore();
+            if(!app.DiagnosticMode)app.WindowsShell?.AskAndRestore(this);
         });
         controls["windowsTaskbarToggle"]=toggle;
         controls["windowsTaskbarRestore"]=restore;
