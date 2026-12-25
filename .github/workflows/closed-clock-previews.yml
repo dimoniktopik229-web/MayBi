@@ -9,6 +9,8 @@ on:
       - 'src/MayBi/Motion/CoverBackdrop.cs'
       - 'src/MayBi/Diagnostics/ClosedClockDiagnostics.cs'
       - '.github/workflows/closed-clock-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: closed-clock-previews-${{ github.ref }}

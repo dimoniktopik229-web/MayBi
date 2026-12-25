@@ -7,6 +7,8 @@ on:
       - 'src/MayBi/Features/Wallpapers/LiveLock*'
       - 'src/MayBi/Diagnostics/LiveLockPreviewDiagnostics.cs'
       - '.github/workflows/lock-clock-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: lock-clock-previews-${{ github.ref }}

@@ -8,6 +8,8 @@ on:
       - 'src/MayBi/Features/Assistant/**'
       - 'src/MayBi/Diagnostics/StartPreviewDiagnostics.cs'
       - '.github/workflows/start-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: start-previews-${{ github.ref }}

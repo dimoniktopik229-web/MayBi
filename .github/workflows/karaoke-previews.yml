@@ -8,6 +8,8 @@ on:
       - 'src/MayBi/Features/Media/LyricCue.cs'
       - 'src/MayBi/Diagnostics/KaraokeDiagnostics.cs'
       - '.github/workflows/karaoke-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: karaoke-previews-${{ github.ref }}
