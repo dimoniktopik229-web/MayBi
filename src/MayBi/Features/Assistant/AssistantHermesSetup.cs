@@ -86,6 +86,7 @@ internal sealed partial class AssistantProviderSettings
         // Mockup 30: four numbered steps in one card, the rest below. The controls and handlers are the ones above.
         p.Children.Clear();buttons.Children.Clear();
         foreach(var box in new FrameworkElement[]{address,profile,secret,agent}){box.Margin=new(0);box.MinHeight=36;box.Height=36;box.VerticalAlignment=VerticalAlignment.Center;}
+        foreach(var box in new Control[]{address,profile,secret}){box.Background=SettingsTheme.Void;box.BorderBrush=SettingsTheme.Line;}
         address.Width=250;profile.Width=130;secret.Width=300;agent.Width=230;images.Content=null;images.Margin=new(0);images.VerticalAlignment=VerticalAlignment.Center;UI.LocalizedName(images,"Allow window and screen pictures");
         SettingsWindow.Pill(check,false);check.Margin=connect.Margin=new(0);result.Margin=new(2,6,0,0);result.FontSize=12;result.TextWrapping=TextWrapping.Wrap;
         var marks=new (Border Circle,TextBlock Number)[4];
@@ -125,6 +126,7 @@ internal sealed partial class AssistantProviderSettings
             for(int i=0;i<4;i++)
             {
                 marks[i].Number.Text=done[i]?"✓":(i+1).ToString();marks[i].Number.Foreground=done[i]?Good:SettingsTheme.Bone;
+                marks[i].Number.FontSize=done[i]?17:12;marks[i].Circle.Background=done[i]?UI.Brush("#334ADE80"):SettingsTheme.LineSoft;
             }
         }
         address.TextChanged+=(_,_)=>Mark();secret.PasswordChanged+=(_,_)=>Mark();System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty,typeof(ComboBox)).AddValueChanged(agent,(_,_)=>Mark());

@@ -340,6 +340,19 @@ internal static class SettingsControlsAudit
                         if(scroll.VerticalOffset>=scroll.ScrollableHeight-16)break;
                     }
                     Call("DiscardSettingsDraft");await Task.Delay(100);
+                    // The player half of the media tab has no tab button of its own.
+                    window.OpenCategory(id);await Task.Delay(300);
+                    Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="windows-tab:3")
+                        .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Task.Delay(300);
+                    ((Action<bool>)typeof(SettingsWindow).GetField("selectWindowsMediaView",Hidden)!.GetValue(window)!)(true);
+                    for(int step=0;step<=4;step++)
+                    {
+                        scroll.ScrollToVerticalOffset(Math.Min(step*scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Task.Delay(220);window.UpdateLayout();
+                        Shot(window,Path.Combine(directory,id+"-player-s"+step+".png"));
+                        if(scroll.VerticalOffset>=scroll.ScrollableHeight-16)break;
+                    }
+                    ((Action<bool>)typeof(SettingsWindow).GetField("selectWindowsMediaView",Hidden)!.GetValue(window)!)(false);
                 }
                 if(id is "ModeFeatures" or "IslandPet")
                 {

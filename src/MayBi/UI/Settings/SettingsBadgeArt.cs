@@ -62,7 +62,7 @@ internal static class SettingsBadgeArt
     // Rows whose picture stays but whose colour the mockups name (v3-3).
     private static readonly Dictionary<string,string> Recolored=new(StringComparer.Ordinal)
     {
-        ["Dragging files to the island"]="indicator",["Gestures on the album cover"]="background",["Restore the menu and Start"]="more",["Restore the volume window"]="more",["Restore the Windows apps"]="more",["Restore the Windows look"]="more",["Use the selected file manager in Windows"]="size",["Restore Windows File Explorer"]="more",
+        ["Dragging files to the island"]="indicator",["Gestures on the album cover"]="background",["Use the selected file manager in Windows"]="size",["Restore Windows File Explorer"]="more",
         
     };
     internal static string? HueOf(string identity)=>Recolored.TryGetValue(identity,out var colour)?colour:Named.TryGetValue(identity,out var own)?own.Hue:SettingsRowGlyphs.ByRow.TryGetValue(identity,out var row)?row.Hue:null;

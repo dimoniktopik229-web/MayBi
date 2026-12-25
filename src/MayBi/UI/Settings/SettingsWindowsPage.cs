@@ -123,10 +123,13 @@ public sealed partial class SettingsWindow
         var picture=VolumeIslandPicture();picture.Margin=new(RowTextInset,0,0,8);
         var style=(Button)supplements["volumeKeys"];style.Content=UI.Caption("Open¦action",13);Pill(style,false);
         return WindowsView("Windows volume keys",
-            PageCard("Volume keys¦win",
+            // One block, so that no line cuts the picture off from its row.
+            PageCard("Volume keys¦win",new StackPanel{Children=
+            {
                 CardRow("Show the volume in MayBi","Instead of the Windows window. Some keyboards keep the Windows one.",item("volumeKeys")),
                 picture,
-                CardRow("Indicator look","On the “Music and sound” page.",style)),
+                CardRow("Indicator look","On the “Music and sound” page.",style)
+            }}),
             WindowsRestoreCard("Restore the volume window","The keys show the Windows volume again.","volume",()=>Draft.ReplaceSystemVolumeKeys=false));
     }
 
@@ -162,7 +165,13 @@ public sealed partial class SettingsWindow
         var defaults=act("mediaDefaults");defaults.Content=UI.Caption("Windows settings¦win",13);
         var offer=CardRow("Offer MayBi for photo, video and audio files","Still a beta, better left off. After Apply, Windows settings open.",item("mediaRegistration"));
         // Mockup mk35-31: the warning is red.
-        if(SettingTree(offer).OfType<TextBlock>().FirstOrDefault(text=>text.FontSize==12) is {} warning)warning.Foreground=UI.Brush("#F87171");
+        if(SettingTree(offer).OfType<TextBlock>().FirstOrDefault(text=>text.FontSize==12) is {} help&&help.Text.IndexOf('.') is >0 and var stop)
+        {
+            string said=help.Text;
+            help.Inlines.Clear();
+            help.Inlines.Add(new System.Windows.Documents.Run(said[..(stop+1)]){Foreground=UI.Brush("#F87171"),FontWeight=FontWeights.SemiBold});
+            help.Inlines.Add(new System.Windows.Documents.Run(said[(stop+1)..]));
+        }
         var open=new StackPanel{Children=
         {
             PageCard("What opens them¦win",
@@ -200,11 +209,15 @@ public sealed partial class SettingsWindow
 
     private StackPanel WindowsExplorerTab(Func<string,Control> item,Func<string,Button> act,Dictionary<string,FrameworkElement> supplements)
     {
-        var details=supplements["explorerReplacement"];details.Margin=new(RowTextInset,0,0,0);
+        // The note stays with its switch; the manager's row loses its own line, the card draws one.
+        var details=(StackPanel)supplements["explorerReplacement"];
+        var state=(TextBlock)details.Children[0];var manager=(Border)details.Children[1];details.Children.Clear();
+        state.Margin=new(RowTextInset+2,0,0,6);manager.Margin=new(0);
+        foreach(var line in ((Grid)manager.Child).Children.OfType<Border>().Where(part=>Equals(part.Tag,RowLine)))line.Visibility=Visibility.Collapsed;
         var back=act("explorerReplacementRestore");back.Content=UI.Caption("Restore¦win",13);
         return WindowsView("Windows File Explorer",PageCard("Windows File Explorer",
-            CardRow("Use the selected file manager in Windows","Open folders, drives and Win+E with the selected file manager.",item("explorerReplacement")),
-            details,
+            new StackPanel{Children={CardRow("Use the selected file manager in Windows","Open folders, drives and Win+E with the selected file manager.",item("explorerReplacement")),state}},
+            manager,
             CardRow("Restore Windows File Explorer","Return folder opening and Win+E to their previous Windows handlers.",back)));
     }
 }

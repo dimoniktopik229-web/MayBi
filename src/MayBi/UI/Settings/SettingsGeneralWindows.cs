@@ -15,7 +15,7 @@ public sealed partial class SettingsWindow
     private void AddGeneralWindowsControls(Dictionary<string,Control> controls,Dictionary<string,FrameworkElement> supplements)
     {
         controls["windowsTaskbars"]=GeneralSwitch(Draft.WindowsTaskbarHideEnabled,value=>Draft.WindowsTaskbarHideEnabled=value);
-        controls["windowsTaskbarModifiers"]=IllustratedChoice(new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value)),
+        controls["windowsTaskbarModifiers"]=IllustratedChoice(new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value.Replace("+"," + "))),
             Draft.WindowsTaskbarHotkeyModifiers,value=>Draft.WindowsTaskbarHotkeyModifiers=value);
         controls["windowsTaskbarKey"]=IllustratedChoice(Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)),
             Draft.WindowsTaskbarHotkeyKey,value=>Draft.WindowsTaskbarHotkeyKey=value);
@@ -166,7 +166,7 @@ public sealed partial class SettingsWindow
         // The supplement already starts where row names start; the row's badge goes back to the left edge.
         state.Margin = new(2, 0, 0, 6);
         var managerRow = RowFrame(RowLayout(RowHeading(RowBadge("File manager"), RowTitle("File manager"),
-            "The selected file manager is used after Apply changes. Windows integration is optional."), provider));
+            "Takes effect after Apply.¦file manager"), provider));
         managerRow.Margin = new(-RowTextInset, 0, 0, 0);
         explorerDetails.Children.Add(managerRow);
         supplements["explorerReplacement"] = explorerDetails;
