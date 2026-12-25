@@ -12,6 +12,7 @@ internal sealed class StartKeyPolicy
     private bool left,right,used,control;
     internal bool Tracking=>left||right;
     internal void Reset()=>left=right=used=control=false;
+    internal void TakeChord(){if(Tracking)used=true;}
     internal static bool SuspendFor(VisibilitySnapshot snapshot)=>snapshot.Eligible&&(snapshot.Game||snapshot.FullscreenManaged);
     internal StartKeyAction Process(int key,bool down,Func<int,bool> pressed)
     {
@@ -55,6 +56,9 @@ internal sealed class StartKeyHook:IDisposable
     private uint lastInput;
     private const int CheckSeconds=5,TicksUntilRenewal=60;
     private static readonly UIntPtr Tag=new(0x4D425354);
+    private static int chord;
+    // Another MayBi hook kept a key of a Win combination, so this one never sees it.
+    internal static void NoteChord()=>Volatile.Write(ref chord,1);
     internal bool Active=>Volatile.Read(ref hook)!=IntPtr.Zero&&Volatile.Read(ref disposed)==0&&(Volatile.Read(ref mode)&1)==0;
     internal bool Installed=>Volatile.Read(ref hook)!=IntPtr.Zero;
     internal StartKeyHook(Dispatcher dispatcher,Action toggle,Action? windowsStart=null,bool diagnosticInput=false,bool initiallySuspended=false)
@@ -139,6 +143,7 @@ internal sealed class StartKeyHook:IDisposable
                 if(diagnosticInput?injected&&key.Extra==TestTag:!injected)
                 {
                     bool down=message.ToInt32() is 0x100 or 0x104;
+                    if(Interlocked.Exchange(ref chord,0)!=0)policy.TakeChord();
                     var action=policy.Process((int)key.Key,down,ReadModifier);
                     if(action!=StartKeyAction.Pass&&current==Volatile.Read(ref mode)&&Volatile.Read(ref disposed)==0)
                     {

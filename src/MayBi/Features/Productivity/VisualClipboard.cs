@@ -162,6 +162,7 @@ public sealed partial class OverlayWindow
             switch(e.Key)
             {
                 case Key.Enter when modifiers==ModifierKeys.None:Copy();break;
+                case Key.Space when modifiers==ModifierKeys.None:LookAtClip(item);break;
                 case Key.C when modifiers==ModifierKeys.Control:Copy();break;
                 case Key.Delete when modifiers==ModifierKeys.None:RemoveClipWithUndo(item,true);break;
                 case Key.P when modifiers==ModifierKeys.Control&&!temporary:ToggleClipPinFromList(item,true);break;
@@ -178,6 +179,7 @@ public sealed partial class OverlayWindow
             }
             e.Handled=true;
         };
+        QuickLookKey.Shared.Watch(tile,()=>IsVisible,()=>LookAtClip(item));
         if(image!=null)thumbnails.Add(tile,image,pixels=>Task.FromResult(p.LoadClipImage(item,pixels)));
         void Highlight(string query){if(caption!=null)ClipInlines(caption,shown,SmartClipboard.Highlights(shown,query),boldUntil);}
         return new(item,tile,view,Highlight,Copy);

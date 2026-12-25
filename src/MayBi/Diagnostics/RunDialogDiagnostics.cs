@@ -29,7 +29,7 @@ internal static class RunDialogDiagnostics
         T Find<T>(string id) where T : FrameworkElement => Diagnostics.Descendants(window).OfType<T>().Single(element => UI.Identity(element) == id);
         void Click(string id) => Find<Button>(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var input = Find<TextBox>("run-dialog-command");
-        check("MayBi Run opens with a fresh command field", window.IsVisible && input.Text.Length == 0 && !Find<Button>("run-dialog-run").IsEnabled);
+        check("MayBi Run opens with the last command selected", window.IsVisible && input.Text == "notepad.exe \"Sample notes.txt\"" && input.SelectedText == input.Text && Find<Button>("run-dialog-run").IsEnabled);
         check("MayBi Run fixture suppresses the system file picker", !Find<Button>("run-dialog-browse").IsEnabled);
         StartVisualDiagnostics.Save(window, Path.Combine(directory, "run-idle.png"), 1);
 
@@ -46,8 +46,9 @@ internal static class RunDialogDiagnostics
 
         input.Text = "not";
         var suggestions = Find<ListBox>("run-dialog-suggestions");
+        string[] Texts() => suggestions.Items.OfType<ListBoxItem>().Select(item => ((RunSuggestion)item.Tag).Text).ToArray();
         check("MayBi Run displays both recent and Windows command suggestions", suggestions.IsVisible &&
-            suggestions.Items.Cast<string>().SequenceEqual(["notepad.exe \"Sample notes.txt\"", "notepad.exe"]));
+            Texts().SequenceEqual(["notepad.exe \"Sample notes.txt\"", "notepad.exe"]));
         StartVisualDiagnostics.Save(window, Path.Combine(directory, "run-suggestions.png"), 1);
 
         Click("run-dialog-history");
@@ -62,12 +63,28 @@ internal static class RunDialogDiagnostics
         await Task.Delay(120);
         Click("run-dialog-history");
         suggestions = Find<ListBox>("run-dialog-suggestions");
-        check("MayBi Run saves the simulated command at the top of history", Equals(suggestions.Items[0], command));
+        check("MayBi Run saves the simulated command at the top of history", Texts()[0] == command);
         Click("run-dialog-clear-history");
         check("MayBi Run clears the seeded and simulated history", !suggestions.IsVisible && !Find<Button>("run-dialog-history").IsEnabled);
         window.Close();
 
-        window = new RunDialogWindow(new RunDialogHistory(null), _ => Task.FromResult<string?>("Windows could not open that command."), allowBrowse: false);
+        // The approved picture: the same letters typed, a program, another program and a folder opened yesterday.
+        var sample = new RunDialogHistory(null);
+        sample.Update(@"D:\Notes", DateTime.Now.AddDays(-1));
+        window = new RunDialogWindow(sample, (_, _) => Task.FromResult<string?>(null), live: false,
+            new(new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["notepad++.exe"] = "Notepad++" }, new System.Collections.Generic.HashSet<string>()));
+        window.Show();
+        await Task.Delay(120);
+        Find<TextBox>("run-dialog-command").Text = "note";
+        suggestions = Find<ListBox>("run-dialog-suggestions");
+        check("MayBi Run marks the first match while the letters are not a command", Texts().SequenceEqual(["notepad.exe", "notepad++.exe", @"D:\Notes"]) && suggestions.SelectedIndex == 0);
+        await Task.Delay(60);
+        StartVisualDiagnostics.Save(window, Path.Combine(directory, "run-mockup.png"), 2);
+        Find<TextBox>("run-dialog-command").Text = "notepad";
+        check("MayBi Run leaves a complete command alone", suggestions.SelectedIndex == -1);
+        window.Close();
+
+        window = new RunDialogWindow(new RunDialogHistory(null), (_, _) => Task.FromResult<string?>("Windows could not open that command."), live: false);
         window.Show();
         await Task.Delay(120);
         input = Find<TextBox>("run-dialog-command");
@@ -79,6 +96,8 @@ internal static class RunDialogDiagnostics
         window.Close();
 
         await TrayMenuPictures(app, directory, check);
+
+        await QuickLookPictures(directory, check);
 
         string profile = Path.Combine(directory, "run-history-profile");
         Directory.CreateDirectory(profile);
@@ -124,5 +143,51 @@ internal static class RunDialogDiagnostics
             menu.IsOpen = false; stand.Close();
         }
         app.Settings.MayFinderStyle = style; app.Settings.ForcedHideMode = before; app.ChangeSettings();
+    }
+
+    // The approved picture: five landscapes, the second one shown; then a text and a file without a preview.
+    private static async Task QuickLookPictures(string directory, Action<string, bool> check)
+    {
+        string folder = Path.Combine(directory, "quick-look-files");
+        Directory.CreateDirectory(folder);
+        string[] names = ["Горы.png", "Фото с озера.png", "Лодки.png", "Берег.png", "Закат.png"];
+        string[][] skies = [["#7FB2E8", "#4F8A4C"], ["#6FA3E0", "#F3A48B"], ["#F29B52", "#3B4A5C"], ["#9CC3D8", "#C9B48A"], ["#2C86A8", "#E2703A"]];
+        for (int i = 0; i < names.Length; i++)
+        {
+            var visual = new System.Windows.Media.DrawingVisual();
+            using (var draw = visual.RenderOpen())
+            {
+                draw.DrawRectangle(new System.Windows.Media.LinearGradientBrush(((System.Windows.Media.SolidColorBrush)UI.Brush(skies[i][0])).Color, ((System.Windows.Media.SolidColorBrush)UI.Brush(skies[i][1])).Color, 90), null, new Rect(0, 0, 1920, 1080));
+                draw.DrawEllipse(UI.Brush("#66FFFFFF"), null, new Point(420 + 260 * i, 420), 120, 120);
+            }
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(1920, 1080, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+            using var stream = File.Create(Path.Combine(folder, names[i]));
+            png.Save(stream);
+        }
+        string note = Path.Combine(folder, "Заметки.txt");
+        File.WriteAllText(note, string.Join("\n", Enumerable.Range(1, 30).Select(i => i + ". Проверить строку в быстром просмотре")));
+        var paths = names.Select(name => Path.Combine(folder, name)).ToArray();
+        void Press(QuickLookWindow target, System.Windows.Input.Key key) => target.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+            PresentationSource.FromVisual(target)!, Environment.TickCount, key) { RoutedEvent = UIElement.PreviewKeyDownEvent });
+
+        var window = new QuickLookWindow(paths.Append(note).Select(QuickLook.File).ToArray(), 1, live: false);
+        window.Present();
+        await Task.Delay(1500);
+        StartVisualDiagnostics.Save(window, Path.Combine(directory, "look-mockup.png"), 2);
+        var text = Diagnostics.Descendants(window).OfType<TextBlock>().Select(block => block.Text).ToArray();
+        check("Quick look names the file and its place in the row", text.Contains(names[1]) && text.Any(line => line.StartsWith(QuickLookWindow.Position(1, 6, ""), StringComparison.Ordinal) && line.EndsWith("1920 × 1080", StringComparison.Ordinal)));
+        Press(window, System.Windows.Input.Key.Right);
+        check("Quick look leafs with the arrows", window.Index == 2);
+        Press(window, System.Windows.Input.Key.End);
+        await Task.Delay(700);
+        check("Quick look shows the text of a file", window.Index == 5 && Diagnostics.Descendants(window).OfType<TextBlock>().Any(block => block.IsVisible && block.Text.StartsWith("1. ", StringComparison.Ordinal)));
+        StartVisualDiagnostics.Save(window, Path.Combine(directory, "look-text.png"), 2);
+        Press(window, System.Windows.Input.Key.Right);
+        check("Quick look stops at the last file", window.Index == 5);
+        Press(window, System.Windows.Input.Key.Space);
+        check("Space closes the quick look", !window.IsVisible);
     }
 }

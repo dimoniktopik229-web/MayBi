@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/MayBi/Features/Dock/**'
       - 'src/MayBi/Features/WindowsShell/WindowPins.cs'
+      - 'src/MayBi/Features/Dock/MayStageWindow*.cs'
       - 'src/MayBi/Features/WindowsShell/WindowBorderController.cs'
       - 'src/MayBi/UI/Island/PrivacyDot.cs'
       - 'src/MayBi/Application/PrivacyDotPolicy.cs'

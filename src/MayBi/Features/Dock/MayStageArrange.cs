@@ -109,6 +109,16 @@ internal static class MayStageArrange
         catch(Exception ex) when(ex is DllNotFoundException or EntryPointNotFoundException){return false;}
     }
 
+    // Gives a window exactly this visible frame; Windows counts invisible resize borders in as well.
+    internal static bool MoveTo(IntPtr window,Rect target)
+    {
+        if(!IsWindow(window)||!GetWindowRect(window,out var outer))return false;
+        if(DwmGetWindowAttribute(window,9,out var frame,Marshal.SizeOf<NativeRect>())!=0)frame=outer;
+        int left=frame.Left-outer.Left,top=frame.Top-outer.Top;
+        return SetWindowPos(window,IntPtr.Zero,(int)Math.Round(target.X)-left,(int)Math.Round(target.Y)-top,
+            (int)Math.Round(target.Width)+left+outer.Right-frame.Right,(int)Math.Round(target.Height)+top+outer.Bottom-frame.Bottom,0x0004|0x0010|0x0200);
+    }
+
     [StructLayout(LayoutKind.Sequential)]private struct NativeRect{public int Left,Top,Right,Bottom;}
     [DllImport("user32.dll")]private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")]private static extern bool IsIconic(IntPtr window);

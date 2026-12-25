@@ -37,7 +37,7 @@ internal static class AttentionPreviewDiagnostics
         WindowPins? pins=null;
         try
         {
-            foreach(var (name,color,path,left) in new[]{("Studio","#244D68",@"C:\Fixture\Studio.exe",80),("Browser","#435A42",@"C:\Fixture\Browser.exe",420),("Browser","#3A5240",@"C:\Fixture\Browser.exe",470),("Editor","#655170",@"C:\Fixture\Editor.exe",760)})
+            foreach(var (name,color,path,left) in new[]{("Studio","#244D68",@"C:\Fixture\Studio.exe",80),("Browser","#435A42",@"C:\Fixture\Browser.exe",420),("Browser","#3A5240",@"C:\Fixture\Browser.exe",470),("Editor","#655170",@"C:\Fixture\Editor.exe",760),("Browser","#6B5A3A",@"C:\Fixture\Browser.exe",520)})
             {
                 var content=new StackPanel{Margin=new(22)};content.Children.Add(UI.Text(name+" synthetic window",18,Brushes.White));
                 var window=new Window{Title=name+" synthetic window",Width=300,Height=220,Left=screen.WorkingArea.Left+left,Top=screen.WorkingArea.Top+120,WindowStartupLocation=WindowStartupLocation.Manual,
@@ -48,6 +48,13 @@ internal static class AttentionPreviewDiagnostics
             manager.SetFixture(entries.ToArray());await Task.Delay(450);
             var dock=manager.Dock!;var stage=manager.Stage!;
             Capture(dock,directory,"dock-0-before-counts");
+            // The stack of one app's windows, on both edges, as it looks on the screen (the compositor draws the pictures).
+            foreach(string edge in new[]{"Left","Right"})
+            {
+                s.MayStageEdge=edge;stage.Configure();await Task.Delay(500);
+                CaptureScreen(new WindowInteropHelper(stage).Handle,directory,"stage-0-stack-"+edge.ToLowerInvariant());
+                check("A stack shows two edges of each window behind the front one ("+edge+")",stage.DiagnosticStackEdges==4);
+            }
 
             // 1. Counts: 3 for a single window, 120 for an app with two windows (shows 99+ beside the window count).
             var now=DateTimeOffset.UtcNow;uint id=1;

@@ -6,53 +6,47 @@ using System.Text.Json;
 
 namespace MayBi;
 
+internal sealed record RunDialogEntry(string Text, DateTime? At = null);
+
 internal sealed class RunDialogHistory
 {
     private const int MaxEntries = 24;
-    private const int MaxFileBytes = MaxEntries * RunDialogCommand.MaxLength * 6 + 1024;
+    private const int MaxFileBytes = MaxEntries * RunDialogCommand.MaxLength * 6 + 4096;
     private readonly string? file;
-    private readonly List<string> commands = [];
-    internal IReadOnlyList<string> Commands => commands;
+    private readonly List<RunDialogEntry> entries = [];
+    internal IReadOnlyList<RunDialogEntry> Entries => entries;
+    internal IReadOnlyList<string> Commands => entries.Select(entry => entry.Text).ToArray();
 
     internal RunDialogHistory(string? directory, IEnumerable<string>? samples = null)
     {
         file = directory == null ? null : Path.Combine(directory, "run-history.local.json");
+        var saved = (samples ?? []).Select(text => new RunDialogEntry(text));
         if (file != null)
         {
-            try { samples = LocalHistoryStorage.Read<string[]>(file, MaxFileBytes); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+            try { saved = Read(LocalHistoryStorage.Read<JsonElement>(file, MaxFileBytes)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
         }
-        commands.AddRange((samples ?? []).Where(RunDialogCommand.ValidText).Distinct(StringComparer.Ordinal).Take(MaxEntries));
+        entries.AddRange(saved.Where(entry => RunDialogCommand.ValidText(entry.Text)).DistinctBy(entry => entry.Text, StringComparer.Ordinal).Take(MaxEntries));
     }
 
-    internal bool Update(string? command)
+    // Older versions saved plain strings, without the time of the last start.
+    private static RunDialogEntry[] Read(JsonElement saved) => saved.ValueKind != JsonValueKind.Array ? [] :
+        saved.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.String
+            ? new RunDialogEntry(item.GetString() ?? "")
+            : item.ValueKind == JsonValueKind.Object ? item.Deserialize<RunDialogEntry>() ?? new("") : new("")).ToArray();
+
+    internal bool Update(string? command, DateTime? now = null)
     {
-        if (command == null) commands.Clear();
+        if (command == null) entries.Clear();
         else if (RunDialogCommand.ValidText(command))
         {
-            commands.Remove(command);
-            commands.Insert(0, command);
-            if (commands.Count > MaxEntries) commands.RemoveAt(MaxEntries);
+            entries.RemoveAll(entry => entry.Text == command);
+            entries.Insert(0, new(command, now ?? DateTime.Now));
+            if (entries.Count > MaxEntries) entries.RemoveAt(MaxEntries);
         }
 
         if (file == null) return true;
-        string temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) return false;
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(stream, commands);
-                stream.Flush(true);
-            }
-            File.Move(temporary, file, overwrite: true);
-            return true;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            try { File.Delete(temporary); }
-            catch (Exception cleanupError) when (cleanupError is IOException or UnauthorizedAccessException) { }
-            return false;
-        }
+        try { LocalHistoryStorage.Write(file, entries); return true; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows;
 using System.Text.Json;
 
 namespace MayBi;
@@ -53,6 +54,31 @@ internal static class MayStageCollectionTests
             var filtered=DockAppearancePolicy.StageOrder(settings,[a,b,c]);var groups=MayStagePolicy.Collections(settings,filtered,new());
             Assert(groups.SelectMany(g=>g.Windows).SequenceEqual(new[]{c}),"A named/automatic group reintroduced an excluded application.");
             var pathless=a with{Path=""};Assert(MayStagePolicy.Collections(new(){MayStageGroupByApp=true},[pathless,pathless with{Handle=new(777)}],new()).Length==2,"Inaccessible app identities were grouped together.");
+        });
+        test("Only windows of one app lie in a stack, and only the edges of the ones behind are drawn",()=>
+        {
+            DockWindow W(int id,string app)=>new(new(id),(uint)id,@"C:\Fixture\"+app+".exe",app,"Window "+id,"main",false);
+            var windows=new[]{W(1,"Chrome"),W(2,"Mail"),W(3,"Chrome"),W(4,"Chrome")};
+            var settings=new Settings{MayStageGroupByApp=false};
+            Assert(settings.MayStageCompactStack,"Stacks are off in a new installation.");
+            var stacks=MayStagePolicy.Collections(settings,windows,new(),true);
+            Assert(stacks.Length==2&&MayStagePolicy.OneApp(stacks[0])&&stacks[0].Windows.Length==3&&!MayStagePolicy.OneApp(stacks[1]),"The stack does not hold exactly one app.");
+            Assert(MayStagePolicy.Collections(settings,windows,new()).Length==4,"Windows were grouped while stacks are off.");
+            Assert(!MayStagePolicy.OneApp(new("x","Mixed",windows,true))&&MayStagePolicy.OneApp(new("x","Same",[windows[0],windows[2]],true)),"A group of different apps lies in a stack.");
+            foreach(bool left in new[]{true,false})foreach(int count in new[]{2,3,9})
+            {
+                var card=MayStageWindow.CardLayout.Create(200,left,1600,1000,600,true) with{Stack=true,StackCount=count};var rear=card.Layers;
+                Assert(rear.Length==Math.Min(2,count-1)&&rear.All(r=>r.Size==card.Frame.Size&&r.Left>=0&&r.Right<=card.Width+.001&&r.Top>=0),"The windows behind leave the card.");
+                var closest=rear[^1];
+                foreach(bool side in new[]{false,true})
+                {
+                    var edge=MayStageWindow.StackEdge(card.PreviewWidth,card.PreviewHeight,card.LayerStep,2,left,side);
+                    Assert(new Rect(0,0,card.PreviewWidth,card.PreviewHeight).Contains(edge),"An edge leaves its window.");
+                    edge.Offset(closest.X,closest.Y);Assert(Rect.Intersect(edge,card.Frame) is var over&&(over.IsEmpty||over.Width*over.Height<.001),"An edge covers the window in front.");
+                    var part=MayStageWindow.StackSource(MayStageWindow.StackEdge(card.PreviewWidth,card.PreviewHeight,card.LayerStep,2,left,side),card.PreviewWidth,card.PreviewHeight,new(900,1400));
+                    Assert(part.Left>=0&&part.Top>=0&&part.Right<=900.001&&part.Bottom<=1400.001,"A part outside the window was asked for.");
+                }
+            }
         });
         test("MayStage adaptive sizes shrink with window count and compact layer geometry fits the card",()=>
         {

@@ -68,6 +68,7 @@ public sealed partial class OverlayWindow
                 var paths=(shelfSelection.Contains(item.Path)?p.Shelf.Where(x=>x.Exists && shelfSelection.Contains(x.Path)).Select(x=>x.Path):new[]{item.Path}).ToArray();
                 try{if(paths.Length>0)DragDrop.DoDragDrop(tile,new DataObject(DataFormats.FileDrop,paths),DragDropEffects.Copy|DragDropEffects.Link);}finally{FinishFileDrop(false);}e.Handled=true;
             };
+            if(item.Exists&&QuickLook.FileOf(item.Path)!=null)QuickLookKey.Shared.Watch(tile,()=>IsVisible,()=>LookAtShelf(item.Path));
             gallery.Children.Add(tile);shelfViewportThumbnails.Add(tile,image,pixels=>ShelfThumbnail(item.Path,pixels));
         }
         if(p.Shelf.Count==0)toolsContent.Children.Add(IslandPages.Empty("folder",Localization.Text("Drop files here or add files above.")));
