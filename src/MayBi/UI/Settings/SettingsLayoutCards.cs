@@ -55,7 +55,7 @@ public sealed partial class SettingsWindow
 
                 var places=LayoutTiles(3,new (string,string?,FrameworkElement)[]
                 {
-                    ("Left",null,MiniIsland(.02,dock:true)),("Center",null,MiniIsland(.5,dock:true)),("Right",null,MiniIsland(.98,dock:true))
+                    ("Left",null,MiniIsland(.02)),("Center",null,MiniIsland(.5)),("Right",null,MiniIsland(.98))
                 },index=>Math.Abs(s.Horizontal-index*50)<.5,index=>
                 {
                     s.Horizontal=index*50;Save();syncPlacement();composer.Select("horizontal");
@@ -358,7 +358,7 @@ public sealed partial class SettingsWindow
             Child=new DockPanel{Children={mark,clock,body}}};
     }
 
-    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null,bool dock=false)
+    private Border MiniIsland(double place,string clock="Left",Color? dot=null,bool music=false,string? shape=null,bool wide=false,Border? below=null)
     {
         var s=PreferenceReset.CloneOf(Draft);
         s.ClosedClockPosition=clock;s.ShowDate=false;s.Width=wide?260:shape==null?214:228;s.Height=34;s.Radius=16;s.DockEdge="Top";
@@ -386,16 +386,6 @@ public sealed partial class SettingsWindow
         {
             desk.Children.Add(below);Canvas.SetTop(below,46);
             desk.SizeChanged+=(_,e)=>Canvas.SetLeft(below,Math.Max(0,(e.NewSize.Width-below.Width)/2));
-        }
-        // A small dock at the bottom says that the picture is the whole screen.
-        if(dock)
-        {
-            var apps=new StackPanel{Orientation=Orientation.Horizontal};
-            foreach(var tint in new[]{"#5AA9FF","#B98CFF","#5BE07F","#FFC665","#FF7FA6"})
-                apps.Children.Add(new Border{Width=8,Height=8,CornerRadius=new(2.5),Margin=new(1.5,0,1.5,0),Background=UI.Brush(tint)});
-            var shelf=new Border{Child=apps,Width=66,Height=14,CornerRadius=new(5),Background=UI.Brush("#99101218"),Padding=new(5,3,5,3)};
-            MayFinderAppearance.Preserve(shelf);desk.Children.Add(shelf);Canvas.SetTop(shelf,60);
-            desk.SizeChanged+=(_,e)=>Canvas.SetLeft(shelf,Math.Max(0,(e.NewSize.Width-shelf.Width)/2));
         }
         return new Border{Child=desk,Height=wide?96:78,ClipToBounds=true,CornerRadius=new(14),Background=PreviewCardWallpaper,IsHitTestVisible=false};
     }
