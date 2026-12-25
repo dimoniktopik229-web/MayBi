@@ -23,9 +23,11 @@ internal sealed class CaptureRegionPicker
     private Drawing.Point? origin;
     private Drawing.Rectangle selection;
     private bool dragging, closing;
-    internal static async Task<Drawing.Rectangle?> Pick()
+    // An area for a recording gets the dashed line and its own bar; other areas keep the plain picker.
+    private Func<Action,Action,RecordingAreaBar>? bar;
+    internal static async Task<Drawing.Rectangle?> Pick(Func<Action,Action,RecordingAreaBar>? bar = null)
     {
-        var picker = new CaptureRegionPicker();
+        var picker = new CaptureRegionPicker { bar = bar };
         try
         {
             foreach (var monitor in Forms.Screen.AllScreens) picker.windows.Add(new RegionWindow(picker, monitor.Bounds));
@@ -54,7 +56,8 @@ internal sealed class CaptureRegionPicker
     {
         private readonly CaptureRegionPicker picker;
         private readonly Canvas canvas = new();
-        private readonly Rectangle outline = new() { Stroke = Brushes.White, StrokeThickness = 2, Fill = UI.Brush("#3066B8FF"), IsHitTestVisible = false };
+        private readonly Rectangle outline;
+        private readonly RecordingAreaBar? bar;
         private readonly StackPanel help = new() { Orientation = Orientation.Vertical, Background = UI.Brush("#F01C2028"), Margin = new(0) };
         private readonly TextBlock hint = UI.Text("", 13, Brushes.White);
         private readonly Button confirm;
@@ -62,13 +65,19 @@ internal sealed class CaptureRegionPicker
         internal RegionWindow(CaptureRegionPicker picker, Drawing.Rectangle bounds)
         {
             this.picker = picker; Bounds = bounds;
+            outline = picker.bar == null ? new() { Stroke = Brushes.White, StrokeThickness = 2, Fill = UI.Brush("#3066B8FF"), IsHitTestVisible = false } : RecordingFrame.Outline();
             Title = "MayBi · " + Localization.Text("Select an area"); ShowInTaskbar = false; WindowStyle = WindowStyle.None;
-            ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Topmost = true; Background = UI.Brush("#40000000");
+            ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Topmost = true; Background = UI.Brush(picker.bar == null ? "#40000000" : "#66000000");
             Width = bounds.Width; Height = bounds.Height; Left = bounds.Left; Top = bounds.Top; Cursor = Cursors.Cross;
             Content = canvas; canvas.Background = Brushes.Transparent; canvas.Children.Add(outline);
             hint.Text = Localization.Text("Drag to select · Enter to confirm · Esc to cancel"); hint.Margin = new(12); help.Children.Add(hint);
             confirm = UI.CaptionButton("Use this area", picker.Confirm, true); confirm.Margin = new(12, 0, 12, 8); confirm.Visibility = Visibility.Collapsed; help.Children.Add(confirm);
             var cancel = UI.CaptionButton("Cancel", picker.Cancel); cancel.Margin = new(12, 0, 12, 8); help.Children.Add(cancel);
+            if (picker.bar != null)
+            {
+                bar = picker.bar(picker.Confirm, picker.Cancel); bar.Visibility = Visibility.Collapsed; canvas.Children.Add(bar);
+                confirm.Visibility = cancel.Visibility = Visibility.Collapsed;
+            }
             canvas.Children.Add(help); Canvas.SetLeft(help, 24); Canvas.SetTop(help, 24);
             SourceInitialized += (_, _) => { var handle = new WindowInteropHelper(this).Handle; SetWindowPos(handle, new IntPtr(-1), bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0x0040); };
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { picker.Cancel(); e.Handled = true; } if (e.Key == Key.Enter) { picker.Confirm(); e.Handled = true; } };
@@ -76,7 +85,18 @@ internal sealed class CaptureRegionPicker
             MouseMove += (_, _) => picker.Move(); MouseLeftButtonUp += (_, e) => { if (!picker.dragging) return; picker.End(this); e.Handled = true; };
             Closed += (_, _) => { if (!picker.closing) picker.Cancel(); };
         }
-        private bool IsHelp(DependencyObject item) { for (DependencyObject? node = item; node != null; node = VisualTreeHelper.GetParent(node)) if (node == help) return true; return false; }
+        private bool IsHelp(DependencyObject item) { for (DependencyObject? node = item; node != null; node = VisualTreeHelper.GetParent(node)) if (node == help || node == bar && bar != null) return true; return false; }
+        private void DrawBar(Drawing.Rectangle selected, bool ready)
+        {
+            help.Visibility = selected.Width > 0 ? Visibility.Collapsed : Visibility.Visible;
+            // One bar only: on the display that holds the lower middle of the area.
+            bool mine = ready && Bounds.Contains(new Drawing.Point(selected.Left + selected.Width / 2, selected.Bottom - 1));
+            bar!.Visibility = mine ? Visibility.Visible : Visibility.Collapsed; if (!mine) return;
+            bar.Show(selected.Width, selected.Height); bar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Point a = PointFromScreen(new Point(selected.Left, selected.Top)), b = PointFromScreen(new Point(selected.Right, selected.Bottom));
+            var place = RecordingAreaBar.Place(new Rect(a, b), bar.DesiredSize, new Size(ActualWidth, ActualHeight));
+            Canvas.SetLeft(bar, place.X); Canvas.SetTop(bar, place.Y);
+        }
         internal void Draw(Drawing.Rectangle selected, bool ready)
         {
             var part = Drawing.Rectangle.Intersect(Bounds, selected);
@@ -86,6 +106,7 @@ internal sealed class CaptureRegionPicker
                 Point a = PointFromScreen(new Point(part.Left, part.Top)), b = PointFromScreen(new Point(part.Right, part.Bottom));
                 Canvas.SetLeft(outline, a.X); Canvas.SetTop(outline, a.Y); outline.Width = Math.Max(0, b.X - a.X); outline.Height = Math.Max(0, b.Y - a.Y);
             }
+            if (bar != null) { DrawBar(selected, ready); return; }
             confirm.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
             hint.Text = ready ? $"{selected.Width} × {selected.Height} · " + Localization.Text("Enter to confirm · Esc to cancel") : Localization.Text("Drag to select · Enter to confirm · Esc to cancel");
         }

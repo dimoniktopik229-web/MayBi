@@ -211,11 +211,14 @@ internal sealed partial class MayBiTools
         using (navigation?.SuspendForPicker())
         {
             if (navigation == null) App.MayFinder?.HidePanel();
-            var area = await CaptureRegionPicker.Pick();
+            var area = await CaptureRegionPicker.Pick(RecordingArea);
             if (navigation?.IsCurrent == false) return;
             if (area.HasValue) captureSource = new(Localization.Text("Area") + $" · {area.Value.Width} × {area.Value.Height}", null, IntPtr.Zero, area.Value);
+            else { Navigate(navigation, "tools-record"); return; }
         }
         Navigate(navigation, "tools-record");
+        // The bar under the area already said "Record".
+        await StartRecording(navigation);
     }
     private async Task StartRecording(ToolPageNavigation? navigation = null, bool toFolder = false)
     {
@@ -225,15 +228,16 @@ internal sealed partial class MayBiTools
         string folder = string.IsNullOrWhiteSpace(s.CaptureRecordingFolder) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "MayBi") : s.CaptureRecordingFolder;
         try
         {
+            bool still=Gif(s);string ending=still?".gif":".mp4";
             if (!s.CaptureRecordingAutoSave && !toFolder)
             {
                 using var suspension = navigation?.SuspendForPicker();
-                var dialog = new SaveFileDialog { Title = Localization.Text("Save screen recording"), Filter = "MP4|*.mp4", DefaultExt = ".mp4", FileName = "MayBi-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".mp4", InitialDirectory = Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), OverwritePrompt = true };
+                var dialog = new SaveFileDialog { Title = Localization.Text("Save screen recording"), Filter = still ? "GIF|*.gif" : "MP4|*.mp4", DefaultExt = ending, FileName = "MayBi-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ending, InitialDirectory = Directory.Exists(folder) ? folder : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), OverwritePrompt = true };
                 if (dialog.ShowDialog() != true || navigation?.IsCurrent == false) return; path = dialog.FileName;
             }
-            else { Directory.CreateDirectory(folder); path = Path.Combine(folder, "MayBi-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss-fff") + ".mp4"); }
+            else { Directory.CreateDirectory(folder); path = Path.Combine(folder, "MayBi-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss-fff") + ending); }
             s.NormalizeCaptureExpansion();
-            var source = captureSource; var options = new CaptureRecordingOptions(s.CaptureRecording720p, s.CaptureRecordingFps, s.CaptureRecordingSystemAudio, s.CaptureRecordingMicrophone, s.CaptureQuality, s.CaptureBitrateMbps, s.CaptureCodec, s.CaptureSystemEndpoint, s.CaptureMicrophoneEndpoint, s.CaptureMaximumHeight, s.CaptureRecordingPointer, s.CaptureMicrophoneMode == "Auto", s.CaptureMicrophoneVolume);
+            var source = captureSource; var options = new CaptureRecordingOptions(s.CaptureRecording720p, s.CaptureRecordingFps, s.CaptureRecordingSystemAudio, s.CaptureRecordingMicrophone, s.CaptureQuality, s.CaptureBitrateMbps, s.CaptureCodec, s.CaptureSystemEndpoint, s.CaptureMicrophoneEndpoint, s.CaptureMaximumHeight, s.CaptureRecordingPointer, s.CaptureMicrophoneMode == "Auto", s.CaptureMicrophoneVolume, Gif(s) ? s.CaptureGifFps : 0);
             captureBusy = true; captureCountdown?.Dispose(); captureCountdown = new(); var token = captureCountdown.Token; UpdateCaptureState();
             for (int n = Settings.CountdownSeconds(s.CaptureRecordingCountdown); n > 0; n--)
             {
@@ -280,8 +284,8 @@ internal sealed partial class MayBiTools
     {
         if (captureBusy) { captureCountdown?.Cancel(); return; }
         if (captureRecorder == null || captureStopping) return;
-        captureStopping = true; captureStatus = "Saving video…"; UpdateCaptureState();
-        try { var result = await captureRecorder.Stop(); captureStatus = result.Error == null ? "Video saved." : Localization.Text("Recording failed:") + " " + result.Error; if (result.Error == null) { captureLastFile = result.Path; try{RecordingBookmarks.Save(result.Path,captureBookmarks);}catch(Exception ex){App.Store.Log(ex);captureStatus="Video saved, but bookmarks could not be saved.";} RecordLocalActivity("recording-saved"); } }
+        captureStopping = true; bool picture = captureRecorder.IsGif; captureStatus = picture ? "Saving GIF…" : "Saving video…"; UpdateCaptureState();
+        try { var result = await captureRecorder.Stop(); captureStatus = result.Error == null ? (picture ? "GIF saved" : "Video saved.") : Localization.Text("Recording failed:") + " " + result.Error; if (result.Error == null) { captureLastFile = result.Path; if (picture) GifReady(result.Path); try{RecordingBookmarks.Save(result.Path,captureBookmarks);}catch(Exception ex){App.Store.Log(ex);captureStatus="Video saved, but bookmarks could not be saved.";} RecordLocalActivity("recording-saved"); } }
         catch (Exception ex) { captureStatus = CaptureError(ex); }
         finally { captureStopping = false; captureTimer?.Stop(); EndRecordingSpace(); RemoveActivity("record"); UpdateCaptureState(); RaiseChanged(); if (refreshPage) Navigate(navigation, "tools-record"); }
     }

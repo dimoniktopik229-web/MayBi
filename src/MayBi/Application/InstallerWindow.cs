@@ -1,48 +1,58 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
-using System.Windows.Shell;
 namespace MayBi;
 
-// Setup window: language, folder and startup choice, then live progress and a clear finish screen.
+// Setup window (approved mockups mk42-inst and mk56-inst): folder and startup, what is missing on this PC,
+// the permission of Windows, three steps with a ring, and Spark at the end.
 internal static class InstallerWindow
 {
-    private enum Page { Setup, Installing, Done }
-    private sealed class State
+    internal enum Page { Setup, Missing, Permission, Installing, Done }
+    internal sealed class State
     {
         internal Page Page=Page.Setup;
         internal string Language="en";
         internal string Folder="";
         internal bool Startup;
-        internal string Status="";
+        internal int Step;
+        internal double Shown;
         internal string Error="";
         internal string? Installed;
         internal string[] Args=Array.Empty<string>();
+        internal string[] Missing=[];
+        internal readonly HashSet<string> Chosen=[];
+        internal string[] Failed=[];
+        internal bool? OtherCopy;
     }
     internal static readonly (string Code,string Name)[] Languages={("en","English"),("ru","Русский"),("es","Español"),("id","Bahasa Indonesia")};
-    private static readonly Brush Lime=UI.Brush("#C7FF91"),Ink=UI.Brush("#F2F3F5"),Soft=UI.Brush("#A6ABB4"),Hairline=UI.Brush("#22FFFFFF"),Glass=UI.Brush("#10FFFFFF"),Danger=UI.Brush("#FFA3A3");
-    private const string GlobeIcon="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3.2 3.2 3.2 14.8 0 18M12 3c-3.2 3.2-3.2 14.8 0 18";
-    private const string ChevronIcon="M7 10l5 5 5-5";
-    private const string CloseIcon="M7 7l10 10M17 7 7 17";
-    private const string FolderIcon="M3 7.5h6.5l2 2H21V19H3z";
-    private const string PowerIcon="M12 3.5v7M7.2 6.6a7 7 0 1 0 9.6 0";
-    private const string PackageIcon="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2zM4 7.2l8 4.3 8-4.3M12 11.5V21";
-    private const string IslandIcon="M7 9h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6zM8.5 12h.01M12 11v2M14.5 10.5v3";
-    private const string WallpaperIcon="M3.5 5h17v14h-17zM3.5 15.5l4.5-4.5 4 4 3-3 5.5 5.5M15.5 8.5h.01";
-    private const string RefreshIcon="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.5H15";
-    private const string CheckIcon="M5.5 12.5l4 4 9-9";
-    private const string ShieldIcon="M12 3l7.5 3v5.6c0 4.6-3.2 7.8-7.5 9.4-4.3-1.6-7.5-4.8-7.5-9.4V6z";
+    // Drawn for MayBi by a program (approved mockup mk57-inst), no photo of anybody else.
+    private const string SidePicture="Setup/side.jpg";
+    private const double PaneWidth=860,PaneHeight=540,Around=36;
+    private static readonly Brush Accent=UI.Brush("#F2A07C"),OnAccent=UI.Brush("#2B160C"),Ink=UI.Brush("#F7F2EC"),Soft=UI.Brush("#CFC7BF"),Pane=UI.Brush("#1B1A19"),Field=UI.Brush("#12FFFFFF"),Hairline=UI.Brush("#1AFFFFFF"),Raised=UI.Brush("#1FFFFFFF"),Danger=UI.Brush("#FFA3A3");
+    private static readonly FontFamily Font=MayDockMenuLook.CardFont;
+    private const string FolderIcon="F1 M 2 5.5 A 2.5 2.5 0 0 1 4.5 3 h 2.48 c .47 0 .91 .18 1.24 .51 L 9.5 4.8 7.44 6.85 a .5 .5 0 0 1 -.35 .15 H 2 z M 2 8 v 6.5 A 2.5 2.5 0 0 0 4.5 17 h 11 a 2.5 2.5 0 0 0 2.5 -2.5 v -7 A 2.5 2.5 0 0 0 15.5 5 h -4.8 L 8.16 7.56 A 1.5 1.5 0 0 1 7.09 8 z";
+    private const string PowerIcon="F1 M 10.75 2.5 a .75 .75 0 0 0 -1.5 0 v 6 a .75 .75 0 0 0 1.5 0 z m 3 1.5 a .75 .75 0 1 0 -.76 1.3 A 6 6 0 1 1 7 5.3 .75 .75 0 1 0 6.25 4 a 7.5 7.5 0 1 0 7.5 0";
+    private const string ShieldIcon="F1 M 9.72 2.08 a .5 .5 0 0 1 .56 0 q 2.9 1.94 6.3 2.43 A .5 .5 0 0 1 17 5 v 4.5 c 0 3.9 -2.3 6.73 -6.82 8.47 a .5 .5 0 0 1 -.36 0 C 5.31 16.23 3 13.39 3 9.5 V 5 a .5 .5 0 0 1 .43 -.5 15 15 0 0 0 6.3 -2.42";
+    private const string GlobeIcon="F1 M 7.99 4.18 q -.42 1 -.67 2.32 h 5.36 q -.26 -1.32 -.67 -2.32 -.46 -1.1 -1 -1.66 Q 10.46 1.98 10 2 q -.46 -.02 -1 .52 -.55 .56 -1.01 1.66 m -.1 -1.9 q -.47 .65 -.83 1.52 -.49 1.19 -.76 2.7 H 2.8 c 1 -2.05 2.85 -3.6 5.1 -4.22 m 4.22 0 q .47 .65 .83 1.52 .48 1.19 .76 2.7 h 3.5 a 8 8 0 0 0 -5.09 -4.22 m 5.5 5.22 h -3.76 a 21 21 0 0 1 0 5 h 3.75 a 8 8 0 0 0 0 -5 m -.41 6 h -3.5 q -.27 1.52 -.76 2.7 -.36 .88 -.83 1.52 a 8 8 0 0 0 5.09 -4.22 M 10 18 q .46 .02 1 -.52 .55 -.56 1.01 -1.66 .42 -1 .67 -2.32 H 7.32 q .26 1.32 .67 2.32 .46 1.1 1 1.66 .54 .54 1.01 .52 m -2.1 -.28 a 8 8 0 0 1 -5.1 -4.22 h 3.5 q .28 1.52 .76 2.7 .36 .88 .83 1.52 M 2.4 12.5 h 3.75 a 21 21 0 0 1 0 -5 H 2.4 a 8 8 0 0 0 0 5 M 7 10 q 0 -1.31 .16 -2.5 h 5.68 a 19 19 0 0 1 0 5 H 7.16 Q 7 11.31 7 10";
+    private const string CloseIcon="F1 m 3.9 4.05 .07 -.08 a .75 .75 0 0 1 .98 -.07 l .08 .07 L 10 8.94 l 4.97 -4.97 a .75 .75 0 0 1 .98 -.07 l .08 .07 c .27 .27 .3 .68 .07 .98 l -.07 .08 L 11.06 10 l 4.97 4.97 c .27 .27 .3 .68 .07 .98 l -.07 .08 a .75 .75 0 0 1 -.98 .07 l -.08 -.07 L 10 11.06 l -4.97 4.97 a .75 .75 0 0 1 -.98 .07 l -.08 -.07 a .75 .75 0 0 1 -.07 -.98 l .07 -.08 L 8.94 10 3.97 5.03 a .75 .75 0 0 1 -.07 -.98 l .07 -.08 z";
+    private const string CheckIcon="F1 M 7.03 13.9 3.56 10 a .75 .75 0 0 0 -1.12 1 l 4 4.5 c .29 .32 .79 .34 1.09 .03 l 10.5 -10.5 a .75 .75 0 0 0 -1.06 -1.06 z";
+    private const string InfoIcon="F1 M 18 10 a 8 8 0 1 0 -16 0 8 8 0 0 0 16 0 M 9.5 8.91 a .5 .5 0 0 1 1 0 v 4.69 a .5 .5 0 0 1 -1 0 V 8.9 m -.25 -2.16 a .75 .75 0 1 1 1.5 0 .75 .75 0 0 1 -1.5 0";
+    private const string VideoIcon="F1 M 2 7 a 3 3 0 0 1 3 -3 h 5 a 3 3 0 0 1 3 3 v 6 a 3 3 0 0 1 -3 3 H 5 a 3 3 0 0 1 -3 -3 z m 14.04 7.78 L 14 13.37 V 6.63 l 2.04 -1.4 c .83 -.58 1.96 .01 1.96 1.02 v 7.5 c 0 1 -1.13 1.6 -1.96 1.03";
+    private const string SearchIcon="F1 M 13.54 14.6 a 6.5 6.5 0 1 1 1.06 -1.06 l 3.43 3.43 a .75 .75 0 0 1 -.98 1.13 l -.08 -.07 z m .96 -5.1 a 5 5 0 1 0 -10 0 5 5 0 0 0 10 0";
 
     internal static string InitialLanguage()
     {
@@ -67,206 +77,222 @@ internal static class InstallerWindow
             Folder=InstallPaths.FromArguments(args,InstallPaths.Default),
             Startup=Installer.HasSavedPreferences?StartupService.Enabled():FactoryDefaults.Create().AutoStart};
         if(standalone)Localization.Configure(new Settings{UiLanguage=state.Language});
-        var window=new Window{Width=800,Height=520,ResizeMode=ResizeMode.NoResize,WindowStyle=WindowStyle.None,WindowStartupLocation=WindowStartupLocation.CenterScreen,
-            Background=UI.Brush("#15161A"),Foreground=Ink,FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI"),UseLayoutRounding=true};
-        WindowChrome.SetWindowChrome(window,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(0),GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(0),UseAeroCaptionButtons=false});
-        try{window.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));}catch(Exception){ /* The window still works without its icon. */ }
-        window.SourceInitialized+=(_,_)=>{Native.DarkTitleBar(window);RoundCorners(window);};
+        return Create(state);
+    }
+    internal static Window Create(State state)
+    {
+        var window=new Window{Width=PaneWidth+Around*2,Height=PaneHeight+Around*2,ResizeMode=ResizeMode.NoResize,WindowStyle=WindowStyle.None,AllowsTransparency=true,WindowStartupLocation=WindowStartupLocation.CenterScreen,
+            Background=Brushes.Transparent,Foreground=Ink,FontFamily=Font,UseLayoutRounding=true};
+        TextOptions.SetTextFormattingMode(window,TextFormattingMode.Ideal);
+        try{window.Icon=BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));}catch(Exception){ /* The window still works without its icon. */ }
         window.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)try{window.DragMove();}catch(InvalidOperationException){}};
         void Render()
         {
             window.Title=Localization.Text("Install MayBi · ")+RuntimePlatform.Rid;
-            var root=new Grid();
-            root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(300)});
-            root.ColumnDefinitions.Add(new ColumnDefinition());
-            root.Children.Add(Hero());
-            var side=new Grid{Margin=new Thickness(36,18,20,28)};
-            side.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            side.RowDefinitions.Add(new RowDefinition());
+            var root=new Grid{Clip=new RectangleGeometry(new Rect(0,0,PaneWidth,PaneHeight),28,28)};
+            root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(300)});root.ColumnDefinitions.Add(new ColumnDefinition());
+            root.Children.Add(Side());
+            var side=new Grid{Margin=new Thickness(34,18,20,30)};side.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});side.RowDefinitions.Add(new RowDefinition());
             side.Children.Add(TopBar(window,state,Render));
-            var content=state.Page switch{Page.Installing=>InstallingPage(state),Page.Done=>DonePage(window,state),_=>SetupPage(window,state,Render)};
-            content.Margin=new Thickness(0,8,16,0);
-            Grid.SetRow(content,1);side.Children.Add(content);
-            Grid.SetColumn(side,1);root.Children.Add(side);
-            window.Content=root;
+            var content=state.Page switch{Page.Missing=>MissingPage(state,Render),Page.Permission=>PermissionPage(state),Page.Installing=>InstallingPage(state),Page.Done=>DonePage(window,state),_=>SetupPage(window,state,Render)};
+            Grid.SetRow(content,1);side.Children.Add(content);Grid.SetColumn(side,1);root.Children.Add(side);
+            var pane=new Border{Width=PaneWidth,Height=PaneHeight,CornerRadius=new CornerRadius(28),Background=Pane,Child=root};
+            var edge=new Border{Width=PaneWidth,Height=PaneHeight,CornerRadius=new CornerRadius(28),BorderBrush=UI.Brush("#1CFFFFFF"),BorderThickness=new Thickness(1),IsHitTestVisible=false};
+            var shadow=new Border{Width=PaneWidth,Height=PaneHeight,CornerRadius=new CornerRadius(28),Background=Pane,Effect=new DropShadowEffect{BlurRadius=34,ShadowDepth=9,Direction=270,Opacity=.55},CacheMode=new BitmapCache()};
+            window.Content=new Grid{Children={shadow,pane,edge}};
         }
         Render();
         return window;
     }
 
-    private static FrameworkElement Hero()
+    private static FrameworkElement Side()
     {
-        var hero=new Grid{ClipToBounds=true,Background=new LinearGradientBrush(Color.FromRgb(0x2A,0x20,0x52),Color.FromRgb(0x0D,0x29,0x2C),new Point(0,0),new Point(1,1))};
-        hero.Children.Add(Glow(Color.FromArgb(0x5C,0xC7,0xFF,0x91),280,HorizontalAlignment.Left,VerticalAlignment.Top,new Thickness(-120,-110,0,0)));
-        hero.Children.Add(Glow(Color.FromArgb(0x66,0x9D,0x7B,0xFF),340,HorizontalAlignment.Right,VerticalAlignment.Bottom,new Thickness(0,0,-170,-150)));
-        var stack=new StackPanel{Margin=new Thickness(34,46,30,0)};
-        stack.Children.Add(IslandArt());
-        stack.Children.Add(new TextBlock{Text="MayBi",FontSize=42,FontWeight=FontWeights.SemiBold,Foreground=Ink,Margin=new Thickness(0,30,0,2)});
-        stack.Children.Add(Words(Localization.Text("A little space. More possibilities."),14,Soft));
-        var features=new StackPanel{Margin=new Thickness(0,30,0,0)};
-        features.Children.Add(Feature(IslandIcon,"Island, dock and widgets"));
-        features.Children.Add(Feature(WallpaperIcon,"Live wallpapers and effects"));
-        features.Children.Add(Feature(RefreshIcon,"Updates itself"));
-        stack.Children.Add(features);
-        hero.Children.Add(stack);
-        var version=Words(Localization.Format("Version {0} · {1}",OfficialUpdates.InstalledVersion,RuntimePlatform.Rid),11,Soft);
-        version.VerticalAlignment=VerticalAlignment.Bottom;version.Margin=new Thickness(34,0,30,24);
-        hero.Children.Add(version);
-        return hero;
-    }
-    private static Ellipse Glow(Color color,double size,HorizontalAlignment horizontal,VerticalAlignment vertical,Thickness margin)
-        =>new Ellipse{Width=size,Height=size,Fill=new RadialGradientBrush(color,Colors.Transparent),HorizontalAlignment=horizontal,VerticalAlignment=vertical,Margin=margin,IsHitTestVisible=false};
-    // A small Dynamic-island style capsule: album dot on the left, a live waveform on the right.
-    private static FrameworkElement IslandArt()
-    {
-        var row=new DockPanel{Margin=new Thickness(12,0,14,0)};
-        var album=new Ellipse{Width=18,Height=18,Fill=new LinearGradientBrush(Color.FromRgb(0xC7,0xFF,0x91),Color.FromRgb(0x8F,0x7B,0xFF),45),VerticalAlignment=VerticalAlignment.Center};
-        DockPanel.SetDock(album,Dock.Left);row.Children.Add(album);
-        var wave=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-        foreach(double height in new[]{6.0,12,8,15,10,5})wave.Children.Add(new Rectangle{Width=3,Height=height,RadiusX=1.5,RadiusY=1.5,Fill=Lime,Margin=new Thickness(1.5,0,1.5,0),VerticalAlignment=VerticalAlignment.Center});
-        row.Children.Add(wave);
-        return new Border{Width=176,Height=40,CornerRadius=new CornerRadius(20),Background=UI.Brush("#0B0B0E"),BorderBrush=UI.Brush("#30FFFFFF"),BorderThickness=new Thickness(1),HorizontalAlignment=HorizontalAlignment.Left,Child=row,
-            Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=24,ShadowDepth=6,Opacity=.45,Color=Colors.Black}};
-    }
-    private static FrameworkElement Feature(string icon,string english)
-    {
-        var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,12)};
-        row.Children.Add(Icon(icon,18,Lime));
-        var text=Words(Localization.Text(english),13,Ink);text.Margin=new Thickness(12,0,0,0);row.Children.Add(text);
-        return row;
+        var side=new Grid{ClipToBounds=true};
+        side.Children.Add(new Border{Background=new ImageBrush(Picture(SidePicture)){Stretch=Stretch.UniformToFill,AlignmentX=AlignmentX.Center}});
+        side.Children.Add(new Border{Background=new LinearGradientBrush(new GradientStopCollection{new(Color.FromArgb(0,0x12,0x0D,0x0B),.3),new(Color.FromArgb(0xD9,0x12,0x0D,0x0B),1)},90)});
+        var mark=Mark(66);mark.HorizontalAlignment=HorizontalAlignment.Left;mark.VerticalAlignment=VerticalAlignment.Top;mark.Margin=new Thickness(30,40,0,0);side.Children.Add(mark);
+        var words=new StackPanel{VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(30,0,30,38)};
+        words.Children.Add(Words("MayBi",40,Ink,true));
+        var line=Words(Localization.Text("A little space. More possibilities.").Replace(". ",".\n"),16,UI.Brush("#E6DDD5"));line.LineHeight=22.5;line.MaxWidth=200;line.HorizontalAlignment=HorizontalAlignment.Left;words.Children.Add(line);
+        var version=Words(Localization.Format("Version {0}",OfficialUpdates.InstalledVersion),14,Soft);version.Margin=new Thickness(0,16,0,0);words.Children.Add(version);
+        side.Children.Add(words);return side;
     }
 
     private static FrameworkElement TopBar(Window window,State state,Action render)
     {
-        var bar=new DockPanel{LastChildFill=false};
-        var close=IconButton(CloseIcon,"Close",()=>window.Close());
-        DockPanel.SetDock(close,Dock.Right);bar.Children.Add(close);
-        var label=new StackPanel{Orientation=Orientation.Horizontal};
-        label.Children.Add(Icon(GlobeIcon,16,Soft));
-        label.Children.Add(new TextBlock{Text=Languages.First(l=>l.Code==state.Language).Name,FontSize=12,Foreground=Ink,Margin=new Thickness(8,0,6,0),VerticalAlignment=VerticalAlignment.Center});
-        label.Children.Add(Icon(ChevronIcon,14,Soft));
-        var language=new Button{Content=label,Height=34,Padding=new Thickness(12,0,10,0),Tag=new CornerRadius(17),Margin=new Thickness(0,0,8,0),IsEnabled=state.Page!=Page.Installing};
-        UI.LocalizedName(language,"Language");
-        language.Click+=(_,_)=>
+        var bar=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Height=38};
+        if(state.Page==Page.Setup)
         {
-            var menu=new ContextMenu{PlacementTarget=language,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
-            foreach(var (code,name) in Languages)
+            var name=Words(Languages.First(l=>l.Code==state.Language).Name,15,Ink,true);name.Margin=new Thickness(8,0,0,0);
+            var language=Pill("Language",new StackPanel{Orientation=Orientation.Horizontal,Children={Icon(GlobeIcon,17,Ink),name}},()=>{},38,16);language.Margin=new Thickness(0,0,10,0);
+            language.Click+=(_,_)=>
             {
-                var item=new MenuItem{Header=name,IsCheckable=true,IsChecked=code==state.Language};
-                item.Click+=(_,_)=>
+                var menu=new ContextMenu{PlacementTarget=language,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+                foreach(var (code,caption) in Languages)
                 {
-                    if(code==state.Language)return;
-                    state.Language=code;
-                    if(Application.Current is not App)Localization.Configure(new Settings{UiLanguage=code});
-                    render();
-                };
-                menu.Items.Add(item);
-            }
-            menu.IsOpen=true;
-        };
-        DockPanel.SetDock(language,Dock.Right);bar.Children.Add(language);
+                    var item=new MenuItem{Header=caption,IsCheckable=true,IsChecked=code==state.Language};
+                    item.Click+=(_,_)=>
+                    {
+                        if(code==state.Language)return;
+                        state.Language=code;
+                        if(Application.Current is not App)Localization.Configure(new Settings{UiLanguage=code});
+                        render();
+                    };
+                    menu.Items.Add(item);
+                }
+                menu.IsOpen=true;
+            };
+            bar.Children.Add(language);
+        }
+        var close=Pill("Close",Icon(CloseIcon,17,Ink),()=>window.Close(),38,0);close.Width=38;close.ToolTip=Localization.Text("Close");bar.Children.Add(close);
         return bar;
+    }
+
+    private static StackPanel Head(string title,string text)
+    {
+        var words=Words(text,16,Soft);words.LineHeight=23;words.Margin=new Thickness(0,7,20,0);
+        return new StackPanel{Margin=new Thickness(0,14,0,0),Children={Words(title,30,Ink,true),words}};
+    }
+    private static DockPanel Layout(FrameworkElement actions,params UIElement[] parts)
+    {
+        var page=new DockPanel();DockPanel.SetDock(actions,Dock.Bottom);page.Children.Add(actions);
+        var body=new StackPanel();foreach(var part in parts)body.Children.Add(part);page.Children.Add(body);return page;
+    }
+    private static StackPanel Actions(params Button[] buttons)
+    {
+        var row=new StackPanel{Orientation=Orientation.Horizontal};
+        foreach(var button in buttons){if(row.Children.Count>0)button.Margin=new Thickness(10,0,0,0);row.Children.Add(button);}
+        return row;
     }
 
     private static FrameworkElement SetupPage(Window window,State state,Action render)
     {
-        var page=new StackPanel{VerticalAlignment=VerticalAlignment.Top};
-        page.Children.Add(new TextBlock{Text=Localization.Text("WELCOME"),FontSize=11,FontWeight=FontWeights.SemiBold,Foreground=Lime,Margin=new Thickness(0,4,0,6)});
-        page.Children.Add(new TextBlock{Text=Localization.Text("Install MayBi"),FontSize=28,FontWeight=FontWeights.SemiBold,Foreground=Ink});
-        var intro=Words(Localization.Text("Your desktop, island and tools in one app. Choose where to install and press Install."),13,Soft);intro.Margin=new Thickness(0,6,0,20);page.Children.Add(intro);
-
-        var folder=new TextBox{Text=state.Folder,MinHeight=34,VerticalContentAlignment=VerticalAlignment.Center};
-        UI.LocalizedName(folder,"Installation folder");
-        folder.TextChanged+=(_,_)=>state.Folder=folder.Text;
-        var browse=UI.CaptionButton("Browse…",()=>
+        var folder=new TextBox{Text=state.Folder,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Ink,CaretBrush=Ink,FontSize=16,FontWeight=FontWeights.Medium,Padding=new Thickness(0),VerticalContentAlignment=VerticalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
+        UI.LocalizedName(folder,"Installation folder");folder.TextChanged+=(_,_)=>state.Folder=folder.Text;
+        var browse=Pill("Browse",Words(Localization.Text("Browse"),16,Ink,true),()=>
         {
             var picker=new Microsoft.Win32.OpenFolderDialog{Title=Localization.Text("Choose where to install MayBi")};
             if(picker.ShowDialog(window)==true)folder.Text=string.Equals(System.IO.Path.GetFileName(picker.FolderName),"MayBi",StringComparison.OrdinalIgnoreCase)?picker.FolderName:System.IO.Path.Combine(picker.FolderName,"MayBi");
-        });
-        browse.Margin=new Thickness(10,0,0,0);browse.MinHeight=34;
-        var folderRow=new DockPanel();DockPanel.SetDock(browse,Dock.Right);folderRow.Children.Add(browse);folderRow.Children.Add(folder);
-        var folderBody=new StackPanel();
-        folderBody.Children.Add(new TextBlock{Text=Localization.Text("Install folder"),FontSize=11,Foreground=Soft,Margin=new Thickness(0,0,0,6)});
-        folderBody.Children.Add(folderRow);
-        page.Children.Add(Card(FolderIcon,folderBody));
+        },52,20,16);
+        browse.Margin=new Thickness(10,0,0,0);
+        var inside=new DockPanel();var glyph=Icon(FolderIcon,19,Accent);DockPanel.SetDock(glyph,Dock.Left);inside.Children.Add(glyph);inside.Children.Add(folder);
+        var row=new DockPanel{Margin=new Thickness(0,0,14,0)};DockPanel.SetDock(browse,Dock.Right);row.Children.Add(browse);
+        row.Children.Add(new Border{Height=52,CornerRadius=new CornerRadius(16),Background=Field,BorderBrush=Hairline,BorderThickness=new Thickness(1),Padding=new Thickness(15,0,10,0),Child=inside});
+        var label=Words(Localization.Text("Install folder"),15,Soft);label.Margin=new Thickness(0,22,0,8);
+        var startup=Row(PowerIcon,"Open together with Windows","Opens quietly in the tray",state.Startup,false,on=>state.Startup=on);startup.Margin=new Thickness(0,12,14,0);
 
-        var startup=new CheckBox{Content=Localization.Text("Start MayBi with Windows"),IsChecked=state.Startup,Foreground=Ink,VerticalAlignment=VerticalAlignment.Center};
-        startup.Checked+=(_,_)=>state.Startup=true;startup.Unchecked+=(_,_)=>state.Startup=false;
-        var startupBody=new StackPanel();startupBody.Children.Add(startup);
-        var startupHint=Words(Localization.Text("Opens quietly in the tray when you sign in."),11,Soft);startupHint.Margin=new Thickness(0,4,0,0);startupBody.Children.Add(startupHint);
-        page.Children.Add(Card(PowerIcon,startupBody));
-
-        var components=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(4,4,0,0)};
-        components.Children.Add(Icon(PackageIcon,15,Soft));
-        var componentsText=Words(Localization.Text("Visual C++ and WebView2 are added automatically if they are missing."),11,Soft);componentsText.Margin=new Thickness(10,0,0,0);componentsText.MaxWidth=380;components.Children.Add(componentsText);
-        page.Children.Add(components);
-
-        if(state.Error.Length>0){var error=Words(state.Error,12,Danger);error.Margin=new Thickness(4,14,0,0);page.Children.Add(error);}
-
-        var install=UI.CaptionButton("Install MayBi",()=>{},true);
-        install.MinWidth=180;install.Height=42;install.Background=Lime;install.Foreground=Brushes.Black;install.Tag=new CornerRadius(21);
-        install.Click+=async (_,_)=>await RunInstall(state,render);
-        var cancel=UI.CaptionButton("Cancel",()=>window.Close());cancel.Height=42;cancel.MinWidth=110;cancel.Margin=new Thickness(10,0,0,0);cancel.Tag=new CornerRadius(21);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,22,0,0)};
-        actions.Children.Add(install);actions.Children.Add(cancel);
-        page.Children.Add(actions);
+        var install=Main("Install",()=>{},40);install.IsDefault=true;
+        install.Click+=(_,_)=>
+        {
+            try{InstallPaths.Validate(state.Folder.Trim());Installer.SceneHostPackage(state.Args);}
+            catch(Exception ex){state.Error=Localization.Text("Installation failed: ")+ex.Message;render();return;}
+            state.Error="";state.Missing=InstallPrerequisites.Missing();state.Chosen.Clear();state.Chosen.UnionWith(state.Missing);
+            if(state.Missing.Length==0){_=RunInstall(state,render);return;}
+            state.Page=Page.Missing;render();
+        };
         install.Loaded+=(_,_)=>install.Focus();
-        return page;
+        var parts=new List<UIElement>{Head(Localization.Text("Install MayBi"),Localization.Text("Choose a folder and press Install.")),label,row,startup};
+        if(state.Error.Length>0){var error=Words(state.Error,14,Danger);error.Margin=new Thickness(0,14,14,0);error.MaxHeight=76;error.TextTrimming=TextTrimming.CharacterEllipsis;error.ToolTip=state.Error;parts.Add(error);}
+        return Layout(Actions(install,Second("Cancel",()=>window.Close())),parts.ToArray());
+    }
+
+    // Asked once, right after the folder, and only about what this PC does not have.
+    private static FrameworkElement MissingPage(State state,Action render)
+    {
+        var download=Main("Download and install",()=>_=RunInstall(state,render),34);download.IsDefault=true;download.Loaded+=(_,_)=>download.Focus();
+        var skip=Second("Do not download",()=>{state.Chosen.Clear();_=RunInstall(state,render);});
+        var parts=new List<UIElement>{Head(Localization.Text("Download what is missing?"),Localization.Text(state.Missing.Length switch
+        {
+            1=>"This PC does not have one program. MayBi starts without it, but not everything will work.",
+            2=>"This PC does not have two programs. MayBi starts without them, but not everything will work.",
+            _=>"This PC does not have three programs. MayBi starts without them, but not everything will work."
+        }))};
+        foreach(string component in state.Missing)
+        {
+            var (icon,why)=component switch
+            {
+                InstallPrerequisites.VisualC=>(VideoIcon,"Needed for screen recording and the local voice of May Ai."),
+                InstallPrerequisites.WebView2=>(GlobeIcon,"Needed for wallpapers that show a website."),
+                _=>(SearchIcon,"Finds files in the search of Start.")
+            };
+            var row=Row(icon,InstallPrerequisites.Name(component),why,state.Chosen.Contains(component),true,on=>{if(on)state.Chosen.Add(component);else state.Chosen.Remove(component);});
+            row.Margin=new Thickness(0,parts.Count==1?20:10,14,0);parts.Add(row);
+        }
+        return Layout(Actions(download,skip),parts.ToArray());
     }
 
     private static async Task RunInstall(State state,Action render)
     {
-        string target;string? scene;bool startup=state.Startup;
+        string target;string? scene;bool startup=state.Startup;var chosen=state.Chosen.ToArray();
         try{target=InstallPaths.Validate(state.Folder.Trim());scene=Installer.SceneHostPackage(state.Args);}
-        catch(Exception ex){state.Error=Localization.Text("Installation failed: ")+ex.Message;render();return;}
-        state.Error="";state.Page=Page.Installing;
-        void Status(string english){state.Status=english;render();}
+        catch(Exception ex){state.Error=Localization.Text("Installation failed: ")+ex.Message;state.Page=Page.Setup;render();return;}
+        var window=System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        void Step(int step)=>window.BeginInvoke(()=>{if(state.Page is not (Page.Permission or Page.Installing))return;state.Page=Page.Installing;state.Step=step;render();});
+        state.Error="";state.Failed=[];state.Shown=0;state.Step=chosen.Length>0?1:2;
+        bool elevate=InstallPaths.NeedsElevation(target);state.Page=elevate?Page.Permission:Page.Installing;render();
         try
         {
-            if(InstallPaths.NeedsElevation(target))
+            // A thread of its own keeps the ring moving; it is not a background one, so closing this window does not cut the copying in half.
+            await OnOwnThread(()=>
             {
-                // The Windows approval prompt can open behind this window, so say what is happening.
-                Status("Waiting for Windows administrator approval… Look for the shield icon on the taskbar, then press Yes.");
-                await Task.Run(()=>Installer.InstallElevated(target,startup,scene));
-            }
-            else
-            {
-                Status("Checking the Windows components MayBi needs…");
-                await Task.Run(()=>InstallPrerequisites.Ensure());
-                Status("Installing MayBi…");
-                await Task.Delay(50);
-                Installer.Install(target,startup,scene);
-            }
-            state.Installed=target;state.Page=Page.Done;render();
+                if(elevate)Installer.InstallElevated(target,startup,scene,chosen,Step);
+                else Installer.Install(target,startup,scene,chosen,Step);
+            });
+            state.Failed=chosen.Where(component=>!InstallPrerequisites.Installed(component)).ToArray();
+            if(chosen.Contains(InstallPrerequisites.Everything)&&!state.Failed.Contains(InstallPrerequisites.Everything))StartEverything();
+            state.Installed=target;state.OtherCopy=null;state.Page=Page.Done;render();
         }
         catch(Exception ex){state.Error=Localization.Text("Installation failed: ")+ex.Message;state.Page=Page.Setup;render();}
     }
+    private static Task OnOwnThread(Action work)
+    {
+        var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread=new Thread(()=>{try{work();done.SetResult();}catch(Exception error){done.SetException(error);}}){Name="MayBi setup"};
+        thread.SetApartmentState(ApartmentState.STA);thread.Start();return done.Task;
+    }
+    // Its quiet setup does not open it, and the search in Start needs it running. It stays in the tray.
+    private static void StartEverything()
+    {
+        try{using var process=Process.Start(new ProcessStartInfo(EverythingLocator.Resolve("")){UseShellExecute=false,ArgumentList={"-startup"}});}
+        catch(Exception error)when(error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException){ /* It starts with Windows next time. */ }
+    }
 
+    private static FrameworkElement PermissionPage(State state)
+    {
+        bool programs=state.Folder.Trim().StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),StringComparison.OrdinalIgnoreCase);
+        var badge=new Border{Width=112,Height=112,CornerRadius=new CornerRadius(56),Background=UI.Brush("#14FFFFFF"),HorizontalAlignment=HorizontalAlignment.Center,Child=Icon(ShieldIcon,56,Accent)};
+        var text=Words(Localization.Text("Press Yes in the window of Windows.")+"\n"+Localization.Text(programs?"Without it nothing can be written to Program Files.":"Without it nothing can be written to this folder."),16,Soft);
+        text.LineHeight=24;text.TextAlignment=TextAlignment.Center;text.Margin=new Thickness(0,8,0,0);
+        return Middle(74,badge,Title("Waiting for the permission of Windows",26,24),text);
+    }
     private static FrameworkElement InstallingPage(State state)
     {
-        var page=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,40)};
-        page.Children.Add(Badge(state.Status.StartsWith("Waiting",StringComparison.Ordinal)?ShieldIcon:PackageIcon,UI.Brush("#1FC7FF91"),Lime));
-        page.Children.Add(new TextBlock{Text=Localization.Text("Installing MayBi…"),FontSize=24,FontWeight=FontWeights.SemiBold,Foreground=Ink,Margin=new Thickness(0,20,0,8)});
-        page.Children.Add(Words(Localization.Text(state.Status),13,Soft));
-        page.Children.Add(new ProgressBar{IsIndeterminate=true,Height=4,Margin=new Thickness(0,22,40,0),Foreground=Lime,Background=Hairline,BorderThickness=new Thickness(0)});
-        return page;
+        var mark=Mark(76);mark.HorizontalAlignment=HorizontalAlignment.Center;mark.VerticalAlignment=VerticalAlignment.Center;
+        var ring=new SetupRing{Width=180,Height=180,Track=UI.Brush("#1CFFFFFF"),Line=Accent};double part=state.Step switch{1=>.24,2=>.62,_=>.92};
+        ring.Go(state.Shown,part);state.Shown=part;
+        var step=Words(Localization.Format("Step {0} of {1}",state.Step,3),16,Soft);step.TextAlignment=TextAlignment.Center;step.Margin=new Thickness(0,6,0,0);
+        var list=new StackPanel{Margin=new Thickness(84,26,0,0)};
+        string[] names=["Windows components","MayBi files","Shortcut and start with Windows"];
+        for(int i=0;i<names.Length;i++)
+        {
+            bool done=i+1<state.Step,now=i+1==state.Step;
+            var dot=new Border{Width=26,Height=26,CornerRadius=new CornerRadius(13),Background=done?Accent:null,BorderBrush=done?null:now?Accent:UI.Brush("#38FFFFFF"),BorderThickness=new Thickness(done?0:now?2.5:2),
+                Child=done?Icon(CheckIcon,15,OnAccent):now?new Ellipse{Width=9,Height=9,Fill=Accent}:null};
+            var name=Words(Localization.Text(names[i]),17,now?Ink:Soft,now);name.Margin=new Thickness(13,0,0,0);
+            list.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,i==0?0:13,0,0),Children={dot,name}});
+        }
+        var title=Title(state.Step switch{1=>"Downloading what is missing",2=>"Copying the files",_=>"Making the shortcut"},26,20);AutomationProperties.SetLiveSetting(title,AutomationLiveSetting.Polite);
+        return new StackPanel{Children={Middle(14,new Grid{Width=180,Height=180,Children={ring,mark}},title,step),list}};
     }
 
     private static FrameworkElement DonePage(Window window,State state)
     {
-        string folder=state.Installed??state.Folder;
-        var page=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,40)};
-        page.Children.Add(Badge(CheckIcon,Lime,UI.Brush("#101114")));
-        page.Children.Add(new TextBlock{Text=Localization.Text("MayBi is ready"),FontSize=28,FontWeight=FontWeights.SemiBold,Foreground=Ink,Margin=new Thickness(0,20,0,8)});
-        page.Children.Add(Words(Localization.Format("Installed in {0}",folder),13,Soft));
-        string executable=System.IO.Path.Combine(folder,"MayBi.exe");
-        if(OtherCopyRunning(executable))
-        {
-            var note=Words(Localization.Text("Another copy of MayBi is running. It will be closed when you open the installed one."),12,Soft);
-            note.Margin=new Thickness(0,12,40,0);page.Children.Add(note);
-        }
-        var open=UI.CaptionButton("Open MayBi",()=>{},true);
-        open.MinWidth=180;open.Height=42;open.Background=Lime;open.Foreground=Brushes.Black;open.Tag=new CornerRadius(21);
+        string folder=state.Installed??state.Folder,executable=System.IO.Path.Combine(folder,"MayBi.exe");
+        var path=Words(folder,16,Soft);path.TextAlignment=TextAlignment.Center;path.TextWrapping=TextWrapping.NoWrap;path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=folder;path.Margin=new Thickness(0,7,0,0);
+        var notes=new List<string>();
+        if(state.Failed.Length>0)notes.Add(Localization.Format("Could not add: {0}. The rest of MayBi works.",string.Join(", ",state.Failed.Select(InstallPrerequisites.Name))));
+        if(state.OtherCopy??=OtherCopyRunning(executable))notes.Add(Localization.Text("Another copy of MayBi is running. It closes when you open the new one."));
+        var open=Main("Open MayBi",()=>{},34);open.IsDefault=true;
         open.Click+=async (_,_)=>
         {
             open.IsEnabled=false;
@@ -274,12 +300,23 @@ internal static class InstallerWindow
             try{Installer.Launch(folder,state.Language);}catch(Exception){ /* Windows shows its own error for a missing file. */ }
             window.Close();
         };
-        var close=UI.CaptionButton("Close",()=>window.Close());close.Height=42;close.MinWidth=110;close.Margin=new Thickness(10,0,0,0);close.Tag=new CornerRadius(21);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,26,0,0)};
-        actions.Children.Add(open);actions.Children.Add(close);
-        page.Children.Add(actions);
         open.Loaded+=(_,_)=>open.Focus();
-        return page;
+        var buttons=Actions(open,Second("Close",()=>window.Close()));buttons.HorizontalAlignment=HorizontalAlignment.Center;
+        var bottom=new StackPanel{Margin=new Thickness(0,0,14,0)};
+        if(notes.Count>0)
+        {
+            var text=Words(string.Join("\n",notes),15,Ink);text.LineHeight=21;text.Margin=new Thickness(12,0,0,0);
+            var note=new DockPanel();var info=Icon(InfoIcon,20,Accent);DockPanel.SetDock(info,Dock.Left);note.Children.Add(info);note.Children.Add(text);
+            bottom.Children.Add(new Border{CornerRadius=new CornerRadius(16),Background=Field,BorderBrush=Hairline,BorderThickness=new Thickness(1),Padding=new Thickness(15,10,15,10),Margin=new Thickness(0,0,0,12),Child=note});
+        }
+        bottom.Children.Add(buttons);
+        return Layout(bottom,Middle(notes.Count>1?6:34,Pet(notes.Count>1?140:170),Title("MayBi is ready",30,22),path));
+    }
+    private static FrameworkElement Pet(double size)
+    {
+        // Setup has to end well even when the drawing does not.
+        try{return new AssistantOrb{Width=size,Height=size,Presentation=PetPresentation.FullCharacter,Character="Spark",PreviewMode=true,PreviewSettings=new Settings{PetCharacter="Spark"},StaticAvatar=true,ReduceMotion=true,TrackPointerLocally=false,IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Center};}
+        catch(Exception){var mark=Mark(size*.7);mark.HorizontalAlignment=HorizontalAlignment.Center;return mark;}
     }
 
     // Another MayBi (a test build or an older install) would swallow the launch as "open settings", so it is closed first.
@@ -302,33 +339,69 @@ internal static class InstallerWindow
         for(int attempt=0;attempt<40 && OtherCopyRunning(executable);attempt++)await Task.Delay(250);
     }
 
-    private static Border Card(string icon,UIElement body)
+    // ---------- parts ----------
+    private static StackPanel Middle(double top,params UIElement[] parts){var stack=new StackPanel{Margin=new Thickness(0,top,14,0)};foreach(var part in parts)stack.Children.Add(part);return stack;}
+    private static TextBlock Title(string english,double size,double above){var title=Words(Localization.Text(english),size,Ink,true);title.TextAlignment=TextAlignment.Center;title.Margin=new Thickness(0,above,0,0);return title;}
+    private static Button Main(string english,Action action,double side){var button=Pill(english,Words(Localization.Text(english),17,OnAccent,true),action,48,side);button.Background=Accent;return button;}
+    private static Button Second(string english,Action action){var button=Pill(english,Words(Localization.Text(english),17,Ink,true),action,48,26);button.IsCancel=english=="Cancel";return button;}
+    private static Button Pill(string english,UIElement content,Action action,double height,double side,double radius=0)
     {
-        var row=new DockPanel();
-        var glyph=Icon(icon,20,Lime);glyph.VerticalAlignment=VerticalAlignment.Top;glyph.Margin=new Thickness(0,2,14,0);
-        DockPanel.SetDock(glyph,Dock.Left);row.Children.Add(glyph);row.Children.Add(body);
-        return new Border{Background=Glass,BorderBrush=Hairline,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),Padding=new Thickness(16,14,16,14),Margin=new Thickness(0,0,0,10),Child=row};
+        var button=UI.CaptionButton(english,action);button.Content=content;button.Height=height;button.MinHeight=button.MinWidth=0;button.Padding=new Thickness(side,0,side,0);button.Margin=new Thickness(0);button.Background=Raised;button.BorderThickness=new Thickness(0);
+        button.Tag=new CornerRadius(radius>0?radius:height/2);button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;return button;
     }
-    private static Border Badge(string icon,Brush fill,Brush ink)
-        =>new Border{Width=56,Height=56,CornerRadius=new CornerRadius(28),Background=fill,HorizontalAlignment=HorizontalAlignment.Left,Child=Icon(icon,26,ink,2.2)};
-    private static Button IconButton(string icon,string english,Action action)
+    // The whole card is the switch.
+    private static CheckBox Row(string icon,string english,string why,bool on,bool bold,Action<bool> changed)
     {
-        var button=new Button{Content=Icon(icon,16,Soft),Width=34,Height=34,Padding=new Thickness(0),Tag=new CornerRadius(17)};
-        UI.LocalizedName(button,english);button.ToolTip=Localization.Text(english);button.Click+=(_,_)=>action();
-        return button;
+        var name=Words(Localization.Text(english),16,Ink,bold);var reason=Words(Localization.Text(why),14,Soft);reason.Margin=new Thickness(0,2,0,0);
+        var words=new StackPanel{Margin=new Thickness(14,0,12,0),VerticalAlignment=VerticalAlignment.Center,Children={name,reason}};
+        var body=new DockPanel();var glyph=Icon(icon,21,Accent);DockPanel.SetDock(glyph,Dock.Left);body.Children.Add(glyph);body.Children.Add(words);
+        var row=new CheckBox{Content=body,IsChecked=on,MinHeight=70,Template=RowTemplate.Value,Cursor=Cursors.Hand};UI.LocalizedName(row,english);AutomationProperties.SetHelpText(row,Localization.Text(why));
+        row.Checked+=(_,_)=>changed(true);row.Unchecked+=(_,_)=>changed(false);return row;
     }
-    private static FrameworkElement Icon(string data,double size,Brush color,double stroke=1.7)
+    private static readonly Lazy<ControlTemplate> RowTemplate=new(()=>(ControlTemplate)XamlReader.Parse("""
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="CheckBox">
+          <Border x:Name="Card" CornerRadius="16" Background="#12FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="15,10">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <ContentPresenter VerticalAlignment="Center"/>
+              <Border x:Name="Track" Grid.Column="1" Width="46" Height="27" CornerRadius="13.5" Background="#2BFFFFFF" VerticalAlignment="Center">
+                <Ellipse x:Name="Knob" Width="21" Height="21" Fill="White" HorizontalAlignment="Left" Margin="3,0"/></Border></Grid></Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="#1BFFFFFF"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="#F2A07C"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Card" Property="BorderBrush" Value="#F2A07C"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+        """));
+    private static FrameworkElement Mark(double size)
     {
-        var path=new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Stroke=color,StrokeThickness=stroke,StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};
-        var canvas=new Canvas{Width=24,Height=24};canvas.Children.Add(path);
-        return new Viewbox{Width=size,Height=size,Child=canvas,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+        double height=size*.962;var image=new Border{Width=size,Height=height,CornerRadius=new CornerRadius(size*.26),Background=new ImageBrush(Picture("SettingsHome/maybi-mark.png")){Stretch=Stretch.Fill},Effect=new DropShadowEffect{BlurRadius=18,ShadowDepth=7,Direction=270,Opacity=.5}};
+        RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);return image;
     }
-    private static TextBlock Words(string text,double size,Brush color)
-        =>new TextBlock{Text=text,FontSize=size,Foreground=color,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
-    private static void RoundCorners(Window window)
+    private static BitmapImage Picture(string asset){var image=new BitmapImage();image.BeginInit();image.UriSource=new Uri("pack://application:,,,/MayBi;component/Assets/"+asset);image.CacheOption=BitmapCacheOption.OnLoad;image.EndInit();image.Freeze();return image;}
+    private static FrameworkElement Icon(string data,double size,Brush color)
     {
-        var handle=new WindowInteropHelper(window).Handle;int round=2;
-        _=DwmSetWindowAttribute(handle,33,ref round,sizeof(int));
+        var canvas=new Canvas{Width=20,Height=20,Children={new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Fill=color}}};
+        return new Viewbox{Width=size,Height=size,Child=canvas,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,IsHitTestVisible=false};
     }
-    [DllImport("dwmapi.dll")]private static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
+    private static TextBlock Words(string text,double size,Brush color,bool bold=false)
+        =>new(){Text=text,FontFamily=Font,FontSize=size,FontWeight=bold?FontWeights.Bold:FontWeights.Medium,Foreground=color,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
+}
+
+internal sealed class SetupRing:FrameworkElement
+{
+    private static readonly DependencyProperty PartProperty=DependencyProperty.Register("Part",typeof(double),typeof(SetupRing),new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
+    internal Brush Track=Brushes.Gray,Line=Brushes.White;
+    internal void Go(double from,double to)
+    {
+        SetValue(PartProperty,to);
+        if(SystemParameters.ClientAreaAnimation)BeginAnimation(PartProperty,new DoubleAnimation(from,to,TimeSpan.FromMilliseconds(700)){EasingFunction=new QuarticEase{EasingMode=EasingMode.EaseOut}});
+    }
+    protected override void OnRender(DrawingContext drawing)
+    {
+        const double thickness=10;double radius=74*Math.Min(ActualWidth,ActualHeight)/180,part=Math.Clamp((double)GetValue(PartProperty),0,1);var center=new Point(ActualWidth/2,ActualHeight/2);
+        drawing.DrawEllipse(null,new Pen(Track,thickness),center,radius,radius);if(part<=0)return;
+        double angle=Math.Min(part,.9999)*Math.PI*2;var arc=new StreamGeometry();
+        using(var path=arc.Open()){path.BeginFigure(new Point(center.X,center.Y-radius),false,false);path.ArcTo(new Point(center.X+radius*Math.Sin(angle),center.Y-radius*Math.Cos(angle)),new Size(radius,radius),0,part>.5,SweepDirection.Clockwise,true,false);}
+        drawing.DrawGeometry(null,new Pen(Line,thickness){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},arc);
+    }
 }

@@ -20,6 +20,8 @@ internal sealed class DesktopEffectsController:IDisposable
     private readonly DispatcherTimer timer=new(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(1.5)};
     private IReadOnlyList<WallpaperMonitor> monitors=[];
     private bool disposed;
+    // Snow and rain on the tops of windows and the dock; only while that switch is on.
+    internal DesktopSettle? Settle {get;private set;}
 
     internal DesktopEffectsController(App app,IWallpaperDesktop? desktop=null)
     {
@@ -70,7 +72,7 @@ internal sealed class DesktopEffectsController:IDisposable
         if(settings.DesktopEffect=="None"||Accessibility.HighContrast){Close();return;}
         // Seasons and weather can change the effect while MayBi runs; an empty moment closes the windows.
         Kind=DesktopEffectPolicy.Resolve(settings,DateTimeOffset.UtcNow,DateTime.Now,app.Weather?.Saved(settings));
-        if(!DesktopEffectLayer.Draws(Kind)){foreach(var window in windows.Values){try{window.Close();}catch{}}windows.Clear();PauseReason="Nothing to show";return;}
+        if(!DesktopEffectLayer.Draws(Kind)){foreach(var window in windows.Values){try{window.Close();}catch{}}windows.Clear();StopSettle();PauseReason="Nothing to show";return;}
         if(windows.Count==0)Build();
         var look=Look();
         foreach(var window in windows.Values)window.Layer.Configure(look);
@@ -89,11 +91,17 @@ internal sealed class DesktopEffectsController:IDisposable
             bool show=reason.Length==0&&!(covered.TryGetValue(id,out var coverage)&&coverage.Covered);
             window.SetRunning(show);
         }
+        if(!settings.DesktopEffectSettle||Kind is not ("Snow" or "Rain")){StopSettle();return;}
+        var shown=monitors.Where(monitor=>windows.TryGetValue(monitor.Id,out var window)&&window.Running).Select(monitor=>new Rect(monitor.Bounds.X,monitor.Bounds.Y,monitor.Bounds.Width,monitor.Bounds.Height)).ToList();
+        if(shown.Count==0)StopSettle();
+        else (Settle??=new DesktopSettle(app)).Show(Kind=="Rain",settings.DesktopEffectIntensity/50.0,shown);
     }
+
+    private void StopSettle(){Settle?.Dispose();Settle=null;}
 
     private void Close()
     {
-        timer.Stop();
+        timer.Stop();StopSettle();
         foreach(var window in windows.Values){try{window.Close();}catch{}}
         windows.Clear();
     }
