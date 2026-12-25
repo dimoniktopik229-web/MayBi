@@ -179,6 +179,7 @@ internal sealed partial class StudioDesktop : Grid
         PaintIsland(s);
         PaintNotifications(s);
         PaintExtras(s);
+        if(NoIsland)island.Visibility=Visibility.Collapsed;
         _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,PlaceFrames);
     }
 
@@ -195,6 +196,8 @@ internal sealed partial class StudioDesktop : Grid
 
     // Pages that are not about the island show it as the mockups do: a black capsule with a green dot.
     internal bool CapsuleIsland;
+    // The theme preview stands the real closed island there itself.
+    internal bool NoIsland;
     // MayDock's own close-up: the dock is outlined and labelled with its icon size.
     internal bool ShowDockSize;
     // Only the wallpaper and the page's own element, which may answer clicks: the Start preview of mockup v3-05.

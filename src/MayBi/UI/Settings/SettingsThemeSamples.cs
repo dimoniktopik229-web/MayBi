@@ -23,7 +23,7 @@ public sealed partial class SettingsWindow
         if(!Accessibility.HighContrast)
         {
             var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,240))
-                {CapsuleIsland=true,SampleDock=true,LightWallpaper=light};
+                {NoIsland=true,SampleDock=true,LightWallpaper=light};
             wall.Paint(s);desk.Children.Add(wall);
         }
         var look=MayFinderAppearance.For(s);
@@ -38,8 +38,18 @@ public sealed partial class SettingsWindow
             MayFinderAppearance.Preserve(part);
             desk.Children.Add(part);
         }
+        // The real closed island at the edge with what is playing in a capsule beside it.
+        var island=CapsuleIsland(s,false);
+        double left=(960-island.Size.Width)/2;
+        var playing=CapsuleBody(s,"music");
+        var form=CapsuleForm.Beside(s.CapsuleShape,island.Size.Height);
+        foreach(var (body,x,y) in new (FrameworkElement,double,double)[]{(island.Island,left,0),(playing.Body,left+island.Size.Width+form.Gap(s.CapsuleGap),form.Top)})
+        {
+            body.HorizontalAlignment=HorizontalAlignment.Left;body.VerticalAlignment=VerticalAlignment.Top;
+            body.Margin=new(x,y,0,0);desk.Children.Add(body);
+        }
         var forecast=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        forecast.Children.Add(SampleWords(Localization.Text("Dushanbe"),14,look.Ink));
+        forecast.Children.Add(SampleWords(PreviewCity(s),14,look.Ink));
         forecast.Children.Add(SampleWords(Localization.Text("Today"),11,look.Ink));
         forecast.Children.Add(new WeatherArtwork{Code=2,Width=54,Height=44,DecorativeMotion=false,Margin=new(0,2,0,0)});
         forecast.Children.Add(SampleWords("21°",26,look.Ink));
@@ -58,9 +68,14 @@ public sealed partial class SettingsWindow
             sound.Children.Add(line);
         }
         Part(sound,694,58,234,108,22);
-        // Beside the island, clear of the wallpaper switch at the bottom right.
-        Part(PreviewMusic(Accent(ThemeSurface.Capsules),true),594,6,170,44,22);
         return new Viewbox{Child=desk,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
+    }
+
+    // The person's own city from the weather settings; never one written into the program.
+    private static string PreviewCity(Settings s)
+    {
+        string city=s.WeatherCity.Split(',')[0].Trim();
+        return city.Length>0?city:Localization.Text("Your city¦effects");
     }
 
     // A clone with one choice changed; the draft stays as it is.

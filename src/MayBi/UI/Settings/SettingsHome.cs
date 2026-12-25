@@ -145,13 +145,6 @@ public sealed partial class SettingsWindow
         return new StackPanel{Orientation=Orientation.Horizontal,Children={icon,labels}};
     }
 
-    private static StackPanel PreviewTile(Brush ink,bool calendar=false)
-    {
-        var heading=UI.Text(Localization.Text(calendar?"Friday":"Dushanbe").ToUpperInvariant(),11,ink);
-        var value=UI.Text(calendar?"30":"22°",31,ink);value.FontWeight=FontWeights.SemiBold;value.Margin=new(0,3,0,6);
-        return new StackPanel{Children={heading,value,UI.Caption(calendar?"Coffee at 9:40":"Cloudy¦preview",12,ink)}};
-    }
-
     // The first screen: the person's own desktop drawn from the draft, and the current look summed up under it.
     private Border HomeHero()
     {
@@ -222,7 +215,7 @@ public sealed partial class SettingsWindow
     private StackPanel HomeWeather(Brush ink)
     {
         var data=app.Weather.Saved(Draft);
-        var city=UI.Text(data!=null&&Draft.WeatherCity.Length>0?Draft.WeatherCity:Localization.Text("Dushanbe"),12.5,ink);
+        var city=UI.Text(data!=null&&Draft.WeatherCity.Length>0?Draft.WeatherCity:Localization.Text("Your city¦effects"),12.5,ink);
         city.FontWeight=FontWeights.Medium;
         var value=UI.Text(data!=null?data.Temperature.ToString("0",Localization.DisplayCulture)+"°":"22°",32,ink);
         value.FontWeight=FontWeights.SemiBold;value.Margin=new(0,1,0,1);
