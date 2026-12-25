@@ -47,6 +47,8 @@ public sealed partial class SettingsWindow
                 sets.Children.Add(CaptureSetTile(preset,preset.Id==s.CapturePreset,()=>{CapturePresets.Select(s,preset.Id);Save();Again("capture-set:"+preset.Id);}));
             if(CapturePresets.All(s).Count(preset=>!CapturePresets.IsBuiltIn(preset.Id))<CapturePresets.OwnLimit)
                 sets.Children.Add(CaptureAddTile(()=>{if(CapturePresets.Add(s) is {} made){Save();Again("capture-set:"+made.Id);}}));
+            // Four ready sets and one more place stand in a single row.
+            sets.Columns=Math.Clamp(sets.Children.Count,4,5);
         }
         // Every row below belongs to the chosen set, so the set remembers the new value.
         void Kept(){CapturePresets.Keep(s);PaintSets();captureStage?.Show(s);}
@@ -139,7 +141,7 @@ public sealed partial class SettingsWindow
             CardRow("Warn in advance¦capture","Before the space runs out.",TrackNumber("Warn before reaching recording reserve","capture-warning",s.CaptureRecordingWarningMinutes,1,15,2," min",value=>s.CaptureRecordingWarningMinutes=(int)value)))));
 
         // ---- Text from the screen
-        var pick=StartPill("Select text on the screen","Select¦capture",()=>_=app.Tools?.CopyScreenText());
+        var pick=StartPill("Select text on the screen","Select¦capture",()=>_=app.Tools?.CopyScreenText());Pill(pick,true);
         body.Children.Add(TaggedCard("Text from screen",PageCard("Text from the screen¦capture",
             CardRow("Recognize the selected text¦capture","Draw a frame and the text goes to the clipboard.",pick))));
         // Mockup mk61-sel: the switch and the two moments, drawn from the very parts that appear over the text.
