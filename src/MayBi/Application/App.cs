@@ -579,6 +579,8 @@ public sealed partial class App : Application
     private void PublishSettingsUpdate()
     {
         if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
+        // This update reaches every window at once, so a theme change still under way is not needed.
+        appearanceUpdate?.Cancel();
         Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
     }
     internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);

@@ -195,7 +195,7 @@ internal static class SteamExplorerLibraryTests
             throw new InvalidOperationException("Could not create the junction fixture. " + error);
     }
 
-    private sealed class MemoryRegistry : IExplorerRoutingRegistry
+    internal sealed class MemoryRegistry : IExplorerRoutingRegistry
     {
         private readonly Dictionary<(string Path, string Name), ExplorerRoutingValue> values = [];
         internal string? FailOnceOn { get; set; }

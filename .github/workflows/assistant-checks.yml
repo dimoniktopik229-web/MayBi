@@ -10,6 +10,8 @@ on:
       - 'src/MayBi/Features/Assistant/AssistantSettingsTool.cs'
       - 'src/MayBi/Diagnostics/AssistantIslandDiagnostics.cs'
       - '.github/workflows/assistant-checks.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: assistant-checks-${{ github.ref }}

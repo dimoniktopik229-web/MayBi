@@ -8,6 +8,8 @@ on:
       - 'src/MayBi/Motion/LiquidGlass.Live.cs'
       - 'src/MayBi/Diagnostics/LiquidGlassPreviewDiagnostics.cs'
       - '.github/workflows/lens-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: lens-previews-${{ github.ref }}

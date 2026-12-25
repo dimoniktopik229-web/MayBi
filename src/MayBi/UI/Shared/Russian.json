@@ -1386,8 +1386,8 @@
   "A window filling the work area counts as maximized": "Окно, заполняющее рабочую зону, считается развернутым.",
   "AI character on island": "AI-персонаж на острове",
   "AI chat": "ИИ-чат",
-  "AI companion": "ИИ-помощник",
-  "Open AI companion": "Открыть ИИ-помощника",
+  "AI companion": "May Ai",
+  "Open AI companion": "Открыть May Ai",
   "AI companion on": "ИИ-помощник включён",
   "AI companion · hover to meet · click to chat": "AI-компаньон · наведите курсор, чтобы встретиться · нажмите, чтобы пообщаться",
   "AI connection & API key": "AI-соединение и ключ API",
@@ -13854,5 +13854,6 @@
   "Blurred and darkened": "Размытая и затемнённая",
   "Volume¦hint": "Громкость",
   "Headphones¦hint": "Наушники",
-  "Headphones change¦hint": "Смена наушников"
+  "Headphones change¦hint": "Смена наушников",
+  "Volume indicator": "Индикатор громкости"
 }

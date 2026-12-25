@@ -12,6 +12,7 @@ on:
       - 'src/MayBi/Features/DesktopTools/WidgetLook.cs'
       - 'src/MayBi/Diagnostics/WidgetLookPreviewDiagnostics.cs'
       - '.github/workflows/widget-previews.yml'
+  # Also by hand, to look at the combined build.
   workflow_dispatch:
 
 concurrency:

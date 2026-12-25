@@ -12,6 +12,7 @@ on:
       - 'src/MayBi/Application/StartSplash.cs'
       - 'src/MayBi/Diagnostics/StartSplashDiagnostics.cs'
       - '.github/workflows/progress-previews.yml'
+  # Also by hand, to look at the combined build.
   workflow_dispatch:
 
 concurrency:
