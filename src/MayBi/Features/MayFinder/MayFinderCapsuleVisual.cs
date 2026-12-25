@@ -71,7 +71,7 @@ internal static class MayFinderCapsuleVisual
             if(plain){if(rates!=value){rates=value;Rates(value);}}else{rates=null;if(Value.Text!=value)Value.Text=value;}if(caption.Text!=note)caption.Text=note;
             caption.Visibility=note.Length>0?Visibility.Visible:Visibility.Collapsed;
             if(glyph!=nextGlyph){glyph=nextGlyph;icon.Child=glyph.Length==0?null:Icons.Create(glyph,16,ink);icon.Visibility=glyph.Length==0?Visibility.Collapsed:Visibility.Visible;relayout=true;}
-            share=Math.Clamp(level??0,0,1);track.Visibility=level.HasValue?Visibility.Visible:Visibility.Collapsed;fill.Width=track.Width*share;
+            share=Math.Clamp(level??0,0,1);bool shown=track.Visibility==Visibility.Visible;track.Visibility=level.HasValue?Visibility.Visible:Visibility.Collapsed;relayout|=shown!=level.HasValue;fill.Width=track.Width*share;
             if(relayout)Apply();
             else UpdateTrend();
         }
@@ -119,11 +119,14 @@ internal static class MayFinderCapsuleVisual
         private void Apply()
         {
             bool plain=source is "Network" or "";
-            if(plain)Value.FontFamily=MayFinderWidgets.NetworkFont;else Value.ClearValue(TextBlock.FontFamilyProperty);
+            Value.FontFamily=caption.FontFamily=MayFinderWidgets.NetworkFont;
             Value.FontSize=(plain?11:12)*scale;Value.LineHeight=(plain?14:15)*scale;Value.FontWeight=plain?FontWeights.Medium:FontWeights.SemiBold;
             if(rates!=null)Rates(rates);
             caption.FontSize=9*scale;caption.LineHeight=11*scale;
             Value.TextAlignment=TextAlignment.Left;
+            Value.LineStackingStrategy=caption.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;
+            // The level line has its own strip under the caption.
+            row.Margin=new(0,0,0,track.Visibility==Visibility.Visible?5*scale:0);
             Value.MaxWidth=caption.MaxWidth=Math.Max(1,width-(icon.Child==null?0:16+7));
             // Inset from the rounded bottom corners and lifted off the edge, so the level never draws along the outline.
             track.Width=Math.Max(1,width-28*scale);track.Margin=new(0,0,0,3*scale);fill.Width=track.Width*share;

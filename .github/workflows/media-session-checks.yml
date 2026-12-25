@@ -8,6 +8,8 @@ on:
       - 'src/MayBi/Features/Media/MediaCover.cs'
       - 'src/MayBi/Diagnostics/MediaFixture.cs'
       - '.github/workflows/media-session-checks.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: media-session-checks-${{ github.ref }}

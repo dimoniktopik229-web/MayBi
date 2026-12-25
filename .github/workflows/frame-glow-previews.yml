@@ -7,6 +7,8 @@ on:
       - 'src/MayBi/Features/FrameGlow/**'
       - 'src/MayBi/Diagnostics/FrameGlowPreviewDiagnostics.cs'
       - '.github/workflows/frame-glow-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
 
 concurrency:
   group: frame-glow-previews-${{ github.ref }}
