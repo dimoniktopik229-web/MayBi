@@ -25,9 +25,9 @@ internal static class RecentUxDiagnostics
             try
             {
                 var folder=Diagnostics.Descendants(installer).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Installation folder");
-                var browse=Diagnostics.Descendants(installer).OfType<Button>().Single(b=>b.Content?.ToString()=="Browse…");
-                var install=Diagnostics.Descendants(installer).OfType<Button>().Single(b=>b.Content?.ToString()=="Install MayBi");
-                check("Setup exposes startup as an explicit choice",Diagnostics.Descendants(installer).OfType<CheckBox>().Any(c=>c.Content?.ToString()=="Start MayBi with Windows" && c.IsVisible));
+                var browse=Diagnostics.Descendants(installer).OfType<Button>().Single(b=>UI.Identity(b)=="Browse");
+                var install=Diagnostics.Descendants(installer).OfType<Button>().Single(b=>UI.Identity(b)=="Install");
+                check("Setup exposes startup as an explicit choice",Diagnostics.Descendants(installer).OfType<CheckBox>().Any(c=>UI.Identity(c)=="Open together with Windows" && c.IsVisible));
                 check("Setup exposes an editable MayBi folder and Browse",folder.IsVisible && folder.Text.EndsWith("MayBi",StringComparison.OrdinalIgnoreCase) && browse.IsVisible);
                 var bounds=install.TransformToAncestor(installer).TransformBounds(new Rect(install.RenderSize));
                 check("Setup installation action fits inside the window",install.IsVisible && bounds.Bottom<=installer.ActualHeight && bounds.Right<=installer.ActualWidth);

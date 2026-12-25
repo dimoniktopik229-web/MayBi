@@ -39,6 +39,7 @@
     <Resource Include="Assets\island.ico" />
     <Resource Include="Assets\Spark\*.png" />
     <Resource Include="Assets\VisualPreviews\*.png;Assets\VisualPreviews\coast.jpg" />
+    <Resource Include="Assets\Setup\*.jpg" />
     <Resource Include="Assets\SettingsIllustrations\*.jpg" />
     <Resource Include="Assets\SettingsHome\*.png" />
     <Resource Include="Assets\SettingsNavigation\*.png" />

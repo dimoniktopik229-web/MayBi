@@ -850,6 +850,8 @@
   "CaptureQuality": 85,
   "CaptureBitrateMbps": 0,
   "CaptureCodec": "H264",
+  "CaptureFormat": "Mp4",
+  "CaptureGifFps": 15,
   "CaptureSystemEndpoint": "",
   "CaptureMicrophoneEndpoint": "",
   "CaptureMaximumHeight": 0,

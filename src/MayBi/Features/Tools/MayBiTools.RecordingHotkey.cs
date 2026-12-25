@@ -57,7 +57,7 @@ internal sealed partial class MayBiTools
     }
     private async Task<CaptureSource?> PickedArea()
     {
-        var area=await CaptureRegionPicker.Pick();
+        var area=await CaptureRegionPicker.Pick(RecordingArea);
         return area is {} a?new(Localization.Text("Area")+$" · {a.Width} × {a.Height}",null,IntPtr.Zero,a):null;
     }
     [DllImport("user32.dll")]private static extern IntPtr GetForegroundWindow();

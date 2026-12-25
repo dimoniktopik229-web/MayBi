@@ -76,7 +76,7 @@ internal sealed partial class InternalNotifications
     }
     internal event Action? Changed;
     private void Publish(){SaveHistory();try{Changed?.Invoke();}catch{/* Never notify about notification-delivery failures. */}}
-    internal static bool Enabled(Settings s,string kind)=>kind switch{"test" or "smart-warning" or "event-complete"=>true,"external"=>s.ExternalNotifications,"timer"=>s.NotifyTimer,"focus"=>s.NotifyFocus,"event"=>s.NotifyEvents,"downloads"=>s.NotifyDownloads,"updates"=>s.NotifyUpdates,"game"=>s.GameBoostIslandNotice,"weather"=>s.WeatherRainWarning,_=>s.NotifyFailures};
+    internal static bool Enabled(Settings s,string kind)=>kind switch{"test" or "gif" or "smart-warning" or "event-complete"=>true,"external"=>s.ExternalNotifications,"timer"=>s.NotifyTimer,"focus"=>s.NotifyFocus,"event"=>s.NotifyEvents,"downloads"=>s.NotifyDownloads,"updates"=>s.NotifyUpdates,"game"=>s.GameBoostIslandNotice,"weather"=>s.WeatherRainWarning,_=>s.NotifyFailures};
     internal static bool SpeaksInQuietHours(Settings settings,string kind)=>
         kind=="external"&&settings.ExternalNotificationQuietHours||kind=="smart-warning"&&!settings.SmartWarningsFollowQuiet;
     internal static (bool Notch,bool Windows) Route(string mode,bool hidden)=>mode switch{"Windows"=>(false,true),"Both"=>(!hidden,true),"Off"=>(false,false),_=>(!hidden,hidden)};
