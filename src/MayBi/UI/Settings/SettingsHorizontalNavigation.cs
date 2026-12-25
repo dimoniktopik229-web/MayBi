@@ -59,7 +59,7 @@ public sealed partial class SettingsWindow
     [
         ("Island","Island and capsules",["Layout","Visibility","Controls",IslandPetCategory,"ActivityCapsules"]),
         ("WindowsLook","Panels and windows",["StartMenu",StartMenuAppearanceCategory,StartPetCategory,"Launch","MayDock","MayStage","MayFinder"]),
-        ("Design","Appearance",["Appearance","Motion","Ambience","FrameGlow",SettingsWindowAppearanceCategory]),
+        ("Design","Appearance",["Appearance","Colors","Motion","Ambience","FrameGlow",SettingsWindowAppearanceCategory]),
         ("Desktop","Desktop",["Wallpapers","Sandbox","Effects","Cursors"]),
         ("Tools","Widgets & tools",["Content","WidgetBuilder","Weather","System","Clipboard","CaptureTools","DesktopTools","OrganizationTools"]),
         ("Sound","Sound and notifications",["Audio","Sounds","Notifications","SmartWarnings"]),
