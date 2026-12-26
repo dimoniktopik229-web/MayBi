@@ -455,7 +455,7 @@ internal static class SettingsControlsAudit
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
                 if(id=="OrganizationTools")await HistoryScenario(app,window,directory,check);
                 if(id=="FrameGlow")await FrameGlowScenario(app,window,directory,check);
-                if(id=="Colors")await ThemeMusicScenario(window,directory);
+                if(id=="Colors")try{await ThemeMusicScenario(window,directory);}catch(Exception error){check("Theme extra shots: "+error.Message,false);}
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
@@ -608,9 +608,15 @@ internal static class SettingsControlsAudit
         }
         Call("DiscardSettingsDraft");await Task.Delay(100);
         // The look "Glass by the wallpaper" chosen, coloured as the owner chose (plan, glass-wall; mockup mk65-glass).
+        // The page reopens on the last tab, so go back to the first one ("Look"), where the looks are.
         window.OpenCategory("Colors");await Task.Delay(400);scroll.ScrollToVerticalOffset(0);
-        Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="appearance-pack-thumb:0")
-            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Diagnostics.Descendants(window).OfType<Button>().FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith("section-tab:",StringComparison.Ordinal))
+            ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(500);window.UpdateLayout();
+        // A missing tile must not stop the shots of the pages after this one.
+        if(Diagnostics.Descendants(window).OfType<Button>().FirstOrDefault(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="appearance-pack-thumb:0") is not {} look)
+        {Call("DiscardSettingsDraft");return;}
+        look.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Task.Delay(900);window.UpdateLayout();scroll.ScrollToVerticalOffset(0);await Task.Delay(300);window.UpdateLayout();
         Shot(window,Path.Combine(directory,"Colors-wallglass.png"));
         Call("DiscardSettingsDraft");await Task.Delay(100);
