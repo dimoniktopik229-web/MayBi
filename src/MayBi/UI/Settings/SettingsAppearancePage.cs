@@ -258,10 +258,12 @@ public sealed partial class SettingsWindow
             ColorChoice("controlFill","Control background",s.ControlFill,["#16171B","#101010","#15202A","#211E1B"],value=>s.ControlFill=value);
             ColorChoice("controlBorder","Control outlines",s.ControlBorder,["#303238","#202125","#4B5664","#645C50"],value=>s.ControlBorder=value);
             ColorChoice("selection","Selected controls",s.SelectionFill,["#34373E","#22252B","#304455","#514A3D"],value=>s.SelectionFill=value);
-            Choice("contextMenuStyle",s.ContextMenuStyle,["Classic","Glass"],["Classic menus","Glass menus"],value=>s.ContextMenuStyle=value);
+            var menus=Choice("contextMenuStyle",s.ContextMenuStyle,["Classic","Glass"],["Classic menus","Glass menus"],value=>s.ContextMenuStyle=value);
+            editors["contextMenuStyle"]=new(MenuStyleTiles(s,menus),editors["contextMenuStyle"].Value);
             Switch("boldMedia",s.BoldMediaTitle,value=>s.BoldMediaTitle=value);
             Switch("boldHeadings",s.BoldHeadings,value=>s.BoldHeadings=value);
-            Choice("panelDots",s.PanelNavigationStyle,AppearanceNavStyles,AppearanceNavLabels,value=>s.PanelNavigationStyle=value);
+            var switching=Choice("panelDots",s.PanelNavigationStyle,AppearanceNavStyles,AppearanceNavLabels,value=>s.PanelNavigationStyle=value);
+            editors["panelDots"]=new(PanelDotsTiles(s,switching),editors["panelDots"].Value);
             Choice("material",SettingsBackdrop.Requested(s),SettingsBackdrop.Choices,SettingsBackdrop.Choices,value=>s.SettingsMaterial=value);
             AddAppearancePackEditors(editors);
         }
@@ -544,7 +546,7 @@ public sealed partial class SettingsWindow
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
                 // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
-                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
                 if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));
@@ -555,7 +557,7 @@ public sealed partial class SettingsWindow
             {
                 var box=PageCard(title,[..members]);
                 foreach(var row in members)
-                    if(rows.Any(item=>ReferenceEquals(item.Value.Frame,row)&&(item.Key is "pack" or "savePack" or "style" or "islandStyle")))DropLastLine(row);
+                    if(rows.Any(item=>ReferenceEquals(item.Value.Frame,row)&&(item.Key is "pack" or "savePack" or "style" or "islandStyle" or "contextMenuStyle" or "panelDots")))DropLastLine(row);
                 DropLastLine(members[^1]);
                 themeCards.Add((box,members));
                 body.Children.Add(box);
@@ -639,7 +641,7 @@ public sealed partial class SettingsWindow
         var slider=composite?null:SettingTree(control).OfType<Slider>().FirstOrDefault();
         var input=control is ColorPicker or DockPositionEditor?control:slider??control;
         if(slider is ArcDial number){number.Label=option.Title;number.Help=Localization.Text(option.Help);number.Glyph=Glyph;}
-        if(control is StackPanel && option.Id=="pack")input=SettingTree(control).OfType<ComboBox>().Single();
+        if(control is StackPanel && option.Id is "pack" or "contextMenuStyle" or "panelDots")input=SettingTree(control).OfType<ComboBox>().Single();
         if(!composite)
         {
             UI.LocalizedName(input,option.Id=="pack"?"Appearance pack":title);
@@ -652,8 +654,8 @@ public sealed partial class SettingsWindow
             control.Resources.Remove("CheckedText");
         }
                 // Rows named by their card heading start at the card's left edge.
-        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle";
-        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id is "pack" or "savePack",headed?0:RowTextInset));
+        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots";
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id is "pack" or "savePack" or "contextMenuStyle" or "panelDots",headed?0:RowTextInset));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {
