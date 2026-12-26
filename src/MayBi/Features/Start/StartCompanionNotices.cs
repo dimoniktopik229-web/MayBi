@@ -42,13 +42,15 @@ internal sealed partial class StartCompanionPanel
     }
 
     // What was read from Windows is shown only while reading Windows notifications is on.
-    internal static NoticeEntry[]? ShownWindowsNotices(Settings settings,NoticeEntry[]? read)=>read;
+    internal static NoticeEntry[]? ShownWindowsNotices(Settings settings,NoticeEntry[]? read)=>settings.ExternalNotifications?read:null;
 
     private void RenderNotifications()
     {
         app.Notifications.RefreshHistoryRetention();
         var palette=MayFinderAppearance.Live;
         int mergeMinutes=ExternalRepeatPolicy.Minutes(app.Settings.ExternalNotificationMergeMinutes);
+        renderedReading=app.Settings.ExternalNotifications;
+        windowsNotices=ShownWindowsNotices(app.Settings,windowsNotices);if(windowsNotices==null)noticeSignature="";
         var history=ExternalRepeatPolicy.DisplayHistory(app.Notifications.History,windowsNotices,mergeMinutes)
             .OrderBy(e=>e.SnoozedUntil??DateTimeOffset.MaxValue).ThenByDescending(e=>e.At).Take(InternalNotifications.HistoryLimit).ToArray();
         var container=new Grid();container.RowDefinitions.Add(new(){Height=GridLength.Auto});container.RowDefinitions.Add(new());container.RowDefinitions.Add(new(){Height=GridLength.Auto});
