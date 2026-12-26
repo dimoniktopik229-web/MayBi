@@ -115,7 +115,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     private int lastX=int.MinValue,lastY,lastW,lastH;
     private string noticeSignature="";
     private NoticeEntry[]? windowsNotices;
-    private bool readingWindows;
+    private bool readingWindows,renderedReading;
     private DateTimeOffset lastWindowsRead;
     internal CompanionPage Selected=>selected;
     internal bool PhoneAvailable=>phone.Connected;
@@ -185,6 +185,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     {
         if(!notificationsOnly||selected!=CompanionPage.Notifications)return;
         var history=app.Notifications.History;
+        if(renderedReading!=app.Settings.ExternalNotifications)dirty=true;
         if(renderedLocalHistory==null||renderedLocalHistory.Length!=history.Count)dirty=true;
         else for(int i=0;i<history.Count;i++)if(renderedLocalHistory[i]!=(history[i],history[i].Notice,history[i].At,history[i].SnoozedUntil,history[i].RepeatCount)){dirty=true;break;}
         if(!dirty||!IsVisible)return;
