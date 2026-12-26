@@ -430,7 +430,7 @@ public sealed partial class SettingsWindow
         var same=UI.Caption(Localization.Text("The same name updates the old one"),11.5,SettingsTheme.Quiet);same.TextWrapping=TextWrapping.Wrap;
         save.Content=Localization.Text("Save the present look");save.HorizontalAlignment=HorizontalAlignment.Stretch;
         var make=new Border{BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,CornerRadius=new(14),Background=SettingsTheme.CardRaised,Margin=new(0,0,10,10),VerticalAlignment=VerticalAlignment.Top,
-            Padding=new(12),Child=new StackPanel{Children={Hinted(name,"Look name¦pack"),save,report,words,same}}};
+            Padding=new(12),Child=new StackPanel{Children={HintedField(name,"Look name¦pack"),save,report,words,same}}};
         words.Margin=new(0,10,0,0);
         mine.Children.Add(make);
         var heading=new DockPanel{Margin=new(0,0,0,8)};
@@ -477,7 +477,7 @@ public sealed partial class SettingsWindow
     }
 
     // A field that says what goes into it while it is empty.
-    private static Grid Hinted(TextBox field,string hint)
+    private static Grid HintedField(TextBox field,string hint)
     {
         var words=UI.Caption(Localization.Text(hint),12.5,SettingsTheme.Quiet);
         words.IsHitTestVisible=false;words.VerticalAlignment=VerticalAlignment.Center;words.Margin=new(12,0,8,field.Margin.Bottom);
