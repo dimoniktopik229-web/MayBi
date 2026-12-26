@@ -423,7 +423,8 @@ internal static class SettingsControlsAudit
                 {
                     // Mockup v3-5 shows the window 30 % transparent with its card pointed at.
                     window.OpenCategory(id);await Task.Delay(400);window.UpdateLayout();
-                    var dial=SettingsWindow.SettingTree(window).OfType<ArcDial>().Last();
+                    // By name: the small window in the preview has dials of its own.
+                    var dial=SettingsWindow.SettingTree(window).OfType<ArcDial>().First(part=>System.Windows.Automation.AutomationProperties.GetName(part)==Localization.Text("Window transparency"));
                     dial.Value=30;
                     dial.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
                     await Task.Delay(400);window.UpdateLayout();
