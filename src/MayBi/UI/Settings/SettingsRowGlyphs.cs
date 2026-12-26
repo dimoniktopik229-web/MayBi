@@ -27,6 +27,7 @@ internal static class SettingsRowGlyphs
         ["Visibility hotkey key"]=("mk-blue","ms2.2 M8 6v12M16 6v12M8 12h8"),
         ["What to show in the island and what in a capsule"]=("mk-teal","ms2 M4 5h16v11H4zM4 9h16|ms2 M13 12l2 8 2-3 3-2z"),
         ["Restore previous appearance"]=("mk-orange","ms2.2 M9 6L5 10l4 4|ms2.2 M5 10H14A5 5 0 0 1 14 20H11"),
+        ["Preview native Settings window"]=("mk-blue","ms1.8 M5.8 4.4H18.2A2.8 2.8 0 0 1 21 7.2V16.8A2.8 2.8 0 0 1 18.2 19.6H5.8A2.8 2.8 0 0 1 3 16.8V7.2A2.8 2.8 0 0 1 5.8 4.4Z|mf M5 4.4H19A2 2 0 0 1 21 6.4V9H3V6.4A2 2 0 0 1 5 4.4Z"),
         ["Refresh readings"]=("mk-orange","ms2.2 M4 18a8 8 0 1 1 16 0M12 18l4-6"),
         ["New Run window"]=("mk-blue","g F1 M2 10a8 8 0 1 1 16 0 8 8 0 0 1-16 0m6-2.17v4.34c0 .57.63.94 1.13.65l4.12-2.39a.5.5 0 0 0 0-.86L9.13 7.18A.75.75 0 0 0 8 7.83"),
         ["Hide small pause and cancel buttons"]=("mk-grey","g F1 M2.85 2.15a.5.5 0 1 0-.7.7l3.5 3.5a8 8 0 0 0-3.37 5.05.5.5 0 1 0 .98.2 7 7 0 0 1 3.1-4.53l1.59 1.59a3.5 3.5 0 1 0 4.88 4.88l4.32 4.31a.5.5 0 0 0 .7-.7zM10.12 8l3.37 3.37A3.5 3.5 0 0 0 10.12 8M7.53 5.41l.8.8Q9.14 6 10 6c3.2 0 6.06 2.33 6.74 5.6a.5.5 0 1 0 .98-.2A8 8 0 0 0 10 5q-1.3 0-2.47.41"),

@@ -46,6 +46,14 @@ public sealed partial class SettingsWindow
         // The pinned preview above already shows this window; the dials follow it, as in the mockup.
         AddArcDials(page,("Content scale",Math.Round(Draft.SettingsContentScale*100),65,150,v=>{if(Math.Round(Draft.SettingsContentScale*100)!=Math.Round(v))Draft.SettingsContentScale=v/100;}," %",5),
             ("Window transparency",Draft.SettingsWindowTransparency,0,40,v=>Draft.SettingsWindowTransparency=(int)v," %",5));
+        var dials=SettingTree(page).OfType<ArcDial>().ToArray();
+        chipDial=dials.LastOrDefault();
+        foreach(var each in dials)
+        {
+            each.MouseEnter+=(_,_)=>{chipDial=each;NameWindowChip();};
+            each.ValueChanged+=(_,_)=>{chipDial=each;NameWindowChip();};
+        }
+        choice.MouseEnter+=(_,_)=>{chipDial=null;appearancePreviewName.Text=Localization.Text("Settings window");appearancePreviewValue.Text=Localization.Text(SettingsBackdrop.Requested(Draft));};
         // Ctrl + wheel and the footer buttons move this dial too.
         contentScaleDial=SettingTree(page).OfType<ArcDial>().FirstOrDefault();
         if(contentScaleDial is {} dial)dial.Unloaded+=(_,_)=>{if(ReferenceEquals(contentScaleDial,dial))contentScaleDial=null;};
@@ -66,16 +74,22 @@ public sealed partial class SettingsWindow
         page.Children.Add(WindowRow("Zoom with Ctrl and mouse wheel",wheel));
         BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
         var size=page.Children.OfType<FrameworkElement>().ToArray();
-        var behavior=new StackPanel{Margin=new(6,12,6,0)};
-        var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
+        var action=GeneralAction("Preview native Settings window","Open¦window",OpenSettingsMaterialPreview);
         AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
-        behavior.Children.Add(action);
-        behavior.Children.Add(Note("Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material."));
+        Outlined(action);
+        var behavior=PageCard(null,CardRow("Preview native Settings window","Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material.",action));
         page.Children.Add(behavior);
         ArrangeWindowTabs(size,behavior);
     }
 
-    private ArcDial? contentScaleDial;
+    private ArcDial? contentScaleDial,chipDial;
+
+    private void NameWindowChip()
+    {
+        if(chipDial is not {} dial)return;
+        appearancePreviewName.Text=Localization.Text(dial.Label);
+        appearancePreviewValue.Text=$"{dial.Value:0} %";
+    }
     private int windowTab;
 
     // Mockup 5: "Size and view" and "Behavior" above the preview.
