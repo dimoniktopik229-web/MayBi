@@ -428,7 +428,7 @@ public sealed partial class SettingsWindow
         // Own looks and the tile that saves the present one.
         var words=UI.Caption(Localization.Text("New look¦pack"),12.5,SettingsTheme.Bone);words.FontWeight=FontWeights.SemiBold;
         var same=UI.Caption(Localization.Text("The same name updates the old one"),11.5,SettingsTheme.Quiet);same.TextWrapping=TextWrapping.Wrap;
-        save.Content=Localization.Text("Save the present look");save.HorizontalAlignment=HorizontalAlignment.Stretch;
+        save.Content=Localization.Text("Save the present look");save.Background=SettingsTheme.NeutralAccent;save.Foreground=SettingsTheme.NeutralAccentInk;save.BorderBrush=SettingsTheme.NeutralAccent;save.HorizontalAlignment=HorizontalAlignment.Stretch;
         var make=new Border{BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,CornerRadius=new(14),Background=SettingsTheme.CardRaised,Margin=new(0,0,10,10),VerticalAlignment=VerticalAlignment.Top,
             Padding=new(12),Child=new StackPanel{Children={HintedField(name,"Look name¦pack"),save,report,words,same}}};
         words.Margin=new(0,10,0,0);
@@ -447,17 +447,17 @@ public sealed partial class SettingsWindow
     }
 
     // A desktop in the look of a pack: island, what is playing, weather and dock (mockup mk64-1).
-    private static FrameworkElement PackScene(AppearancePack p)
+    private FrameworkElement PackScene(AppearancePack p)
     {
+        var s=PreferenceReset.CloneOf(Draft);AppearancePackPolicy.Apply(s,p);
         bool light=p.Style=="Light",contrast=Accessibility.HighContrast;
         var tone=PresetSurface(p);
         Brush surface=contrast?SystemColors.WindowBrush:new SolidColorBrush(p.Style=="Glass"?Color.FromArgb((byte)(150+Math.Clamp(p.GlassOpacity,0,1)*90),tone.R,tone.G,tone.B):tone);
         Brush ink=contrast?SystemColors.WindowTextBrush:light?UI.Brush("#202331"):Brushes.White,accent=PresetAccent(p);
         double radius=Math.Clamp(p.CornerRadius/2,4,12);
-        var scene=new Canvas{Width=224,Height=120,ClipToBounds=true,Background=contrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
+        var scene=new Canvas{Width=224,Height=120};
         TextBlock Words(string text,double size,bool strong=false)=>new(){Text=text,FontSize=size,Foreground=ink,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal};
         void Put(FrameworkElement part,double x,double y){Canvas.SetLeft(part,x);Canvas.SetTop(part,y);scene.Children.Add(part);}
-        Put(new Border{Width=96,Height=15,CornerRadius=new(0,0,radius,radius),Background=surface,Padding=new(10,1,8,0),Child=new DockPanel{LastChildFill=false,Children={Words("12:30",8,true)}}},64,0);
         var progress=new Grid{Height=3,Width=96,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,5,0,0),Children=
         {
             new Border{CornerRadius=new(1.5),Background=ink,Opacity=.25},
@@ -469,11 +469,7 @@ public sealed partial class SettingsWindow
             Child=new StackPanel{Children={new StackPanel{Orientation=Orientation.Horizontal,Children={cover,song}},progress}}},11,30);
         var weather=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={Words("21°",15,true),Words(Localization.Text("Cloudy¦preview"),7.5)}};
         Put(new Border{Width=50,Height=49,CornerRadius=new(radius),Background=surface,Child=weather},163,30);
-        var icons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        foreach(string tint in new[]{"#8E8E93","#5AA8FF","#F4C04E","#79D88B","#B18CF2"})
-            icons.Children.Add(new Border{Width=13,Height=13,CornerRadius=new(4),Margin=new(2.5,0,2.5,0),Background=UI.Brush(tint)});
-        Put(new Border{Width=112,Height=23,CornerRadius=new(radius),Background=surface,Child=icons},56,91);
-        return new Viewbox{Child=new Border{Child=scene,CornerRadius=new(12),Clip=new RectangleGeometry(new Rect(0,0,224,120),12,12)},Stretch=Stretch.Uniform};
+        return ThemeTileDesk(s,light,224,120,scene);
     }
 
     // A field that says what goes into it while it is empty.
@@ -554,6 +550,9 @@ public sealed partial class SettingsWindow
             foreach(var (title,members) in runs)
             {
                 var box=PageCard(title,[..members]);
+                foreach(var row in members)
+                    if(rows.Any(item=>ReferenceEquals(item.Value.Frame,row)&&(item.Key is "pack" or "savePack" or "style")))DropLastLine(row);
+                DropLastLine(members[^1]);
                 themeCards.Add((box,members));
                 body.Children.Add(box);
             }

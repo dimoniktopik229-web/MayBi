@@ -87,7 +87,8 @@ public sealed partial class SettingsWindow
             var ink=on?Brushes.Black:look.Ink;
             words.Children.Add(Icons.Create(glyph,14,ink));
             var caption=UI.Text(Localization.Text(name),12,ink);caption.Margin=new(6,0,0,0);words.Children.Add(caption);
-            pills.Children.Add(new Border{Child=words,Height=28,CornerRadius=new(14),Padding=new(0,5,0,0),Margin=new(0,0,6,0),Background=on?Accent(ThemeSurface.Settings):look.Tile});
+            words.VerticalAlignment=VerticalAlignment.Center;
+            pills.Children.Add(new Border{Child=words,Height=28,CornerRadius=new(14),Margin=new(0,0,6,0),Background=on?Accent(ThemeSurface.Settings):look.Tile});
         }
         sound.Children.Add(pills);
         Part(sound,694,56,234,118,22);
@@ -126,13 +127,38 @@ public sealed partial class SettingsWindow
 
     private Border ThemeSample(Settings draft,string style)
     {
-        var look=SampleLook(draft,s=>s.MayFinderStyle=style);
-        var island=SampleGlass(look,SampleWords("12:30",9,look.Ink),78,18,8,VerticalAlignment.Top);
-        var icons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        foreach(string tint in new[]{"#5AA8FF","#F4C04E","#79D88B","#B18CF2"})
-            icons.Children.Add(new Border{Width=12,Height=12,CornerRadius=new(3),Margin=new(2,0,2,0),Background=UI.Brush(tint)});
-        var dock=SampleGlass(look,icons,86,22,9,VerticalAlignment.Bottom);dock.Margin=new(0,0,0,8);
-        return SampleDesk(island,dock);
+        FrameworkElement Desk(string wanted)
+        {
+            var s=PreferenceReset.CloneOf(draft);s.MayFinderStyle=wanted;
+            return ThemeTileDesk(s,wanted=="Light",168,96,null);
+        }
+        FrameworkElement picture;
+        if(style=="System")
+        {
+            var dark=Desk("Dark");dark.Clip=new RectangleGeometry(new Rect(84,0,84,96));
+            picture=new Grid{Width=168,Height=96,Children={Desk("Light"),dark}};
+        }
+        else picture=Desk(style);
+        return new Border{Child=new Viewbox{Child=picture,Stretch=Stretch.UniformToFill},Height=84,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false};
+    }
+
+    // The person's wallpaper with their dock and island in the given look, for a tile.
+    private FrameworkElement ThemeTileDesk(Settings s,bool light,double width,double height,UIElement? over)
+    {
+        var desk=new Grid{Width=width,Height=height,ClipToBounds=true,IsHitTestVisible=false};
+        if(!Accessibility.HighContrast)
+        {
+            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),width*3.2)
+                {NoIsland=true,SampleDock=true,LightWallpaper=light,Width=width,Height=height};
+            wall.Paint(s);desk.Children.Add(wall);
+        }
+        var island=CapsuleIsland(s,false);
+        island.Island.LayoutTransform=new ScaleTransform(.45,.45);
+        island.Island.HorizontalAlignment=HorizontalAlignment.Center;island.Island.VerticalAlignment=VerticalAlignment.Top;
+        desk.Children.Add(island.Island);
+        if(over!=null)desk.Children.Add(over);
+        desk.Clip=new RectangleGeometry(new Rect(0,0,width,height),12,12);
+        return desk;
     }
 
     private Border PaletteSample(Settings draft,string palette)
