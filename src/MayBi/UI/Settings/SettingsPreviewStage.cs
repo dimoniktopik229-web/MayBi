@@ -52,6 +52,14 @@ internal sealed class CardScene : Grid
         SizeChanged+=(_,_)=>{if(ActualHeight>1&&ActualWidth>1)Stage.Width=Math.Max(520,ActualWidth*DesignHeight/ActualHeight);};
     }
 
+    // A part named on the picture keeps its size on screen while the whole scene is scaled down.
+    internal void Steady(FrameworkElement part)=>SizeChanged+=(_,_)=>
+    {
+        if(ActualHeight<1)return;
+        double back=DesignHeight/ActualHeight;
+        part.LayoutTransform=new ScaleTransform(back,back);
+    };
+
     // A short line on a dark chip, readable over any wallpaper.
     internal static Border Chip(string text)
     {
