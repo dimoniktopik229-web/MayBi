@@ -17,8 +17,9 @@ public sealed partial class SettingsWindow
     private static readonly string[] AppearanceNavStyles = ["Dots","Bars","Icons","IconsLabels"];
     private static readonly string[] CompactColors=["uiAccent","tint","islandColor","collapsedColor","accent","controlFill","controlBorder","selection"];
     private static readonly string[] AppearanceNavLabels = ["Dots","Dashes","Icons only","Icons + labels"];
-    private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom","Wallpaper"];
-    private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint","Glass tinted by wallpaper"];
+    // Same order as the tiles' short names (mockup mk64-3): "From wallpaper" fourth, "Own tint" last.
+    private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Wallpaper","Custom"];
+    private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Glass tinted by wallpaper","Custom glass tint"];
     private static readonly string[] GlassPaletteShort = ["Neutral¦glass","Cool¦glass","Warm¦glass","From wallpaper¦glass","Own tint¦glass"];
     private static readonly string[] TimerLookIds = ["Auto","Liquid","Spring","Quiet"];
     private static readonly string[] TimerLookLabels = ["Auto","Liquid glass","Soft spring","Quiet appearance"];

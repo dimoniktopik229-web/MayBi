@@ -81,6 +81,9 @@ public sealed partial class SettingsWindow
             var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),width*(dock?2.2:3.4))
                 {NoIsland=true,SampleDock=dock,Bare=!dock,DockLift=dock?30:0,Width=width,Height=height};
             wall.Paint(painted);desk.Children.Add(wall);
+            // In the song's colours the whole picture takes a wash of the song, as in mockup mk64-5.
+            if(song&&TrackColorPolicy.SongColor(s,trackPreviewPalette) is {} wash)
+                desk.Children.Add(new Border{Background=new SolidColorBrush(Color.FromArgb(54,wash.R,wash.G,wash.B)),IsHitTestVisible=false});
         }
         void Card(UIElement child,double radius,VerticalAlignment vertical,double top=0)
         {
@@ -92,9 +95,11 @@ public sealed partial class SettingsWindow
         {
             case "Island":
                 // The closed island while the song plays: its cover and the wave in the song's colour.
-                var island=CapsuleIsland(painted,true);
+                // On "Colours" the tile shows the island the mockup shows (mk64-2): the hover player with its cover.
+                var island=song?CapsuleIsland(painted,true):HoverMusic(painted);
+                double fit=song?.8:Math.Min(.8,Math.Min((width-24)/Math.Max(1,island.Size.Width),(height-14)/Math.Max(1,island.Size.Height)));
                 island.Island.HorizontalAlignment=HorizontalAlignment.Center;island.Island.VerticalAlignment=VerticalAlignment.Top;
-                island.Island.LayoutTransform=new ScaleTransform(.8,.8);
+                island.Island.LayoutTransform=new ScaleTransform(fit,fit);
                 desk.Children.Add(island.Island);
                 break;
             case "Capsules":

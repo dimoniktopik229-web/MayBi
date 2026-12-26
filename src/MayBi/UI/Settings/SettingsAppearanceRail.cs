@@ -449,6 +449,12 @@ public sealed partial class SettingsWindow
         appearancePreviewValue.Text=activeAppearanceValue?.Invoke()??"";
         if(current=="Appearance"&&id is "controlFill" or "controlBorder" or "selection"){appearancePreviewName.Text=Localization.Text("Buttons and fields¦card");appearancePreviewValue.Text="";}
         if(id is "trackColors" or "album"){appearancePreviewName.Text=Localization.Text("Colors from the song¦chip");appearancePreviewValue.Text=Localization.Text(trackSample.Name);}
+        // The glass tab names the glass and whether the lens is on (mockup mk64-3).
+        if(current=="Appearance"&&id is "glassOpacity" or "palette" or "tint" or "tintStrength")
+        {
+            appearancePreviewName.Text=Localization.Text(GlassPaletteLabels[Math.Max(0,Array.IndexOf(GlassPalettes,Draft.GlassPalette))]);
+            appearancePreviewValue.Text=Localization.Text(Draft.LiquidGlass?"with the lens¦chip":"no lens¦chip");
+        }
         appearancePreviewNote.Text=Localization.Text(option.Help);
         appearancePreviewNote.Visibility=Visibility.Visible;
         if(themeScene)

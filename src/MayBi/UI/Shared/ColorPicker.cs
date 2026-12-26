@@ -65,6 +65,9 @@ internal sealed class ColorPicker : StackPanel
             bool on=string.Equals(swatch.ToolTip as string,Value,StringComparison.OrdinalIgnoreCase);ready|=on;
             swatch.BorderThickness=new(on?2.5:1);
             if(on)swatch.BorderBrush=SettingsTheme.NeutralAccent;else swatch.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");
+            // The chosen colour sits inside its ring with a small gap, so the ring shows even on a peach swatch (mockup mk64-2).
+            var fill=(Color)ColorConverter.ConvertFromString((string)swatch.ToolTip);
+            swatch.Background=on?new RadialGradientBrush{GradientStops={new(fill,0),new(fill,.64),new(Colors.Transparent,.68)}}:new SolidColorBrush(fill);
         }
         other.BorderThickness=new(ready?1:2);other.BorderBrush=ready?SettingsTheme.LineSoft:SettingsTheme.NeutralAccent;
     }

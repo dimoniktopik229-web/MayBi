@@ -39,8 +39,9 @@ public sealed partial class SettingsWindow
         if(open=="media"&&desk.Children.Count>0&&desk.Children[0] is StudioDesktop lowered)lowered.DockLift=-28;
         if(open!=null)return OpenDesk(desk,s,open);
         var look=MayFinderAppearance.For(s);
-        Brush Accent(ThemeSurface surface)=>Accessibility.HighContrast||ThemePalette.UsesDefault(surface,s)
-            ?look.Ink:ThemePalette.AccentBrush(surface,s);
+        // The palette itself keeps the island, capsules and dock white with the factory accent; the controls of the
+        // quick panel show the accent, peach at the factory (mockup mk64-2).
+        Brush Accent(ThemeSurface surface)=>Accessibility.HighContrast?look.Ink:ThemePalette.AccentBrush(surface,s);
         void Part(UIElement child,double x,double y,double width,double height,double radius)
         {
             var part=look.Card(child,radius);
@@ -77,7 +78,7 @@ public sealed partial class SettingsWindow
 
         var sound=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         sound.Children.Add(UI.Text(Localization.Text("Sound and brightness"),14,look.Ink));
-        foreach(var (glyph,value,surface) in new[]{("volume",.62,ThemeSurface.Island),("sun",.45,ThemeSurface.Settings)})
+        foreach(var (glyph,value,surface) in new[]{("volume",.62,ThemeSurface.Settings),("sun",.45,ThemeSurface.Settings)})
         {
             var line=new DockPanel{Margin=new(0,8,0,0)};
             var icon=Icons.Create(glyph,16,look.Ink);icon.Margin=new(0,0,10,0);
@@ -93,7 +94,9 @@ public sealed partial class SettingsWindow
         foreach(var (glyph,name,on) in new[]{("settings-network","Network",true),("sleep","Night",false)})
         {
             var words=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
-            var ink=on?Brushes.Black:look.Ink;
+            var fill=ThemePalette.Accent(ThemeSurface.Settings,s);
+            // Dark words on a light accent, white on a deep one.
+            var ink=on?(.2126*fill.R+.7152*fill.G+.0722*fill.B>200?Brushes.Black:Brushes.White):look.Ink;
             words.Children.Add(Icons.Create(glyph,14,ink));
             var caption=UI.Text(Localization.Text(name),12,ink);caption.Margin=new(6,0,0,0);words.Children.Add(caption);
             words.VerticalAlignment=VerticalAlignment.Center;
@@ -121,7 +124,14 @@ public sealed partial class SettingsWindow
     private FrameworkElement OpenDesk(Grid desk,Settings s,string tab)
     {
         // On "From music" the player shows the chosen cover, and its background when that is switched on.
-        ImageSource? cover=activeAppearanceOption?.Id is "trackColors" or "album"?trackSample.Cover:null;
+        // On its own tab the song's colours show at once, without pointing at a row (mockup mk64-5).
+        bool musicTab=openSections.GetValueOrDefault(current)=="Colors from music"&&s.TrackColorsEnabled;
+        ImageSource? cover=activeAppearanceOption?.Id is "trackColors" or "album"||musicTab&&activeAppearanceOption==null?trackSample.Cover:null;
+        if(musicTab&&desk.Children.Count>0)
+        {
+            var wash=trackSample.Palette.Primary;
+            desk.Children.Insert(1,new Border{Background=new SolidColorBrush(Color.FromArgb(54,wash.R,wash.G,wash.B)),IsHitTestVisible=false});
+        }
         // The island and music rows use the player of "Music and sound": large, with no column of words.
         var made=tab=="closed"?CapsuleIsland(s,false):tab=="clips"?ClipboardIsland(s)
             :HoverMusic(s,cover==null?null:new ImageBrush(cover){Stretch=Stretch.UniformToFill});
