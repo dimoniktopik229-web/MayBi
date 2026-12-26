@@ -57,7 +57,7 @@ public sealed partial class SettingsWindow
             new("same","Use same color for both states","Turn off to customize the closed island separately.","link"),
             new("islandColor","Island color","Choose the shared or expanded surface color.","paint"),
             new("collapsedColor","Collapsed island color","Choose the separate closed surface color.","minus"),
-            new("accent","Accent color","Color of progress and selected details.","sparkles"),
+            new("accent","Song bar and details¦island","Color of the song progress and of chosen buttons.","sparkles"),
             new("useTheme","Use MayBi theme material","Restore the automatic island material.","reset"),
             new("opacity","Opacity","Overall opacity of the island.","brightness"),
             new("collapsedOpacity","Collapsed island opacity","Changes the closed surface while keeping text readable.","eye"),
@@ -544,7 +544,7 @@ public sealed partial class SettingsWindow
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
                 // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
-                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
                 if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));
@@ -555,7 +555,7 @@ public sealed partial class SettingsWindow
             {
                 var box=PageCard(title,[..members]);
                 foreach(var row in members)
-                    if(rows.Any(item=>ReferenceEquals(item.Value.Frame,row)&&(item.Key is "pack" or "savePack" or "style")))DropLastLine(row);
+                    if(rows.Any(item=>ReferenceEquals(item.Value.Frame,row)&&(item.Key is "pack" or "savePack" or "style" or "islandStyle")))DropLastLine(row);
                 DropLastLine(members[^1]);
                 themeCards.Add((box,members));
                 body.Children.Add(box);
@@ -652,7 +652,7 @@ public sealed partial class SettingsWindow
             control.Resources.Remove("CheckedText");
         }
                 // Rows named by their card heading start at the card's left edge.
-        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack";
+        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle";
         var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id is "pack" or "savePack",headed?0:RowTextInset));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>

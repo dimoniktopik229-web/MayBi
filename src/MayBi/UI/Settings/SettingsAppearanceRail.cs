@@ -433,7 +433,8 @@ public sealed partial class SettingsWindow
             NameWindowChip();
             return;
         }
-        bool themeScene=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage" or "surfaces" or "trackColors";
+        bool themeScene=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage" or "surfaces" or "trackColors"
+            ||current=="Appearance"&&(id is "album" or "controlFill" or "controlBorder" or "selection" or "contextMenuStyle" or "boldMedia" or "boldHeadings" or "panelDots"||IslandRows.Contains(id));
         bool changed=currentAppearanceScene!=id;
         if(changed)
         {

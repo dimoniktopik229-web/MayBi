@@ -1,4 +1,6 @@
-﻿using System.Windows;
+﻿using System;
+using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -22,13 +24,17 @@ public sealed partial class SettingsWindow
     {
         // On "From music" the desk wears the colours of the chosen cover.
         if(activeAppearanceOption?.Id is "trackColors" or "album")s=WithSongColors(s);
-        var desk=new Grid{Width=960,Height=240,ClipToBounds=true};
-        if(!Accessibility.HighContrast)
+        // The island, music and controls rows are judged on the open island hanging from the edge.
+        string? open=activeAppearanceOption?.Id switch
         {
-            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,240))
-                {NoIsland=true,SampleDock=true,LightWallpaper=light};
-            wall.Paint(s);desk.Children.Add(wall);
-        }
+            "collapsedColor" or "collapsedOpacity"=>"closed",
+            "trackColors" or "album"=>"media",
+            "controlFill" or "controlBorder" or "selection" or "contextMenuStyle" or "boldMedia" or "boldHeadings" or "panelDots"=>"clips",
+            { } id when IslandRows.Contains(id)=>"media",
+            _=>null
+        };
+        var desk=DeskWall(s,light);
+        if(open!=null)return OpenDesk(desk,s,open);
         var look=MayFinderAppearance.For(s);
         Brush Accent(ThemeSurface surface)=>Accessibility.HighContrast||ThemePalette.UsesDefault(surface,s)
             ?look.Ink:ThemePalette.AccentBrush(surface,s);
@@ -96,6 +102,30 @@ public sealed partial class SettingsWindow
         return new Viewbox{Child=desk,Stretch=Stretch.UniformToFill,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
     }
 
+    private static readonly string[] IslandRows=["islandStyle","same","islandColor","collapsedColor","collapsedOpacity","useTheme","accent","opacity","blackGlass","contrast","manualOpacity","glassStrength"];
+
+    // The wallpaper with the person's dock, as wide as the preview card.
+    private Grid DeskWall(Settings s,bool light)
+    {
+        var desk=new Grid{Width=960,Height=240,ClipToBounds=true};
+        if(Accessibility.HighContrast)return desk;
+        var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,240))
+            {NoIsland=true,SampleDock=true,LightWallpaper=light};
+        wall.Paint(s);desk.Children.Add(wall);
+        return desk;
+    }
+
+    private FrameworkElement OpenDesk(Grid desk,Settings s,string tab)
+    {
+        var made=tab=="closed"?CapsuleIsland(s,false):OpenTab(app,s,tab,false,tab=="media"?SampleSleeve():null);
+        // It stays whole above the dock.
+        double scale=Math.Min(1,184/made.Size.Height);
+        made.Island.LayoutTransform=new ScaleTransform(scale,scale);
+        made.Island.HorizontalAlignment=HorizontalAlignment.Center;made.Island.VerticalAlignment=VerticalAlignment.Top;
+        desk.Children.Add(made.Island);
+        return new Viewbox{Child=desk,Stretch=Stretch.UniformToFill,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
+    }
+
     // The person's own city from the weather settings; never one written into the program.
     private static string PreviewCity(Settings s)
     {
@@ -144,13 +174,13 @@ public sealed partial class SettingsWindow
     }
 
     // The person's wallpaper with their dock and island in the given look, for a tile.
-    private FrameworkElement ThemeTileDesk(Settings s,double width,double height,UIElement? over)
+    private FrameworkElement ThemeTileDesk(Settings s,double width,double height,UIElement? over,bool dock=true)
     {
         var desk=new Grid{Width=width,Height=height,ClipToBounds=true,IsHitTestVisible=false};
         if(!Accessibility.HighContrast)
         {
             var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),width*4.2)
-                {NoIsland=true,SampleDock=true,DockLift=30,Width=width,Height=height};
+                {NoIsland=true,SampleDock=dock,Bare=!dock,DockLift=30,Width=width,Height=height};
             wall.Paint(s);desk.Children.Add(wall);
         }
         var island=CapsuleIsland(s,false);
