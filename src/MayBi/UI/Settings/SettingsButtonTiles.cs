@@ -44,7 +44,7 @@ public sealed partial class SettingsWindow
     private static Border MenuPicture(bool glass)
     {
         var rows=new StackPanel();
-        foreach(var (glyph,name) in new[]{("maximize","Open"),("bookmark","Pin"),("image","Change icon"),("trash","Delete")})
+        foreach(var (glyph,name) in new[]{("external-link","Open"),("settings-pin","Pin"),("image","Change icon"),("trash","Delete")})
         {
             var line=new StackPanel{Orientation=Orientation.Horizontal};
             line.Children.Add(Icons.Create(glyph,11,Brushes.White));
@@ -64,7 +64,7 @@ public sealed partial class SettingsWindow
         else
         {
             bool named=style=="Icons + labels";
-            foreach(var (glyph,name,index) in new[]{("home","Home",0),("music","Music",1),("calendar","Days¦switch",2)})
+            foreach(var (glyph,name,index) in new[]{("tiles","Home",0),("music","Music",1),("calendar","Days¦switch",2)})
             {
                 var item=new StackPanel{Children={Icons.Create(glyph,12,Brushes.White)}};
                 if(named){var caption=UI.Text(Localization.Text(name),9,Brushes.White);caption.HorizontalAlignment=HorizontalAlignment.Center;item.Children.Add(caption);}
