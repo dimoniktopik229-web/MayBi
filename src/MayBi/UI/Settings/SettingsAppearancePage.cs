@@ -469,7 +469,7 @@ public sealed partial class SettingsWindow
             Child=new StackPanel{Children={new StackPanel{Orientation=Orientation.Horizontal,Children={cover,song}},progress}}},11,30);
         var weather=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={Words("21°",15,true),Words(Localization.Text("Cloudy¦preview"),7.5)}};
         Put(new Border{Width=50,Height=49,CornerRadius=new(radius),Background=surface,Child=weather},163,30);
-        return ThemeTileDesk(s,light,224,120,scene);
+        return new Viewbox{Child=ThemeTileDesk(s,light,224,120,scene),Stretch=Stretch.Uniform};
     }
 
     // A field that says what goes into it while it is empty.

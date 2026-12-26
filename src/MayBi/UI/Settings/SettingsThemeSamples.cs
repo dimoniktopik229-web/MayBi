@@ -130,13 +130,13 @@ public sealed partial class SettingsWindow
         FrameworkElement Desk(string wanted)
         {
             var s=PreferenceReset.CloneOf(draft);s.MayFinderStyle=wanted;
-            return ThemeTileDesk(s,wanted=="Light",168,96,null);
+            return ThemeTileDesk(s,wanted=="Light",168,84,null);
         }
         FrameworkElement picture;
         if(style=="System")
         {
-            var dark=Desk("Dark");dark.Clip=new RectangleGeometry(new Rect(84,0,84,96));
-            picture=new Grid{Width=168,Height=96,Children={Desk("Light"),dark}};
+            var dark=Desk("Dark");dark.Clip=new RectangleGeometry(new Rect(84,0,84,84));
+            picture=new Grid{Width=168,Height=84,Children={Desk("Light"),dark}};
         }
         else picture=Desk(style);
         return new Border{Child=new Viewbox{Child=picture,Stretch=Stretch.UniformToFill},Height=84,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false};
@@ -153,7 +153,7 @@ public sealed partial class SettingsWindow
             wall.Paint(s);desk.Children.Add(wall);
         }
         var island=CapsuleIsland(s,false);
-        island.Island.LayoutTransform=new ScaleTransform(.45,.45);
+        island.Island.LayoutTransform=new ScaleTransform(.55,.55);
         island.Island.HorizontalAlignment=HorizontalAlignment.Center;island.Island.VerticalAlignment=VerticalAlignment.Top;
         desk.Children.Add(island.Island);
         if(over!=null)desk.Children.Add(over);
