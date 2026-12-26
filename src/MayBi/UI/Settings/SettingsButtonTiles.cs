@@ -32,13 +32,14 @@ public sealed partial class SettingsWindow
         return new StackPanel{Children={tiles,choice}};
     }
 
-    private static Border TilePicture(double width,double height,UIElement over)=>new()
+    private static Border TilePicture(double height,UIElement over)=>new()
     {
         Height=height,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,
-        Child=new Viewbox{Stretch=Stretch.UniformToFill,Child=new Grid{Width=width,Height=height,Children=
+        // The wallpaper fills the tile at any width; the menu or island keeps its size.
+        Child=new Grid{Children=
         {
             new Border{Background=Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}},over
-        }}}
+        }}
     };
 
     private static Border MenuPicture(bool glass)
@@ -51,7 +52,7 @@ public sealed partial class SettingsWindow
             var caption=UI.Text(Localization.Text(name),11,Brushes.White);caption.Margin=new(8,0,0,0);line.Children.Add(caption);
             rows.Children.Add(new Border{Child=line,Padding=new(8,4,8,4),CornerRadius=new(6),Background=name=="Pin"?UI.Brush("#40F2A07C"):Brushes.Transparent});
         }
-        return TilePicture(340,122,new Border{Child=rows,Width=150,Padding=new(4),CornerRadius=new(10),BorderThickness=new(1),BorderBrush=UI.Brush("#30FFFFFF"),
+        return TilePicture(132,new Border{Child=rows,Width=150,Padding=new(4),CornerRadius=new(10),BorderThickness=new(1),BorderBrush=UI.Brush("#30FFFFFF"),
             Background=UI.Brush(glass?"#66505866":"#F216171B"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
     }
 
@@ -71,7 +72,7 @@ public sealed partial class SettingsWindow
                 line.Children.Add(new Border{Child=item,Padding=new(7,4,7,4),CornerRadius=new(7),Background=index==1?UI.Brush("#40FFFFFF"):Brushes.Transparent});
             }
         }
-        return TilePicture(170,86,new Border{Child=line,Width=140,Height=52,CornerRadius=new(0,0,16,16),Background=UI.Brush("#CC2A2E36"),
+        return TilePicture(86,new Border{Child=line,Width=140,Height=52,CornerRadius=new(0,0,16,16),Background=UI.Brush("#CC2A2E36"),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top});
     }
 }
