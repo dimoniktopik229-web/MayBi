@@ -68,7 +68,7 @@ public sealed partial class SettingsWindow
         sound.Children.Add(UI.Text(Localization.Text("Sound and brightness"),14,look.Ink));
         foreach(var (glyph,value,surface) in new[]{("volume",.62,ThemeSurface.Island),("sun",.45,ThemeSurface.Settings)})
         {
-            var line=new DockPanel{Margin=new(0,12,0,0)};
+            var line=new DockPanel{Margin=new(0,8,0,0)};
             var icon=Icons.Create(glyph,16,look.Ink);icon.Margin=new(0,0,10,0);
             DockPanel.SetDock(icon,Dock.Left);line.Children.Add(icon);
             var track=new Grid{VerticalAlignment=VerticalAlignment.Center,Height=12};
@@ -78,17 +78,17 @@ public sealed partial class SettingsWindow
             line.Children.Add(track);
             sound.Children.Add(line);
         }
-        var pills=new UniformGrid{Columns=2,Margin=new(0,12,-6,0)};
-        foreach(var (glyph,name,on) in new[]{("network","Network",true),("sleep","Night",false)})
+        var pills=new UniformGrid{Columns=2,Margin=new(0,8,-6,0)};
+        foreach(var (glyph,name,on) in new[]{("settings-network","Network",true),("sleep","Night",false)})
         {
             var words=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
-            var ink=on?Accent(ThemeSurface.Settings):look.Ink;
+            var ink=on?Brushes.Black:look.Ink;
             words.Children.Add(Icons.Create(glyph,14,ink));
             var caption=UI.Text(Localization.Text(name),12,ink);caption.Margin=new(6,0,0,0);words.Children.Add(caption);
-            pills.Children.Add(new Border{Child=words,Height=28,CornerRadius=new(14),Padding=new(0,5,0,0),Margin=new(0,0,6,0),Background=look.Tile});
+            pills.Children.Add(new Border{Child=words,Height=28,CornerRadius=new(14),Padding=new(0,5,0,0),Margin=new(0,0,6,0),Background=on?Accent(ThemeSurface.Settings):look.Tile});
         }
         sound.Children.Add(pills);
-        Part(sound,694,54,234,150,22);
+        Part(sound,694,48,234,128,22);
         return new Viewbox{Child=desk,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
     }
 

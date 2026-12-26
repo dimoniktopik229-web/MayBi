@@ -191,6 +191,7 @@ public sealed partial class SettingsWindow
                 styleTiles.Children.Clear();
                 styleTiles.Children.Add(LayoutTiles(4,[..AppearanceTheme.Choices.Select((choice,at)=>(choice switch{"Dark"=>"Dark¦theme","Light"=>"Light¦theme","System"=>"Like Windows¦finder",_=>AppearanceTheme.Labels[at]},(string?)null,(FrameworkElement)ThemeSample(s,AppearanceTheme.Choices[at])))],
                     at=>s.MayFinderStyle==AppearanceTheme.Choices[at],at=>{s.MayFinderStyle=AppearanceTheme.Choices[at];Save();RequestAppearancePreview();},"appearance-style"));
+                ((FrameworkElement)styleTiles.Children[0]).Margin=new(0,0,-8,0);
             }
             PaintStyles();
             Add("style",styleTiles,()=>Localization.Text(AppearanceTheme.Labels[Math.Max(0,Array.IndexOf(AppearanceTheme.Choices,s.MayFinderStyle))]));
@@ -586,7 +587,9 @@ public sealed partial class SettingsWindow
             control.Resources.Remove("CheckedText");
         }
         if(option.Id is "savePack")control.Width=230;
-        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id=="pack"));
+        // Rows named by their card heading start at the card's left edge.
+        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack";
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id=="pack",headed?0:RowTextInset));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {
