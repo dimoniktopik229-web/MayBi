@@ -35,6 +35,8 @@ public sealed partial class SettingsWindow
         };
         // The buttons tab is judged on the clipboard alone, as in the mockup: no dock under it.
         var desk=DeskWall(s,light,open!="clips");
+        // Under the open player the dock sits a little lower, so the two never overlap.
+        if(open=="media"&&desk.Children.Count>0&&desk.Children[0] is StudioDesktop lowered)lowered.DockLift=-28;
         if(open!=null)return OpenDesk(desk,s,open);
         var look=MayFinderAppearance.For(s);
         Brush Accent(ThemeSurface surface)=>Accessibility.HighContrast||ThemePalette.UsesDefault(surface,s)
@@ -129,7 +131,7 @@ public sealed partial class SettingsWindow
             else surface.AlbumTint=IslandMockupStyle.ApplyColors(made.Island.Resources,trackSample.Palette.Primary);
         }
         // Whole, with its round corners: about half the picture wide, above the dock where there is one.
-        double scale=tab switch{"closed"=>1,"clips"=>Math.Min(1,210/made.Size.Height),_=>Math.Min(170/made.Size.Height,500/made.Size.Width)};
+        double scale=tab switch{"closed"=>1,"clips"=>Math.Min(1,210/made.Size.Height),_=>Math.Min(150/made.Size.Height,500/made.Size.Width)};
         made.Island.LayoutTransform=new ScaleTransform(scale,scale);
         made.Island.HorizontalAlignment=HorizontalAlignment.Center;made.Island.VerticalAlignment=VerticalAlignment.Top;
         desk.Children.Add(made.Island);

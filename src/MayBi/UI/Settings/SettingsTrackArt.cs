@@ -75,7 +75,7 @@ public sealed partial class SettingsWindow
         if(!Accessibility.HighContrast)
         {
             bool dock=part=="Dock";
-            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),width*3.4)
+            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),width*(dock?2.2:3.4))
                 {NoIsland=true,SampleDock=dock,Bare=!dock,DockLift=dock?30:0,Width=width,Height=height};
             wall.Paint(painted);desk.Children.Add(wall);
         }
