@@ -639,12 +639,19 @@ internal static class GeneralSettingsPreview
             // The picture answers the pointer itself: the tucked island comes out whole, as it does on the desktop.
             var move=new TranslateTransform();
             var closed=OnEdge(Closed(),ClosedScale,move);
-            var scene=new CardScene(fullscreen?VideoPicture():DocumentPicture(maximized),closed){Background=Brushes.Transparent,ToolTip=Localization.Text(outcome)};
+            var scene=new CardScene(fullscreen?VideoPicture():DocumentPicture(maximized),closed){Background=Brushes.Transparent,ToolTip=Localization.Text(outcome),OwnCaption=tucked};
             if(!tucked)return scene;
             var away=Away(draft.TuckEdge);move.X=away.X;move.Y=away.Y;
             var hint=CardScene.Chip("Point at it, and the island comes out");
-            hint.HorizontalAlignment=HorizontalAlignment.Center;hint.VerticalAlignment=VerticalAlignment.Bottom;hint.Margin=new(0,0,0,14);
-            scene.Stage.Children.Add(hint);
+            hint.HorizontalAlignment=HorizontalAlignment.Right;hint.VerticalAlignment=VerticalAlignment.Top;hint.Margin=new(0,14,150,0);
+            var left=CardScene.Chip("");
+            var words=(TextBlock)left.Child;
+            words.Inlines.Add(new System.Windows.Documents.Run("\u25CF  "){Foreground=SettingsTheme.NeutralAccent});
+            words.Inlines.Add(new System.Windows.Documents.Run(Localization.Format("Visible {0:0} px¦chip",draft.TuckEdge)));
+            left.HorizontalAlignment=HorizontalAlignment.Left;left.VerticalAlignment=VerticalAlignment.Top;left.Margin=new(14,14,0,0);
+            var pointer=new System.Windows.Shapes.Path{Data=Geometry.Parse("M0 0 L0 17 L4.5 13 L7.5 20 L10.5 18.6 L7.6 12 L13 12 Z"),Fill=Brushes.White,Stroke=Brushes.Black,StrokeThickness=1,
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(90,8,0,0),IsHitTestVisible=false};
+            scene.Stage.Children.Add(hint);scene.Stage.Children.Add(left);scene.Stage.Children.Add(pointer);
             scene.MouseEnter+=(_,_)=>{Slide(move,0,0);Fade(hint,0);};
             scene.MouseLeave+=(_,_)=>{Slide(move,away.X,away.Y);Fade(hint,1);};
             return scene;

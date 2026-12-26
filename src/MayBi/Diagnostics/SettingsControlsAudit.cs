@@ -415,6 +415,7 @@ internal static class SettingsControlsAudit
                     Call("DiscardSettingsDraft");await Task.Delay(100);
                 }
                 if(id=="Visibility")await VisibilityScenario(window,directory);
+                if(id=="ActivityCapsules")await CapsulesScenario(window,directory);
                 if(id=="Content")await ContentScenario(app,window,directory,check);
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
@@ -712,6 +713,28 @@ internal static class SettingsControlsAudit
         window.OpenSettingsSearchResult(new("Audio profiles","Audio","Audio behavior","Audio profiles",""));await Settle();
         check("Music: search opens the wave tab and its rare settings",SettingsWindow.SettingTree(window).OfType<Expander>().First(part=>UI.Identity(part)=="Rare sound settings").IsExpanded&&ById<Button>("music-wave:Spectrum").IsVisible);
         Save("rare");
+    }
+
+    // The capsule pictures of the mockup need a moved capsule and downloads kept in a capsule; the draft is thrown away.
+    private static async Task CapsulesScenario(SettingsWindow window,string directory)
+    {
+        async Task Settle(){await Task.Delay(500);window.UpdateLayout();}
+        Settings Draft()=>(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        async Task Tab(int number)
+        {
+            window.OpenCategory("ActivityCapsules");await Settle();
+            SettingsWindow.SettingTree(window).OfType<Button>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="capsule-tab:"+number)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Settle();
+        }
+        ContentPlaces.Set(Draft(),"downloads",ContentPlaces.Capsule);
+        Draft().CapsulePositions["timer"]=[200,300];
+        foreach(var (number,name) in new[]{(2,"moved"),(3,"in-capsule")})
+        {
+            await Tab(number);
+            Shot(window,Path.Combine(directory,"ActivityCapsules-"+name+".png"));
+        }
+        typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",Hidden)!.Invoke(window,null);await Settle();
     }
 
     // Page 2: the pictures of each tab with its switches on; the draft is thrown away afterwards.

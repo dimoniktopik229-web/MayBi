@@ -249,6 +249,12 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(choice,ContentPlaces.Prefix+kind);
         ShowSegments(choice);// three buttons, not a list
         choice.HorizontalAlignment=HorizontalAlignment.Stretch;choice.Margin=new(8,0,8,8);
+        choice.SizeChanged+=(_,e)=>
+        {
+            if(!e.WidthChanged)return;
+            for(int i=0;i<choice.Items.Count;i++)
+                if(choice.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement part)part.Width=Math.Max(0,Math.Floor((e.NewSize.Width-8)/choice.Items.Count));
+        };
         var tile=new Border{CornerRadius=new(16),Margin=new(0,0,8,8),Background=SettingsTheme.CardRaised,BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,
             Child=new StackPanel{Children={picture,title,choice}}};
         return tile;
@@ -300,6 +306,12 @@ public sealed partial class SettingsWindow
             var first=CapsuleBody(s,"timer");Stand(first.Body,beside,form.Top*large);
             var second=CapsuleBody(s,"downloads",CapsuleForm.Row);Stand(second.Body,beside,(island.Size.Height+6)*large,.92);
             var third=CapsuleBody(s,"event",CapsuleForm.Row);Stand(third.Body,beside,(island.Size.Height*2+8)*large,.6);
+            var mouse=new Grid{Width=24,Height=36,Children=
+            {
+                new Border{CornerRadius=new(12),BorderBrush=Brushes.White,BorderThickness=new(1.6),Background=UI.Brush("#99181A1F")},
+                new Border{Width=4,Height=9,CornerRadius=new(2),Background=Brushes.White,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,6,0,0)}
+            }};
+            Put(desk,mouse,beside+Math.Max(first.Width,Math.Max(second.Width,third.Width))*large+14,(island.Size.Height+6)*large);
         }
         else if(tab==1)
         {
@@ -319,6 +331,11 @@ public sealed partial class SettingsWindow
             var path=new System.Windows.Shapes.Path{Stroke=SettingsTheme.NeutralAccent,StrokeThickness=2.4,StrokeDashArray=new([1,2.2]),StrokeDashCap=PenLineCap.Round,
                 Data=new PathGeometry([new PathFigure(new(x+away.Width*large*.6,y),[new QuadraticBezierSegment(new((x+beside)/2+60,y-70),new(beside+10,(form.Height+14)*large),true)],false)])};
             Put(desk,path,0,0);
+            var tip=new Point(beside+10,(form.Height+14)*large);
+            var from=tip-new Point((x+beside)/2+60,y-70);from.Normalize();
+            var side=new Vector(-from.Y,from.X);
+            Put(desk,new System.Windows.Shapes.Path{Fill=SettingsTheme.NeutralAccent,Data=new PathGeometry([new PathFigure(tip+from*4,
+                [new LineSegment(tip-from*8+side*6,true),new LineSegment(tip-from*8-side*6,true)],true)])},0,0);
             Stand(away.Body,x,y);
             var pointer=new System.Windows.Shapes.Path{Data=Geometry.Parse("M0 0 L0 17 L4.5 13 L7.5 20 L10.5 18.6 L7.6 12 L13 12 Z"),Fill=Brushes.White,Stroke=Brushes.Black,StrokeThickness=1};
             Put(desk,pointer,x+away.Width*large*.62,y+form.Height*large*.55);
@@ -329,7 +346,7 @@ public sealed partial class SettingsWindow
             string place=ContentPlaces.Of(s,capsuleMoved);
             if(place==ContentPlaces.Capsule){var moved=CapsuleBody(s,capsuleMoved);Stand(moved.Body,beside,form.Top*large);}
             else if(placed&&capsuleMoved!="music")Stand(CapsuleBody(s,"music").Body,beside,form.Top*large);
-            var chip=CardScene.Chip("⇄  "+Localization.Format(place switch{ContentPlaces.Capsule=>"{0}: now in the capsule, taken off the island¦caps",ContentPlaces.Island=>"{0}: now on the island¦caps",_=>"{0}: shown nowhere¦caps"},Localization.Text(CapsuleKindName(capsuleMoved))));
+            var chip=CardScene.Chip("⇄  "+Localization.Format(place switch{ContentPlaces.Capsule=>"{0}: now in the capsule, taken off the island¦caps",ContentPlaces.Island=>placed&&capsuleMoved!="music"?"{0}: now on the island, the capsule is gone¦caps":"{0}: now on the island¦caps",_=>"{0}: shown nowhere¦caps"},Localization.Text(CapsuleKindName(capsuleMoved))));
             chip.Measure(new(width,200));Put(desk,chip,(width-chip.DesiredSize.Width)/2,132);
         }
     }
@@ -358,12 +375,14 @@ public sealed partial class SettingsWindow
             if(glyph!=null){var icon=Icons.Create(glyph,13,Brushes.White);icon.Margin=new(0,0,8,0);row.Children.Add(icon);}
             row.Children.Add(Words(text));list.Children.Add(row);
         }
-        var head=Words("Capsules¦caps",13);head.FontWeight=FontWeights.Bold;head.Margin=new(0,0,0,4);list.Children.Add(head);
+        var head=Words("Capsules¦caps",13);head.FontWeight=FontWeights.Bold;
+        var badge=new Border{Width=18,Height=18,CornerRadius=new(5),Background=UI.Brush("#3E80BE"),Margin=new(0,0,8,0),Child=Icons.Create("settings-capsule",11,Brushes.White)};
+        list.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,0,0,4),Children={badge,head}});
         Line("Right capsule¦caps",true);
         Line("Move with the mouse¦caps",s.CapsuleMove);
         list.Children.Add(new Border{Height=1,Background=UI.Brush("#26FFFFFF"),Margin=new(0,4,0,4)});
         Line("Back to the island¦caps",glyph:"link");
-        Line("Capsule settings¦caps",glyph:"settings");
+        Line("Capsule settings¦caps",glyph:"nav-settings");
         var menu=new Border{Child=list,CornerRadius=new(12),Padding=new(12,10,12,8),Background=UI.Brush("#F2181A1F"),BorderBrush=UI.Brush("#26FFFFFF"),BorderThickness=new(1)};
         MayFinderAppearance.Preserve(menu);
         return menu;
@@ -407,6 +426,14 @@ public sealed partial class SettingsWindow
             _=>Icons.Create(kind switch{"power"=>"power","event"=>"calendar","task"=>"check","copy"=>"folder","downloads"=>"downloads","transfer"=>"phone","workspace"=>"layers","music"=>"music",
                 "mic"=>"mic","weather"=>"weather","battery"=>"battery","headphones"=>"headphones","network"=>"network-speed","load"=>"chip",_=>"chat"},14,kind=="power"?capsulePeach:ink)
         };
+        if(kind=="music"&&!alone)
+        {
+            var wave=new ActivityVisual{Width=24,Height=14,WaveOnly=true,Margin=new(7,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+            for(int step=0;step<30;step++)SongWave(wave,s,step/30d);
+            row.Children.Add(new Border{Width=20,Height=20,CornerRadius=new(5),Background=SampleSleeve()});
+            row.Children.Add(wave);
+            return row;
+        }
         if(icon!=null){icon.VerticalAlignment=VerticalAlignment.Center;if(value.Length>0&&!alone)icon.Margin=new(0,0,7,0);row.Children.Add(icon);}
         if(value.Length>0&&!alone)row.Children.Add(new TextBlock{Text=value,FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=ink,VerticalAlignment=VerticalAlignment.Center});
         return row;
@@ -526,8 +553,23 @@ public sealed partial class SettingsWindow
         surface.BeginUpdate();surface.SurfaceWidth=wide;surface.SurfaceHeight=height;surface.EndUpdate();surface.Refresh();
         var line=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         line.Children.Add(new TextBlock{Text=Localization.Text("12:30¦caps"),FontSize=13,FontWeight=FontWeights.Bold,Foreground=SettingEffectPreview.CapsuleInk(s,true),VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,18,0)});
-        line.Children.Add(CapsuleWords(s,kind,s.TimerLook));
-        var island=new Grid{Width=wide,Height=height,Children={surface,new Grid{Clip=surface.Contour,Children={line}}}};
+        var words=CapsuleWords(s,kind,s.TimerLook);
+        line.Children.Add(words);
+        var inner=new Grid{Clip=surface.Contour,Children={line}};
+        if(kind=="downloads"&&words.Children.OfType<TextBlock>().FirstOrDefault() is {} said)
+        {
+            said.Text=Localization.Text("62 % · Photo.zip¦caps");
+            inner.Children.Add(new Border{Width=wide*.5,Height=3,CornerRadius=new(1.5),Background=UI.Brush("#40FFFFFF"),VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,3),
+                Child=new Border{Width=wide*.31,CornerRadius=new(1.5),Background=capsuleBlue,HorizontalAlignment=HorizontalAlignment.Left}});
+        }
+        if(app.Assistant.Options.Enabled&&app.Assistant.Options.IslandCharacter)
+        {
+            double size=IslandPanelPresentation.CharacterSize(height);
+            inner.Children.Add(new AssistantOrb{PreviewSettings=look,Character=look.PetCharacter,PreviewMode=true,Width=size,Height=size,TrackPointerLocally=false,ReduceMotion=true,
+                SparkHeadMagnification=AssistantOrb.IslandHeadMagnification,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,12,0)});
+            line.Margin=new(0,0,size,0);
+        }
+        var island=new Grid{Width=wide,Height=height,Children={surface,inner}};
         MayFinderAppearance.Preserve(island);
         return island;
     }
