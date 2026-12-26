@@ -60,11 +60,11 @@ public sealed partial class SettingsWindow
             new("collapsedColor","Collapsed island color","Choose the separate closed surface color.","minus"),
             new("accent","Song bar and details¦island","Color of the song progress and of chosen buttons.","sparkles"),
             new("useTheme","Use MayBi theme material","Restore the automatic island material.","reset"),
-            new("opacity","Opacity","Overall opacity of the island.","brightness"),
-            new("collapsedOpacity","Collapsed island opacity","Changes the closed surface while keeping text readable.","eye"),
-            new("glassStrength","Glass intensity","See how the treatment changes the edge and highlights.","diamond"),
+            new("opacity","Whole island¦opacity","Opacity in every state.¦island","brightness"),
+            new("collapsedOpacity","Closed island¦opacity","Changes the closed surface while keeping text readable.","eye"),
+            new("glassStrength","Glass glare¦island","Light edge and reflections.¦island","diamond"),
             new("blackGlass","Black glass","Adjust the dark glass treatment on the island.","moon"),
-            new("contrast","Contrast","Improve readability over light or dark backgrounds.","contrast",true),
+            new("contrast","Contrast¦island","So the text reads on any wallpaper.¦island","contrast",true),
             new("manualOpacity","Minimum material opacity","Set the minimum opacity used by Manual contrast.","align-bottom",true)
         ]),
         new("Colors from music","From music","Colors taken from the song cover.","colors",
@@ -249,12 +249,15 @@ public sealed partial class SettingsWindow
                 });
             ColorChoice("collapsedColor","Collapsed island color",s.CollapsedBackground,["#000000","#FFFFFF","#2E3036","#3D4350"],value=>s.CollapsedBackground=value);
             Range("collapsedOpacity",s.CollapsedOpacity*100,20,100,"%",value=>s.CollapsedOpacity=value/100);
+            var whole=ArcDialCard("Whole island¦opacity",s.Opacity*100,65,100,value=>s.Opacity=value/100,"%",1,"Opacity in every state.¦island");
+            var shut=ArcDialCard("Closed island¦opacity",s.CollapsedOpacity*100,20,100,value=>s.CollapsedOpacity=value/100,"%",1,"The background changes, the text stays sharp.¦island");
+            if(current=="Appearance"){shut.IsEnabled=!IslandPalette.SameColor(s);shut.Opacity=shut.IsEnabled?1:.5;editors["opacity"]=new(DialPair(whole,shut),editors["opacity"].Value);}
             ActionRow("useTheme","Use MayBi theme material","Restore",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
             ColorChoice("accent","Accent color",ThemePalette.Hex(ThemeSurface.Island, s),["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>ThemePalette.SetLegacyAccent(s, value));
             Range("opacity",s.Opacity*100,65,100,"%",value=>s.Opacity=value/100);
             Switch("blackGlass",s.GlassStyle,value=>s.GlassStyle=value);
             Switch("album",s.AlbumAccent,value=>s.AlbumAccent=value);
-            Choice("contrast",s.AdaptiveContrast,["Off","Auto","Strong","Manual"],["Off","Auto","More contrast","Manual"],value=>s.AdaptiveContrast=value);
+            Choice("contrast",s.AdaptiveContrast,["Off","Auto","Strong","Manual"],["Off","Auto","More contrast","Manual"],value=>{s.AdaptiveContrast=value;UpdateAppearanceRowVisibility();});
             Range("manualOpacity",s.ManualContrastOpacity*100,20,100,"%",value=>s.ManualContrastOpacity=value/100);
             Range("glassStrength",s.GlassStrength*100,0,100,"%",value=>s.GlassStrength=value/100);
             ColorChoice("controlFill","Control background",s.ControlFill,["#16171B","#101010","#15202A","#211E1B"],value=>s.ControlFill=value);
@@ -505,7 +508,7 @@ public sealed partial class SettingsWindow
         bool Available(AppearanceOption option) => (ShowAllSettings||!option.Detailed) && (option.Id switch
         {
             "collapsedColor" or "collapsedOpacity"=>Draft.CollapsedSameColor==false,
-            "useTheme"=>IslandPalette.CustomColors(Draft),
+            "useTheme"=>true,
             "sparkPointer" or "sparkIdle" or "sparkAccessories" or "petEyes" or "petCounts" or "petWeather" or "petWeatherShow" or "petWeatherOften"=>Draft.PetCharacter=="Spark",
             "sparkAccessoryMode"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories,
             "sparkAccessory"=>Draft.PetCharacter=="Spark"&&Draft.PetSparkAccessories&&Draft.PetSparkAccessoryMode=="Manual",
@@ -518,6 +521,11 @@ public sealed partial class SettingsWindow
         {
             foreach(var row in rows.Values)
                 row.Frame.Visibility=Available(row.Option)?Visibility.Visible:Visibility.Collapsed;
+            // Both island opacities stand on the one pair of dials.
+            if(rows.TryGetValue("collapsedOpacity",out var second))second.Frame.Visibility=Visibility.Collapsed;
+            if(rows.TryGetValue("useTheme",out var restore))restore.Frame.IsEnabled=IslandPalette.CustomColors(Draft);
+            if(rows.TryGetValue("manualOpacity",out var manual))
+                Depend(manual.Frame,Draft.AdaptiveContrast=="Manual","Manual","Appearance","Color & material","illustrated-control:contrast","Choose “{0}” first¦need");
             foreach(var (box,members) in themeCards)
                 box.Visibility=members.Any(member=>member.Visibility==Visibility.Visible)?Visibility.Visible:Visibility.Collapsed;
         };
@@ -548,7 +556,7 @@ public sealed partial class SettingsWindow
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
                 // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
-                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots"||option.Id=="opacity"&&current=="Appearance")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
                 if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));
@@ -558,9 +566,12 @@ public sealed partial class SettingsWindow
             foreach(var (title,members) in runs)
             {
                 var box=PageCard(title,[..members]);
-                foreach(var row in members)
-                    if(rows.Any(item=>ReferenceEquals(item.Value.Frame,row)&&(item.Key is "pack" or "savePack" or "style" or "islandStyle" or "contextMenuStyle" or "panelDots")))DropLastLine(row);
-                DropLastLine(members[^1]);
+                foreach(var row in members)DropLastLine(row);
+                if(title=="Own color¦card"&&box.Child is StackPanel inside)
+                {
+                    var classic=UI.Caption(Localization.Text("Works with the Classic design. The others already have their colors."),12,SettingsTheme.Quiet);
+                    classic.TextWrapping=TextWrapping.Wrap;classic.Margin=new(2,0,0,8);inside.Children.Insert(1,classic);
+                }
                 themeCards.Add((box,members));
                 body.Children.Add(box);
             }
@@ -656,8 +667,8 @@ public sealed partial class SettingsWindow
             control.Resources.Remove("CheckedText");
         }
                 // Rows named by their card heading start at the card's left edge.
-        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots";
-        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker&&!CompactColors.Contains(option.Id)||option.Id is "pack" or "savePack" or "contextMenuStyle" or "panelDots",headed?0:RowTextInset));
+        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots"||option.Id=="opacity"&&current=="Appearance";
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker&&!CompactColors.Contains(option.Id)||option.Id is "pack" or "savePack" or "contextMenuStyle" or "panelDots" or "opacity"&&current=="Appearance",headed?0:RowTextInset));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {

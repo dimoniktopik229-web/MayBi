@@ -55,6 +55,20 @@ internal sealed class ColorPicker : StackPanel
         recent.Margin=new(0,5,0,0);Children.Add(recent);SetRecent(name,colors);var initialHsv=ToHsv(color);field.Hue=initialHsv.hue;field.Saturation=initialHsv.saturation;field.Value=initialHsv.value;Sync();
     }
     // The row of mockup mk64: the ready circles and "Other…" on one line; the editor opens under them.
+    private Button? other;
+    private void Ring()
+    {
+        if(other==null)return;
+        bool ready=false;
+        foreach(var swatch in ((Panel)((Panel)Children[0]).Children[0]).Children.OfType<Button>())
+        {
+            bool on=string.Equals(swatch.ToolTip as string,Value,StringComparison.OrdinalIgnoreCase);ready|=on;
+            swatch.BorderThickness=new(on?2.5:1);
+            if(on)swatch.BorderBrush=SettingsTheme.NeutralAccent;else swatch.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");
+        }
+        other.BorderThickness=new(ready?1:2);other.BorderBrush=ready?SettingsTheme.LineSoft:SettingsTheme.NeutralAccent;
+    }
+
     internal void Compact()
     {
         var palette=Children.OfType<WrapPanel>().First();var choose=Children.OfType<Button>().First();
@@ -65,6 +79,7 @@ internal sealed class ColorPicker : StackPanel
         choose.Background=SettingsTheme.CardRaised;choose.BorderBrush=SettingsTheme.LineSoft;choose.BorderThickness=new(1);
         Children.Insert(0,new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Children={palette,choose}});
         recent.Visibility=Visibility.Collapsed;
+        other=choose;Ring();
     }
 
     // A ready colour picked outside the picker counts as chosen here.
@@ -87,7 +102,7 @@ internal sealed class ColorPicker : StackPanel
     }
     private void Sync()
     {
-        updating=true;try{sample.Background=new SolidColorBrush(color);chosen.Text=Localization.Text("Choose color · ")+Value;if(!hex.IsKeyboardFocusWithin)hex.Text=Value;hue.Value=field.Hue;rgb[0].Text=color.R.ToString();rgb[1].Text=color.G.ToString();rgb[2].Text=color.B.ToString();field.InvalidateVisual();}finally{updating=false;}
+        Ring();updating=true;try{sample.Background=new SolidColorBrush(color);chosen.Text=Localization.Text("Choose color · ")+Value;if(!hex.IsKeyboardFocusWithin)hex.Text=Value;hue.Value=field.Hue;rgb[0].Text=color.R.ToString();rgb[1].Text=color.G.ToString();rgb[2].Text=color.B.ToString();field.InvalidateVisual();}finally{updating=false;}
     }
     private void Commit(){if(!Settings.ValidColor(hex.Text)){hex.Text=Value;hex.SetResourceReference(Control.BorderBrushProperty,"ControlBorder");}committed(Value);}
     internal static string Format(Color c)=>$"#{c.R:X2}{c.G:X2}{c.B:X2}";

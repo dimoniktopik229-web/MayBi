@@ -25,7 +25,7 @@ public sealed partial class SettingsWindow
             {
                 bool on=id==selected;
                 frame.BorderBrush=on?SettingsTheme.NeutralAccent:SettingsTheme.Line;
-                frame.BorderThickness=new(on?2:1);frame.Padding=new(on?2:3);
+                frame.BorderThickness=new(on?2:1);frame.Padding=new(on?0:1);
                 AutomationProperties.SetItemStatus(card,on?Localization.Text("Selected"):"");
             }
             note.Visibility=IslandPalette.CustomColors(s)&&selected!=IslandSkins.Classic?Visibility.Visible:Visibility.Collapsed;
@@ -42,10 +42,12 @@ public sealed partial class SettingsWindow
                 "Halo"=>"Black with an outline¦island",_=>"Your theme and colors¦island"
             }),10.5,SettingsTheme.Quiet);
             help.TextWrapping=TextWrapping.Wrap;help.Margin=new(3,2,3,0);help.MaxWidth=150;
-            var frame=new Border{CornerRadius=new(14),BorderThickness=new(1),Padding=new(3),Child=IslandStyleSwatch(s,style)};
+            title.Margin=new(10,7,8,0);help.Margin=new(10,2,8,9);help.MaxWidth=double.PositiveInfinity;
+            var frame=new Border{CornerRadius=new(14),BorderThickness=new(1),Padding=new(1),Background=SettingsTheme.CardRaised,
+                Child=new StackPanel{Children={IslandStyleSwatch(s,style),title,help}}};
             var card=new Button
             {
-                Content=new StackPanel{Children={frame,title,help}},Padding=new(2),Margin=new(0,0,4,8),
+                Content=frame,Padding=new(0),Margin=new(0,0,4,8),
                 Background=Brushes.Transparent,BorderThickness=new(0),Tag=new CornerRadius(14),
                 HorizontalContentAlignment=HorizontalAlignment.Left,VerticalContentAlignment=VerticalAlignment.Top,
                 Cursor=System.Windows.Input.Cursors.Hand,ToolTip=Localization.Text(IslandSkins.Description(style))

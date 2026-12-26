@@ -9,6 +9,23 @@ internal static class SettingsRowGlyphs
 {
     internal static readonly IReadOnlyDictionary<string,(string Hue,string Picture)> ByRow=new Dictionary<string,(string,string)>(StringComparer.Ordinal)
     {
+        ["Use same color for both states"]=("mk-blue","ms2 M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1|ms2 M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"),
+        ["Island color"]=("mk-violet","ms2 M11 4l7 7-7 7-7-7z|ms2 M5 11h12|mf M20 14s2 3 2 4.200a2 2 0 0 1-4 0c0-1.200 2-4.200 2-4.200z"),
+        ["Expanded island color"]=("mk-violet","ms2 M11 3l8 8-8 8-8-8z|ms2 M4 11h14|mf M20 15s2 3 2 4.200a2 2 0 0 1-4 0c0-1.200 2-4.200 2-4.200z"),
+        ["Collapsed island color"]=("mk-indigo","ms2 M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z|mf M7 13h10v3H7z"),
+        ["Song bar and details¦island"]=("mk-pink","mf M6 3h12v8H6zM5 12.500h14v2h-5v5a2 2 0 0 1-4 0v-5H5z"),
+        ["Use MayBi theme material"]=("mk-orange","ms2.2 M10 6L6 10l4 4|ms2.2 M6 10H13A5 5 0 0 1 13 20H10"),
+        ["Whole island¦opacity"]=("mk-sky","ms2 M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10z|mf M12 7a5 5 0 0 1 0 10z|ms2 M12 2v2M12 20v2M2 12h2M20 12h2"),
+        ["Closed island¦opacity"]=("mk-teal","ms2 M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z|mf M12 9.500a2.500 2.500 0 1 1 0 5a2.500 2.500 0 1 1 0-5z"),
+        ["Glass glare¦island"]=("mk-amber","mf M10 4l1.800 4.700L16.500 10.500l-4.700 1.800L10 17l-1.800-4.700L3.500 10.500l4.700-1.800zM18 14l.900 2.100 2.100.9-2.100.9L18 20l-.9-2.100-2.100-.9 2.100-.9z"),
+        ["Black glass"]=("mk-grey","mf M14 3a9 9 0 1 0 7 13.500A8 8 0 0 1 14 3z"),
+        ["Contrast¦island"]=("mk-green","ms2 M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16z|mf M4 12h16a8 8 0 0 1-16 0z"),
+        ["Minimum material opacity"]=("mk-red","ms2 M4 8h9M17 8h3M4 16h3M11 16h9|ms2 M15 6v4M9 14v4"),
+        ["Control background"]=("mk-blue","mf M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"),
+        ["Control outlines"]=("mk-teal","ms2 M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"),
+        ["Selected controls"]=("mk-green","ms2 M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z|ms2.2 M8 12l3 3 5-6"),
+        ["Bold media titles"]=("mk-orange","ms2.6 M8 5h5a3.500 3.500 0 0 1 0 7H8zM8 12h6a3.500 3.500 0 0 1 0 7H8z"),
+        ["Bold panel and tool headings"]=("mk-violet","ms2.2 M4 6v12M11 6v12M4 12h7|ms2.2 M15 10l3-2v10"),
         ["Interrupt during a reply"]=("mk-violet","g F1 M11 8.5V2.75a.75.75 0 0 0-1.5 0V8.5a.5.5 0 0 1-1 0V3.75a.75.75 0 0 0-1.5 0v6.5a4 4 0 0 0-2-.75c-.97 0-1.79.32-1.98 1.12l-.02.14q0 .24.2.38l1.3.99c1.07.8 2.07 1.86 2.76 2.99q.56.9 1.06 1.86C8.68 17.66 8.9 18 10 18h3.05c.95 0 1.31-.53 1.95-2s1-2.94 1-3.5V5.25a.75.75 0 0 0-1.5 0V9a.5.5 0 0 1-1 0V3.75a.75.75 0 0 0-1.5 0V8.5a.5.5 0 0 1-1 0"),
         ["Allow window and screen pictures"]=("mk-amber","g F1 M7 7.5C7 4.42 9.42 2 12.5 2S18 4.42 18 7.5 15.58 13 12.5 13q-.75 0-1.5-.18V13a1 1 0 0 1-1 1H9v1a1 1 0 0 1-1 1H7v.5c0 .83-.67 1.5-1.5 1.5h-2A1.5 1.5 0 0 1 2 16.5v-1.59q.01-.62.44-1.06l4.54-4.54q.21-.21.14-.64A6 6 0 0 1 7 7.5M15 6a1 1 0 1 0-2 0 1 1 0 0 0 2 0"),
         ["May Ai enabled"]=("mk-violet","g F1 M10.75 2.5a.75.75 0 0 0-1.5 0v6a.75.75 0 0 0 1.5 0zm3 1.5a.75.75 0 1 0-.76 1.3A6 6 0 1 1 7 5.3.75.75 0 1 0 6.25 4a7.5 7.5 0 1 0 7.5 0"),
@@ -135,7 +152,8 @@ internal static class SettingsRowGlyphs
         // Mockup mk52: the two dials pinned on Home.
         ["Library icon size¦home"]=("mk-blue","g F1 M3.25 6a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5M7 4.75c0-.41.34-.75.75-.75h9.5a.75.75 0 0 1 0 1.5h-9.5A.75.75 0 0 1 7 4.75M7.75 9a.75.75 0 0 0 0 1.5h9.5a.75.75 0 0 0 0-1.5zm0 5a.75.75 0 0 0 0 1.5h9.5a.75.75 0 0 0 0-1.5zM4.5 9.75a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0M3.25 16a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5"),
         ["Opacity¦home"]=("mk-sky","g F1 M9.65 2.15c.2-.2.5-.2.7 0 .54.53 1.8 2.06 2.95 3.9 1.13 1.82 2.2 4.05 2.2 5.95 0 1.84-.53 3.35-1.5 4.4a5.3 5.3 0 0 1-4 1.6c-1.61 0-3-.54-4-1.6A6.3 6.3 0 0 1 4.5 12c0-1.9 1.07-4.13 2.2-5.95a25 25 0 0 1 2.95-3.9"),
-        ["Voice processing location"]=("mk-green","g F1 M10 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4M8 2.5a.5.5 0 0 0-1 0V4h-.5A2.5 2.5 0 0 0 4 6.5V7H2.5a.5.5 0 0 0 0 1H4v1.5H2.5a.5.5 0 0 0 0 1H4V12H2.5a.5.5 0 0 0 0 1H4v.5A2.5 2.5 0 0 0 6.5 16H7v1.5a.5.5 0 0 0 1 0V16h1.5v1.5a.5.5 0 0 0 1 0V16H12v1.5a.5.5 0 0 0 1 0V16h.5a2.5 2.5 0 0 0 2.5-2.5V13h1.5a.5.5 0 0 0 0-1H16v-1.5h1.5a.5.5 0 0 0 0-1H16V8h1.5a.5.5 0 0 0 0-1H16v-.5A2.5 2.5 0 0 0 13.5 4H13V2.5a.5.5 0 0 0-1 0V4h-1.5V2.5a.5.5 0 0 0-1 0V4H8zm5 7.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0"),
+        ["Voice processing location"]=("mk-green","g F1 M10 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4M8 2.5a.5.5 0 0 0-1 0V4h-.5A2.5 2.5 0 0 0 4 6.5V7H2.5a.5.5 0 0 0 0 1H4v1.5H2.5a.5.5 0 0 0 0 1H4V12H2.5a.5.5 0 0 0 0 1H4v.5A2.5 2.5 0 0 0 6.5 16H7v1.5a.5.5 0 0 0 1 0V16h1.5v1.5a.5.5 0 0 0 1 0V16H12v1.5a.5.5 0 0 0 1 0V16h.5a2.5 2.5 0 0 0 2.5-2.5V13h1.5a.5.5 0 0 0 0-1H16v-1.5h1.5a.5.5 0 0 0 0-1H16V8h1.5a.5.5 0 0 0 0-1H16v-.5A2.5 2.5 0 0 0 13.5 4H13V2.5a.5.5 0 0 0-1 0V4h-1.5V2.5a.5.5 0 0 0-1 0V4H8zm5 7.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0"),
+
         ["Day rule¦profiles"]=("mk-blue","g F1 M5.5 3A2.5 2.5 0 0 0 3 5.5V6h14v-.5A2.5 2.5 0 0 0 14.5 3zM17 7H3v7.5A2.5 2.5 0 0 0 5.5 17h9a2.5 2.5 0 0 0 2.5-2.5zm-9 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0m-1 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2m4-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0m-1 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2m4-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0"),
         ["Evening rule¦profiles"]=("mk-violet","g F1 M16.36 14a7.98 7.98 0 0 1-13.48.54.6.6 0 0 1 .29-.9c3-1.08 4.61-2.33 5.55-4.11.98-1.88 1.24-3.94.55-6.76a.6.6 0 0 1 .61-.73A7.98 7.98 0 0 1 16.36 14"),
         ["Current file bar¦win"]=("mk-indigo","g F1 M2 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3zm3-2a2 2 0 0 0-2 2v5h14V6a2 2 0 0 0-2-2z"),

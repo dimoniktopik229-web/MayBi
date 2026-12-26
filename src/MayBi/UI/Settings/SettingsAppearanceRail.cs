@@ -447,6 +447,7 @@ public sealed partial class SettingsWindow
         currentAppearanceScene=id;
         appearancePreviewName.Text=Localization.Text(option.Title);
         appearancePreviewValue.Text=activeAppearanceValue?.Invoke()??"";
+        if(current=="Appearance"&&id is "controlFill" or "controlBorder" or "selection"){appearancePreviewName.Text=Localization.Text("Buttons and fields¦card");appearancePreviewValue.Text="";}
         appearancePreviewNote.Text=Localization.Text(option.Help);
         appearancePreviewNote.Visibility=Visibility.Visible;
         if(themeScene)
