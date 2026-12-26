@@ -215,6 +215,8 @@ internal sealed partial class StudioDesktop : Grid
     }
     private bool ownElement;
     internal bool SampleDock;
+    // A tile's dock stands a little above the bottom edge, in units of the drawn screen.
+    internal double DockLift{set=>dockLayer.RenderTransform=new TranslateTransform(0,-value);}
     internal IMayDockSurfaceSettings? DockSurface;
 
     private void DrawCapsule(Settings s)

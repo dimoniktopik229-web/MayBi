@@ -129,11 +129,12 @@ public sealed partial class SettingsWindow
             TaggedCard("Closed media display",new Border{Child=new StackPanel{Children=
             {
                 PageCard("Closed island¦music",CardBlock("What shows while music plays¦music","",closed)),
+                // The rare line closes the tab, below both cards, as on the other pages.
+                TaggedCard("Open player",PageCard("Open island¦music",CardBlock("Player background¦music","",open))),
                 RareSettings("Rare closed player settings","2 rare settings: any icon with any words¦music",PageCard(null,
                     CardRow("Icon beside it¦music","",icon),
                     CardRow("What stands in the middle¦music","The line that is sung now needs lyrics; without them the wave shows.¦music",content)))
-            }}}),
-            TaggedCard("Open player",PageCard("Open island¦music",CardBlock("Player background¦music","",open)))
+            }}})
         }};
     }
 

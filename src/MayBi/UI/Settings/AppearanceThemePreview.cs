@@ -175,9 +175,12 @@ internal sealed class AppearanceThemePreview : Grid
     internal void ShowDesk(FrameworkElement desk)
     {
         deskLayer.Child = desk;
+        stage.BorderThickness = new(0);
         Tag = PanelSettingPreviewScene.CardBleed;
         frame.Visibility = dockLayer.Visibility = petLayer.Visibility = wallpaperShade.Visibility = Visibility.Collapsed;
     }
+
+    internal bool HasDesk => deskLayer.Child != null;
 
     internal void FitViewport(double height)
     {

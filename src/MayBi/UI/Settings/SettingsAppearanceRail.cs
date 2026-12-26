@@ -568,7 +568,7 @@ public sealed partial class SettingsWindow
         if(appearanceThemePreview==null || appearanceRailScroll==null)return;
         double note=appearancePreviewNote.Visibility==Visibility.Visible
             ?appearancePreviewNote.ActualHeight+appearancePreviewNote.Margin.Top:0;
-        appearanceThemePreview.FitViewport(appearanceRailScroll.ActualHeight-12-note);
+        appearanceThemePreview.FitViewport(appearanceRailScroll.ActualHeight-(appearanceThemePreview.HasDesk?0:12)-note);
     }
 
     private string paintedTimerChoice="";

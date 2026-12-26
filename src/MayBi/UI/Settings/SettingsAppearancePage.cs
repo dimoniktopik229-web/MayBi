@@ -367,7 +367,7 @@ public sealed partial class SettingsWindow
         choice.Visibility=apply.Visibility=Visibility.Collapsed;
         // Every look as a picture of the desktop in it; a click puts it into the draft.
         var hint=UI.Caption(Localization.Text("Click a look and it appears in the preview at once. “Apply” keeps it."),12,SettingsTheme.Quiet);
-        hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(0,0,0,10);packPanel.Children.Add(hint);
+        hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(0,-8,0,10);packPanel.Children.Add(hint);
         var gallery=new UniformGrid{Columns=3,Margin=new(0,0,-10,0)};
         var mine=new UniformGrid{Columns=3,Margin=new(0,0,-10,0)};
         var frames=new List<Border>();
@@ -469,7 +469,11 @@ public sealed partial class SettingsWindow
             Child=new StackPanel{Children={new StackPanel{Orientation=Orientation.Horizontal,Children={cover,song}},progress}}},11,30);
         var weather=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={Words("21°",15,true),Words(Localization.Text("Cloudy¦preview"),7.5)}};
         Put(new Border{Width=50,Height=49,CornerRadius=new(radius),Background=surface,Child=weather},163,30);
-        return new Viewbox{Child=ThemeTileDesk(s,light,224,120,scene),Stretch=Stretch.Uniform};
+        var desk=ThemeTileDesk(s,224,120,scene);
+        // Glass cards wear the very colour of the island above them.
+        if(p.Style=="Glass"&&!contrast&&desk is Grid hung&&hung.Children.OfType<Grid>().SelectMany(part=>part.Children.OfType<IslandSurface>()).FirstOrDefault() is {Fill:{} fill})
+            foreach(var card in scene.Children.OfType<Border>())card.Background=fill;
+        return new Viewbox{Child=desk,Stretch=Stretch.Uniform};
     }
 
     // A field that says what goes into it while it is empty.

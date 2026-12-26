@@ -92,7 +92,8 @@ public sealed partial class SettingsWindow
         }
         sound.Children.Add(pills);
         Part(sound,694,56,234,118,22);
-        return new Viewbox{Child=desk,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
+        // The desk covers the whole card from the top edge, so no second frame of wallpaper shows around it.
+        return new Viewbox{Child=desk,Stretch=Stretch.UniformToFill,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
     }
 
     // The person's own city from the weather settings; never one written into the program.
@@ -130,7 +131,7 @@ public sealed partial class SettingsWindow
         FrameworkElement Desk(string wanted)
         {
             var s=PreferenceReset.CloneOf(draft);s.MayFinderStyle=wanted;
-            return ThemeTileDesk(s,wanted=="Light",168,84,null);
+            return ThemeTileDesk(s,168,84,null);
         }
         FrameworkElement picture;
         if(style=="System")
@@ -143,13 +144,13 @@ public sealed partial class SettingsWindow
     }
 
     // The person's wallpaper with their dock and island in the given look, for a tile.
-    private FrameworkElement ThemeTileDesk(Settings s,bool light,double width,double height,UIElement? over)
+    private FrameworkElement ThemeTileDesk(Settings s,double width,double height,UIElement? over)
     {
         var desk=new Grid{Width=width,Height=height,ClipToBounds=true,IsHitTestVisible=false};
         if(!Accessibility.HighContrast)
         {
-            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),width*3.2)
-                {NoIsland=true,SampleDock=true,LightWallpaper=light,Width=width,Height=height};
+            var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(width,height),width*4.2)
+                {NoIsland=true,SampleDock=true,DockLift=30,Width=width,Height=height};
             wall.Paint(s);desk.Children.Add(wall);
         }
         var island=CapsuleIsland(s,false);
