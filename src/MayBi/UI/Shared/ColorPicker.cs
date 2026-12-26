@@ -62,6 +62,7 @@ internal sealed class ColorPicker : StackPanel
         palette.VerticalAlignment=VerticalAlignment.Center;
         choose.Content=Localization.Text("Other…¦color");choose.Margin=new(8,0,0,0);choose.HorizontalContentAlignment=HorizontalAlignment.Center;
         choose.HorizontalAlignment=HorizontalAlignment.Right;choose.Width=double.NaN;choose.Padding=new(14,6,14,6);
+        choose.Background=SettingsTheme.CardRaised;choose.BorderBrush=SettingsTheme.LineSoft;choose.BorderThickness=new(1);
         Children.Insert(0,new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Children={palette,choose}});
         recent.Visibility=Visibility.Collapsed;
     }

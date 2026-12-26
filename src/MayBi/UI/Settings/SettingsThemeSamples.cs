@@ -119,8 +119,8 @@ public sealed partial class SettingsWindow
     {
         var made=tab=="closed"?CapsuleIsland(s,false):OpenTab(app,s,tab,false,tab=="media"?SampleSleeve():null);
         // It ends above the dock: a short island stands whole, a long list is cut off with round corners.
-        const double room=160;
-        double scale=Math.Clamp(room/made.Size.Height,.6,1);
+        const double room=142;
+        double scale=Math.Clamp(room/made.Size.Height,.55,1);
         made.Island.LayoutTransform=new ScaleTransform(scale,scale);
         made.Island.HorizontalAlignment=HorizontalAlignment.Center;made.Island.VerticalAlignment=VerticalAlignment.Top;
         var hung=new Grid{Width=made.Size.Width*scale,Height=Math.Min(room,made.Size.Height*scale),HorizontalAlignment=HorizontalAlignment.Center,
