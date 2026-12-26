@@ -190,6 +190,7 @@ public sealed partial class SettingsWindow
     }
 
     // A warning keeps its example on the island even when it is switched off, so it can be judged before turning it on.
+    // The rain alert does the same while it is off: it is off until a city is chosen, and its tile would otherwise be empty.
     private static bool Warning(string kind)=>kind is "disk" or "memory" or "hung";
 
     // A kind of alert: its picture in the chosen place, its name and the choice of the place.
@@ -201,7 +202,7 @@ public sealed partial class SettingsWindow
         string? drawn=null;
         void Draw()
         {
-            string place=NoticePlaceOf(s,kind);if(place==NoticeLook.Nowhere&&Warning(kind))place=NoticeLook.Island;if(place==drawn)return;drawn=place;
+            string place=NoticePlaceOf(s,kind);if(place==NoticeLook.Nowhere&&(Warning(kind)||kind=="rain"&&!s.WeatherRainWarning))place=NoticeLook.Island;if(place==drawn)return;drawn=place;
             frame.Child=place==NoticeLook.Nowhere
                 ?MusicPicture(116,narrow?.62:.46,()=>{var made=ClosedWeatherIsland(s,false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter);return (made.Island,made.Size);})
                 :MusicPicture(116,narrow?.94:.82,()=>{var sample=PreferenceReset.CloneOf(s);sample.ExternalNotificationText=true;var made=NoticeInPlace(sample,kind,place,0);return (made.Island,made.Size);});

@@ -54,30 +54,57 @@ public sealed partial class SettingsWindow
         return button;
     }
 
-    private FrameworkElement SurfaceRow(Settings s,ThemeSurface surface,string title,Action changed)
+    // Mockup mk64-2: each part as a tile with its real picture, "Shared / Own" and the dot of its colour.
+    private FrameworkElement SurfaceTiles(Settings s,Action changed)
+    {
+        var grid=new UniformGrid{Columns=3,Margin=new(0,8,-10,0)};
+        foreach(var (surface,title) in ColorSurfaces)grid.Children.Add(SurfaceTile(s,surface,title,changed));
+        grid.SizeChanged+=(_,_)=>grid.Columns=grid.ActualWidth<700*Accessibility.TextScale?2:3;
+        var note=Note(Localization.Text("With the factory accent the island, capsules and dock stay white."));note.Margin=new(0,2,0,4);
+        return new StackPanel{Children={grid,note}};
+    }
+
+    private FrameworkElement SurfaceTile(Settings s,ThemeSurface surface,string title,Action changed)
     {
         bool own=!ThemePalette.Follows(surface,s);
-        var name=UI.Text(Localization.Text(title),13,SettingsTheme.Bone);name.VerticalAlignment=VerticalAlignment.Center;
-        var dot=new Border{Width=16,Height=16,CornerRadius=new(8),Margin=new(0,0,12,0),Background=ThemePalette.AccentBrush(surface,s),VerticalAlignment=VerticalAlignment.Center};
+        string part=surface switch
+        {
+            ThemeSurface.Island=>"Island",ThemeSurface.Capsules=>"Capsules",ThemeSurface.Start=>"Start",
+            ThemeSurface.Dock=>"Dock",ThemeSurface.Settings=>"Settings",_=>"Menus"
+        };
+        var picture=PartPicture(s,TrackSamples[0],part,true,song:false);
+        var name=UI.Text(Localization.Text(title),13,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;name.Margin=new(14,10,14,0);
+        var dot=new Border{Width=26,Height=26,CornerRadius=new(13),Background=ThemePalette.AccentBrush(surface,s),VerticalAlignment=VerticalAlignment.Center,
+            BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
+        AutomationProperties.SetName(dot,ThemePalette.Hex(surface,s));
         var switcher=Segmented(title,["Shared","Own"],own?1:0,at=>
         {
             if((at==1)==own)return;
             ThemePalette.SetOwn(surface,s,at==1?ThemePalette.Hex(surface,s):null);
             changed();
         });
-        switcher.Host.Width=170;
-        var line=new DockPanel{LastChildFill=true};
-        DockPanel.SetDock(switcher.Host,Dock.Right);line.Children.Add(switcher.Host);
+        var line=new DockPanel{LastChildFill=false,Margin=new(10,8,14,12)};
         DockPanel.SetDock(dot,Dock.Right);line.Children.Add(dot);
-        line.Children.Add(name);
-        var row=new StackPanel{Margin=new(0,0,0,4),Children={new Border{Padding=new(0,7,0,7),BorderBrush=SettingsTheme.Line,BorderThickness=new(0,1,0,0),Child=line}}};
+        line.Children.Add(switcher.Host);
+        var body=new StackPanel{Children={picture,name,line}};
         if(own)
         {
-            var choices=new WrapPanel();
+            var choices=new WrapPanel{Margin=new(14,0,8,8)};
             foreach(var hex in AccentSwatches)
                 choices.Children.Add(Swatch(hex,ThemePalette.Hex(surface,s).Equals(hex,StringComparison.OrdinalIgnoreCase),()=>{ThemePalette.SetOwn(surface,s,hex);changed();},20));
-            row.Children.Add(choices);
+            body.Children.Add(choices);
         }
-        return row;
+        var tile=new Border{CornerRadius=new(16),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Margin=new(0,0,10,10),Child=body};
+        MayFinderAppearance.Preserve(tile);
+        AutomationProperties.SetAutomationId(tile,"surface-tile:"+surface);
+        return tile;
+    }
+
+    // The mockup names the accent ("Peach"), not its code.
+    private static string AccentName(string hex)
+    {
+        int at=Array.FindIndex(AccentSwatches,swatch=>swatch.Equals(hex,StringComparison.OrdinalIgnoreCase));
+        string[] names=["Peach¦accent","White¦accent","Sky blue¦accent","Lilac¦accent","Sand¦accent","Pink¦accent","Blue¦accent","Lime¦accent"];
+        return at>=0&&at<names.Length?Localization.Text(names[at]):hex;
     }
 }

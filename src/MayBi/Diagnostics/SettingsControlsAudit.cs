@@ -455,6 +455,7 @@ internal static class SettingsControlsAudit
                 if(id=="DesktopTools")await ToolsScenario(app,window,directory,check);
                 if(id=="OrganizationTools")await HistoryScenario(app,window,directory,check);
                 if(id=="FrameGlow")await FrameGlowScenario(app,window,directory,check);
+                if(id=="Colors")await ThemeMusicScenario(window,directory);
             }
         }
         finally{File.WriteAllLines(Path.Combine(directory,"rows-without-art.txt"),SettingsWindow.RowsWithoutArt.Order());window.Close();}
@@ -573,6 +574,48 @@ internal static class SettingsControlsAudit
     }
 
     // Page 16: the pointer tries an effect, a click chooses it; pauses, sliders and soft windows go through draft, cancel and apply.
+    // "Theme & colors", "From music" (mockup mk64-5): the mockup draws the tab with the colours of the song switched on,
+    // the player background from the cover too, so the preview and the part tiles wear the colours of "Sunset".
+    private static async Task ThemeMusicScenario(SettingsWindow window,string directory)
+    {
+        var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
+        var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        void Call(string method)=>typeof(SettingsWindow).GetMethod(method,Hidden)!.Invoke(window,null);
+        draft.TrackColorsEnabled=true;draft.AlbumAccent=true;Call("Save");
+        window.OpenCategory("Colors");await Task.Delay(400);
+        Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="section-tab:Colors from music")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(700);window.UpdateLayout();
+        for(int step=0;step<=8;step++)
+        {
+            scroll.ScrollToVerticalOffset(Math.Min(step*scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Task.Delay(500);window.UpdateLayout();
+            Shot(window,Path.Combine(directory,"Colors-music-s"+step+".png"));
+            if(scroll.VerticalOffset>=scroll.ScrollableHeight-16)break;
+        }
+        Call("DiscardSettingsDraft");await Task.Delay(100);
+        // "Glass" (mockup mk64-3) with the lens switched on: where it shows, its strength and its tint.
+        draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",Hidden)!.GetValue(window)!;
+        draft.LiquidGlass=true;Call("Save");
+        window.OpenCategory("Colors");await Task.Delay(400);
+        Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="section-tab:Glass lens")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(700);window.UpdateLayout();
+        for(int step=0;step<=8;step++)
+        {
+            scroll.ScrollToVerticalOffset(Math.Min(step*scroll.ViewportHeight*.85,scroll.ScrollableHeight));await Task.Delay(400);window.UpdateLayout();
+            Shot(window,Path.Combine(directory,"Colors-lens-s"+step+".png"));
+            if(scroll.VerticalOffset>=scroll.ScrollableHeight-16)break;
+        }
+        Call("DiscardSettingsDraft");await Task.Delay(100);
+        // The look "Glass by the wallpaper" chosen, coloured as the owner chose (plan, glass-wall; mockup mk65-glass).
+        window.OpenCategory("Colors");await Task.Delay(400);scroll.ScrollToVerticalOffset(0);
+        Diagnostics.Descendants(window).OfType<Button>().First(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="appearance-pack-thumb:0")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Task.Delay(900);window.UpdateLayout();scroll.ScrollToVerticalOffset(0);await Task.Delay(300);window.UpdateLayout();
+        Shot(window,Path.Combine(directory,"Colors-wallglass.png"));
+        Call("DiscardSettingsDraft");await Task.Delay(100);
+    }
+
     private static async Task EffectsScenario(App app,SettingsWindow window,string directory,Action<string,bool> check)
     {
         var scroll=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;

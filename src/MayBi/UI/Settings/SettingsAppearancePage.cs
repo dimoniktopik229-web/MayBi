@@ -15,7 +15,7 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     private static readonly string[] AppearanceNavStyles = ["Dots","Bars","Icons","IconsLabels"];
-    private static readonly string[] CompactColors=["islandColor","collapsedColor","accent","controlFill","controlBorder","selection"];
+    private static readonly string[] CompactColors=["uiAccent","tint","islandColor","collapsedColor","accent","controlFill","controlBorder","selection"];
     private static readonly string[] AppearanceNavLabels = ["Dots","Dashes","Icons only","Icons + labels"];
     private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom","Wallpaper"];
     private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint","Glass tinted by wallpaper"];
@@ -181,7 +181,7 @@ public sealed partial class SettingsWindow
                 Save();
             });
             if(current=="Appearance"&&CompactColors.Contains(id))picker.Compact();
-            Add(id,picker,()=>picker.Value);
+            Add(id,picker,()=>id=="uiAccent"?AccentName(picker.Value):picker.Value);
         }
         void ActionRow(string id,string title,string caption,Action action)=>Add(id,GeneralAction(title,caption,action));
 
@@ -202,8 +202,10 @@ public sealed partial class SettingsWindow
             void PaintPalettes()
             {
                 paletteTiles.Children.Clear();
+                if(current=="Appearance")paletteTiles.Children.Add(TileCaption("Glass color palette"));
                 paletteTiles.Children.Add(LayoutTiles(5,[..GlassPaletteShort.Select((label,at)=>(label,(string?)null,(FrameworkElement)PaletteSample(s,GlassPalettes[at])))],
                     at=>s.GlassPalette==GlassPalettes[at],at=>{s.GlassPalette=GlassPalettes[at];Save();RequestAppearancePreview();},"appearance-palette"));
+                if(current=="Appearance")((FrameworkElement)paletteTiles.Children[^1]).Margin=new(0,8,-8,0);
             }
             PaintPalettes();
             Add("palette",paletteTiles,()=>Localization.Text(GlassPaletteLabels[Math.Max(0,Array.IndexOf(GlassPalettes,s.GlassPalette))]));
@@ -215,6 +217,13 @@ public sealed partial class SettingsWindow
                 PaintPalettes();
             });
             Range("tintStrength",s.GlassTintStrength*100,0,100,"%",value=>s.GlassTintStrength=value/100);
+            if(current=="Appearance")
+            {
+                // Mockup mk64-3: density and saturation as a pair of dials, like the two opacities of the island.
+                var density=ArcDialCard("Density¦glass",s.GlassOpacity*100,20,100,value=>{s.GlassOpacity=value/100;RequestAppearancePreview();},"%",1,"A higher number shows less of the wallpaper.¦glass","Glass opacity");
+                var saturation=ArcDialCard("Saturation¦glass",s.GlassTintStrength*100,0,100,value=>{s.GlassTintStrength=value/100;RequestAppearancePreview();},"%",1,"How strong the chosen tint is.¦glass","Glass tint intensity");
+                editors["glassOpacity"]=new(DialPair(density,saturation),editors["glassOpacity"].Value);
+            }
             void Lens(Action change){change();RequestAppearancePreview();}
             Switch("lens",s.LiquidGlass,value=>Lens(()=>{s.LiquidGlass=value;UpdateAppearanceRowVisibility();}));
             (string Name,Func<bool> On,Action<bool> Set)[] lensPlaces=
@@ -222,15 +231,17 @@ public sealed partial class SettingsWindow
                 ("MayDock",()=>s.LiquidGlassDock,v=>s.LiquidGlassDock=v),("Island",()=>s.LiquidGlassIsland,v=>s.LiquidGlassIsland=v),
                 ("Capsules",()=>s.LiquidGlassCapsules,v=>s.LiquidGlassCapsules=v),("Panels and widgets",()=>s.LiquidGlassFinder,v=>s.LiquidGlassFinder=v)
             ];
-            Add("lensPlaces",LayoutTiles(4,[..lensPlaces.Select((place,at)=>(place.Name,(string?)null,(FrameworkElement)LensSample(s,at)))],
-                at=>lensPlaces[at].On(),at=>Lens(()=>{lensPlaces[at].Set(!lensPlaces[at].On());Save();}),"appearance-lens"));
+            var lensTiles=LayoutTiles(4,[..lensPlaces.Select((place,at)=>(place.Name,(string?)null,(FrameworkElement)LensSample(s,at)))],
+                at=>lensPlaces[at].On(),at=>Lens(()=>{lensPlaces[at].Set(!lensPlaces[at].On());Save();}),"appearance-lens");
+            if(current=="Appearance"){lensTiles.Margin=new(0,8,-8,0);Add("lensPlaces",new StackPanel{Children={TileCaption("Where the lens shows"),lensTiles}});}
+            else Add("lensPlaces",lensTiles);
             Range("lensStrength",s.LiquidGlassStrength,10,100,"%",value=>Lens(()=>s.LiquidGlassStrength=(int)Math.Round(value)),5);
             Range("lensTint",s.LiquidGlassTint,0,60,"%",value=>Lens(()=>s.LiquidGlassTint=(int)Math.Round(value)),2);
             var surfaceRows=new StackPanel();
             void PaintSurfaces()
             {
                 surfaceRows.Children.Clear();
-                foreach(var (surface,title) in ColorSurfaces)surfaceRows.Children.Add(SurfaceRow(s,surface,title,()=>{Save();PaintSurfaces();RequestAppearancePreview();}));
+                surfaceRows.Children.Add(SurfaceTiles(s,()=>{Save();PaintSurfaces();RequestAppearancePreview();}));
             }
             ColorChoice("uiAccent","Interface accent",s.UiAccent,AccentSwatches,value=>{s.UiAccent=value;PaintSurfaces();});
             PaintSurfaces();
@@ -524,6 +535,8 @@ public sealed partial class SettingsWindow
                 row.Frame.Visibility=Available(row.Option)?Visibility.Visible:Visibility.Collapsed;
             // Both island opacities stand on the one pair of dials.
             if(rows.TryGetValue("collapsedOpacity",out var second))second.Frame.Visibility=Visibility.Collapsed;
+            // So do the density and the saturation of the glass.
+            if(current=="Appearance"&&rows.TryGetValue("tintStrength",out var saturationRow))saturationRow.Frame.Visibility=Visibility.Collapsed;
             if(rows.TryGetValue("useTheme",out var restore))restore.Frame.IsEnabled=IslandPalette.CustomColors(Draft);
             if(rows.TryGetValue("manualOpacity",out var manual))
                 {
@@ -561,8 +574,10 @@ public sealed partial class SettingsWindow
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
                 // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
-                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots"||option.Id=="opacity"&&current=="Appearance")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
-                if(option.Id=="album"&&group.Section=="Colors from music"){if(frame.Parent==null)trackAlbumHost.Content=frame;continue;}
+                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots"||option.Id is "opacity" or "glassOpacity" or "palette" or "lensPlaces"&&current=="Appearance")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                // Mockup mk64-5: the cards of "From music" end without a line under their last row.
+                if(option.Id=="album"&&group.Section=="Colors from music"){if(frame.Parent==null){DropLastLine(frame);trackAlbumHost.Content=frame;}continue;}
+                if(group.Section=="Colors from music")DropLastLine(frame);
                 if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));
@@ -573,6 +588,11 @@ public sealed partial class SettingsWindow
             {
                 var box=PageCard(title,[..members]);
                 foreach(var row in members)DropLastLine(row);
+                if(title=="One by one¦card"&&box.Child is StackPanel parts)
+                {
+                    var rule=UI.Caption(Localization.Text("“Shared” takes the colour from above. “Own” changes this part alone."),12,SettingsTheme.Quiet);
+                    rule.TextWrapping=TextWrapping.Wrap;rule.Margin=new(2,0,0,4);parts.Children.Insert(1,rule);
+                }
                 if(title=="Own color¦card"&&box.Child is StackPanel inside)
                 {
                     var classic=UI.Caption(Localization.Text("Works with the Classic design. The others already have their colors."),12,SettingsTheme.Quiet);
@@ -605,6 +625,13 @@ public sealed partial class SettingsWindow
         restoreWorkspacePreview=()=>Show(defaultOption,false);
         if(initial!=null&&rows.ContainsKey(initial)&&Available(rows[initial].Option))Show(initial,false);
         else Show(defaultOption,false);
+    }
+
+    // Mockup mk64-3: a short grey caption over a row of tiles, in place of a row heading.
+    private static TextBlock TileCaption(string text)
+    {
+        var caption=UI.Caption(Localization.Text(text),13,SettingsTheme.Quiet);caption.Margin=new(2,2,0,0);
+        return caption;
     }
 
     // The first row of each card of "Theme & colors".
@@ -673,8 +700,8 @@ public sealed partial class SettingsWindow
             control.Resources.Remove("CheckedText");
         }
                 // Rows named by their card heading start at the card's left edge.
-        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots"||option.Id=="opacity"&&current=="Appearance";
-        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker&&!CompactColors.Contains(option.Id)||option.Id is "pack" or "savePack" or "contextMenuStyle" or "panelDots" or "opacity"&&current=="Appearance",headed?0:RowTextInset));
+        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots"||option.Id is "opacity" or "glassOpacity" or "palette" or "lensPlaces"&&current=="Appearance";
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker&&!CompactColors.Contains(option.Id)||option.Id is "pack" or "savePack" or "contextMenuStyle" or "panelDots" or "opacity" or "glassOpacity"&&current=="Appearance",headed?0:RowTextInset));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {

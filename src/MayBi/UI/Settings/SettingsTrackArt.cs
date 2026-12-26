@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -64,11 +65,13 @@ public sealed partial class SettingsWindow
     }
 
     // A real piece of MayBi on the person's wallpaper, in the colours it has while the cover plays.
-    private Border PartPicture(Settings s,TrackSample sample,string part,bool on)
+    // With song false the same pictures show the part in the draft's own colours, for the tab "Colors".
+    private Border PartPicture(Settings s,TrackSample sample,string part,bool on,bool song=true)
     {
-        var painted=WithSongColors(s);
+        var painted=song?WithSongColors(s):s;
         var look=MayFinderAppearance.For(painted);
-        Brush accent=TrackSurface(part) is { } surface?ThemePalette.AccentBrush(surface,painted)
+        ThemeSurface? own=part=="Settings"?ThemeSurface.Settings:TrackSurface(part);
+        Brush accent=own is { } surface?ThemePalette.AccentBrush(surface,painted)
             :new SolidColorBrush(TrackColorPolicy.SongColor(s,trackPreviewPalette)??Colors.Gray);
         const double width=240,height=118;
         var desk=new Grid{Width=width,Height=height,ClipToBounds=true};
@@ -88,7 +91,8 @@ public sealed partial class SettingsWindow
         switch(part)
         {
             case "Island":
-                var island=CapsuleIsland(painted,false);
+                // The closed island while the song plays: its cover and the wave in the song's colour.
+                var island=CapsuleIsland(painted,true);
                 island.Island.HorizontalAlignment=HorizontalAlignment.Center;island.Island.VerticalAlignment=VerticalAlignment.Top;
                 island.Island.LayoutTransform=new ScaleTransform(.8,.8);
                 desk.Children.Add(island.Island);
@@ -98,7 +102,34 @@ public sealed partial class SettingsWindow
                 row.Children.Add(new Border{Width=22,Height=22,CornerRadius=new(11),Margin=new(0,0,9,0),Background=new ImageBrush(sample.Cover){Stretch=Stretch.UniformToFill}});
                 var words=UI.Text(Localization.Text("Now playing"),12,look.Ink);words.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(words);
                 row.Children.Add(new Border{Width=16,Height=3,CornerRadius=new(1.5),Margin=new(9,0,0,0),Background=accent,VerticalAlignment=VerticalAlignment.Center});
-                Card(row,17,VerticalAlignment.Center);
+                Card(row,17,VerticalAlignment.Center,song?0:-30);
+                if(!song)
+                {
+                    // Mockup mk64-2: a timer capsule under the song, its ring in the colour of the capsules.
+                    var timer=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(2,0,6,0)};
+                    timer.Children.Add(new CapsuleRing{Paint=accent,Share=.72,Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center});
+                    var time=UI.Text("18:24",12,look.Ink);time.VerticalAlignment=VerticalAlignment.Center;timer.Children.Add(time);
+                    Card(timer,17,VerticalAlignment.Center,52);
+                }
+                break;
+            case "Settings":
+                // A small Settings window: its menu, a slider, a switch and Apply in the accent of the window.
+                var side=new StackPanel{Width=30,Margin=new(0,2,12,0)};
+                foreach(bool lit in new[]{false,true,false,false})
+                    side.Children.Add(new Border{Height=7,CornerRadius=new(3.5),Margin=new(0,3,0,3),Background=lit?accent:look.Ink,Opacity=lit?.85:.16});
+                var pane=new StackPanel{Width=112};
+                var heading=UI.Text(Localization.Text("Appearance"),10,look.Ink);heading.FontWeight=FontWeights.SemiBold;pane.Children.Add(heading);
+                pane.Children.Add(new Border{Height=2,Width=60,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,3,0,8),Background=accent});
+                var controlsRow=new Grid{Margin=new(0,0,0,8)};
+                controlsRow.Children.Add(new Border{Height=3,Width=60,CornerRadius=new(1.5),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Background=look.Ink,Opacity=.2});
+                controlsRow.Children.Add(new Border{Height=3,Width=36,CornerRadius=new(1.5),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Background=accent});
+                controlsRow.Children.Add(new Ellipse{Width=9,Height=9,Fill=Brushes.White,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(32,0,0,0),VerticalAlignment=VerticalAlignment.Center});
+                var toggle=new Border{Width=22,Height=12,CornerRadius=new(6),Background=accent,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,
+                    Child=new Ellipse{Width=8,Height=8,Fill=Brushes.White,HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,2,0)}};
+                controlsRow.Children.Add(toggle);pane.Children.Add(controlsRow);
+                var apply=UI.Text(Localization.Text("Apply"),9,UI.Brush("#1B1A1A"));apply.FontWeight=FontWeights.SemiBold;
+                pane.Children.Add(new Border{Child=apply,Background=accent,CornerRadius=new(6),Padding=new(9,3,9,3),HorizontalAlignment=HorizontalAlignment.Left});
+                Card(new StackPanel{Orientation=Orientation.Horizontal,Children={side,pane}},12,VerticalAlignment.Center);
                 break;
             case "Start":
                 var start=new StackPanel{Width=136};
@@ -107,14 +138,19 @@ public sealed partial class SettingsWindow
                 search.Children.Add(UI.Text(Localization.Text("Search¦start picture"),9.5,look.Ink));
                 start.Children.Add(new Border{Child=search,CornerRadius=new(10),BorderThickness=new(1.5),BorderBrush=accent,Margin=new(0,0,0,7)});
                 var apps=new UniformGrid{Columns=4};
-                foreach(var (glyph,color) in new[]{("folder","#E8A93B"),("external-link","#3D8BE8"),("music","#2FB567"),("calendar","#E5584F"),("notes","#8B6CF0"),("image","#23A6A0"),("tiles","#D9608F"),("settings-pin","#6E7480")})
-                    apps.Children.Add(new Border{Width=25,Height=25,CornerRadius=new(7),Margin=new(0,3,0,3),Background=UI.Brush(color),Child=Icons.Create(glyph,14,Brushes.White)});
+                // Real programs of Windows with their own icons, as Start shows them on the other pages.
+                foreach(var program in StartPicturePrograms)
+                {
+                    var icon=new Image{Width=22,Height=22,Margin=new(0,4,0,4),Stretch=Stretch.Uniform};
+                    apps.Children.Add(icon);_=ShowProgramIcon(icon,program);
+                }
                 start.Children.Add(apps);
                 Card(start,14,VerticalAlignment.Center);
                 break;
             case "Menus":
                 var menu=new StackPanel{Width=130};
-                foreach(var (glyph,name,chosen) in new[]{("external-link","Open¦menu picture",false),("settings-pin","Pin¦menu picture",true),("trash","Delete¦menu picture",false)})
+                foreach(var (glyph,name,chosen) in song?new[]{("external-link","Open¦menu picture",false),("settings-pin","Pin¦menu picture",true),("trash","Delete¦menu picture",false)}
+                    :new[]{("external-link","Open¦menu picture",false),("settings-pin","Pin¦menu picture",true),("image","Change icon¦menu picture",false),("trash","Delete¦menu picture",false)})
                 {
                     var line=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(8,4,8,4)};
                     var icon=Icons.Create(glyph,11,chosen?accent:look.Ink);icon.Margin=new(0,0,8,0);line.Children.Add(icon);
@@ -127,12 +163,31 @@ public sealed partial class SettingsWindow
                 desk.Children.Add(new Border{Background=accent,Opacity=.38});
                 break;
         }
+        if(!song)
+            return new Border{Child=new Viewbox{Child=desk,Stretch=Stretch.UniformToFill},Height=height,ClipToBounds=true,CornerRadius=new(14,14,0,0),IsHitTestVisible=false};
         // The mockup marks a chosen part with a round tick in the corner.
         var tick=new Grid{Width=22,Height=22,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,8,8,0)};
         tick.Children.Add(new Ellipse{Fill=on?SettingsTheme.NeutralAccent:UI.Brush("#8015181D"),Stroke=on?null:UI.Brush("#B0FFFFFF"),StrokeThickness=1.4});
         if(on)tick.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse("M6.5,11.5 L9.8,14.6 L15.8,8"),Stroke=UI.Brush("#1B1A1A"),StrokeThickness=2});
         var frame=new Grid{Height=height,Children={new Viewbox{Child=desk,Stretch=Stretch.UniformToFill},tick}};
+        // A part that does not take the colour stays dim, as in the mockup.
+        if(!on)((UIElement)frame.Children[0]).Opacity=.42;
         return new Border{Child=frame,Height=height,ClipToBounds=true,CornerRadius=new(14,14,0,0),IsHitTestVisible=false};
+    }
+
+    private static readonly string[] StartPicturePrograms=
+    [
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),
+        System.IO.Path.Combine(Environment.SystemDirectory,"notepad.exe"),System.IO.Path.Combine(Environment.SystemDirectory,"control.exe"),
+        System.IO.Path.Combine(Environment.SystemDirectory,"taskmgr.exe"),System.IO.Path.Combine(Environment.SystemDirectory,"cmd.exe"),
+        System.IO.Path.Combine(Environment.SystemDirectory,"charmap.exe"),System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"regedit.exe"),
+        System.IO.Path.Combine(Environment.SystemDirectory,"mstsc.exe")
+    ];
+
+    private static async Task ShowProgramIcon(Image icon,string path)
+    {
+        if(!System.IO.File.Exists(path))return;
+        if(await AppIconCache.GetAsync(new Shortcut{Name=System.IO.Path.GetFileNameWithoutExtension(path),Target=path},48) is {} image)icon.Source=image;
     }
 
     // The way the colour is taken, as the blend of the cover's own colours.

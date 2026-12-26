@@ -99,6 +99,8 @@ public sealed partial class SettingsWindow
                     Changed(); Paint();
                 }, "track-part");
             parts.Margin = new(0, 4, -8, 0);
+            // Mockup mk64-5: a chosen part is marked by its tick alone, with no outline around the tile.
+            foreach (var tile in parts.Children.OfType<Button>()) { tile.BorderThickness = new(1); tile.BorderBrush = SettingsTheme.LineSoft; }
             if (trackAlbumHost.Parent is Panel old) old.Children.Remove(trackAlbumHost);
             body.Children.Add(PageCard("What takes the colour¦card", parts, Note("Live wallpapers change color only if they can do that themselves. Ordinary pictures and videos stay as they are."), trackAlbumHost));
 
