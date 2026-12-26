@@ -563,7 +563,7 @@ public sealed partial class SettingsWindow
         IslandProfilePreview.ApplySurface(surface,look,true,"Top");
         surface.BeginUpdate();surface.SurfaceWidth=wide;surface.SurfaceHeight=height;surface.EndUpdate();surface.Refresh();
         var line=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        line.Children.Add(new TextBlock{Text=Localization.Text("12:30¦caps"),FontSize=13,FontWeight=FontWeights.Bold,Foreground=SettingEffectPreview.CapsuleInk(s,true),VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,18,0)});
+        if(kind!="downloads")line.Children.Add(new TextBlock{Text=Localization.Text("12:30¦caps"),FontSize=13,FontWeight=FontWeights.Bold,Foreground=SettingEffectPreview.CapsuleInk(s,true),VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,18,0)});
         var words=CapsuleWords(s,kind,s.TimerLook);
         line.Children.Add(words);
         var inner=new Grid{Clip=surface.Contour,Children={line}};
