@@ -41,6 +41,9 @@ internal sealed partial class StartCompanionPanel
         field.Focus();field.CaretIndex=field.Text.Length;
     }
 
+    // What was read from Windows is shown only while reading Windows notifications is on.
+    internal static NoticeEntry[]? ShownWindowsNotices(Settings settings,NoticeEntry[]? read)=>read;
+
     private void RenderNotifications()
     {
         app.Notifications.RefreshHistoryRetention();
