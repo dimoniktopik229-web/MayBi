@@ -339,7 +339,7 @@ public sealed partial class SettingsWindow
             Stand(away.Body,x,y);
             var pointer=new System.Windows.Shapes.Path{Data=Geometry.Parse("M0 0 L0 17 L4.5 13 L7.5 20 L10.5 18.6 L7.6 12 L13 12 Z"),Fill=Brushes.White,Stroke=Brushes.Black,StrokeThickness=1};
             Put(desk,pointer,x+away.Width*large*.62,y+form.Height*large*.55);
-            var menu=CapsuleMenu(s);Put(desk,menu,Math.Max(x+away.Width*large+26,width/2-90),62);
+            var menu=CapsuleMenu(s);Put(desk,menu,Math.Max(x+away.Width*large+26,Math.Min(width-232,beside+44)),62);
         }
         else
         {
@@ -382,7 +382,7 @@ public sealed partial class SettingsWindow
         Line("Move with the mouse¦caps",s.CapsuleMove);
         list.Children.Add(new Border{Height=1,Background=UI.Brush("#26FFFFFF"),Margin=new(0,4,0,4)});
         Line("Back to the island¦caps",glyph:"link");
-        Line("Capsule settings¦caps",glyph:"nav-settings");
+        Line("Capsule settings¦caps",glyph:"windows-settings");
         var menu=new Border{Child=list,CornerRadius=new(12),Padding=new(12,10,12,8),Background=UI.Brush("#F2181A1F"),BorderBrush=UI.Brush("#26FFFFFF"),BorderThickness=new(1)};
         MayFinderAppearance.Preserve(menu);
         return menu;
@@ -434,6 +434,17 @@ public sealed partial class SettingsWindow
             row.Children.Add(wave);
             return row;
         }
+        if(kind is "event" or "mic"&&icon!=null)icon=Icons.Create(kind=="event"?"calendar":"mic",14,kind=="event"?capsuleBlue:capsulePeach);
+        if(kind=="weather")icon=new WeatherArtwork{Code=2,Width=20,Height=18,DecorativeMotion=false};
+        if(kind=="load"&&!alone)
+        {
+            foreach(var (percent,share,paint) in new[]{("34 %",.34,capsuleBlue),("62 %",.62,capsulePeach)})
+            {
+                row.Children.Add(new CapsuleRing{Paint=paint,Share=share,Margin=new(row.Children.Count>0?10:0,0,5,0),VerticalAlignment=VerticalAlignment.Center});
+                row.Children.Add(new TextBlock{Text=percent,FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=ink,VerticalAlignment=VerticalAlignment.Center});
+            }
+            return row;
+        }
         if(icon!=null){icon.VerticalAlignment=VerticalAlignment.Center;if(value.Length>0&&!alone)icon.Margin=new(0,0,7,0);row.Children.Add(icon);}
         if(value.Length>0&&!alone)row.Children.Add(new TextBlock{Text=value,FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=ink,VerticalAlignment=VerticalAlignment.Center});
         return row;
@@ -475,7 +486,7 @@ public sealed partial class SettingsWindow
         var form=CapsuleForm.Beside(s.CapsuleShape,island.Size.Height);
         var (body,wide)=CapsuleBody(s,kind,form);
         var desk=new Canvas{IsHitTestVisible=false,Children={island.Island,body}};
-        const double shown=44;
+        const double shown=78;
         double gap=form.Gap(s.CapsuleGap);
         Canvas.SetLeft(island.Island,shown-island.Size.Width);
         Canvas.SetLeft(body,shown+gap);Canvas.SetTop(body,form.Top);
@@ -527,7 +538,7 @@ public sealed partial class SettingsWindow
     private (Border Picture,Action Play,Action Still) CapsuleMoment(Settings s,string kind)
     {
         var island=CapsuleIsland(s,false);
-        const double shown=44;
+        const double shown=78;
         var view=CapsuleView(s,kind,island.Size,shown,out var holder);
         double still=kind switch{"Out"=>.45,"Drop"=>.6,"Fall"=>.5,"Side"=>.45,"Grow"=>.82,"Spring"=>.34,"Fade"=>.5,_=>1};
         view.Time=still;
@@ -556,9 +567,9 @@ public sealed partial class SettingsWindow
         var words=CapsuleWords(s,kind,s.TimerLook);
         line.Children.Add(words);
         var inner=new Grid{Clip=surface.Contour,Children={line}};
-        if(kind=="downloads"&&words.Children.OfType<TextBlock>().FirstOrDefault() is {} said)
+        if(kind is "downloads" or "copy"&&words.Children.OfType<TextBlock>().FirstOrDefault() is {} said)
         {
-            said.Text=Localization.Text("62 % · Photo.zip¦caps");
+            if(kind=="downloads")said.Text=Localization.Text("62 % · Photo.zip¦caps");
             inner.Children.Add(new Border{Width=wide*.5,Height=3,CornerRadius=new(1.5),Background=UI.Brush("#40FFFFFF"),VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,3),
                 Child=new Border{Width=wide*.31,CornerRadius=new(1.5),Background=capsuleBlue,HorizontalAlignment=HorizontalAlignment.Left}});
         }
