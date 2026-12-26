@@ -24,6 +24,8 @@ internal static class SettingsRowGlyphs
         ["How to show the time"]=("mk-violet","ms2.2 M12 7v5l3.500 2|ms2.2 M 3.4 12 A 8.6 8.6 0 1 1 20.6 12 A 8.6 8.6 0 1 1 3.4 12 Z"),
         ["Date in the open island"]=("mk-amber","g F1 M5.5 3A2.5 2.5 0 0 0 3 5.5V6h14v-.5A2.5 2.5 0 0 0 14.5 3zM17 7H3v7.5A2.5 2.5 0 0 0 5.5 17h9a2.5 2.5 0 0 0 2.5-2.5zm-9 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0m-1 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2m4-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0m-1 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2m4-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0"),
         ["Sensors in the island"]=("mk-teal","ms2.200 M 3.4 12 A 8.6 8.6 0 1 1 20.6 12 A 8.6 8.6 0 1 1 3.4 12 Z|ms2.2 M12 7v5l3.500 2"),
+        ["Visibility hotkey key"]=("mk-blue","ms2.2 M8 6v12M16 6v12M8 12h8"),
+        ["What to show in the island and what in a capsule"]=("mk-teal","ms2 M4 5h16v11H4zM4 9h16|ms2 M13 12l2 8 2-3 3-2z"),
         ["Refresh readings"]=("mk-orange","ms2.2 M4 18a8 8 0 1 1 16 0M12 18l4-6"),
         ["New Run window"]=("mk-blue","g F1 M2 10a8 8 0 1 1 16 0 8 8 0 0 1-16 0m6-2.17v4.34c0 .57.63.94 1.13.65l4.12-2.39a.5.5 0 0 0 0-.86L9.13 7.18A.75.75 0 0 0 8 7.83"),
         ["Hide small pause and cancel buttons"]=("mk-grey","g F1 M2.85 2.15a.5.5 0 1 0-.7.7l3.5 3.5a8 8 0 0 0-3.37 5.05.5.5 0 1 0 .98.2 7 7 0 0 1 3.1-4.53l1.59 1.59a3.5 3.5 0 1 0 4.88 4.88l4.32 4.31a.5.5 0 0 0 .7-.7zM10.12 8l3.37 3.37A3.5 3.5 0 0 0 10.12 8M7.53 5.41l.8.8Q9.14 6 10 6c3.2 0 6.06 2.33 6.74 5.6a.5.5 0 1 0 .98-.2A8 8 0 0 0 10 5q-1.3 0-2.47.41"),

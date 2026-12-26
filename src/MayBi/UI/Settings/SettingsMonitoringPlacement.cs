@@ -31,7 +31,7 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetName(choice,Localization.Format("Automatic hiding: {0}",Localization.Text(pin.Title)));
             choice.SelectionChanged+=(_,_)=>{if(choice.SelectedValue is not string value)return;if(value=="Default")s.MayFinderMonitoringAutoHideOverrides.Remove(id);else s.MayFinderMonitoringAutoHideOverrides[id]=value=="Hide";Save();};overrides.Children.Add(choice);
         }
-        body.Children.Add(new Expander{Header=Localization.Text("Per-widget overrides"),Content=overrides,Margin=new(0,8,0,0)});
+        body.Children.Add(RareSettings("Per-widget overrides","Per-widget overrides",PageCard(null,overrides)));
         page.Children.Add(Section("Floating widget visibility",body));
     }
 }

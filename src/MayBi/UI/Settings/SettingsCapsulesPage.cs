@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -248,7 +248,7 @@ public sealed partial class SettingsWindow
         });
         AutomationProperties.SetAutomationId(choice,ContentPlaces.Prefix+kind);
         ShowSegments(choice);// three buttons, not a list
-        choice.HorizontalAlignment=HorizontalAlignment.Center;choice.Margin=new(6,0,6,8);
+        choice.HorizontalAlignment=HorizontalAlignment.Stretch;choice.Margin=new(8,0,8,8);
         var tile=new Border{CornerRadius=new(16),Margin=new(0,0,8,8),Background=SettingsTheme.CardRaised,BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,
             Child=new StackPanel{Children={picture,title,choice}}};
         return tile;
@@ -281,6 +281,9 @@ public sealed partial class SettingsWindow
         desk.Children.Clear();
         int tab=current=="Visibility"?3:capsuleTab;
         var island=CapsuleIsland(s,tab==3&&ContentPlaces.Of(s,"music")==ContentPlaces.Island);
+        // On "Content places" the last choice is seen on the island itself, with the music beside it.
+        bool placed=current=="Visibility"&&ContentPlaces.Of(s,capsuleMoved)==ContentPlaces.Island;
+        if(placed)island=(IslandHolding(s,capsuleMoved,250),new Size(250,Math.Clamp(s.Height,30,44)));
         // Room on the right for the capsules and the preview buttons above them.
         const double large=1.3;
         double left=(width-island.Size.Width*large)/2-110,edge=left+island.Size.Width*large;
@@ -325,6 +328,7 @@ public sealed partial class SettingsWindow
         {
             string place=ContentPlaces.Of(s,capsuleMoved);
             if(place==ContentPlaces.Capsule){var moved=CapsuleBody(s,capsuleMoved);Stand(moved.Body,beside,form.Top*large);}
+            else if(placed&&capsuleMoved!="music")Stand(CapsuleBody(s,"music").Body,beside,form.Top*large);
             var chip=CardScene.Chip("⇄  "+Localization.Format(place switch{ContentPlaces.Capsule=>"{0}: now in the capsule, taken off the island¦caps",ContentPlaces.Island=>"{0}: now on the island¦caps",_=>"{0}: shown nowhere¦caps"},Localization.Text(CapsuleKindName(capsuleMoved))));
             chip.Measure(new(width,200));Put(desk,chip,(width-chip.DesiredSize.Width)/2,132);
         }
@@ -512,16 +516,10 @@ public sealed partial class SettingsWindow
     }
 
     // Where one kind of content stands: inside the island, beside it, or faded when it shows nowhere.
-    private Border ContentPicture(string kind,string place)
+    // The closed island with the time and one kind of content on it.
+    private Grid IslandHolding(Settings s,string kind,double wide)
     {
-        var s=Draft;
-        if(place!=ContentPlaces.Island)
-        {
-            var frame=CapsuleBeside(()=>s,kind,78);
-            if(place==ContentPlaces.Nowhere&&frame.Child is Canvas {Children.Count:2} desk)desk.Children[1].Opacity=.45;
-            return frame;
-        }
-        double height=Math.Clamp(s.Height,30,44),wide=230;
+        double height=Math.Clamp(s.Height,30,44);
         var surface=new IslandSurface{IsHitTestVisible=false,SharedMaterial=true,Width=wide,Height=height};
         var look=PreferenceReset.CloneOf(s);look.DockEdge="Top";if(look.Preset!="Mac"){look.AlwaysTucked=false;look.SetIslandShape("Drop");}
         IslandProfilePreview.ApplySurface(surface,look,true,"Top");
@@ -531,6 +529,20 @@ public sealed partial class SettingsWindow
         line.Children.Add(CapsuleWords(s,kind,s.TimerLook));
         var island=new Grid{Width=wide,Height=height,Children={surface,new Grid{Clip=surface.Contour,Children={line}}}};
         MayFinderAppearance.Preserve(island);
+        return island;
+    }
+
+    private Border ContentPicture(string kind,string place)
+    {
+        var s=Draft;
+        if(place!=ContentPlaces.Island)
+        {
+            var frame=CapsuleBeside(()=>s,kind,78);
+            if(place==ContentPlaces.Nowhere&&frame.Child is Canvas {Children.Count:2} desk)desk.Children[1].Opacity=.45;
+            return frame;
+        }
+        const double wide=230;
+        var island=IslandHolding(s,kind,wide);
         var inside=new Canvas{IsHitTestVisible=false,Children={island}};
         return CapsuleFrame(inside,78,wide+24,true,wide);
     }

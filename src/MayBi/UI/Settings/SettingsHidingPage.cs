@@ -125,11 +125,11 @@ public sealed partial class SettingsWindow
                     programs.Add(program);Save();Fill();changed?.Invoke();
                 }).Show();
             });
-            add.Content=UI.Text("+  "+Localization.Text("Add¦program"),13.5,SettingsTheme.Bone);
+            add.Content=UI.Text("+  "+Localization.Text("Add¦program"),13.5,SettingsTheme.NeutralAccent);
             add.Background=Brushes.Transparent;add.BorderThickness=new(0);add.Padding=new(14,4,14,5);add.MinHeight=34;add.Height=34;add.Margin=new(0);add.Cursor=Cursors.Hand;add.Tag=new CornerRadius(10);
             MayFinderAppearance.Preserve(add);
             UI.LocalizedName(add,name);
-            var frame=new Grid{Margin=new(0,0,0,8),Height=34,VerticalAlignment=VerticalAlignment.Top,Children={new Rectangle{Stroke=SettingsTheme.ButtonEdge,StrokeThickness=1,StrokeDashArray=new([3,2.5]),RadiusX=10,RadiusY=10,IsHitTestVisible=false},add}};
+            var frame=new Grid{Margin=new(0,0,0,8),Height=34,VerticalAlignment=VerticalAlignment.Top,Children={new Rectangle{Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1,StrokeDashArray=new([3,2.5]),RadiusX=10,RadiusY=10,IsHitTestVisible=false},add}};
             chips.Children.Add(frame);
         }
         var note=UI.Caption("This app cannot be tracked. Choose an ordinary Windows program.",12,SettingsTheme.NeutralAccent);
