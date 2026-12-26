@@ -96,7 +96,10 @@ internal sealed class StartPowerTimer:IDisposable
         ScheduleDuration(Enum.Parse<StartPowerAction>(saved.Action),left,now,automatic);
         DurationSeconds=Math.Max(saved.Seconds,left.TotalSeconds);Changed?.Invoke();return true;
     }
-    internal void Tick(DateTimeOffset now){if(Due is not DateTimeOffset due||now<due){Changed?.Invoke();return;}var action=Action;Cancel();try{execute(action);}catch(Exception ex){error(ex);}}
+    internal void Tick(DateTimeOffset now){if(Due is not DateTimeOffset due||now<due){Changed?.Invoke();return;}var action=Action;Cancel();
+        // A PC that slept past the deadline must not turn off or sleep again the moment its owner wakes it.
+        if(now-due>SavedPowerTimer.Late)return;
+        try{execute(action);}catch(Exception ex){error(ex);}}
     internal void RunNow(StartPowerAction action){try{execute(action);}catch(Exception ex){error(ex);}}
     internal void Cancel(){timer.Stop();Reactions.Clear();Due=null;Changed?.Invoke();}
     public void Dispose(){timer.Stop();Due=null;Changed=null;}

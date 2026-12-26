@@ -162,7 +162,7 @@ internal static class StartIntegrationTests
         test("Power deadline handles immediate, delayed and failed execution without repetition",()=>
         {
             int calls=0,errors=0;var now=DateTimeOffset.UtcNow;using var timer=new StartPowerTimer(_=>{calls++;throw new InvalidOperationException();},_=>errors++,_=>0);
-            foreach(int seconds in new[]{0,1,5,10,30,31,59,60,3599,3600,86400}){timer.ScheduleDuration(StartPowerAction.Shutdown,TimeSpan.FromSeconds(seconds),now,false);timer.Tick(now.AddDays(2));timer.Tick(now.AddDays(3));}
+            foreach(int seconds in new[]{0,1,5,10,30,31,59,60,3599,3600,86400}){timer.ScheduleDuration(StartPowerAction.Shutdown,TimeSpan.FromSeconds(seconds),now,false);timer.Tick(now.AddSeconds(seconds).AddMinutes(5));timer.Tick(now.AddDays(3));}
             Assert(calls==11&&errors==11&&timer.Due==null,"Immediate/late/error action repeated or vanished.");
         });
         test("Power duration accepts seconds minutes hours with a one-day limit",()=>
