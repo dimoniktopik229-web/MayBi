@@ -448,6 +448,7 @@ public sealed partial class SettingsWindow
         appearancePreviewName.Text=Localization.Text(option.Title);
         appearancePreviewValue.Text=activeAppearanceValue?.Invoke()??"";
         if(current=="Appearance"&&id is "controlFill" or "controlBorder" or "selection"){appearancePreviewName.Text=Localization.Text("Buttons and fields¦card");appearancePreviewValue.Text="";}
+        if(id is "trackColors" or "album"){appearancePreviewName.Text=Localization.Text("Colors from the song¦chip");appearancePreviewValue.Text=Localization.Text(trackSample.Name);}
         appearancePreviewNote.Text=Localization.Text(option.Help);
         appearancePreviewNote.Visibility=Visibility.Visible;
         if(themeScene)

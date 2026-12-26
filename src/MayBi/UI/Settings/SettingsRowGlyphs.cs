@@ -10,6 +10,11 @@ internal static class SettingsRowGlyphs
     internal static readonly IReadOnlyDictionary<string,(string Hue,string Picture)> ByRow=new Dictionary<string,(string,string)>(StringComparer.Ordinal)
     {
         ["Use same color for both states"]=("mk-blue","ms2 M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1|ms2 M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"),
+        ["Color from album artwork"]=("mk-orange","ms2 M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z|mf M7 9h10v3H7z|ms2 M7 16h10"),
+        ["Color from the cover"]=("mk-violet","ms2 M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z|mf M6 18l5-6 3 3.500 2-2 3 4a9 9 0 0 1-13 .500z|mf M15.500 7a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"),
+        ["Color strength"]=("mk-sky","ms2 M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16z|ms2 M12 13l4-4|mf M12 11a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"),
+        ["Transition between songs¦colors"]=("mk-teal","ms2 M12 6a7.500 7.500 0 1 1 0 15a7.500 7.500 0 1 1 0-15z|ms2.2 M12 10v4M9.500 2.500h5"),
+        ["When music pauses"]=("mk-indigo","ms2 M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z|ms2.6 M10 9v6M14 9v6"),
         ["Island color"]=("mk-violet","ms2 M11 4l7 7-7 7-7-7z|ms2 M5 11h12|mf M20 14s2 3 2 4.200a2 2 0 0 1-4 0c0-1.200 2-4.200 2-4.200z"),
         ["Expanded island color"]=("mk-violet","ms2 M11 3l8 8-8 8-8-8z|ms2 M4 11h14|mf M20 15s2 3 2 4.200a2 2 0 0 1-4 0c0-1.200 2-4.200 2-4.200z"),
         ["Collapsed island color"]=("mk-indigo","ms2 M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z|mf M7 13h10v3H7z"),

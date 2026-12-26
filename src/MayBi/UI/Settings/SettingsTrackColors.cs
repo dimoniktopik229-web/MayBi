@@ -20,11 +20,17 @@ public sealed partial class SettingsWindow
 
     private static readonly TrackSample[] TrackSamples =
     [
-        new("Sunset", new(Color.FromRgb(0xFF, 0x7A, 0x59), Color.FromRgb(0x8E, 0x4D, 0xFF))),
-        new("Ocean", new(Color.FromRgb(0x2B, 0xB3, 0xFF), Color.FromRgb(0x1D, 0xE9, 0xB6))),
-        new("Forest", new(Color.FromRgb(0x7B, 0xD6, 0x6B), Color.FromRgb(0xF2, 0xC9, 0x4C))),
-        new("Neon", new(Color.FromRgb(0xFF, 0x3C, 0xAC), Color.FromRgb(0x2B, 0x86, 0xC5)))
+        Sample("Sunset", 0xFF9A5A, 0x8A2D5E, 0xFFD27A),
+        Sample("Ocean", 0x3FA9F5, 0x123E7A, 0x8FE3FF),
+        Sample("Forest", 0x4FA36B, 0x173F2C, 0xC9E58A),
+        Sample("Neon", 0xC23BFF, 0x2A1060, 0x2FE6FF)
     ];
+
+    private static TrackSample Sample(string name, int top, int bottom, int light)
+    {
+        static Color Rgb(int v) => Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v);
+        return new(name, new(Rgb(top), Rgb(bottom)), CoverArt(name, Rgb(top), Rgb(bottom), Rgb(light)));
+    }
 
     private static readonly (string Part, string Title, string Icon)[] TrackParts =
     [
@@ -34,6 +40,9 @@ public sealed partial class SettingsWindow
 
     // The cover chosen on this tab; the preview above takes its colours.
     private CoverPalette trackPreviewPalette = TrackSamples[0].Palette;
+    private TrackSample trackSample = TrackSamples[0];
+    // The player-background row stands inside "What takes the colour".
+    private readonly ContentControl trackAlbumHost = new() { Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
     // The draft as it would look while the chosen cover plays. Only the preview's copy is coloured.
     private Settings WithSongColors(Settings draft)
@@ -57,11 +66,14 @@ public sealed partial class SettingsWindow
     // Mockup mk64-5: the switch, covers to try, what takes the colour and which colour it is.
     private FrameworkElement TrackColorsCard(Settings s)
     {
-        var samples = new List<TrackSample>();
-        if (app.Media is { Available: true, Artwork: { } artwork })
-            samples.Add(new("Now playing", app.AmbientAudio.CoverColors, artwork));
+        // What plays now comes first; with nothing playing it keeps its place with a drawn cover.
+        var now = app.Media is { Available: true, Artwork: { } artwork }
+            ? new TrackSample("Now playing", app.AmbientAudio.CoverColors, artwork)
+            : Sample("Now playing", 0x2F8A8F, 0x0D3A48, 0xF2C06B);
+        var samples = new List<TrackSample> { now };
         samples.AddRange(TrackSamples);
-        var sample = samples[0];
+        var sample = samples[1];
+        trackSample = sample;
         trackPreviewPalette = sample.Palette;
         var body = new StackPanel();
         AutomationProperties.SetAutomationId(body, "track-colors");
@@ -74,12 +86,12 @@ public sealed partial class SettingsWindow
             UI.LocalizedName(power, "Colors from music");
             body.Children.Add(PageCard(null, CardRow("Colors from music", "While a song plays, MayBi takes on the colors of its cover and fades back to your own when the music stops.", power)));
 
-            var covers = LayoutTiles(samples.Count, [.. samples.Select(option => (option.Name, (string?)null, (FrameworkElement)CoverPicture(option)))],
-                at => samples[at] == sample, at => { sample = samples[at]; trackPreviewPalette = sample.Palette; Paint(); RequestAppearancePreview(); }, "track-cover");
+            var covers = LayoutTiles(5, [.. samples.Select(option => (option.Name, (string?)null, (FrameworkElement)CoverPicture(option)))],
+                at => samples[at] == sample, at => { sample = samples[at]; trackSample = sample; trackPreviewPalette = sample.Palette; Paint(); RequestAppearancePreview(); }, "track-cover");
             covers.Margin = new(0, 4, -8, 0);
             body.Children.Add(PageCard("Try an example¦card", covers, Note("The examples change the preview only.")));
 
-            var parts = LayoutTiles(3, [.. TrackParts.Select(part => (part.Part == "Wallpaper" ? "Live wallpapers" : part.Title, (string?)null, (FrameworkElement)PartPicture(s, part.Part)))],
+            var parts = LayoutTiles(3, [.. TrackParts.Select(part => (part.Part == "Wallpaper" ? "Live wallpapers" : part.Title, (string?)null, (FrameworkElement)PartPicture(s, sample, part.Part, s.TrackColorParts.Contains(part.Part, StringComparer.Ordinal))))],
                 at => s.TrackColorParts.Contains(TrackParts[at].Part, StringComparer.Ordinal), at =>
                 {
                     string part = TrackParts[at].Part;
@@ -87,7 +99,8 @@ public sealed partial class SettingsWindow
                     Changed(); Paint();
                 }, "track-part");
             parts.Margin = new(0, 4, -8, 0);
-            body.Children.Add(PageCard("What takes the colour¦card", parts, Note("Wallpaper accent works with web wallpapers that have a scheme color. The Settings window keeps your own accent.")));
+            if (trackAlbumHost.Parent is Panel old) old.Children.Remove(trackAlbumHost);
+            body.Children.Add(PageCard("What takes the colour¦card", parts, Note("Live wallpapers change color only if they can do that themselves. Ordinary pictures and videos stay as they are."), trackAlbumHost));
 
             var styles = LayoutTiles(4, [.. TrackColorPolicy.Styles.Select(style => (style, (string?)null, (FrameworkElement)StylePicture(s, style)))],
                 at => s.TrackColorStyle == TrackColorPolicy.Styles[at], at => { s.TrackColorStyle = TrackColorPolicy.Styles[at]; Changed(); Paint(); }, "track-style");
@@ -98,53 +111,19 @@ public sealed partial class SettingsWindow
                 ShowSegments(choice);
                 return choice;
             }
-            var source = Pick("Color from the cover", ["Main color", "Second color", "Blend"], Math.Max(0, Array.IndexOf(TrackColorPolicy.Sources, s.TrackColorSource)),
+            var source = Pick("Color from the cover", ["Main¦cover color", "Second¦cover color", "Blend"], Math.Max(0, Array.IndexOf(TrackColorPolicy.Sources, s.TrackColorSource)),
                 at => s.TrackColorSource = TrackColorPolicy.Sources[at]);
             var strength = IllustratedSlider(Math.Round(s.TrackColorStrength * 100), 20, 100, "%", value => { s.TrackColorStrength = value / 100; Changed(); }, 5);
             UI.LocalizedName(SettingTree(strength).OfType<Slider>().Single(), "Color strength");
-            var speed = Pick("Transition", ["Quick", "Smooth", "Slow"], Math.Max(0, Array.IndexOf(TrackColorPolicy.Speeds, s.TrackColorSpeed)),
+            var speed = Pick("Transition between songs¦colors", ["Quick", "Smooth", "Slow"], Math.Max(0, Array.IndexOf(TrackColorPolicy.Speeds, s.TrackColorSpeed)),
                 at => s.TrackColorSpeed = TrackColorPolicy.Speeds[at]);
             var paused = Pick("When music pauses", ["Return to my colors", "Keep song colors"], s.TrackColorKeepWhenPaused ? 1 : 0,
                 at => s.TrackColorKeepWhenPaused = at == 1);
             body.Children.Add(PageCard("Which colour to take¦card", styles,
                 CardRow("Color from the cover", "", source), CardRow("Color strength", "", strength),
-                CardRow("Transition", "", speed), CardRow("When music pauses", "", paused)));
+                CardRow("Transition between songs¦colors", "", speed), CardRow("When music pauses", "", paused)));
         }
         Paint();
         return body;
-    }
-
-    private static Border CoverPicture(TrackSample option) => new()
-    {
-        Height = 64, CornerRadius = new(12),
-        Background = option.Cover is { } image ? new ImageBrush(image) { Stretch = Stretch.UniformToFill }
-            : new LinearGradientBrush(option.Palette.Primary, option.Palette.Secondary, 45)
-    };
-
-    // The part's own glass with a stripe of the colour it has while the chosen cover plays.
-    private Border PartPicture(Settings s, string part)
-    {
-        var painted = WithSongColors(s);
-        var look = MayFinderAppearance.For(painted);
-        Brush accent = TrackSurface(part) is { } surface ? ThemePalette.AccentBrush(surface, painted)
-            : new SolidColorBrush(TrackColorPolicy.SongColor(s, trackPreviewPalette) ?? Colors.Gray);
-        var stripe = new Border { Width = 46, Height = 5, CornerRadius = new(2.5), Background = accent, HorizontalAlignment = HorizontalAlignment.Center };
-        var (width, height, radius, vertical) = part switch
-        {
-            "Island" => (104.0, 22.0, 10.0, VerticalAlignment.Top), "Capsules" => (90.0, 26.0, 13.0, VerticalAlignment.Center),
-            "Dock" => (110.0, 28.0, 11.0, VerticalAlignment.Bottom), "Wallpaper" => (130.0, 62.0, 12.0, VerticalAlignment.Center),
-            _ => (80.0, 58.0, 12.0, VerticalAlignment.Center)
-        };
-        return SampleDesk(SampleGlass(look, stripe, width, height, radius, vertical));
-    }
-
-    private Border StylePicture(Settings s, string style)
-    {
-        var colour = TrackColorPolicy.Shape(TrackColorPolicy.Pick(trackPreviewPalette, s.TrackColorSource), style);
-        return new Border
-        {
-            Height = 56, CornerRadius = new(12),
-            Background = new LinearGradientBrush(colour, TrackColorPolicy.Mix(colour, Color.FromRgb(0x14, 0x16, 0x1B), .45), 90)
-        };
     }
 }

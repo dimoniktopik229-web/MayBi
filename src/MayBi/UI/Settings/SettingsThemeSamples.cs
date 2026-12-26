@@ -118,7 +118,15 @@ public sealed partial class SettingsWindow
     private FrameworkElement OpenDesk(Grid desk,Settings s,string tab)
     {
         if(tab=="media"){s=PreferenceReset.CloneOf(s);s.LyricsEnabled=false;}
-        var made=tab=="closed"?CapsuleIsland(s,false):tab=="clips"?ClipboardIsland(s):OpenTab(app,s,tab,false,tab=="media"?SampleSleeve():null);
+        // On "From music" the player shows the chosen cover, and its background when that is switched on.
+        ImageSource? cover=activeAppearanceOption?.Id is "trackColors" or "album"?trackSample.Cover:null;
+        var made=tab=="closed"?CapsuleIsland(s,false):tab=="clips"?ClipboardIsland(s)
+            :OpenTab(app,s,tab,false,tab!="media"?null:cover==null?SampleSleeve():new ImageBrush(cover){Stretch=Stretch.UniformToFill});
+        if(cover!=null&&(s.AlbumCoverBackdrop||s.AlbumAccent)&&made.Island.Children[0] is IslandSurface surface)
+        {
+            if(s.AlbumCoverBackdrop&&cover is System.Windows.Media.Imaging.BitmapSource picture)surface.AlbumCover=picture;
+            else surface.AlbumTint=IslandMockupStyle.ApplyColors(made.Island.Resources,trackSample.Palette.Primary);
+        }
         // Whole, with its round corners, above the dock.
         double scale=Math.Min(1,136/made.Size.Height);
         made.Island.LayoutTransform=new ScaleTransform(scale,scale);

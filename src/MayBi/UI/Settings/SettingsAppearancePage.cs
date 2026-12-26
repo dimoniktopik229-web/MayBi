@@ -557,6 +557,7 @@ public sealed partial class SettingsWindow
                 rows.Add(option.Id,(frame,option,editor));
                 // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
                 if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots"||option.Id=="opacity"&&current=="Appearance")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                if(option.Id=="album"&&group.Section=="Colors from music"){if(frame.Parent==null)trackAlbumHost.Content=frame;continue;}
                 if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));
