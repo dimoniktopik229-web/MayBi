@@ -54,6 +54,18 @@ internal sealed class ColorPicker : StackPanel
         var palette=new WrapPanel();foreach(string value in presets)palette.Children.Add(Swatch(name,value));Children.Add(palette);
         recent.Margin=new(0,5,0,0);Children.Add(recent);SetRecent(name,colors);var initialHsv=ToHsv(color);field.Hue=initialHsv.hue;field.Saturation=initialHsv.saturation;field.Value=initialHsv.value;Sync();
     }
+    // The row of mockup mk64: the ready circles and "Other…" on one line; the editor opens under them.
+    internal void Compact()
+    {
+        var palette=Children.OfType<WrapPanel>().First();var choose=Children.OfType<Button>().First();
+        Children.Remove(palette);Children.Remove(choose);
+        palette.VerticalAlignment=VerticalAlignment.Center;
+        choose.Content=Localization.Text("Other…¦color");choose.Margin=new(8,0,0,0);choose.HorizontalContentAlignment=HorizontalAlignment.Center;
+        choose.HorizontalAlignment=HorizontalAlignment.Right;choose.Width=double.NaN;choose.Padding=new(14,6,14,6);
+        Children.Insert(0,new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Children={palette,choose}});
+        recent.Visibility=Visibility.Collapsed;
+    }
+
     // A ready colour picked outside the picker counts as chosen here.
     internal void Choose(string value){Set((Color)ColorConverter.ConvertFromString(value));Commit();}
     private Button Swatch(string name,string value)

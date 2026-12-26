@@ -15,6 +15,7 @@ namespace MayBi;
 public sealed partial class SettingsWindow
 {
     private static readonly string[] AppearanceNavStyles = ["Dots","Bars","Icons","IconsLabels"];
+    private static readonly string[] CompactColors=["islandColor","collapsedColor","accent","controlFill","controlBorder","selection"];
     private static readonly string[] AppearanceNavLabels = ["Dots","Dashes","Icons only","Icons + labels"];
     private static readonly string[] GlassPalettes = ["Neutral","Original","Warm","Custom","Wallpaper"];
     private static readonly string[] GlassPaletteLabels = ["Neutral glass","Original cool glass","Warm glass","Custom glass tint","Glass tinted by wallpaper"];
@@ -179,6 +180,7 @@ public sealed partial class SettingsWindow
                 picker?.SetRecent(title,s.RecentColors);
                 Save();
             });
+            if(current=="Appearance"&&CompactColors.Contains(id))picker.Compact();
             Add(id,picker,()=>picker.Value);
         }
         void ActionRow(string id,string title,string caption,Action action)=>Add(id,GeneralAction(title,caption,action));
@@ -655,7 +657,7 @@ public sealed partial class SettingsWindow
         }
                 // Rows named by their card heading start at the card's left edge.
         bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack" or "islandStyle" or "contextMenuStyle" or "panelDots";
-        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id is "pack" or "savePack" or "contextMenuStyle" or "panelDots",headed?0:RowTextInset));
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker&&!CompactColors.Contains(option.Id)||option.Id is "pack" or "savePack" or "contextMenuStyle" or "panelDots",headed?0:RowTextInset));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {
