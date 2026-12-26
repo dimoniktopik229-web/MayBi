@@ -251,10 +251,10 @@ public sealed partial class SettingsWindow
             Range("collapsedOpacity",s.CollapsedOpacity*100,20,100,"%",value=>s.CollapsedOpacity=value/100);
             var whole=ArcDialCard("Whole island¦opacity",s.Opacity*100,65,100,value=>s.Opacity=value/100,"%",1,"Opacity in every state.¦island");
             var shut=ArcDialCard("Closed island¦opacity",s.CollapsedOpacity*100,20,100,value=>s.CollapsedOpacity=value/100,"%",1,"The background changes, the text stays sharp.¦island");
-            if(current=="Appearance"){shut.IsEnabled=!IslandPalette.SameColor(s);shut.Opacity=shut.IsEnabled?1:.5;editors["opacity"]=new(DialPair(whole,shut),editors["opacity"].Value);}
             ActionRow("useTheme","Use MayBi theme material","Restore",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
             ColorChoice("accent","Accent color",ThemePalette.Hex(ThemeSurface.Island, s),["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>ThemePalette.SetLegacyAccent(s, value));
             Range("opacity",s.Opacity*100,65,100,"%",value=>s.Opacity=value/100);
+            if(current=="Appearance"){shut.IsEnabled=!IslandPalette.SameColor(s);shut.Opacity=shut.IsEnabled?1:.5;editors["opacity"]=new(DialPair(whole,shut),editors["opacity"].Value);}
             Switch("blackGlass",s.GlassStyle,value=>s.GlassStyle=value);
             Switch("album",s.AlbumAccent,value=>s.AlbumAccent=value);
             Choice("contrast",s.AdaptiveContrast,["Off","Auto","Strong","Manual"],["Off","Auto","More contrast","Manual"],value=>{s.AdaptiveContrast=value;UpdateAppearanceRowVisibility();});
