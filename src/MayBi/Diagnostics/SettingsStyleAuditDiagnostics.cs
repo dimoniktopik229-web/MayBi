@@ -69,7 +69,7 @@ internal static class SettingsStyleAuditDiagnostics
             if (category.Id == "Home")
             {
                 var homeTiles = Visible<Button>(page)
-                    .Where(tile => UI.Identity(tile).StartsWith("home-task:", StringComparison.Ordinal)).ToArray();
+                    .Where(tile => UI.Identity(tile).StartsWith("home-section:", StringComparison.Ordinal)).ToArray();
                 coverage.Tiles += homeTiles.Length;
                 foreach (var tile in homeTiles)
                 {
