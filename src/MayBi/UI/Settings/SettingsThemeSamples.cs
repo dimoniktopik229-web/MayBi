@@ -118,11 +118,15 @@ public sealed partial class SettingsWindow
     private FrameworkElement OpenDesk(Grid desk,Settings s,string tab)
     {
         var made=tab=="closed"?CapsuleIsland(s,false):OpenTab(app,s,tab,false,tab=="media"?SampleSleeve():null);
-        // It stays whole above the dock.
-        double scale=Math.Min(1,184/made.Size.Height);
+        // It ends above the dock: a short island stands whole, a long list is cut off with round corners.
+        const double room=160;
+        double scale=Math.Clamp(room/made.Size.Height,.6,1);
         made.Island.LayoutTransform=new ScaleTransform(scale,scale);
         made.Island.HorizontalAlignment=HorizontalAlignment.Center;made.Island.VerticalAlignment=VerticalAlignment.Top;
-        desk.Children.Add(made.Island);
+        var hung=new Grid{Width=made.Size.Width*scale,Height=Math.Min(room,made.Size.Height*scale),HorizontalAlignment=HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Top,Children={made.Island}};
+        hung.Clip=new RectangleGeometry(new Rect(0,-18,hung.Width,hung.Height+18),18,18);
+        desk.Children.Add(hung);
         return new Viewbox{Child=desk,Stretch=Stretch.UniformToFill,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Center};
     }
 

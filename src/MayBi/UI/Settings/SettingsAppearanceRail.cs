@@ -452,6 +452,8 @@ public sealed partial class SettingsWindow
         if(themeScene)
         {
             bool themeEditor=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "surfaces" or "trackColors";
+            // The island, music and buttons rows carry their words in the list; the picture stays clean.
+            themeEditor|=id is "album" or "controlFill" or "controlBorder" or "selection" or "contextMenuStyle" or "boldMedia" or "boldHeadings" or "panelDots"||IslandRows.Contains(id);
             if(themeEditor)appearancePreviewNote.Visibility=Visibility.Collapsed;
             if(id is "glassOpacity" or "palette" or "tint" or "tintStrength" && Draft.MayFinderStyle!="Glass")
             {
