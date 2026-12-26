@@ -713,7 +713,7 @@ internal static class SettingsControlsAudit
         check("Music: the way the words move is chosen",Draft() is {LyricsEnabled:true,LyricsAnimation:"Karaoke"});
         var words=(ScrollViewer)typeof(SettingsWindow).GetField("settingsScroll",Hidden)!.GetValue(window)!;
         words.ScrollToVerticalOffset(0);await Settle();Save("lyrics");
-        words.ScrollToVerticalOffset(230);await Settle();Save("lyrics-mid");
+        words.ScrollToVerticalOffset(130);await Settle();Save("lyrics-mid");
         words.ScrollToVerticalOffset(words.ScrollableHeight);await Settle();Save("lyrics-end");words.ScrollToVerticalOffset(0);
         Click("music-tab:3");Click("music-wave:Envelope");await Settle();Save("wave");
         bool hint=Draft().ReactiveFeedback&&Draft().BrightnessFeedback;Click("music-hint:brightness");
