@@ -25,9 +25,12 @@ internal sealed class GeometrySettingsPreview : Grid
     private readonly Grid island=new(){HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top};
     private readonly IslandSurface surface=new(){IsHitTestVisible=false,SharedMaterial=true};
     private readonly Canvas content=new(){ClipToBounds=true};
+    private readonly Canvas handles=new(){IsHitTestVisible=false};
     private readonly Border viewport;
     private readonly Viewbox view;
     private readonly Border ambient;
+    // Whole screens stand on the wallpaper stepped back evenly, edge to edge of the card.
+    private readonly Border shade=new(){Background=UI.Brush("#A60B121D"),IsHitTestVisible=false,Visibility=Visibility.Collapsed};
     private bool overlayCard;
     private readonly Grid previewComposition=new();
     private readonly UniformGrid phaseButtons=new(){Columns=3};
@@ -85,9 +88,10 @@ internal sealed class GeometrySettingsPreview : Grid
         ambient=new Border{Background=Wallpaper,IsHitTestVisible=false,Opacity=.75,
             Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.BlurEffect{Radius=34}};
         viewport=new Border{CornerRadius=new(12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),ClipToBounds=true,
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215"),Child=new Grid{Children={ambient,view}}};
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215"),Child=new Grid{Children={ambient,shade,view}}};
         viewport.SizeChanged+=(_,_)=>viewport.Clip=new RectangleGeometry(new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Max(1,viewport.ActualHeight)),12,12);
         desktop.Children.Add(backdrop);
+        desktop.Children.Add(edgeSlots);
         desktop.Children.Add(island);
         previewControls=new StackPanel{Children={phaseButtons,extraActions}};
         previewComposition.ColumnDefinitions.Add(new());
@@ -104,7 +108,7 @@ internal sealed class GeometrySettingsPreview : Grid
         previewComposition.MouseLeave+=(_,_)=>RevealControls();
         controlsPill.IsKeyboardFocusWithinChanged+=(_,_)=>RevealControls();
         body.Children.Add(previewComposition);
-        island.Children.Add(surface);island.Children.Add(islandButton);island.Children.Add(content);
+        island.Children.Add(surface);island.Children.Add(islandButton);island.Children.Add(content);island.Children.Add(handles);
         island.RenderTransformOrigin=new(.5,.5);
         island.RenderTransform=new TransformGroup{Children={response,responseLift,monitorScale}};
         // Local template keeps the synthetic island transparent in every app theme.
@@ -178,7 +182,8 @@ internal sealed class GeometrySettingsPreview : Grid
                 "panelWidth" or "panelHeight" or "padding" or "scale" or "gap" or "compact" or "auto"=>"open",
                 _=>"closed"
             };
-            if(selection=="clock")sampleActivity=false;
+            // The open and hovered island show the sample song, the closed one the clock (mockup v3 page 1).
+            sampleActivity=phase!="closed";
         }
         else if(changed&&category=="Motion"&&selection=="activity"){phase="open";sampleActivity=true;panelPage="media";}
 
@@ -195,6 +200,7 @@ internal sealed class GeometrySettingsPreview : Grid
             monitorSecond=true;
         }
         else if(layoutContext&&MonitorScene)monitorSecond=secondaryDisplay;
+        if(changed)ArrangePreview();
         Render(showFollow||changed&&category=="Motion",showFollow?MonitorFollowPolicy.PointerDwellMs:0);
     }
 
@@ -222,7 +228,7 @@ internal sealed class GeometrySettingsPreview : Grid
         phaseButtons.Columns=3;
         extraActions.Margin=overlay?new(4,0,0,0):new(0,4,0,0);
         extraActions.Orientation=Orientation.Horizontal;
-        viewport.MaxHeight=!compact?double.PositiveInfinity:overlay?viewportLimit+6:Math.Max(58,viewportLimit-24);
+        viewport.MaxHeight=!compact?double.PositiveInfinity:overlay?viewportLimit+10:Math.Max(58,viewportLimit-24);
         viewport.VerticalAlignment=VerticalAlignment.Top;
         viewport.HorizontalAlignment=HorizontalAlignment.Stretch;
         // The card's caption already names the value; the pixel readout and note stay for the full page.
@@ -232,9 +238,11 @@ internal sealed class GeometrySettingsPreview : Grid
         viewport.BorderThickness=new(overlay?0:1);
         // The island floats over one sharp wallpaper filling the card, instead of a framed close-up.
         ambient.Visibility=overlay?Visibility.Collapsed:Visibility.Visible;
-        view.Margin=overlay?new(0,46*Accessibility.TextScale,0,0):new(0);
+        // The island hangs from the very top of the card, exactly as on a screen; whole screens keep a little air.
+        view.Margin=overlay&&(EdgeScene||MonitorScene)?new(0,12,0,12):new(0);
+        shade.Visibility=overlay&&(EdgeScene||MonitorScene)&&!Accessibility.HighContrast?Visibility.Visible:Visibility.Collapsed;
         viewport.Background=overlay?Wallpaper:Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#101215");
-        if(!MonitorScene)desktop.Background=overlay&&!Accessibility.HighContrast?null:Wallpaper;
+        desktop.Background=DesktopFill;
         RevealControls();
     }
 
@@ -252,7 +260,19 @@ internal sealed class GeometrySettingsPreview : Grid
         if(draft!=null){currentRect=targetRect;monitorPosition=targetMonitor;PaintGeometry();PaintWave(0);}
     }
 
-    private static Brush Wallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
+    private Brush Wallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:lightWallpaper?Washed():new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill};
+
+    // "Dark / Light" on the preview (mockup v3 page 1): the same picture washed almost white, to check how
+    // the island reads on a light wallpaper. No setting changes.
+    private bool lightWallpaper;
+    internal bool LightWallpaper{get=>lightWallpaper;set{if(lightWallpaper==value)return;lightWallpaper=value;viewport.Background=overlayCard?Wallpaper:viewport.Background;desktop.Background=DesktopFill;}}
+    internal bool TakesWallpaper=>!MonitorScene&&!EdgeScene;
+    private static Brush Washed()
+    {
+        var picture=PreviewArtwork.Coast;var frame=new Rect(0,0,picture.Width,picture.Height);
+        return new DrawingBrush(new DrawingGroup{Children={new ImageDrawing(picture,frame),
+            new GeometryDrawing(new SolidColorBrush(Color.FromArgb(150,255,255,255)),null,new RectangleGeometry(frame))}}){Stretch=Stretch.UniformToFill};
+    }
     private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
     private static string L(string value)=>Localization.Text(value);
     private static void Id(DependencyObject element,string id)=>AutomationProperties.SetAutomationId(element,id);
@@ -301,9 +321,56 @@ internal sealed class GeometrySettingsPreview : Grid
         phases.Add(button);toolbar.Children.Add(button);
     }
 
+    // In the card an island or a pair of screens stands on the card's own wallpaper; only the edge scene is a screen itself.
+    private Brush? DesktopFill=>overlayCard&&!EdgeScene&&!Accessibility.HighContrast?null:MonitorScene?SettingsTheme.Card:Wallpaper;
+    // Two screens side by side fill the card, so the floating caption steps aside.
+    internal static bool OwnsCaption(string? id)=>id is "display" or "monitor" or "slide" or "slideDuration";
+    internal static bool Tall(string? id)=>id is "edge" or "vertical" or "inset" or "floatingTop";
     private bool MonitorScene=>selection is "display" or "monitor" or "slide" or "slideDuration";
     private bool ManualPanelExample=>selection is "panelWidth" or "panelHeight";
-    private bool CloseUp=>!MonitorScene&&!CanMove&&(magnified??true);
+    private bool CloseUp=>!MonitorScene&&!CanMove&&!EdgeScene&&(magnified??true);
+    // "At the edge": the whole screen is shown and its edges are the buttons that move the island.
+    private bool EdgeScene=>category=="Layout"&&selection is "edge" or "vertical" or "inset" or "floatingTop";
+    internal Action<string>? PickEdge {get;init;}
+    private readonly Canvas edgeSlots=new(){Width=ScreenWidth,Height=ScreenHeight};
+    private void DrawEdgeSlots(Settings s)
+    {
+        edgeSlots.Children.Clear();
+        if(!EdgeScene)return;
+        foreach(var (edge,x,y,width,height) in new[]{("Top",330d,8d,300d,52d),("Bottom",330d,480d,300d,52d),("Left",8d,140d,56d,260d),("Right",896d,140d,56d,260d),("Floating",330d,244d,300d,52d)})
+        {
+            string name=edge=="Floating"?"Apart from the edge":edge;
+            bool chosen=s.DockEdge==edge,side=edge is "Left" or "Right";
+            // At the top the outline follows the island itself.
+            double slotX=x,slotY=y,slotWidth=width,slotHeight=height;
+            if(chosen&&edge=="Top"){slotWidth=s.Width+18;slotX=480-slotWidth/2;slotY=-20;slotHeight=s.Height+30;}
+            var word=SceneText(name+(edge=="Floating"?"":"¦edge"),29);word.TextAlignment=edge switch{"Left"=>TextAlignment.Left,"Right"=>TextAlignment.Right,_=>TextAlignment.Center};word.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=8,ShadowDepth=0,Opacity=.8};
+            var slot=UI.Button(L(name),()=>PickEdge?.Invoke(edge));
+            slot.Template=EdgeSlotTemplate(chosen);slot.Width=slotWidth;slot.Height=slotHeight;slot.Cursor=Cursors.Hand;slot.Content=null;
+            Id(slot,"layout-control:edge-"+edge);AutomationProperties.SetName(slot,L(name));AutomationProperties.SetItemStatus(slot,chosen?L("Selected"):"");
+            At(edgeSlots,slot,slotX,slotY);
+            word.Width=side?150:width;word.IsHitTestVisible=false;
+            if(chosen&&!side)continue;
+            At(edgeSlots,word,edge switch{"Left"=>78,"Right"=>732,_=>x},edge switch{"Top"=>62,"Bottom"=>436,_=>250});
+        }
+    }
+    private static ControlTemplate EdgeSlotTemplate(bool chosen)
+    {
+        var line=new FrameworkElementFactory(typeof(System.Windows.Shapes.Rectangle),"Line");
+        line.SetValue(System.Windows.Shapes.Rectangle.RadiusXProperty,16d);line.SetValue(System.Windows.Shapes.Rectangle.RadiusYProperty,16d);
+        line.SetValue(System.Windows.Shapes.Shape.StrokeProperty,chosen?SettingsTheme.NeutralAccent:Ink);
+        line.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty,2.4);
+        if(!chosen)line.SetValue(System.Windows.Shapes.Shape.StrokeDashArrayProperty,new DoubleCollection([4,3]));
+        line.SetValue(System.Windows.Shapes.Shape.FillProperty,UI.Brush(chosen?"#00FFFFFF":"#2EFFFFFF"));
+        var template=new ControlTemplate(typeof(Button)){VisualTree=line};
+        foreach(var property in new[]{IsMouseOverProperty,IsKeyboardFocusedProperty})
+        {
+            var over=new Trigger{Property=property,Value=true};
+            over.Setters.Add(new Setter(System.Windows.Shapes.Shape.FillProperty,UI.Brush("#66FFFFFF"),"Line"));
+            template.Triggers.Add(over);
+        }
+        return template;
+    }
     private double DesktopScale=>selection switch{"panelWidth"=>.75,"panelHeight" or "top" or "floatingTop"=>.45,_=>1};
     private int DesktopWidth=>(int)Math.Round(ScreenWidth/DesktopScale);
     private int DesktopHeight=>(int)Math.Round(ScreenHeight/DesktopScale);
@@ -348,15 +415,19 @@ internal sealed class GeometrySettingsPreview : Grid
     private void Render(bool animate,double delay=0)
     {
         if(draft is not {} s)return;
-        backdrop.Children.Clear();waves.Clear();content.Children.Clear();sceneScroll=null;
-        desktop.Background=MonitorScene?SettingsTheme.Card:overlayCard&&!Accessibility.HighContrast?null:Wallpaper;
+        backdrop.Children.Clear();waves.Clear();content.Children.Clear();handles.Children.Clear();sceneScroll=null;
+        desktop.Background=DesktopFill;
         if(MonitorScene)DrawMonitors();else
         {
-            At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);
+            // In the preview card the island sits on the card's own wallpaper: a tinted desktop there shows as a seam.
+            if(EdgeScene)At(backdrop,new Border{Width=960,Height=540,BorderBrush=UI.Brush("#0B0C0E"),BorderThickness=new(8),CornerRadius=new(18),IsHitTestVisible=false},0,0);
+            desktop.Clip=EdgeScene?new RectangleGeometry(new Rect(0,0,960,540),18,18):null;
+            if(!overlayCard)At(backdrop,new Border{Width=960,Height=540,Background=Accessibility.HighContrast?Brushes.Transparent:UI.Brush("#3014212C"),IsHitTestVisible=false},0,0);
             var caption=SceneText(Localization.Format("Example desktop · {0} × {1} px",DesktopWidth,DesktopHeight),21);
-            caption.Opacity=.9;At(backdrop,caption,26,ScreenHeight-42);
+            caption.Opacity=.9;if(!EdgeScene)At(backdrop,caption,26,ScreenHeight-42);
             if(selection=="profile")DrawProfileContents();
         }
+        DrawEdgeSlots(s);
         bool closed=phase=="closed";
         var presentation=new IslandProfilePreview(s,sampleActivity,assistantEnabled,islandCharacter);
         panelPage=SelectAvailable(presentation.PanelPages,panelPage);
@@ -472,12 +543,34 @@ internal sealed class GeometrySettingsPreview : Grid
             sceneScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             At(content,sceneScroll,s.PanelPadding,IslandPanelPresentation.Top(s.CompactLayout));
         }
+        if(selection=="unlocked")DrawHandles(width,height);
+        else if(category=="Layout"&&phase=="closed"&&selection is "width" or "height")
+        {
+            // Changing the size shows the island's frame and its size under it (mockup v3 page 1).
+            DrawHandles(width,height,false);
+            var words=UI.Text(Localization.Format("{0} × {1} px",Math.Round(width),Math.Round(height)),13,Brushes.White);words.FontWeight=FontWeights.SemiBold;
+            var chip=new Border{Child=words,Background=UI.Brush("#E6202226"),CornerRadius=new(9),Padding=new(12,6,12,6)};
+            chip.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+            At(handles,chip,(width-chip.DesiredSize.Width)/2,height+20);
+        }
         if(CanMove)
         {
             At(content,DockEditGrip.Create(true),width/2-21,1);
             At(content,DockEditGrip.Create(false),2,Math.Max(0,height-18));
             At(content,DockEditGrip.Create(false),width-18,Math.Max(0,height-18));
         }
+    }
+
+    // What the switch brings to the real island: a frame with a grip on top and one at each lower corner.
+    private void DrawHandles(double width,double height,bool guide=true)
+    {
+        var frame=new System.Windows.Shapes.Rectangle{Width=width,Height=height,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.4,IsHitTestVisible=false};
+        var middle=new System.Windows.Shapes.Line{X1=width/2,X2=width/2,Y1=height,Y2=height+420,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.2,StrokeDashArray=new([4,3]),IsHitTestVisible=false};
+        if(guide)At(handles,middle,0,0);At(handles,frame,0,0);
+        if(guide){Grip(24,8,width/2-12,-1);Grip(9,9,-4.5,height-4.5);Grip(9,9,width-4.5,height-4.5);}
+        // For a size change the grips stand on the edges that move: both sides and the bottom.
+        else{Grip(8,24,-4,height/2-12);Grip(8,24,width-4,height/2-12);Grip(28,8,width/2-14,height-4);}
+        void Grip(double w,double h,double x,double y)=>At(handles,new Border{Width=w,Height=h,CornerRadius=new(3),Background=Brushes.White,BorderBrush=SettingsTheme.NeutralAccent,BorderThickness=new(1.4),IsHitTestVisible=false},x,y);
     }
 
     private ActivityVisual NewWave(double width,double height,bool slender=false)
@@ -492,12 +585,15 @@ internal sealed class GeometrySettingsPreview : Grid
         foreach(int index in new[]{0,1})
         {
             double x=index==0?24:504;
-            var screen=new Border{Width=432,Height=270,CornerRadius=new(10),Background=Wallpaper,BorderBrush=SettingsTheme.Line,BorderThickness=new(3),ClipToBounds=true};At(backdrop,screen,x,92);
-            var name=SceneText(index==0?"Display 1 · example":"Display 2 · example",23,SettingsTheme.Bone);At(backdrop,name,x+12,380);
-            At(backdrop,new Border{Width=58,Height=30,Background=SettingsTheme.Line,CornerRadius=new(4)},x+187,362);
-            At(backdrop,new Border{Width=112,Height=7,Background=SettingsTheme.Line,CornerRadius=new(4)},x+160,391);
+            // A dark bezel around the wallpaper; the island itself is drawn over whichever screen hosts it.
+            At(backdrop,new Border{Width=448,Height=286,CornerRadius=new(16),Background=UI.Brush("#0B0C0E"),BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1)},x-8,84);
+            At(backdrop,new System.Windows.Shapes.Rectangle{Width=432,Height=270,RadiusX=9,RadiusY=9,Fill=Wallpaper},x,92);
+            var name=SceneText(index==0?"Display 1 · primary":"Display 2¦screen",20);name.Width=448;name.TextAlignment=TextAlignment.Center;At(backdrop,name,x-8,378);
+            // Where the island would stand if the pointer moved to this screen.
+            if(index==(monitorSecond?0:1)&&draft is {} s&&ExampleEdge(s)=="Top")
+                At(backdrop,new System.Windows.Shapes.Rectangle{Width=Math.Min(420,s.Width*.45),Height=Math.Max(12,s.Height*.45),RadiusX=6,RadiusY=6,Fill=UI.Brush("#26FFFFFF"),
+                    Stroke=UI.Brush("#C8FFFFFF"),StrokeThickness=1.6,StrokeDashArray=new([3,2.4])},x+216-Math.Min(420,s.Width*.45)/2,94);
         }
-        var title=SceneText("Synthetic displays · no monitor settings are changed",22,SettingsTheme.Bone);title.Width=900;title.TextAlignment=TextAlignment.Center;At(backdrop,title,30,32);
     }
 
     private void DrawProfileContents()
@@ -538,16 +634,18 @@ internal sealed class GeometrySettingsPreview : Grid
     private void FrameIsland()
     {
         bool close=CloseUp;
-        zoom.Visibility=MonitorScene||CanMove?Visibility.Collapsed:Visibility.Visible;
+        zoom.Visibility=MonitorScene||CanMove||EdgeScene?Visibility.Collapsed:Visibility.Visible;
         string label=close?"Show desktop around the island":"Enlarge the island";
         zoom.Content=UI.Caption(label,11);
         AutomationProperties.SetName(zoom,L(label));
         if(!close)
         {
+            // Two screens side by side need only the band they stand in.
+            bool band=MonitorScene&&overlayCard;
             camera.Width=ScreenWidth;
-            camera.Height=ScreenHeight;
+            camera.Height=band?350:ScreenHeight;
             Canvas.SetLeft(desktop,0);
-            Canvas.SetTop(desktop,0);
+            Canvas.SetTop(desktop,band?-72:0);
             return;
         }
         double scale=DesktopScale;
@@ -557,7 +655,7 @@ internal sealed class GeometrySettingsPreview : Grid
         if(closeUpExtent.Width<islandWidth+16||closeUpExtent.Height<islandHeight+16)
             closeUpExtent=new(
                 Math.Min(ScreenWidth,Math.Max(Math.Max(closeUpExtent.Width,islandWidth+44),320)),
-                Math.Min(ScreenHeight,Math.Max(Math.Max(closeUpExtent.Height,islandHeight+42),114)));
+                Math.Min(ScreenHeight,Math.Max(Math.Max(closeUpExtent.Height,islandHeight+42),140)));
         camera.Width=closeUpExtent.Width;
         camera.Height=closeUpExtent.Height;
         double left=Math.Clamp(targetRect.X*scale+(islandWidth-camera.Width)/2,0,ScreenWidth-camera.Width);

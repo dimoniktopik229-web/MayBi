@@ -226,8 +226,9 @@ internal sealed partial class AssistantOrb
     {
         bool contrast=Accessibility.HighContrast;
         dc.DrawEllipse(contrast?SystemColors.WindowTextBrush:fill,null,center,radius,radius);
-        var number=SparkNumber(value,9);double px=radius*(number.Length==1?.25:.2);
-        DrawSparkNumber(dc,contrast?SystemColors.WindowBrush:sparkBadgeText,number,center.X-SparkNumberWidth(number,px)/2,center.Y-2.5*px,px);
+        var number=new FormattedText(value>9?"9+":value.ToString(System.Globalization.CultureInfo.InvariantCulture),System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Segoe UI"),FontStyles.Normal,FontWeights.Bold,FontStretches.Normal),radius*(value>9?1.15:1.5),contrast?SystemColors.WindowBrush:sparkBadgeText,1);
+        dc.DrawText(number,new(center.X-number.Width/2,center.Y-number.Height/2));
     }
     // Positions are the approved mockup's, in the CRT's 34 x 26.6 area around (50, 48).
     private static void DrawSparkScreen(DrawingContext dc,SparkScreen shown,bool small)

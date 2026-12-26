@@ -174,9 +174,9 @@ internal static class DockTileLook
         static Color Gray(Color c){byte v=(byte)Math.Round(.2126*c.R+.7152*c.G+.0722*c.B);return Color.FromRgb(v,v,v);}
         var brush=new LinearGradientBrush(gray?Gray(look.Top):look.Top,gray?Gray(look.Bottom):look.Bottom,look.From,look.To);brush.Freeze();return brush;
     }
-    internal static Grid Build(double size,Brush fill,FrameworkElement logo)
+    internal static Grid Build(double size,Brush fill,FrameworkElement logo,double? corner=null)
     {
-        double radius=size*Radius;logo.HorizontalAlignment=HorizontalAlignment.Center;logo.VerticalAlignment=VerticalAlignment.Center;
+        double radius=corner??size*Radius;logo.HorizontalAlignment=HorizontalAlignment.Center;logo.VerticalAlignment=VerticalAlignment.Center;
         var layers=new Grid{Width=size,Height=size,IsHitTestVisible=false};
         layers.Children.Add(new Border{Background=fill,CornerRadius=new(radius)});
         layers.Children.Add(logo);

@@ -71,6 +71,15 @@ jobs:
           if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
           Write-Output "exit: $($p.ExitCode)"
           Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
+      - name: Draw Start next to the phone
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews/design'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--start-design-only') -PassThru
+          if (-not $p.WaitForExit(600000)) { Stop-Process -Id $p.Id -Force }
+          Write-Output "exit: $($p.ExitCode)"
+          Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 40
       - name: Draw Spark, its shadow and the way between poses
         shell: pwsh
         run: |

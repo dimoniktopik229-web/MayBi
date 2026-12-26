@@ -27,21 +27,27 @@ internal sealed partial class AssistantProviderSettings : UserControl
     private readonly Expander connectionEditor=new(){Header="Edit connection details",IsExpanded=false,Margin=new(0,14,0,8)};
     internal AssistantProviderSettings(App app,bool embedded=true)
     {
-        this.app=app;ai=app.Assistant;Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
+        this.app=app;ai=app.Assistant;embeddedLook=embedded;if(embedded){Loaded+=(_,_)=>InsetActions();SetupSectionChanged+=_=>Dispatcher.BeginInvoke(new Action(InsetActions),System.Windows.Threading.DispatcherPriority.Loaded);}Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
         var page=new StackPanel{Margin=embedded?new Thickness(0):new Thickness(24,20,24,24)};
         var header=new DockPanel();var orb=new AssistantOrb{Width=54,Height=54,ReduceMotion=app.Settings.ReduceMotion};header.Children.Add(orb);var intro=new StackPanel{Margin=new(12,0,0,0)};intro.Children.Add(UI.Heading(Localization.Text("Your AI, your provider"),22));intro.Children.Add(UI.Text(Localization.Text("Connect an API. Choose how you chat, speak and share context."),12,UI.Muted));header.Children.Add(intro);if(!embedded)page.Children.Add(header);
         BuildSetupNavigation(page);var chatPage=setupPages["Chat"];var voicePage=setupPages["Voice"];var advancedPage=setupPages["Advanced"];
-        enable=AssistantWindow.Pill("",()=>{ai.Options.Enabled=!ai.Options.Enabled;SaveConfiguration("AI companion");RefreshEnabled();});enable.Margin=new(0,16,0,12);advancedPage.Children.Insert(0,enable);
+        enable=AssistantWindow.Pill("",()=>{ai.Options.Enabled=!ai.Options.Enabled;SaveConfiguration("AI companion");RefreshEnabled();});enable.Margin=new(0,16,0,12);if(!embedded)advancedPage.Children.Insert(0,enable);
         var character=AssistantWindow.Pill(ai.Options.IslandCharacter?"Idle character visible":"Idle character hidden",()=>{});
         character.Click+=(_,_)=>{try{ai.SetIslandCharacter(!ai.Options.IslandCharacter);character.Content=ai.Options.IslandCharacter?Localization.Text("Idle character visible"):Localization.Text("Idle character hidden");Feedback("Idle character saved · "+(ai.Options.IslandCharacter?"On":"Off")+".");}catch{Feedback("Could not save the island character preference.",true);}};
-        advancedPage.Children.Add(character);setupPages["Hermes"].Children.Add(HermesSetup());
-        chatPage.Children.Add(UI.Heading(Localization.Text("Your chat connection"),20));chatPage.Children.Add(UI.Text(Localization.Text("Choose who answers your messages. Your connection stays saved on this PC."),13,UI.Muted));
-        Label(chatPage,"Use for chat",chatProvider);UI.LocalizedName(chatProvider,"Chat provider");chatProvider.SelectionChanged+=async(_,_)=>{if(!syncing && chatProvider.SelectedItem is AssistantProvider selected && selected.Id!=ai.Options.SelectedProvider){try{if(!await ConfirmProviderChanges()){syncing=true;chatProvider.SelectedItem=ai.Provider;syncing=false;return;}ai.SelectProvider(selected.Id);Reload(selected.Id);Feedback("Chat provider saved · "+selected.Name+".");}catch(Exception){Feedback("Could not save the chat provider.",true);}}};
+        setupPages["Hermes"].Children.Add(HermesSetup());
+        if(embedded)BuildAdvancedCards(advancedPage);else advancedPage.Children.Add(character);
+        chatProvider.SelectionChanged+=async(_,_)=>{if(!syncing && chatProvider.SelectedItem is AssistantProvider selected && selected.Id!=ai.Options.SelectedProvider){try{if(!await ConfirmProviderChanges()){syncing=true;chatProvider.SelectedItem=ai.Provider;syncing=false;return;}ai.SelectProvider(selected.Id);Reload(selected.Id);Feedback("Chat provider saved · "+selected.Name+".");}catch(Exception){Feedback("Could not save the chat provider.",true);}}};
         voiceProvider.SelectionChanged+=(_,_)=>{if(!syncing && voiceProvider.SelectedItem is AssistantProvider selected){ai.Options.SelectedVoiceProvider=selected.Id;SaveConfiguration("Voice provider");}};
+        list.SelectionChanged+=async(_,_)=>{if(!syncing)await ChangeEditedProvider();};
+        if(!embedded)
+        {
+        chatPage.Children.Add(UI.Heading(Localization.Text("Your chat connection"),20));chatPage.Children.Add(UI.Text(Localization.Text("Choose who answers your messages. Your connection stays saved on this PC."),13,UI.Muted));
+        Label(chatPage,"Use for chat",chatProvider);UI.LocalizedName(chatProvider,"Chat provider");
         var add=new Grid();add.ColumnDefinitions.Add(new());add.ColumnDefinitions.Add(new(){Width=GridLength.Auto});add.Children.Add(preset);var addButton=AssistantWindow.Pill("Add provider",AddProvider);addButton.Margin=new(8,0,0,0);Grid.SetColumn(addButton,1);add.Children.Add(addButton);var providerLibrary=new StackPanel();providerLibrary.Children.Add(UI.Text(Localization.Text("Add another provider, or choose which saved connection to edit."),12,UI.Muted));providerLibrary.Children.Add(add);
-Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new Expander{Header=Localization.Text("Add or manage connections"),Content=providerLibrary,Margin=new(0,16,0,16)});UI.LocalizedName(list,"Saved AI providers");list.SelectionChanged+=async(_,_)=>{if(!syncing)await ChangeEditedProvider();};
+Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new Expander{Header=Localization.Text("Add or manage connections"),Content=providerLibrary,Margin=new(0,16,0,16)});UI.LocalizedName(list,"Saved AI providers");
         var chatStatus=new StackPanel();chatStatus.Children.Add(connectionStatus);chatStatus.Margin=new(0,14,0,14);chatPage.Children.Insert(4,chatStatus);
         var quick=new WrapPanel{Margin=new(0,0,0,12)};quick.Children.Add(AssistantWindow.Pill("Edit connection",()=>{connectionEditor.IsExpanded=true;connectionEditor.BringIntoView();}));quick.Children.Add(AssistantWindow.Pill("Check connection",()=>_=TestConnection()));quick.Children.Add(AssistantWindow.Pill("Open chat",app.ShowAssistant,true));chatPage.Children.Add(quick);
+        }
         var connection=new StackPanel();
         var saveActions=new WrapPanel{Margin=new(0,4,0,14)};saveActions.Children.Add(AssistantWindow.Pill("Save provider",()=>_=SaveProvider(),true));saveActions.Children.Add(AssistantWindow.Pill("Test connection",()=>_=TestConnection()));connection.Children.Add(saveActions);
         name.MaxLength=60;var technical=new StackPanel();Label(technical,"Connection name",name);Label(technical,"Chat API protocol",protocol);connection.Children.Add(new Expander{Header=Localization.Text("Advanced · API protocol"),Content=technical,Margin=new(0,8,0,4)});Label(connection,"API base URL",url);url.MaxLength=2048;Label(connection,"Model · choose one or paste its name",model);UI.LocalizedName(model,"Chat model");InitializeModelPicker(connection);
@@ -54,22 +60,81 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
         BuildImageCheck(imageOptions);connection.Children.Add(new Expander{Header=Localization.Text("Images & files"),Content=imageOptions,Margin=new(0,16,0,10)});
         var realtime=new StackPanel();Label(realtime,"Voice protocol",realtimeProtocol);Label(realtime,"Realtime WebSocket URL",realtimeUrl);realtimeUrl.MaxLength=2048;realtime.Children.Add(AssistantWindow.Pill("Use protocol URL",()=>realtimeUrl.Text=AssistantVoiceSession.DefaultUrl(realtimeProtocol.SelectedItem?.ToString()??"OpenAIRealtime")));Label(realtime,"Realtime model ID",realtimeModel);UI.LocalizedName(realtimeModel,"Realtime model");Label(realtime,"Provider voice name",voiceName);voiceName.MaxLength=60;realtime.Children.Add(UI.Text(Localization.Text("OpenAI Realtime and Gemini Live use different protocols. Model access and charges depend on your provider. No microphone or screen is opened by saving."),11,UI.Muted));connection.Children.Add(new Expander{Header=Localization.Text("Advanced · live voice connection"),Content=realtime,Margin=new(0,14,0,8)});
         var maintenance=new WrapPanel();maintenance.Children.Add(AssistantWindow.Pill("Forget key",ForgetKey));maintenance.Children.Add(AssistantWindow.Pill("Remove provider + key",RemoveProvider));connection.Children.Add(new Expander{Header=Localization.Text("Remove connection or key"),Content=maintenance,Margin=new(0,16,0,10)});
-        connectionEditor.Content=connection;chatPage.Children.Add(connectionEditor);
+        connectionEditor.Content=connection;if(embedded)BuildChatCards(chatPage);else chatPage.Children.Add(connectionEditor);
 
         BuildVoiceWorkspace(voicePage);
+        if(!embedded)
+        {
         advancedPage.Children.Add(WidgetNavigationSettings());
         var prompt=new StackPanel();Label(prompt,"Assistant instructions",instructions);instructions.AcceptsReturn=true;instructions.TextWrapping=TextWrapping.Wrap;instructions.Height=92;instructions.MaxLength=8000;instructions.Text=ai.Options.Instructions;prompt.Children.Add(AssistantWindow.Pill("Save instructions",()=>{ai.Options.Instructions=instructions.Text;SaveConfiguration("Assistant instructions");}));advancedPage.Children.Add(new Expander{Header=Localization.Text("Assistant instructions"),Content=prompt,Margin=new(0,14,0,8)});
+        }
         status.Margin=new(0,12,0,0);page.Children.Add(status);
-        page.Children.Add(UI.Text(Localization.Text("You choose when to use the microphone or share your screen. Hermes manages its own tools and permissions."),11,UI.Muted));
+        // In Settings the cards say what to do; the line appears only when there is something to report.
+        if(embeddedLook)status.SetBinding(VisibilityProperty,new System.Windows.Data.Binding(nameof(TextBlock.Text)){Source=status,Converter=new HideStartHint()});
+        if(!embedded)page.Children.Add(UI.Text(Localization.Text("You choose when to use the microphone or share your screen. Hermes manages its own tools and permissions."),11,UI.Muted));
         Content=page;
         Reload();RefreshEnabled();SelectSetupSection("Overview");InitializeDraftFeedback();RefreshDraftFeedback();
     }
+    private readonly bool embeddedLook;
+    // Inside the settings window the panel speaks in the settings type scale: section titles, not poster headings.
+    internal void UseSettingsTypeScale()
+    {
+        foreach(var text in Descendants(this).OfType<TextBlock>())
+        {
+            if(ReferenceEquals(text.Tag,OwnScale))continue;
+            if(text.FontSize>=16){text.FontSize=15;text.FontWeight=FontWeights.SemiBold;}
+            else if(text.FontSize<11)text.FontSize=11;
+        }
+        static System.Collections.Generic.IEnumerable<DependencyObject> Descendants(DependencyObject root)
+        {
+            foreach(var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            {
+                yield return child;
+                foreach(var deeper in Descendants(child))yield return deeper;
+            }
+        }
+    }
     internal void ClearSecrets(){key.Clear();hermesPassword?.Clear();}
+    // Settings template v3: an action sits at its natural width where row names start, not as a bar across the page.
+    private void InsetActions()
+    {
+        foreach(var body in setupPages.Values)
+        {
+            // Loose notes directly on a page read as quiet help under the rows.
+            foreach(var note in body.Children.OfType<TextBlock>().Where(text=>text.FontSize<=13.5&&text.FontWeight<=FontWeights.Normal&&text.Margin.Left<44
+                &&!(body.Children.IndexOf(text)>0&&body.Children[body.Children.IndexOf(text)-1] is TextBlock{FontSize:>=15})).ToArray())
+            {note.Margin=new(46,Math.Max(note.Margin.Top,4),0,Math.Max(note.Margin.Bottom,8));note.FontSize=12;note.MaxWidth=640;note.HorizontalAlignment=HorizontalAlignment.Left;note.TextWrapping=TextWrapping.Wrap;}
+            Walk(body);
+        }
+        static void Walk(DependencyObject node)
+        {
+            foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            {
+                // Big window headings read as the quiet group titles of the settings pages.
+                // A row of action buttons starts where row names start too.
+                if(child is WrapPanel buttons&&buttons.Children.Count>0&&buttons.Children.OfType<UIElement>().All(item=>item is Button)&&buttons.Margin.Left<44&&LogicalTreeHelper.GetParent(buttons) is StackPanel)
+                {buttons.Margin=new(46,Math.Max(buttons.Margin.Top,6),0,Math.Max(buttons.Margin.Bottom,6));continue;}
+                // Nested notes too, unless they sit in a row (a grid) or explain the heading just above them.
+                if(child is TextBlock{FontSize:<=13.5} nested&&nested.FontWeight<=FontWeights.Normal&&nested.Margin.Left<44&&!ReferenceEquals(nested.Tag,OwnScale)
+                    &&LogicalTreeHelper.GetParent(nested) is StackPanel{Orientation:Orientation.Vertical} holder&&LogicalTreeHelper.GetParent(holder) is not (Grid or DockPanel or WrapPanel)
+                    &&!(holder.Children.IndexOf(nested)>0&&holder.Children[holder.Children.IndexOf(nested)-1] is TextBlock{FontSize:>=15}))
+                {nested.Margin=new(46,Math.Max(nested.Margin.Top,4),0,Math.Max(nested.Margin.Bottom,8));nested.FontSize=12;nested.MaxWidth=640;nested.HorizontalAlignment=HorizontalAlignment.Left;nested.TextWrapping=TextWrapping.Wrap;continue;}
+                if(child is TextBlock{FontSize:>=16.5} heading&&!ReferenceEquals(heading.Tag,OwnScale)){heading.FontSize=15;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(2,Math.Max(heading.Margin.Top,14),0,4);continue;}
+                if(child is Button{HorizontalAlignment:HorizontalAlignment.Stretch} action&&LogicalTreeHelper.GetParent(action) is StackPanel{Orientation:Orientation.Vertical})
+                {
+                    action.HorizontalAlignment=HorizontalAlignment.Left;
+                    action.Margin=new(46,Math.Max(action.Margin.Top,6),0,Math.Max(action.Margin.Bottom,8));
+                    continue;
+                }
+                Walk(child);
+            }
+        }
+    }
     private static void Label(Panel page,string title,UIElement control)
     {var label=UI.Text(Localization.Text(title),13,UI.Muted);label.Margin=new(0,12,0,5);page.Children.Add(label);if(control is Control c){c.MinHeight=40;if(System.Windows.Automation.AutomationProperties.GetName(c).Length==0)UI.LocalizedName(c,title);}page.Children.Add(control);}
     private AssistantProvider? editorProvider;
     private AssistantProvider? Selected=>editorProvider;
-    private void RefreshEnabled(){RefreshSetupOverview();enable.Content=ai.Options.Enabled?Localization.Text("AI companion on"):Localization.Text("Enable AI companion");if(speechEnable!=null)speechEnable.Content=enable.Content;}
+    private void RefreshEnabled(){RefreshSetupOverview();refreshToggles?.Invoke();enable.Content=ai.Options.Enabled?Localization.Text("AI companion on"):Localization.Text("Enable AI companion");if(speechEnable!=null)speechEnable.Content=enable.Content;}
     private void RefreshCapabilities()
     {
         vision.IsChecked=imageInput;vision.Content=Localization.Text("Image input · ")+(imageInput?"On":"Off");
@@ -133,4 +198,11 @@ Label(providerLibrary,"Saved connection to edit",list);chatPage.Children.Add(new
     private async void RemoveProvider()
     {if(!await ConfirmProviderChanges())return;try{if(Selected is not { } selected)return;ai.ForgetConnectionCheck(selected.Id);ai.Keys.Remove(selected.Id);ai.Options.Providers.Remove(selected);if(ai.Options.SelectedProvider==selected.Id)ai.Options.SelectedProvider=ai.Options.Providers.FirstOrDefault()?.Id??"";if(ai.Options.SelectedVoiceProvider==selected.Id)ai.Options.SelectedVoiceProvider="";SaveConfiguration();Reload();}catch(Exception ex){Feedback("Not saved · "+ex.Message,true);}}
     private bool SaveConfiguration(string preference="AI preferences"){try{ai.SaveOptions();Feedback(preference+" saved · companion "+(ai.Options.Enabled?"On":"Off")+".");return true;}catch(Exception){Feedback("Not saved · could not save AI preferences. Check the local settings folder.",true);return false;}}
+}
+
+internal sealed class HideStartHint:System.Windows.Data.IValueConverter
+{
+    public object Convert(object value,System.Type type,object parameter,System.Globalization.CultureInfo culture)
+        =>value is string {Length:>0} text&&text!=Localization.Text("Choose a preset and Add provider to get started.")?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
+    public object ConvertBack(object value,System.Type type,object parameter,System.Globalization.CultureInfo culture)=>System.Windows.Data.Binding.DoNothing;
 }

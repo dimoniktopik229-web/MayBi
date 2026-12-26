@@ -14,20 +14,22 @@ public sealed partial class SettingsWindow
         var mode=StartupModeChoice();
         controls["startupMode"]=mode;
         var details=new StackPanel();
-        details.Children.Add(UI.Caption("The service requires a separate administrator-approved installation. Changes apply only after Apply.",11,SettingsTheme.Quiet));
         var serviceStatus=UI.Caption("",11,SettingsTheme.Quiet);
         AutomationProperties.SetAutomationId(serviceStatus,"startup-service-status");
         Accessibility.Live(serviceStatus);
         details.Children.Add(serviceStatus);
+        Button? prepare=null,refresh=null;
         void Update()
         {
             bool selected=Draft.StartupMode=="Service";
             serviceStatus.Visibility=selected?Visibility.Visible:Visibility.Collapsed;
+            if(prepare!=null)prepare.Visibility=serviceStatus.Visibility;
+            if(refresh!=null)refresh.Visibility=serviceStatus.Visibility;
             if(selected)Accessibility.Announce(serviceStatus,Localization.Text(app.DiagnosticMode?
                 "Service installation and Windows startup changes are disabled in diagnostics.":
                 StartupServiceAvailability.Message(WindowsStartupRegistration.ReadServiceState())));
         }
-        var prepare=GeneralAction("MayBi startup service setup","Prepare setup files",()=>
+        prepare=GeneralAction("MayBi startup service setup","Prepare setup files",()=>
         {
             if(app.DiagnosticMode)return;
             try
@@ -41,7 +43,7 @@ public sealed partial class SettingsWindow
         AutomationProperties.SetAutomationId(prepare,"startup-service-prepare");
         prepare.IsEnabled=!app.DiagnosticMode&&StartupServiceSetup.Available;
         details.Children.Add(prepare);
-        var refresh=GeneralAction("Refresh startup service status","Refresh status",Update);
+        refresh=GeneralAction("Refresh startup service status","Refresh status",Update);
         AutomationProperties.SetAutomationId(refresh,"startup-service-refresh");
         details.Children.Add(refresh);
         mode.SelectionChanged+=(_,_)=>Update();

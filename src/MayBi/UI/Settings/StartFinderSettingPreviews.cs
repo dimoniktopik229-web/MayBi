@@ -61,17 +61,23 @@ internal static partial class PanelSettingPreviews
             """),
         ..Group("StartMenu","MayBi Start","""
             Enable MayBi Start|StartMenuEnabled
+            Win opens MayBi Start|StartMenuWinKey
+            Show Phone Link beside Start|StartMenuPhonePanel
+            Try MayBi Start|TryStart
+            """),
+        ..Group("StartMenu","Start sections","""
             Show menu content section|StartContentEnabled
             Menu content|StartContentMode
             Show apps in menu content|StartRecommendedApps
             Show files in menu content|StartRecommendedFiles
             Recommended rows|StartRecommendedRows
-            Win opens MayBi Start|StartMenuWinKey
-            Show Phone Link beside Start|StartMenuPhonePanel
+            Manage pinned apps|ManagePinnedApps
+            """),
+        ..Group("StartMenu","Start position","""
             MayBi Start corner|StartMenuCorner
             MayBi Start display|StartMenuMonitor
-            Try MayBi Start|TryStart
-            Manage pinned apps|ManagePinnedApps
+            """),
+        ..Group("StartMenu","Start search","""
             Start search engine|StartSearchEngine
             Start search browser|StartSearchBrowser
             Add browser…|AddStartBrowser

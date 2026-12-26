@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Automation;
@@ -14,7 +15,7 @@ public sealed partial class SettingsWindow
     private FrameworkElement IslandStyleEditor(Settings s,Action changed)
     {
         var panel=new StackPanel();
-        var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new(-4,0,-4,0)};
+        var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=5,Margin=new(-4,0,-4,0)};
         var frames=new List<(string Id,Border Frame,Button Card)>();
         var note=UI.Caption("Your own island colors apply to the Classic style.",11,SettingsTheme.Quiet);
         note.TextWrapping=TextWrapping.Wrap;note.Margin=new(2,6,2,0);
@@ -25,7 +26,7 @@ public sealed partial class SettingsWindow
             {
                 bool on=id==selected;
                 frame.BorderBrush=on?SettingsTheme.NeutralAccent:SettingsTheme.Line;
-                frame.BorderThickness=new(on?2:1);frame.Padding=new(on?2:3);
+                frame.BorderThickness=new(on?2:1);frame.Padding=new(on?0:1);
                 AutomationProperties.SetItemStatus(card,on?Localization.Text("Selected"):"");
             }
             note.Visibility=IslandPalette.CustomColors(s)&&selected!=IslandSkins.Classic?Visibility.Visible:Visibility.Collapsed;
@@ -35,13 +36,19 @@ public sealed partial class SettingsWindow
             string style=id;
             var title=UI.Caption(IslandSkins.Caption(style),12,SettingsTheme.Bone);
             title.FontWeight=FontWeights.SemiBold;title.Margin=new(3,6,3,0);
-            title.TextTrimming=TextTrimming.CharacterEllipsis;title.TextWrapping=TextWrapping.NoWrap;
-            var help=UI.Caption(IslandSkins.Description(style),10.5,SettingsTheme.Quiet);
+            title.TextWrapping=TextWrapping.Wrap;
+            var help=UI.Caption(Localization.Text(style switch
+            {
+                "Obsidian"=>"Gloss and a thin edge¦island","Graphite"=>"Matte dark grey¦island","Midnight"=>"Glows with the accent¦island",
+                "Halo"=>"Black with an outline¦island",_=>"Your theme and colors¦island"
+            }),10.5,SettingsTheme.Quiet);
             help.TextWrapping=TextWrapping.Wrap;help.Margin=new(3,2,3,0);help.MaxWidth=150;
-            var frame=new Border{CornerRadius=new(14),BorderThickness=new(1),Padding=new(3),Child=IslandStyleSwatch(s,style)};
+            title.Margin=new(10,7,8,0);help.Margin=new(10,2,8,9);help.MaxWidth=double.PositiveInfinity;
+            var frame=new Border{CornerRadius=new(14),BorderThickness=new(1),Padding=new(1),Background=SettingsTheme.CardRaised,
+                Child=new StackPanel{Children={IslandStyleSwatch(s,style),title,help}}};
             var card=new Button
             {
-                Content=new StackPanel{Children={frame,title,help}},Padding=new(4),Margin=new(0,0,0,6),
+                Content=frame,Padding=new(0),Margin=new(0,0,4,8),
                 Background=Brushes.Transparent,BorderThickness=new(0),Tag=new CornerRadius(14),
                 HorizontalContentAlignment=HorizontalAlignment.Left,VerticalContentAlignment=VerticalAlignment.Top,
                 Cursor=System.Windows.Input.Cursors.Hand,ToolTip=Localization.Text(IslandSkins.Description(style))
@@ -61,35 +68,13 @@ public sealed partial class SettingsWindow
         return panel;
     }
 
-    // A miniature: sample wallpaper, a floating island in the chosen style, a
-    // clock and an accent dot, so the readability of each style shows at a glance.
-    private static FrameworkElement IslandStyleSwatch(Settings s,string style)
+    // The wallpaper with the real closed island of that design.
+    private FrameworkElement IslandStyleSwatch(Settings s,string style)
     {
-        const double width=132,height=72;
-        var scene=new Grid{Width=width,Height=height,ClipToBounds=true,IsHitTestVisible=false};
-        scene.Clip=new RectangleGeometry(new Rect(0,0,width,height),11,11);
-        scene.Background=new LinearGradientBrush(new GradientStopCollection
-        {
-            new(Color.FromRgb(58,78,120),0),new(Color.FromRgb(132,104,150),.55),new(Color.FromRgb(232,160,128),1)
-        },new Point(0,0),new Point(1,1));
-        var island=new IslandSurface
-        {
-            Width=width,Height=34,SurfaceWidth=92,SurfaceHeight=28,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,
-            Margin=new(0,10,0,0),IsHitTestVisible=false,GlassLift=0
-        };
-        IslandProfilePreview.ApplySurface(island,s,false,"Top",style);
-        island.Notch=false;island.Radius=14;island.Refresh();
-        scene.Children.Add(island);
-        bool lightInk=style!=IslandSkins.Classic||!MayFinderAppearance.For(s).Light||IslandPalette.CustomColors(s);
-        var ink=style==IslandSkins.Classic&&IslandPalette.CustomColors(s)
-            ?UI.ContrastText(s.Background):lightInk?Brushes.White:UI.Brush("#1C1C1E");
-        var row=new DockPanel{Width=74,Height=28,Margin=new(0,10,0,0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,LastChildFill=false};
-        var dot=new System.Windows.Shapes.Ellipse{Width=7,Height=7,Fill=ThemePalette.AccentBrush(ThemeSurface.Island,s),VerticalAlignment=VerticalAlignment.Center};
-        DockPanel.SetDock(dot,Dock.Right);
-        var clock=new TextBlock{Text="9:41",FontSize=11,FontWeight=FontWeights.SemiBold,Foreground=ink,VerticalAlignment=VerticalAlignment.Center};
-        row.Children.Add(dot);row.Children.Add(clock);
-        scene.Children.Add(row);
-        return scene;
+        var sample=PreferenceReset.CloneOf(s);sample.IslandStyle=style;
+        var desk=ThemeTileDesk(sample,132,72,null,dock:false);
+        // The pet and its hat are a little taller than the closed island, which would cut them off.
+        foreach(var orb in SettingTree(desk).OfType<AssistantOrb>()){orb.RenderTransformOrigin=new(.5,.7);orb.RenderTransform=new ScaleTransform(.74,.74);}
+        return new Viewbox{Child=desk,Stretch=Stretch.Uniform,IsHitTestVisible=false};
     }
 }

@@ -4,6 +4,16 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string> SettingDescriptions=new()
     {
+        ["Row density"]="How much room each setting row takes.",
+        ["Rare scene chance"]="Chance at each eligible event after the cooldown.",
+        ["Pause between rare scenes"]="How long before another rare scene can appear.",
+        ["Content scale"]="Fonts, icons and spacing inside this window.",
+        ["Window transparency"]="How much of the desktop shows through this window after Apply.",
+        ["Dock icon size"]="How big all icons on the dock are.",
+        ["Dock icon style"]="Choose how MayDock crops each icon.",
+        ["Dock icon labels"]="When to show app and group names on the dock.",
+        ["Dock background material"]="Glass uses a light blur, Acrylic a stronger blur, and Solid a flat color.",
+        ["Dock icon spacing"]="The gap between icons.",
         ["Show ambience on closed dock"]="Show ambient light on the compact dock during music, voice, countdowns or notifications. Idle and tucked docks stay black. The main ambient switch must also be on.",
         ["Ambient light"]="Add soft colored light behind your widgets.",
         ["Motion strength"]="How far a window travels after you let go.",
@@ -12,6 +22,8 @@ public sealed partial class SettingsWindow
         ["Parallax strength"]="How far the picture moves when the pointer reaches the edge of the display.",
         ["Parallax smoothness"]="How softly the picture catches up with the pointer.",
         ["Reverse parallax direction"]="Move the picture with the pointer instead of away from it.",
+        ["Move wallpapers with music"]="Wallpapers that listen move with the sound of the computer.",
+        ["Clicks on wallpapers"]="Scenes that react to the mouse also get your clicks on the desktop.",
         ["Pause parallax on battery power"]="Keep the picture still while the laptop runs on battery.",
         ["Ambient intensity"]="Set the brightest the light can be. Music can make it pulse below this level.",
         ["Ambient sensitivity"]="Amplifies the visual response to measured media audio without changing playback volume. 100% uses the original level.",
@@ -21,6 +33,9 @@ public sealed partial class SettingsWindow
         ["Stopwatch"]="Counts elapsed time, including sleep, and keeps the session after restarting MayBi.",
         ["Display mode"]="Primary stays on the main display. Selected uses your saved display. Follow cursor waits 250 ms on another display and defers during island interaction.",
         ["Notification delivery"]="Notch uses a compact indicator. Windows uses a tray notification. Both sends each once; Off suppresses all. A manually hidden island uses Windows fallback.",
+        ["Hide the dock, MayFinder and capsules"]="Every MayBi panel leaves together with the island.",
+        ["Forced hiding"]="One choice instead of three switches.",
+        ["Automatic browser media previews"]="They appear in the island too.",
         ["Always tucked"]="Keeps a small top edge visible until you hover; for example keep music out of the way while working.",
         ["Tucked edge height"]="Choose 0–12 layout pixels. Zero hides the dock completely; screen-edge hover and the tuck shortcut bring it back.",
         ["Enable tuck shortcut"]="Ctrl+Alt+T tucks the island; press again to release the manual latch to automatic rules.",
@@ -108,6 +123,14 @@ public sealed partial class SettingsWindow
         ["Hotkey key"]="Letter to press with the modifier keys to open or close the panel.",
         ["Visibility hotkey modifiers"]="First keys of the shortcut that hides or restores the entire island.",
         ["Visibility hotkey key"]="Letter to press with the modifier keys to hide or restore the island.",
+    };
+    // Mockup v3-2: an orange line under a switch says what will be seen on the screen.
+    private static readonly Dictionary<string,string> SettingSights=new()
+    {
+        ["Always tucked"]="You will see: hover over the strip and the island comes out whole.¦sight",
+        ["Tuck above maximized apps"]="You will see: the island leaves while the window is maximized.¦sight",
+        ["Tuck above fullscreen apps"]="You will see: an edge stays over a game, hover over it.¦sight",
+        ["Preview new tracks & sessions ending soon"]="You will see: the island opens for a second and closes by itself.¦sight"
     };
     internal static string SettingDescription(string name)=>name.EndsWith(" tool")?"Show "+name[..^5]+" in Tools and its enabled hover pages. Hiding keeps saved data.":SettingDescriptions.TryGetValue(name,out var help)?help:"";
 }

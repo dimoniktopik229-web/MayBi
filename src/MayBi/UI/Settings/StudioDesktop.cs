@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -17,7 +17,10 @@ internal sealed partial class StudioDesktop : Grid
 {
     internal const string IslandPart="island",DockPart="dock";
     private static readonly Brush Accent=UI.Brush("#9FD3FF");
-    private readonly double screenWidth=Math.Max(800,SystemParameters.PrimaryScreenWidth);
+    private double screenWidth=Math.Max(800,SystemParameters.PrimaryScreenWidth);
+    // A card scene that must stay whole on a low card: the screen gets wider instead of losing its lower part.
+    internal double MinimumHeight;
+    private readonly double baseWidth;
     private double screenHeight=Math.Max(450,SystemParameters.PrimaryScreenHeight);
     private readonly Canvas screen,dockLayer,chrome;
     // Page elements of a preview card (MayStage, MayFinder, Start) drawn over the desktop.
@@ -60,9 +63,9 @@ internal sealed partial class StudioDesktop : Grid
         if(card is {Width:>0,Height:>0} size)
         {
             this.card=true;
-            screenWidth=Math.Min(screenWidth,cardScreen);
+            screenWidth=baseWidth=Math.Min(screenWidth,cardScreen);
             selected="";
-            screenHeight=Math.Round(screenWidth*size.Height/size.Width);
+            screenHeight=CardHeight(screenWidth,size);
             IsHitTestVisible=false;
         }
         screen=new Canvas{Width=screenWidth,Height=screenHeight,ClipToBounds=true,
@@ -117,13 +120,17 @@ internal sealed partial class StudioDesktop : Grid
     // Draws the page's own elements onto the extras layer after each repaint.
     internal Action<Canvas,Settings>? Decorate;
 
+    // Keep room for both desktop margins (16), the taskbar (24) and a usable dock on very wide cards.
+    internal static double CardHeight(double width,Size viewport)=>Math.Max(64,Math.Round(width*viewport.Height/viewport.Width));
+
     private void Fit()
     {
         if(ActualWidth<1||ActualHeight<1)return;
-        double height=Math.Round(screenWidth*ActualHeight/ActualWidth);
-        if(Math.Abs(height-screenHeight)<2)return;
-        screenHeight=height;
-        foreach(var layer in new FrameworkElement[]{screen,dockLayer,extras,chrome,shade})layer.Height=height;
+        double width=baseWidth,height=CardHeight(width,RenderSize);
+        if(height<MinimumHeight){width*=MinimumHeight/height;height=MinimumHeight;}
+        if(Math.Abs(height-screenHeight)<2&&Math.Abs(width-screenWidth)<2)return;
+        screenWidth=width;screenHeight=height;
+        foreach(var layer in new FrameworkElement[]{screen,dockLayer,extras,chrome,shade}){layer.Width=width;layer.Height=height;}
         if(draft!=null)Paint(draft);
     }
 
@@ -141,6 +148,12 @@ internal sealed partial class StudioDesktop : Grid
     }
     private string state="closed";
 
+    // "Light" on the theme preview: the wallpaper washed almost white, under the dock and the island.
+    internal bool LightWallpaper
+    {
+        set{if(!value)return;shade.Background=UI.Brush("#96FFFFFF");shade.Visibility=Visibility.Visible;}
+    }
+
     internal bool DarkWallpaper
     {
         set=>shade.Visibility=value?Visibility.Visible:Visibility.Collapsed;
@@ -155,10 +168,18 @@ internal sealed partial class StudioDesktop : Grid
     {
         draft=s;
         dockLayer.Children.Clear();
-        if(s.MayDockEnabled)PanelSettingPreviewScene.DrawDockOn(dockLayer,s);
+        if(Bare)
+        {
+            island.Visibility=notice.Visibility=toast.Visibility=Visibility.Collapsed;
+            PaintExtras(s);
+            return;
+        }
+        var dock=DockSurface??s;
+        if(dock.MayDockEnabled&&!OwnElement)PanelSettingPreviewScene.DrawDockOn(dockLayer,s,dock,ShowDockSize||SampleDock);
         PaintIsland(s);
         PaintNotifications(s);
         PaintExtras(s);
+        if(NoIsland)island.Visibility=Visibility.Collapsed;
         _=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,PlaceFrames);
     }
 
@@ -167,6 +188,78 @@ internal sealed partial class StudioDesktop : Grid
     {
         extras.Children.Clear();
         Decorate?.Invoke(extras,s);
+        if(CapsuleIsland)DrawCapsule(s);
+        // The close-up shows the dock alone.
+        if(ShowDockSize)for(int i=extras.Children.Count-1;i>=0;i--)extras.Children.RemoveAt(i);
+        if(ShowDockSize)Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>DrawDockSize(s));
+    }
+
+    // Pages that are not about the island show it as the mockups do: a black capsule with a green dot.
+    internal bool CapsuleIsland;
+    // The theme preview stands the real closed island there itself.
+    internal bool NoIsland;
+    // MayDock's own close-up: the dock is outlined and labelled with its icon size.
+    internal bool ShowDockSize;
+    // Only the wallpaper and the page's own element, which may answer clicks: the Start preview of mockup v3-05.
+    internal bool Bare
+    {
+        get=>bare;
+        set{bare=value;extras.IsHitTestVisible=value;dockLayer.IsHitTestVisible=!value;if(card)IsHitTestVisible=value;}
+    }
+    private bool bare;
+    // The page's own element answers clicks; the island stays, the dock steps aside.
+    internal bool OwnElement
+    {
+        get=>ownElement;
+        set{ownElement=value;extras.IsHitTestVisible=value;dockLayer.IsHitTestVisible=!value;if(card)IsHitTestVisible=value;}
+    }
+    private bool ownElement;
+    internal bool SampleDock;
+    // A tile's dock stands a little above the bottom edge, in units of the drawn screen.
+    internal double DockLift{set=>dockLayer.RenderTransform=new TranslateTransform(0,-value);}
+    internal IMayDockSurfaceSettings? DockSurface;
+
+    private void DrawCapsule(Settings s)
+    {
+        island.Visibility=Visibility.Collapsed;
+        var rect=IslandRect(s);
+        double width=screenWidth>800?190:120,height=screenWidth>800?40:26;
+        var dot=new Ellipse{Width=height*.32,Height=height*.32,Fill=UI.Brush("#46D47E"),HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,height*.35,0)};
+        var capsule=new Border{Width=width,Height=height,CornerRadius=new(height/2),Background=Brushes.Black,Child=dot};
+        Canvas.SetLeft(capsule,rect.Left+(rect.Width-width)/2);Canvas.SetTop(capsule,Math.Max(8,rect.Top+8));
+        extras.Children.Add(capsule);
+    }
+
+    private void DrawDockSize(Settings s)
+    {
+        if(!ReferenceEquals(draft,s))return;
+        int iconSize=(DockSurface??s).MayDockIconSize;
+        // As in the mockup, one application icon carries the accent frame and the size above it.
+        var icons=new System.Collections.Generic.List<Rect>();
+        void Walk(DependencyObject parent)
+        {
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+            {
+                var child=VisualTreeHelper.GetChild(parent,i);
+                if(child is Image {IsVisible:true} image&&image.ActualWidth>=iconSize*.6)
+                    icons.Add(image.TransformToAncestor(dockLayer).TransformBounds(new Rect(image.RenderSize)));
+                else Walk(child);
+            }
+        }
+        Walk(dockLayer);
+        if(icons.Count==0)return;
+        var icon=icons.OrderBy(r=>r.Left).ElementAt(System.Math.Min(1,icons.Count-1));
+        var accent=SettingsTheme.NeutralAccent;
+        var outline=new Border{Width=icon.Width+8,Height=icon.Height+8,CornerRadius=new(14),BorderBrush=accent,BorderThickness=new(2.5)};
+        Canvas.SetLeft(outline,icon.Left-4);Canvas.SetTop(outline,icon.Top-4);
+        var chip=new Border{Width=76,Height=22,CornerRadius=new(11),Background=UI.Brush("#D0141416"),
+            Child=new TextBlock{Text=iconSize.ToString()+" "+Localization.Text("px"),FontSize=11,Foreground=accent,
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        double top=icon.Top-40;
+        if(icon.Top<chip.Height+8&&icon.Bottom+chip.Height+12<=screenHeight)top=icon.Bottom+8;
+        Canvas.SetLeft(chip,Math.Clamp(icon.Left+(icon.Width-chip.Width)/2,4,screenWidth-chip.Width-4));
+        Canvas.SetTop(chip,Math.Clamp(top,4,Math.Max(4,screenHeight-chip.Height-4)));
+        extras.Children.Add(outline);extras.Children.Add(chip);
     }
 
     private Rect IslandRect(Settings s)

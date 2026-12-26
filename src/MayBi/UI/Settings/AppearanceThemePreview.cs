@@ -33,6 +33,7 @@ internal sealed class AppearanceThemePreview : Grid
     private readonly Grid controls;
     private readonly Button playButton;
     private bool compact;
+    private readonly Border deskLayer = new() { IsHitTestVisible = false };
 
     internal AppearanceThemePreview()
     {
@@ -47,6 +48,7 @@ internal sealed class AppearanceThemePreview : Grid
         desktop.Children.Add(dockLayer);
         desktop.Children.Add(petLayer);
         desktop.Children.Add(frame);
+        desktop.Children.Add(deskLayer);
         frame.Margin = new(12);
         frame.IsHitTestVisible = false;
         KeyboardNavigation.SetTabNavigation(frame, KeyboardNavigationMode.None);
@@ -126,6 +128,8 @@ internal sealed class AppearanceThemePreview : Grid
         FitContents();
     }
 
+    // "Dark / Light" on the preview: the picture washed almost white.
+    internal bool LightWallpaper { get; set; }
     internal void Refresh(Settings source, bool systemLight, bool darkWallpaper)
     {
         bool comparisonLight = source.MayFinderStyle == "System" ? systemLight : !darkWallpaper;
@@ -156,7 +160,8 @@ internal sealed class AppearanceThemePreview : Grid
             Stretch = Stretch.UniformToFill,
             AlignmentY = AlignmentY.Center
         };
-        wallpaperShade.Visibility = !Accessibility.HighContrast && !comparisonLight ? Visibility.Visible : Visibility.Collapsed;
+        wallpaperShade.Background = LightWallpaper ? UI.Brush("#96FFFFFF") : darkWallpaperShade;
+        wallpaperShade.Visibility = !Accessibility.HighContrast && (LightWallpaper || !comparisonLight) ? Visibility.Visible : Visibility.Collapsed;
         dockLayer.Child = PanelSettingPreviewScene.DockOverlay(source);
         petLayer.Child = new AssistantOrb
         {
@@ -165,6 +170,17 @@ internal sealed class AppearanceThemePreview : Grid
 
         ArrangeSampleDetails();
     }
+
+    // The look and colour rows are judged on a whole desk, not on one card.
+    internal void ShowDesk(FrameworkElement desk)
+    {
+        deskLayer.Child = desk;
+        stage.BorderThickness = new(0);
+        Tag = PanelSettingPreviewScene.CardBleed;
+        frame.Visibility = dockLayer.Visibility = petLayer.Visibility = wallpaperShade.Visibility = Visibility.Collapsed;
+    }
+
+    internal bool HasDesk => deskLayer.Child != null;
 
     internal void FitViewport(double height)
     {

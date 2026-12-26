@@ -39,7 +39,7 @@ public sealed partial class SettingsWindow
     private readonly TextBlock appearancePreviewName=UI.Text("",11);
     private readonly TextBlock appearancePreviewValue=UI.Text("",12);
     private readonly TextBlock appearancePreviewNote=UI.Text("",11);
-    private static bool UsesContextRail(string category)=>category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory or "Ambience" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
+    private static bool UsesContextRail(string category)=>category is "Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory or "Controls" || UsesGeometryPage(category)||UsesDesktopPreviewRail(category);
     private Func<string>? activeAppearanceValue;
     private IslandSettingDemo? appearanceIsland;
     private AppearanceThemePreview? appearanceThemePreview;
@@ -49,10 +49,14 @@ public sealed partial class SettingsWindow
     private bool appearancePreviewScheduled,appearanceSystemLight,appearanceDarkWallpaper;
     private string appearanceNavigationPage="media";
     private TimerAppearance nextAppearanceAuto=TimerAppearance.Liquid;
-    private double requestedPreviewHeight=300;
+    private double requestedPreviewHeight=250;
+    // The open Start menu is tall: in a low preview it would be too small to read.
+    private const double StartPreviewHeight=390;
+    // The whole screen is the choice on the edge tab: it needs room to be pressed.
+    private const double EdgePreviewHeight=360;
+    private bool edgePreviewTall;
     private double requestedDesktopMenuPreviewHeight=425;
     private double appearanceSceneHeightLimit=double.PositiveInfinity;
-    private double ambienceGeometryViewportLimit=150;
 
     private bool ComparingDesktopMenus => current == WindowsIntegrationCategory && illustratedPreviewId == "desktopContextMenu";
 
@@ -80,11 +84,14 @@ public sealed partial class SettingsWindow
         appearancePreviewName.Visibility=Visibility.Collapsed;
         var dot=UI.Text("·",12,SettingsTheme.Quiet);dot.Margin=new(8,0,8,0);dot.VerticalAlignment=VerticalAlignment.Center;
         dot.SetBinding(VisibilityProperty,new System.Windows.Data.Binding(nameof(TextBlock.Text)){Source=appearancePreviewValue,Converter=SpacedCaption.Presence});
+        // Mockups v3-1 and v3-2: a small accent dot leads the caption.
+        var mark=new System.Windows.Shapes.Ellipse{Width=6,Height=6,Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
+        mark.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Accent");
         var caption=new Border
         {
-            CornerRadius=new(12),Padding=new(12,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={spaced,appearancePreviewName,dot,appearancePreviewValue}}
+            CornerRadius=new(12),Padding=new(10,5,12,6),HorizontalAlignment=HorizontalAlignment.Left,
+            Background=UI.Brush("#D815181D"),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={mark,spaced,appearancePreviewName,dot,appearancePreviewValue}}
         };
         MayFinderAppearance.Preserve(caption);
         appearancePreviewCollapse=UI.CaptionButton("Collapse preview",ToggleAppearancePreviewCollapsed);
@@ -93,17 +100,35 @@ public sealed partial class SettingsWindow
         DockPanel.SetDock(appearancePreviewCollapse,Dock.Right);
         PaintAppearancePreviewCollapse();
         var studio=UI.CaptionButton("Open full-screen preview",OpenDesktopStudio);
-        studio.Content=UI.Caption("⛶",13,SettingsTheme.Bone);
+        studio.Content=PreviewToolGlyph("M11.8,3.2 H16.8 V8.2 M16.6,3.4 L11.2,8.8 M8.2,16.8 H3.2 V11.8 M3.4,16.6 L8.8,11.2");
         studio.ToolTip=Localization.Text("Open full-screen preview");
         studio.Padding=new(10,3,10,4);studio.MinHeight=28;studio.Tag=new CornerRadius(12);
         studio.VerticalAlignment=VerticalAlignment.Center;studio.Margin=new(8,0,0,0);
         AutomationProperties.SetAutomationId(studio,"preview-full-screen");
         DockPanel.SetDock(studio,Dock.Right);
-        // The scene is the card: the caption and the two pills float over its top corners.
-        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={appearancePreviewCollapse,studio,caption}};
+        var compare=CompareButton();
+        compare.Padding=new(10,3,10,4);compare.MinHeight=28;compare.Tag=new CornerRadius(12);
+        compare.VerticalAlignment=VerticalAlignment.Center;compare.Margin=new(8,0,0,0);
+        DockPanel.SetDock(compare,Dock.Right);
+        // The scene is the card: the caption and the pills float over its top corners.
+        // The three preview buttons share one translucent capsule, as in the mockups.
+        foreach(var button in new[]{compare,appearancePreviewCollapse,studio})
+        {
+            button.Margin=new(button==compare?0:4,0,0,0);button.Background=UI.Brush("#14FFFFFF");button.BorderThickness=new(0);button.Padding=new(7,3,7,3);button.Tag=new CornerRadius(9);
+            button.VerticalAlignment=VerticalAlignment.Center;
+        }
+        var tools=new Border{CornerRadius=new(13),Padding=new(4),VerticalAlignment=VerticalAlignment.Center,
+            Background=UI.Brush("#D815181D"),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
+            Child=new StackPanel{Orientation=Orientation.Horizontal,Children={compare,appearancePreviewCollapse,studio}}};
+        MayFinderAppearance.Preserve(tools);
+        DockPanel.SetDock(tools,Dock.Right);
+        var header=new DockPanel{Margin=new(10,10,10,0),MinHeight=30,LastChildFill=false,VerticalAlignment=VerticalAlignment.Top,Children={tools,caption}};
         ThemeInk.SetTone(header,Tone.Fixed);
         Grid.SetRow(header,1);Panel.SetZIndex(header,10);
         appearanceRailLayout.Children.Add(header);
+        var sample=PreviewWallpaperSwitch();
+        Grid.SetRow(sample,1);Panel.SetZIndex(sample,10);
+        appearanceRailLayout.Children.Add(sample);
         appearancePreviewNote.Foreground=SettingsTheme.Quiet;
         appearancePreviewNote.Margin=new(16,6,16,12);
         // The note sits on the wallpaper under the scene: a dark chip keeps it readable.
@@ -113,10 +138,19 @@ public sealed partial class SettingsWindow
         // Scenes that are a whole desktop run under the floating caption; other previews start below it.
         appearancePreviewBody.LayoutUpdated+=(_,_)=>
         {
-            bool bleed=appearancePreviewBody.Child is StagedScene or GeometrySettingsPreview or CustomWidgetBuilderPreview
+            bool bleed=appearancePreviewBody.Child is StagedScene or CardScene or GeometrySettingsPreview or CustomWidgetBuilderPreview
                 ||appearancePreviewBody.Child is Border {Child:StudioDesktop}||appearancePreviewBody.Child is FrameworkElement {Tag:PanelSettingPreviewScene.CardBleed};
             var padding=bleed?new Thickness(0):new Thickness(0,46*Accessibility.TextScale,0,0);
             if(appearancePreviewBody.Padding!=padding)appearancePreviewBody.Padding=padding;
+            bool named=appearancePreviewBody.Child is CardScene {OwnCaption:true}||appearancePreviewBody.Child is GeometrySettingsPreview&&GeometrySettingsPreview.OwnsCaption(illustratedPreviewId);
+            // Collapsed to a strip, the caption is all there is to read.
+            var captionShown=named&&!appearancePreviewCollapsed?Visibility.Collapsed:Visibility.Visible;
+            if(caption.Visibility!=captionShown)caption.Visibility=captionShown;
+            bool takes=current=="Layout"&&appearancePreviewBody.Child is GeometrySettingsPreview{TakesWallpaper:true}
+                ||current=="Appearance"&&appearanceThemePreview!=null&&ReferenceEquals(appearancePreviewBody.Child,appearanceThemePreview);
+            var switched=takes&&!appearancePreviewCollapsed?Visibility.Visible:Visibility.Collapsed;
+            if(sample.Visibility!=switched)sample.Visibility=switched;
+            if(appearancePreviewBody.Child is GeometrySettingsPreview drawn)drawn.LightWallpaper=previewLightWallpaper;
             if(!ReferenceEquals(appearancePreviewBody.Child,seamlessChild))
             {
                 seamlessChild=appearancePreviewBody.Child;
@@ -126,7 +160,7 @@ public sealed partial class SettingsWindow
         appearanceRailScroll=UI.Scroll(stack);
         // The scene is the card: no scrollbar line along its edge; taller previews still scroll with the wheel.
         appearanceRailScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
-        appearanceRailScroll.SizeChanged+=(_,_)=>{FitAppearanceThemePreview();RefreshSelectedSetting();RequestDesktopOverviewRefresh();};
+        appearanceRailScroll.SizeChanged+=(_,_)=>{if(appearancePreviewBody.Child is CardScene scene)scene.Height=CardSceneHeight;FitAppearanceThemePreview();RefreshSelectedSetting();RequestDesktopOverviewRefresh();};
         appearancePreviewNote.SizeChanged+=(_,e)=>{if(e.HeightChanged)FitAppearanceThemePreview();};
         UI.LocalizedName(appearanceRailScroll,"Preview content viewport");
         AutomationProperties.SetAutomationId(appearanceRailScroll,"preview-content-viewport");
@@ -152,13 +186,62 @@ public sealed partial class SettingsWindow
         MayFinderAppearance.Preserve(appearanceRail);
         Grid.SetRow(appearanceRail,1);
         workspace.Children.Add(appearanceRail);
-        Closed+=(_,_)=>{ClearAppearancePreview();ClearAmbiencePreview();ClearGeometryPreview();};
+        Closed+=(_,_)=>{ClearAppearancePreview();ClearGeometryPreview();};
+    }
+
+    private bool previewLightWallpaper;
+    private Border PreviewWallpaperSwitch()
+    {
+        var line=new StackPanel{Orientation=Orientation.Horizontal};
+        var buttons=new System.Collections.Generic.List<(Button Button,bool Light)>();
+        void Paint()
+        {
+            foreach(var (button,light) in buttons)
+            {
+                button.Background=light==previewLightWallpaper?UI.Brush("#2EFFFFFF"):Brushes.Transparent;
+                AutomationProperties.SetItemStatus(button,light==previewLightWallpaper?Localization.Text("Selected for live preview"):"");
+            }
+        }
+        foreach(var (light,caption,glyph) in new[]{(false,"Dark¦wallpaper","moon"),(true,"Light¦wallpaper","sun")})
+        {
+            var words=UI.Text(Localization.Text(caption),12,Brushes.White);words.FontWeight=FontWeights.SemiBold;words.VerticalAlignment=VerticalAlignment.Center;words.Margin=new(7,0,0,0);
+            var button=UI.CaptionButton(caption,()=>{});
+            UI.LocalizedName(button,light?"Light wallpaper example":"Dark wallpaper example");
+            AutomationProperties.SetAutomationId(button,light?"preview-wallpaper-light":"preview-wallpaper-dark");
+            button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={Icons.Create(glyph,14,Brushes.White),words}};
+            button.Padding=new(12,5,12,5);button.MinHeight=0;button.BorderThickness=new(0);button.Tag=new CornerRadius(10);
+            button.Click+=(_,_)=>
+            {
+                previewLightWallpaper=light;
+                if(appearancePreviewBody.Child is GeometrySettingsPreview shown)shown.LightWallpaper=light;
+                if(current=="Appearance"){appearanceDarkWallpaper=false;RequestAppearancePreview();}
+                Paint();
+            };
+            buttons.Add((button,light));line.Children.Add(button);
+        }
+        var box=new Border{Child=line,Padding=new(3),CornerRadius=new(13),Background=UI.Brush("#D815181D"),BorderThickness=new(.8),
+            BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,10,10),
+            Visibility=Visibility.Collapsed};
+        ThemeInk.SetTone(box,Tone.Fixed);
+        MayFinderAppearance.Preserve(box);
+        Paint();return box;
     }
 
     // No dark frame around the preview: the card itself is the person's wallpaper with a thin light rim.
     private static Brush PreviewCardWallpaper=>Accessibility.HighContrast?SystemColors.WindowBrush:
         new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill,Opacity=.92};
     private static Brush PreviewCardRim=>Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#40FFFFFF");
+
+    // Drawn on a 20 px grid; the second path is the filled part of the picture.
+    internal static FrameworkElement PreviewToolGlyph(string data,string? filled=null)
+    {
+        var ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;
+        var art=new Canvas{Width=20,Height=20,IsHitTestVisible=false,LayoutTransform=new ScaleTransform(.95,.95)};
+        if(filled!=null)art.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(filled),Fill=ink});
+        art.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Stroke=ink,StrokeThickness=1.8,
+            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round});
+        return art;
+    }
 
     private object? seamlessChild;
 
@@ -186,7 +269,8 @@ public sealed partial class SettingsWindow
             }
             if(node is Border box&&box is not StagedScene&&Shown(box) is {Width:>0} shown&&shown.Width<cardWidth-12)
             {
-                bool wallpaper=box.Background is ImageBrush {ImageSource:var art}&&ReferenceEquals(art,PreviewArtwork.Coast);
+                // An album cover is painted with the same picture, but it is square: it stays.
+                bool wallpaper=box.Background is ImageBrush {ImageSource:var art}&&ReferenceEquals(art,PreviewArtwork.Coast)&&Math.Abs(shown.Width-shown.Height)>4;
                 bool desktopOutline=box.BorderThickness.Left>0&&shown.Width>cardWidth*.55&&shown.Height>90
                     &&box.Background is null or ImageBrush or SolidColorBrush {Color.A:<80};
                 if(wallpaper||desktopOutline){box.Background=null;box.BorderThickness=new(0);}
@@ -260,10 +344,11 @@ public sealed partial class SettingsWindow
 
     private void ArrangeAppearanceRail(Grid workspace,double inset)
     {
-        bool showing=UsesContextRail(current);
+        bool showing=UsesContextRail(current)&&HasPagePreview(current);
         bool geometry=UsesGeometryPage(current);
         var (min,max)=PreviewHeightLimits(workspace);
-        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:requestedPreviewHeight;
+        double requested=ComparingDesktopMenus?requestedDesktopMenuPreviewHeight:current==SettingsWindowAppearanceCategory?330:UsesOwnCards(current)?current is "Motion" or "Ambience" or "FrameGlow" or "Effects"?330:current=="DesktopTools"?302:current=="Audio"?MusicPreviewHeight:current is "Notifications" or "SmartWarnings"?262:current=="CaptureTools"?271:current=="OrganizationTools"?246:StartPreviewHeight
+            :geometry&&current=="Layout"&&GeometrySettingsPreview.Tall(illustratedPreviewId)?Math.Max(EdgePreviewHeight,requestedPreviewHeight):requestedPreviewHeight;
         double topHeight=showing?Math.Clamp(requested,min,max):0;
         if(topHeight<62)topHeight=0;
         // Collapsed: a thin strip with the caption and the expand pill; pinned above the settings either way.
@@ -273,11 +358,10 @@ public sealed partial class SettingsWindow
         previewShrink=showing&&previewCompact&&!appearancePreviewCollapsed&&(geometry||UsesDesktopPreviewRail(current))?topHeight-compact:0;
         topHeight-=previewShrink;
         double scale=Accessibility.TextScale;
-        geometryViewportLimit=Math.Clamp(topHeight-8,60,520);
+        // The card keeps 22 px of the row for its own margins.
+        geometryViewportLimit=Math.Clamp(topHeight-30,60,520);
         appearanceSceneHeightLimit=Math.Max(72,topHeight-137*scale);
         appearanceIsland?.SetSceneHeightLimit(appearanceSceneHeightLimit);
-        ambienceGeometryViewportLimit=topHeight-130*scale;
-        ambienceScene?.SetGeometryViewport(ambienceGeometryViewportLimit);
         if(geometry)geometryPreview?.SetViewportLimit(geometryViewportLimit);
         EasePreviewRow(workspace.RowDefinitions[1],topHeight);
         if(appearanceRail==null)return;
@@ -296,10 +380,10 @@ public sealed partial class SettingsWindow
         appearancePreviewName.Foreground=SettingsTheme.Bone;
         appearancePreviewValue.Foreground=SettingsTheme.Quiet;
         if(Accessibility.HighContrast)appearancePreviewNote.Foreground=SettingsTheme.Quiet;
-        appearanceRail.Margin=new(inset,6,workspaceSelection==null?inset:7,14);
+        appearanceRail.Margin=new(inset,6,inset,14);
         bool desktopRail=UsesDesktopPreviewRail(current);
         if(current is not ("Appearance" or IslandPetCategory or SettingsWindowAppearanceCategory))
-            appearancePreviewNote.Visibility=geometry||desktopRail||current=="Ambience"?Visibility.Collapsed:Visibility.Visible;
+            appearancePreviewNote.Visibility=geometry||desktopRail?Visibility.Collapsed:Visibility.Visible;
         if(desktopRail&&appearanceRail.IsVisible&&appearancePreviewBody.Child==null)RefreshSelectedSetting();
     }
 
@@ -344,12 +428,13 @@ public sealed partial class SettingsWindow
             currentAppearanceScene=id;
             appearancePreviewName.Text=Localization.Text("Settings window");
             appearancePreviewValue.Text=Localization.Text(SettingsBackdrop.Requested(Draft));
-            appearancePreviewNote.Text=Localization.Text("Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material.");
-            appearancePreviewNote.Visibility=Visibility.Visible;
+            appearancePreviewNote.Visibility=Visibility.Collapsed;
             appearancePreviewBody.Child=AppearanceSettingsMaterial(Draft);
+            NameWindowChip();
             return;
         }
-        bool themeScene=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage";
+        bool themeScene=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "resetPage" or "surfaces" or "trackColors"
+            ||current=="Appearance"&&(id is "album" or "controlFill" or "controlBorder" or "selection" or "contextMenuStyle" or "boldMedia" or "boldHeadings" or "panelDots"||IslandRows.Contains(id));
         bool changed=currentAppearanceScene!=id;
         if(changed)
         {
@@ -362,11 +447,15 @@ public sealed partial class SettingsWindow
         currentAppearanceScene=id;
         appearancePreviewName.Text=Localization.Text(option.Title);
         appearancePreviewValue.Text=activeAppearanceValue?.Invoke()??"";
+        if(current=="Appearance"&&id is "controlFill" or "controlBorder" or "selection"){appearancePreviewName.Text=Localization.Text("Buttons and fields¦card");appearancePreviewValue.Text="";}
+        if(id is "trackColors" or "album"){appearancePreviewName.Text=Localization.Text("Colors from the song¦chip");appearancePreviewValue.Text=Localization.Text(trackSample.Name);}
         appearancePreviewNote.Text=Localization.Text(option.Help);
         appearancePreviewNote.Visibility=Visibility.Visible;
         if(themeScene)
         {
-            bool themeEditor=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent";
+            bool themeEditor=id is "looks" or "wallpaperSample" or "style" or "glassOpacity" or "palette" or "tint" or "tintStrength" or "uiAccent" or "pack" or "savePack" or "restorePack" or "surfaces" or "trackColors";
+            // The island, music and buttons rows carry their words in the list; the picture stays clean.
+            themeEditor|=id is "album" or "controlFill" or "controlBorder" or "selection" or "contextMenuStyle" or "boldMedia" or "boldHeadings" or "panelDots"||IslandRows.Contains(id);
             if(themeEditor)appearancePreviewNote.Visibility=Visibility.Collapsed;
             if(id is "glassOpacity" or "palette" or "tint" or "tintStrength" && Draft.MayFinderStyle!="Glass")
             {
@@ -384,12 +473,14 @@ public sealed partial class SettingsWindow
                 "resetPage"=>FactoryDefaults.Create(),
                 _=>Draft
             };
+            appearanceThemePreview.LightWallpaper=previewLightWallpaper;
             appearanceThemePreview.Refresh(source,appearanceSystemLight,appearanceDarkWallpaper);
+            appearanceThemePreview.ShowDesk(ThemeDesk(source,previewLightWallpaper));
             FitAppearanceThemePreview();
             return;
         }
         appearanceThemePreview=null;
-        if(id.StartsWith("lens",StringComparison.Ordinal))
+        if(id.StartsWith("lens",StringComparison.Ordinal))// the switch, the places and the two numbers
         {
             // The real wallpaper with the usual glass beside the lens, so the difference is visible before switching on.
             if(appearanceLens==null)
@@ -402,7 +493,7 @@ public sealed partial class SettingsWindow
             return;
         }
         appearanceLens=null;
-        if(id is "shape" or "same" or "islandColor" or "collapsedColor" or "collapsedOpacity" or "useTheme" or "accent" or "opacity" or "blackGlass" or "album" or "glassStrength")
+        if(id is "islandStyle" or "shape" or "same" or "islandColor" or "collapsedColor" or "collapsedOpacity" or "useTheme" or "accent" or "opacity" or "blackGlass" or "album" or "glassStrength")
         {
             if(appearanceIsland==null)
             {
@@ -482,7 +573,7 @@ public sealed partial class SettingsWindow
         if(appearanceThemePreview==null || appearanceRailScroll==null)return;
         double note=appearancePreviewNote.Visibility==Visibility.Visible
             ?appearancePreviewNote.ActualHeight+appearancePreviewNote.Margin.Top:0;
-        appearanceThemePreview.FitViewport(appearanceRailScroll.ActualHeight-12-note);
+        appearanceThemePreview.FitViewport(appearanceRailScroll.ActualHeight-(appearanceThemePreview.HasDesk?0:12)-note);
     }
 
     private string paintedTimerChoice="";
@@ -513,15 +604,15 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement AppearanceSettingsMaterial(Settings source)
     {
-        // A small Settings window standing on the card's wallpaper; the native comparison opens from a pill in its corner.
-        var preview=CreateSettingsMaterialContents(source,false);
-        preview.Width=520;
-        var window=new Viewbox{Child=preview,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxHeight=172,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,0,0,12)};
-        var action=GeneralAction("Preview native Settings window","Preview native Settings window",OpenSettingsMaterialPreview);
-        AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
-        action.HorizontalAlignment=HorizontalAlignment.Right;action.VerticalAlignment=VerticalAlignment.Bottom;action.Margin=new(0,0,12,12);
-        return new Grid {Children={window,action}};
+        // Size by width and let the viewport crop the lower rows of the miniature.
+        var window=new Viewbox{Child=SettingsMiniature(source),Stretch=Stretch.Uniform,Margin=new(0,24,0,0),
+            VerticalAlignment=VerticalAlignment.Top};
+        var scene=new Grid{Tag=PanelSettingPreviewScene.CardBleed,ClipToBounds=true};
+        foreach(double width in new[]{30d,66d,4d})scene.ColumnDefinitions.Add(new(){Width=new GridLength(width,GridUnitType.Star)});
+        var column=new StackPanel{Children={window}};
+        Grid.SetColumn(column,1);scene.Children.Add(column);
+        if(appearanceRailScroll!=null)scene.SetBinding(HeightProperty,new System.Windows.Data.Binding(nameof(ActualHeight)){Source=appearanceRailScroll});
+        return scene;
     }
 
     private FrameworkElement AppearanceContrast()

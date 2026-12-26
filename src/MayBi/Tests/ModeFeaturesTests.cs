@@ -11,7 +11,12 @@ internal static class ModeFeaturesTests
     internal static void Run(Action<string,bool> check)
     {
         var s=new Settings();s.NormalizeModeFeatures();
-        check("Adaptive contrast defaults to Auto while local actions remain opt-in",s.AdaptiveContrast=="Auto"&&!s.ContextSuggestionsEnabled&&!s.LocalRulesEnabled&&!s.VideoModeEnabled&&s.ModeProfiles.Count==3);
+        check("Adaptive contrast defaults to Auto while local actions remain opt-in",s.AdaptiveContrast=="Auto"&&!s.ContextSuggestionsEnabled&&!s.LocalRulesEnabled&&!s.VideoModeEnabled&&s.ModeProfiles.Count==4);
+        var saved=new Settings{ModeProfiles=new(){new(){Id="Work",Values=new(){AmbientMotion="Still"}},new(){Id="Rest",Values=new(){AmbientMotion="Breathe",Quiet=true,ClockSeconds=true}}}};saved.NormalizeModeFeatures();
+        var work=saved.ModeProfiles.Single(p=>p.Id=="Work").Values;var rest=saved.ModeProfiles.Single(p=>p.Id=="Rest").Values;
+        check("Untouched Work follows the new starting values and an edited Rest stays",work.Quiet&&work.ClockSeconds&&rest.Quiet&&rest.AmbientMotion=="Breathe"&&rest.Performance=="Auto");
+        work.Quiet=false;work.ClockSeconds=false;saved.NormalizeModeFeatures();
+        check("A profile set back to the earlier values is not changed again",!saved.ModeProfiles.Single(p=>p.Id=="Work").Values.Quiet);
         var snapshot=ModeSnapshot.Capture(s);double width=s.Width,top=s.Top;string target=s.Shortcuts[0].Target;
         s.ModeProfiles.Single(p=>p.Id=="Game").Values.Apply(s);
         check("Game profile changes the declared behavior without changing geometry or shortcuts",s.ReduceMotion&&s.ModeQuietNotifications&&s.AmbientMotion=="Still"&&s.Performance=="Hemat"&&s.Width==width&&s.Top==top&&s.Shortcuts[0].Target==target);

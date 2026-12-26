@@ -15,6 +15,15 @@ internal static class SettingsUxTests
             Assert(paths.Count>=150 && paths.Values.Distinct(StringComparer.Ordinal).Count()==paths.Count);
             foreach(var path in paths.Values)Assert(!Geometry.Parse(path).Bounds.IsEmpty);
         });
+        test("The settings shortcut gives way to the person's own shortcut",()=>
+        {
+            var settings=new Settings();
+            Assert(!SettingsHotkey.GivesWay(settings));
+            settings.HotkeyModifiers=SettingsHotkey.Modifiers;settings.HotkeyKey=SettingsHotkey.Key;settings.Normalize();
+            Assert(SettingsHotkey.GivesWay(settings));
+            settings.HotkeyEnabled=false;
+            Assert(!SettingsHotkey.GivesWay(settings));
+        });
         test("Settings save feedback names changed preferences without exposing personal content",()=>
         {
             var settings=new Settings();var before=System.Text.Json.JsonSerializer.SerializeToElement(settings);

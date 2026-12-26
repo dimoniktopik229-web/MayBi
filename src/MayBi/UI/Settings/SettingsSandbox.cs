@@ -24,11 +24,6 @@ public sealed partial class SettingsWindow
     private void SandboxSettings()
     {
         var design=sandbox??=SandboxDesign.Load(SandboxDesignPath);
-        var body=new StackPanel();AutomationProperties.SetAutomationId(body,"sandbox-page");
-        var layout=new Grid();
-        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var controls=new StackPanel();
 
         var picture=new Grid();
         var effect=new DesktopEffectLayer(new(design.Effect,60,100,100,0),1080);
@@ -37,38 +32,17 @@ public sealed partial class SettingsWindow
         var frame=new Grid{Children={view}};
         frame.Children.Add(effect);
         UI.LocalizedName(frame,"Sandbox preview");AutomationProperties.SetAutomationId(frame,"sandbox-preview");
-        var pill=new Border
-        {
-            CornerRadius=new(12),Padding=new(12,5,12,6),Margin=new(12),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new TextBlock{Text=SpacedTitle(Localization.Text("Sandbox")),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-                FontSize=10.5*Accessibility.TextScale,Foreground=Brushes.White}
-        };
-        var card=new Border
-        {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=PreviewCardRim,ClipToBounds=true,VerticalAlignment=VerticalAlignment.Top,
-            Child=new Grid{Children={frame,pill}},
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}
-        };
-        card.SizeChanged+=(_,_)=>card.Clip=new RectangleGeometry(new Rect(card.RenderSize),18,18);
-        var panel=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,
-            Padding=new(18,14,18,16),VerticalAlignment=VerticalAlignment.Top,Child=controls};
-        layout.Children.Add(card);layout.Children.Add(panel);body.Children.Add(layout);
-        void Arrange()
-        {
-            bool wide=layout.ActualWidth>=770*Accessibility.TextScale;
-            layout.ColumnDefinitions[0].Width=new GridLength(wide?1.35:1,GridUnitType.Star);
-            layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
-            panel.Margin=wide?new Thickness(16,0,0,0):new Thickness(0,16,0,0);
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
 
-        var status=UI.Caption("",11,UI.Muted);status.TextWrapping=TextWrapping.Wrap;status.Margin=new(0,8,0,0);
+        var studio=CreateStudioStage("Sandbox",frame,background:UI.Brush("#151517"));
+        var controls=StudioSection("Background",studio);AutomationProperties.SetAutomationId(controls,"sandbox-page");
+        var figures=StudioSection("Shapes",studio);
+        var overlay=StudioSection("Effect on top",studio);
+        var finish=StudioSection("Save",studio);
+
+        var status=StudioNote("");
         AutomationProperties.SetAutomationId(status,"sandbox-status");
         var gradientTools=new StackPanel();var photoTools=new StackPanel();
-        var shapeCount=UI.Caption("",11,UI.Muted);
+        var shapeCount=UI.Caption("",12,SettingsTheme.Quiet);
         void Paint(bool keep=true)
         {
             stage.Children.Clear();
@@ -78,11 +52,6 @@ public sealed partial class SettingsWindow
             photoTools.Visibility=design.Background=="Photo"?Visibility.Visible:Visibility.Collapsed;
             shapeCount.Text=Localization.Format("Shapes: {0}",design.Shapes.Count);
             if(keep)try{design.Store(SandboxDesignPath);}catch(Exception ex){app.Store.Log(ex);}
-        }
-        void Heading(Panel target,string text,bool first=false)
-        {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,first?0:14,0,6);
-            target.Children.Add(label);
         }
         Button Chip(string label,Action click,string id)
         {
@@ -94,9 +63,8 @@ public sealed partial class SettingsWindow
             return button;
         }
 
-        Heading(controls,"Background",true);
         var (backgroundChoice,_)=Segmented("Background",["Gradient","Photo"],design.Background=="Photo"?1:0,index=>{design.Background=index==1?"Photo":"Gradient";Paint();});
-        backgroundChoice.HorizontalAlignment=HorizontalAlignment.Left;backgroundChoice.Margin=new(0,0,0,8);controls.Children.Add(backgroundChoice);
+        controls.Children.Add(StudioRow("Background",backgroundChoice,below:false));
         controls.Children.Add(gradientTools);controls.Children.Add(photoTools);
 
         var palettes=new WrapPanel();UI.LocalizedName(palettes,"Palettes");
@@ -109,9 +77,9 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"sandbox-palette-"+name);
             palettes.Children.Add(button);
         }
-        gradientTools.Children.Add(palettes);
+        gradientTools.Children.Add(StudioRow("Palettes",palettes));
         AddSlider(gradientTools,"Gradient angle",design.Angle,0,360,value=>{design.Angle=value;Paint();},"°",5);
-        var custom=new Expander{Header=Localization.Text("Your own colors"),Margin=new(0,4,0,0),Foreground=SettingsTheme.Bone};
+        var custom=new Expander{Header=Localization.Text("Your own colors"),Margin=new(RowTextInset+2,12,0,4),Foreground=SettingsTheme.Bone};
         var customColors=new StackPanel();custom.Content=customColors;
         for(int i=0;i<3;i++)
         {
@@ -133,26 +101,23 @@ public sealed partial class SettingsWindow
             }
             catch(Exception ex){app.Store.Log(ex);status.Text=Localization.Text("Could not open the image. Choose PNG or JPEG up to 20 MB.");}
         });
-        choose.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(choose,"sandbox-choose-photo");photoTools.Children.Add(choose);
+        choose.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(choose,"sandbox-choose-photo");photoTools.Children.Add(StudioRow("Photo",choose,below:false));
         AddSlider(photoTools,"Photo blur",design.PhotoBlur,0,40,value=>{design.PhotoBlur=value;Paint();},Localization.Text("px"));
         AddSlider(photoTools,"Dim photo",design.PhotoDim,0,80,value=>{design.PhotoDim=value;Paint();},"%");
 
-        Heading(controls,"Shapes");
         var shapes=new WrapPanel();
         foreach(var (kind,label) in new[]{("Blob","Soft glow"),("Circle","Circle"),("Ring","Ring"),("Wave","Wave")})
             shapes.Children.Add(Chip("+ "+Localization.Text(label),()=>{design.Shapes.Add(design.NewShape(kind));Paint();},"sandbox-add-"+kind));
-        controls.Children.Add(shapes);
         var shapeActions=new WrapPanel();
         shapeActions.Children.Add(Chip(Localization.Text("Shuffle shapes"),()=>{design.Shuffle();Paint();},"sandbox-shuffle"));
         shapeActions.Children.Add(Chip(Localization.Text("Clear shapes"),()=>{design.Shapes.Clear();Paint();},"sandbox-clear"));
-        controls.Children.Add(shapeActions);controls.Children.Add(shapeCount);
-        AddSlider(controls,"Vignette",design.Vignette,0,100,value=>{design.Vignette=value;Paint();},"%");
+        figures.Children.Add(StudioRow("Shapes",new StackPanel{Children={shapes,shapeActions,shapeCount}}));
+        AddSlider(overlay,"Vignette",design.Vignette,0,100,value=>{design.Vignette=value;Paint();},"%");
 
-        Heading(controls,"Effect on top");
         var effects=new WrapPanel();
         foreach(var (kind,label) in new[]{("None","No effect"),("Snow","Snow"),("Rain","Rain"),("Sakura","Sakura"),("Leaves","Leaves"),("Fireflies","Fireflies"),("Stars","Stars"),("Fog","Fog")})
             effects.Children.Add(Chip(label,()=>{design.Effect=kind;Paint();},"sandbox-effect-"+kind));
-        controls.Children.Add(effects);
+        overlay.Children.Insert(0,StudioRow("Effect on top",effects));
 
         var save=UI.CaptionButton("Save to wallpaper library",()=>
         {
@@ -170,12 +135,12 @@ public sealed partial class SettingsWindow
             }
             catch(Exception ex){app.Store.Log(ex);status.Text=Localization.Text("Could not save the picture.");}
         });
-        save.Margin=new(0,16,0,0);save.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(save,"sandbox-save");
-        controls.Children.Add(save);controls.Children.Add(status);
+        AutomationProperties.SetAutomationId(save,"sandbox-save");
+        finish.Children.Add(StudioRow("Save to wallpaper library",save,below:false));
         var widgets=UI.CaptionButton("Build your own widgets from blocks →",()=>Navigate("WidgetBuilder"));
-        widgets.Margin=new(0,10,0,0);widgets.HorizontalAlignment=HorizontalAlignment.Left;AutomationProperties.SetAutomationId(widgets,"sandbox-widgets");
-        controls.Children.Add(widgets);
-        page.Children.Add(body);
+        AutomationProperties.SetAutomationId(widgets,"sandbox-widgets");
+        finish.Children.Add(StudioRow("Widget builder",widgets,below:false));
+        finish.Children.Add(status);
 
         if(design.Shapes.Count==0&&!File.Exists(SandboxDesignPath))
             foreach(var kind in new[]{"Blob","Blob","Blob","Wave"})design.Shapes.Add(design.NewShape(kind));

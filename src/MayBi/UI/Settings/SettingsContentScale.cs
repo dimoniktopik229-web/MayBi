@@ -14,7 +14,7 @@ public sealed partial class SettingsWindow
     private readonly TextBlock settingsScaleLabel=UI.Text("",12,SettingsTheme.Bone);
     private Button decreaseSettingsScale=null!,increaseSettingsScale=null!;
 
-    private FrameworkElement InitializeSettingsContentScale(Grid body,WrapPanel actions)
+    private FrameworkElement InitializeSettingsContentScale(Grid body,Panel actions)
     {
         // Keep the shared title bar and its native hit-test area outside the transform.
         // At high zoom, let the body pan instead of squeezing the form behind the sidebar.
@@ -48,13 +48,16 @@ public sealed partial class SettingsWindow
         settingsScaleLabel.TextWrapping=TextWrapping.NoWrap;
         settingsScaleLabel.ToolTip=Localization.Text("Settings content scale (Ctrl + mouse wheel)");
         var controls=UI.Row(decreaseSettingsScale,settingsScaleLabel,increaseSettingsScale);
-        controls.VerticalAlignment=VerticalAlignment.Center;
-        actions.Children.Add(controls);
+        // One pill, as in the mockups, at the left of the bottom row.
+        var pill=new Border{Child=controls,CornerRadius=new(12),Padding=new(3,1,3,1),Margin=new(0,0,14,0),HorizontalAlignment=HorizontalAlignment.Left,
+            BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,VerticalAlignment=VerticalAlignment.Center};
+        foreach(var button in new[]{decreaseSettingsScale,increaseSettingsScale}){button.Background=Brushes.Transparent;button.BorderThickness=new(0);}
+        actions.Children.Insert(0,pill);
 
         // Consume the tunneling event before slider handlers and page scrolling, even at a limit.
         PreviewMouseWheel+=(_,e)=>
         {
-            if((Keyboard.Modifiers&ModifierKeys.Control)==0)return;
+            if((Keyboard.Modifiers&ModifierKeys.Control)==0||!Draft.SettingsWheelZoom)return;
             e.Handled=true;
             if(e.Delta!=0)StepSettingsContentScale(Math.Sign(e.Delta));
         };
@@ -63,6 +66,7 @@ public sealed partial class SettingsWindow
 
     private void StepSettingsContentScale(int direction)
     {
+        if(comparingSaved)return; // Draft is the saved settings while comparing: nothing may be edited.
         double next=Math.Clamp(Math.Round(Draft.SettingsContentScale+direction*.05,12),
             Settings.MinSettingsContentScale,Settings.MaxSettingsContentScale);
         if(next==Draft.SettingsContentScale)return;
@@ -75,6 +79,8 @@ public sealed partial class SettingsWindow
         double scale=Draft.SettingsContentScale;
         if(settingsContentTransform.ScaleX==scale && settingsScaleLabel.Text.Length!=0)return;
         settingsContentTransform.ScaleX=settingsContentTransform.ScaleY=scale;
+        settingsSidebarTop.Width=SidebarWidth*scale;
+        if(contentScaleDial!=null)contentScaleDial.Value=Math.Round(scale*100);
         settingsScaleLabel.Text=Localization.Format("{0:0} %",scale*100);
         decreaseSettingsScale.IsEnabled=scale>Settings.MinSettingsContentScale;
         increaseSettingsScale.IsEnabled=scale<Settings.MaxSettingsContentScale;

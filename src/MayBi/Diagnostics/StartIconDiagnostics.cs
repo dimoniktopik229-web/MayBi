@@ -165,8 +165,18 @@ internal static class StartIconDiagnostics
             .Any(element=>AutomationProperties.GetAutomationId(element)==id&&element.IsVisible);
         static void Click(Button button)=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Button Action(string id)=>Diagnostics.Descendants(window).OfType<Button>().First(button=>UI.Identity(button)==id);
-        ComboBox Picker()=>SettingsWindow.SettingTree(window).OfType<ComboBox>()
-            .First(box=>box.IsVisible&&UI.Identity(box)=="Start icon");
+        Button Tile(string id)=>SettingsWindow.SettingTree(window).OfType<Button>().First(tile=>tile.IsVisible&&UI.Identity(tile)==id);
+        bool Chosen(string id)=>AutomationProperties.GetItemStatus(Tile(id)).Length>0;
+        string[] characters=["StartCharacter.Island","StartCharacter.Own","StartIconOption.Concept10","StartCharacter.Windows"];
+        // The three Windows colors appear once the Windows icon is chosen.
+        async Task Choose(string style)
+        {
+            bool windows=style.StartsWith("Windows",StringComparison.Ordinal);
+            Click(Tile(windows?"StartCharacter.Windows":style==CornerStartIcon.SparkStyle?"StartCharacter.Own":"StartIconOption."+style));
+            await Task.Delay(70);window.UpdateLayout();
+            if(!windows)return;
+            Click(Tile("StartIconOption."+style));await Task.Delay(70);window.UpdateLayout();
+        }
         async Task OpenChoice()
         {
             window.OpenSettingsSearchResult(new("Start icon","StartPet","Start mascot","Start icon",""));
@@ -175,22 +185,18 @@ internal static class StartIconDiagnostics
         try
         {
             window.Show();await OpenChoice();
-            check("Start displays every named icon choice in Settings",Picker().Items.OfType<ComboBoxItem>()
-                .Select(option=>AutomationProperties.GetAutomationId(option)).SequenceEqual(CornerStartIcon.Styles.Select(style=>"StartIconOption."+style)));
-            check("Every selectable Start icon has popup artwork",Picker().Items.OfType<ComboBoxItem>().All(option=>option.ContentTemplate!=null));
-            Picker().SelectedValue="WindowsBlue";await Task.Delay(70);
+            check("Start shows four characters for its corner",characters.All(id=>Tile(id).IsVisible)&&characters.Count(Chosen)==1);
+            await Choose("WindowsBlue");
+            check("The Windows icon offers its three colors",new[]{"WindowsBlue","WindowsGray","WindowsGlass"}.All(style=>Tile("StartIconOption."+style).IsVisible));
             check("Changing the Start icon does not apply a draft immediately",preferences.StartMenuIconStyle==previous.StartMenuIconStyle);
             Click(Action("Discard changes"));await OpenChoice();
-            check("Discard restores the applied Start icon",Equals(Picker().SelectedValue,previous.StartMenuIconStyle));
+            check("Discard restores the applied Start icon",!Chosen("StartCharacter.Windows")||previous.StartMenuIconStyle.StartsWith("Windows",StringComparison.Ordinal));
             menu.Show();
             foreach(string style in CornerStartIcon.Styles)
             {
-                var picker=Picker();picker.BringIntoView();picker.Focus();picker.SelectedValue=style;
+                await Choose(style);
                 await Task.Delay(120);window.UpdateLayout();
                 check("The draft scene uses the chosen Start icon: "+style,Has(window,"MayBiStartIcon:"+style));
-                if(style==CornerStartIcon.SparkStyle)
-                    check("The Start icon preview shows both desktop and open-menu scenes",
-                        Has(window,"start-icon-scene-closed")&&Has(window,"start-icon-scene-open"));
                 StartVisualDiagnostics.Save(window,Path.Combine(directory,"start-icon-settings-"+style+".png"));
                 Click(Action("Apply changes"));await Task.Delay(100);menu.ApplySettings();menu.UpdateLayout();
                 var trigger=Diagnostics.Descendants(menu).OfType<Button>().First(button=>UI.Identity(button)=="Open MayBi Start");

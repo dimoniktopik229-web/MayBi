@@ -11,13 +11,11 @@ public sealed partial class SettingsWindow
 {
     private static readonly AppearanceGroup[] LayoutGroups =
     [
-        new("Closed island","Compact island settings","Size, position and clock.","art-layout-closed",
+        new("Closed island","Closed island¦tab","Size, position and clock.","art-layout-closed",
         [
             new("width","Closed width","This is the notch bar width. With move and resize handles on, drag a lower corner of the island to resize it on screen.","width"),
             new("height","Closed height","Height of the closed island.","height"),
             new("radius","Corner radius","Rounds the island surface. The top notch stays attached to the screen edge.","radius"),
-            new("horizontal","Horizontal position","0% is left, 50% is centered and 100% is right.","horizontal"),
-            new("top","Top offset","The top notch stays attached to the edge. Other shapes can use a top offset.","top"),
             new("privacy","Camera and microphone indicator","Show active devices at the edge of the closed island. Hover for app names.","privacy"),
             new("privacyMic","Show for microphone","Include microphone use when the indicator is on.","privacyMic"),
             new("clock","Clock position","Center keeps the time in the middle while the dock is idle. Music, lyrics, timers and notices take the middle while active, and the time moves right. Closed media None keeps it centered.","clock")
@@ -41,8 +39,8 @@ public sealed partial class SettingsWindow
         [
             new("display","Display mode","Primary uses the main display. Selected uses the display below, falling back to Primary if disconnected. Follow cursor slides after 250 ms on another display; it waits during interaction and manual hide. Detached previews stay where placed. Example: move to a second display, pause, then continue working.","display"),
             new("monitor","Island display","Selected display is saved; cursor moves never rewrite this preference.","monitor"),
-            new("slide","Slide smoothly between monitors","Animates movement in Follow cursor mode.","slide"),
-            new("slideDuration","Monitor slide duration","Time taken to move between displays.","slideDuration")
+            new("slide","Slide smoothly between monitors","The island does not jump, it glides to the other screen.","slide"),
+            new("slideDuration","Monitor slide duration","","slideDuration")
         ]),
         new("Dock placement","Screen edge placement","Screen edge, alignment and inset.","art-layout-edge",
         [
@@ -55,13 +53,17 @@ public sealed partial class SettingsWindow
         [
             new("unlocked","Show island move and resize handles","Drag the top grip to reposition the island. Drag either lower corner to resize the current state: closed, hover or open panel. Position and each size are saved separately. Hold Alt while the island is focused to reveal handles temporarily; Esc cancels a drag. Dragging down detaches a notch into a pill; a drag that begins as a notch can snap back to the top edge.","unlocked"),
             new("placement","Precise dock position & center","Drag the dock marker. Center guides snap within 1%. Values are Windows layout pixels (DIPs).","placement"),
+            new("horizontal","Horizontal position","","horizontal"),
+            new("top","Top offset","","top"),
             new("profile","Layout profile","Includes appearance, layout, widget order and gestures. Personal notes, shortcuts and startup settings are excluded.","profile")
         ])
     ];
 
+    private static readonly string[] IslandEdges=["Top","Bottom","Left","Right","Floating"];
     private void LayoutSettingsNative()
     {
         var s=Draft;
+        var usual=new Settings();
         var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal);
         Action refresh=()=>{};
         void SyncPlacementFields()
@@ -77,8 +79,8 @@ public sealed partial class SettingsWindow
 
         editors["width"]=GeometryRange(s.Width,Settings.ClosedWidthMin,Settings.ClosedWidthMax,"px",value=>s.Width=value);
         editors["height"]=GeometryRange(s.Height,28,72,"px",value=>s.Height=value);
-        editors["radius"]=GeometryRange(s.Radius,0,40,"px",value=>s.Radius=value);
-        editors["horizontal"]=GeometryRange(s.Horizontal,0,100,"%",value=>s.Horizontal=value);
+        editors["radius"]=GeometryRange(s.Radius,0,40,"px",value=>s.Radius=value,usual:usual.Radius);
+        editors["horizontal"]=GeometryRange(s.Horizontal,0,100,"%",value=>s.Horizontal=value,usual:usual.Horizontal);
         editors["top"]=GeometryRange(s.Top,0,Math.Clamp(SystemParameters.WorkArea.Height-72,150,3000),"px",value=>{s.Top=value;SyncPlacementFields();});
         editors["privacy"]=GeometrySwitch(s.PrivacyDotEnabled,value=>{s.PrivacyDotEnabled=value;editors["privacyMic"].View.IsEnabled=value;});
         editors["privacyMic"]=GeometrySwitch(s.PrivacyDotMicrophone,value=>s.PrivacyDotMicrophone=value);
@@ -87,19 +89,19 @@ public sealed partial class SettingsWindow
 
         editors["compact"]=GeometrySwitch(s.CompactLayout,value=>s.CompactLayout=value);
         editors["auto"]=GeometrySwitch(s.PanelAutoHeight,value=>s.PanelAutoHeight=value);
-        editors["panelWidth"]=GeometryRange(s.PanelWidth,300,960,"px",value=>s.PanelWidth=value);
-        editors["panelHeight"]=GeometryRange(s.PanelMaxHeight,240,1100,"px",value=>s.PanelMaxHeight=value);
-        editors["padding"]=GeometryRange(s.PanelPadding,16,40,"px",value=>s.PanelPadding=value);
-        editors["scale"]=GeometryRange(s.PanelScale*100,85,125,"%",value=>s.PanelScale=value/100);
-        editors["gap"]=GeometryRange(s.SectionGap,8,28,"px",value=>s.SectionGap=value);
-        editors["hoverWidth"]=GeometryRange(s.HoverWidth,300,760,"px",value=>s.HoverWidth=value);
-        editors["hoverHeight"]=GeometryRange(s.HoverHeight,184,440,"px",value=>s.HoverHeight=value);
+        editors["panelWidth"]=GeometryRange(s.PanelWidth,300,960,"px",value=>s.PanelWidth=value,usual:usual.PanelWidth);
+        editors["panelHeight"]=GeometryRange(s.PanelMaxHeight,240,1100,"px",value=>s.PanelMaxHeight=value,usual:usual.PanelMaxHeight);
+        editors["padding"]=GeometryRange(s.PanelPadding,16,40,"px",value=>s.PanelPadding=value,usual:usual.PanelPadding);
+        editors["scale"]=GeometryRange(s.PanelScale*100,85,125,"%",value=>s.PanelScale=value/100,usual:usual.PanelScale*100);
+        editors["gap"]=GeometryRange(s.SectionGap,8,28,"px",value=>s.SectionGap=value,usual:usual.SectionGap);
+        editors["hoverWidth"]=GeometryRange(s.HoverWidth,300,760,"px",value=>s.HoverWidth=value,usual:usual.HoverWidth);
+        editors["hoverHeight"]=GeometryRange(s.HoverHeight,184,440,"px",value=>s.HoverHeight=value,usual:usual.HoverHeight);
 
-        editors["display"]=GeometryChoice("display",s.DisplayMode,["Primary","Selected","Follow"],["Primary","Selected","Follow cursor"],value=>s.DisplayMode=value);
+        editors["display"]=GeometryChoice("display",s.DisplayMode,["Primary","Selected","Follow"],["Primary","Selected¦screen","Follow cursor¦screen"],value=>s.DisplayMode=value);
         var mode=(ComboBox)editors["display"].View;
         var screens=System.Windows.Forms.Screen.AllScreens;
         geometrySecondaryDisplay=()=>s.DisplayMode=="Selected"&&screens.Any(screen=>!screen.Primary&&screen.DeviceName==s.Monitor);
-        var monitors=new ComboBox{HorizontalAlignment=HorizontalAlignment.Left,HorizontalContentAlignment=HorizontalAlignment.Stretch,MaxWidth=230,MaxDropDownHeight=320};
+        var monitors=new ComboBox{HorizontalAlignment=HorizontalAlignment.Right,HorizontalContentAlignment=HorizontalAlignment.Stretch,MaxWidth=230,MaxDropDownHeight=320};
         // A disconnected saved display remains in the draft until a display is explicitly chosen.
         monitors.Items.Add(Localization.Text("Primary display (automatic)"));
         foreach(var screen in screens)monitors.Items.Add(screen.DeviceName+" · "+screen.Bounds.Width+" × "+screen.Bounds.Height);
@@ -124,9 +126,11 @@ public sealed partial class SettingsWindow
         monitorBody.Children.Add(unavailable);
         editors["monitor"]=new(monitorBody,()=>monitors.SelectedItem?.ToString()??"");
         editors["slide"]=GeometrySwitch(s.FollowMonitorAnimation,value=>s.FollowMonitorAnimation=value);
-        editors["slideDuration"]=GeometryRange(s.FollowMonitorDuration,180,700,"ms",value=>s.FollowMonitorDuration=value,10);
+        editors["slideDuration"]=GeometryRange(s.FollowMonitorDuration,180,700,"ms",value=>s.FollowMonitorDuration=value,10,usual.FollowMonitorDuration);
 
-        editors["edge"]=GeometryChoice("edge",s.DockEdge,["Top","Bottom","Left","Right","Floating"],["Top","Bottom","Left","Right","Floating"],value=>{s.DockEdge=value;refresh();});
+        editors["edge"]=GeometryChoice("edge",s.DockEdge,IslandEdges,IslandEdges,value=>{s.DockEdge=value;refresh();});
+        var edges=(ComboBox)editors["edge"].View;
+        pickIslandEdge=edge=>{edges.SelectedIndex=Array.IndexOf(IslandEdges,edge);illustratedPreview?.Invoke("edge",false);};
         editors["vertical"]=GeometryRange(s.DockVertical,0,100,"%",value=>s.DockVertical=value);
         editors["inset"]=GeometryRange(s.DockInset,0,200,"px",value=>s.DockInset=value);
         editors["floatingTop"]=GeometryRange(s.Top,0,3000,"px",value=>{s.Top=value;SyncPlacementFields();});
@@ -140,10 +144,10 @@ public sealed partial class SettingsWindow
             _=>Localization.Format("{0:0.#}% · {1:0.#} px",s.Horizontal,s.DockEdge=="Bottom"?s.DockInset:s.Top)
         });
         var profile=new WrapPanel();
-        var export=GeneralAction("Export layout","Export layout",ExportCustomization);
-        var import=GeneralAction("Import layout","Import layout",ImportCustomization);
-        export.Margin=new(0,0,6,4);
-        import.Margin=new(0,0,0,4);
+        var export=PagePill("Save to file¦layout",ExportCustomization);
+        var import=PagePill("Load¦layout",ImportCustomization);
+        UI.LocalizedName(export,"Export layout");UI.LocalizedName(import,"Import layout");
+        export.Margin=new(0,0,8,0);
         AutomationProperties.SetAutomationId(export,"layout-control:export");
         AutomationProperties.SetAutomationId(import,"layout-control:import");
         profile.Children.Add(export);
@@ -159,6 +163,6 @@ public sealed partial class SettingsWindow
         // Preserve the native source's visibility. Alignment/inset and manual panel dimensions
         // remain editable, including while they are not currently the active placement mode.
         var groups=LayoutGroups.Where(group=>ShowAllSettings||EssentialSetting("Layout",group.Section)).ToArray();
-        refresh=BuildGeometryPage(groups,editors,Available);
+        refresh=BuildGeometryPage(groups,editors,Available,(group,composer)=>LayoutCards(group,composer,editors,SyncPlacementFields));
     }
 }

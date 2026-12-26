@@ -16,6 +16,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
     private static readonly DateTime sampleTime=new(2026,11,30,12,30,0);
     private static readonly FontFamily islandFont=new("Segoe UI Variable Text, Segoe UI");
     private static readonly Action noCommand=()=>{};
+    internal bool PlayLyrics {get;init;}
     private readonly WidgetSetting[] widgets=IslandPanelPresentation.Widgets(settings).ToArray();
     internal string[] HoverPages=>HoverPagePolicy.Pages(settings);
     internal string[] PanelPages=>IslandPanelPresentation.Pages(widgets);
@@ -151,8 +152,8 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             caption.TextAlignment=date.Leading?TextAlignment.Left:TextAlignment.Center;
             caption.TextWrapping=TextWrapping.NoWrap;
             caption.ClipToBounds=true;
-            IslandPanelPresentation.PaintClosedDate(caption,sampleTime,
-                value=>Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(container)?ThemeInk.Remap(UI.Brush(value),ThemeInk.Role.Ink):UI.Brush(value));
+            Brush Ink(string value)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:ThemeInk.LightAt(container)?ThemeInk.Remap(UI.Brush(value),ThemeInk.Role.Ink):UI.Brush(value);
+            IslandPanelPresentation.PaintClosedDate(caption,sampleTime,Ink);
             Grid.SetColumnSpan(caption,header.ColumnDefinitions.Count);
             header.Children.Add(caption);
         }
@@ -162,6 +163,8 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
     private string? AvailablePanelPage(string? selected)=>selected!=null&&PanelPages.Contains(selected)?selected:PanelPages.FirstOrDefault();
 
     internal double PanelWidth(string? selected,double available,bool auto)=>
+        // The player with the lyrics card has a width of its own, like the real panel.
+        auto&&settings.CompactLayout&&Enabled("media")&&AvailablePanelPage(selected)=="media"?Math.Min(available,IslandMockupStyle.PanelWidth*settings.PanelScale):
         auto?AdaptiveIslandLayout.Width(AdaptiveIslandLayout.BodyWidth(!settings.CompactLayout?"classic":AvailablePanelPage(selected)??"media","",
             widgets.Count(widget=>IslandPanelPresentation.PageFor(widget.Id)=="focus")),settings.PanelPadding,settings.PanelScale,available):
             AdaptiveIslandLayout.FitWidth(settings.PanelWidth,available);
@@ -209,6 +212,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             };
             var contents=selected==null?UI.Caption("Enable widgets in Settings.",12,UI.Muted):PanelPage(selected,bodyWidth,newWave);
             contents.IsHitTestVisible=false;
+            IslandPages.ApplyGlass(contents,settings);
             KeyboardNavigation.SetTabNavigation(contents,KeyboardNavigationMode.None);
             body.Children.Add(contents);
         }
@@ -246,19 +250,26 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         }
         if(page=="status")
         {
-            var panel=new StackPanel();
+            var panel=new StackPanel{Children={IslandPages.Header(Localization.Text("Status"),Localization.Text("Device overview"))}};
             foreach(var widget in widgets.Where(widget=>IslandPanelPresentation.PageFor(widget.Id)=="status"))
             {
                 if(widget.Id=="clock")
                 {
-                    panel.Children.Add(PanelClock(26));
-                    panel.Children.Add(PanelDate(new(0,3,0,12)));
+                    panel.Children.Add(IslandPages.Tile(new StackPanel{Children={PanelClock(26),PanelDate(new(0,3,0,0))}}));
+                    // The row of sensor tiles the real island keeps under its clock.
+                    var sensors=new WrapPanel{Margin=new(0,8,0,0),HorizontalAlignment=HorizontalAlignment.Center};
+                    foreach(string id in MonitorSensors.Ids)
+                    {
+                        if(!MonitorSensors.Get(settings,id).On)continue;
+                        var tile=SensorTile.Preview(settings,id);tile.Margin=new(5,0,5,0);sensors.Children.Add(tile);
+                    }
+                    if(sensors.Children.Count>0)panel.Children.Add(sensors);
                 }
-                else if(widget.Id=="battery")panel.Children.Add(new Border{Margin=new(0,10,0,0),Child=BatterySample()});
+                else if(widget.Id=="battery"){var battery=IslandPages.Tile(BatterySample());battery.Margin=new(0,8,0,0);panel.Children.Add(battery);}
             }
             return panel;
         }
-        if(page=="media")return Media(bodyWidth,true,newWave);
+        if(page=="media")return Enabled("media")?IslandSamplePages.Media(settings,Artwork,HasSampleMedia,bodyWidth,PlayLyrics):Media(bodyWidth,true,newWave);
         if(page=="access")return Shortcuts();
         if(page=="tools")
         {
@@ -267,7 +278,9 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             return list;
         }
         if(page=="quick-access")return QuickAccess();
-        return Tool(page);
+        // The weather needs the running app for its own view; tests show the short sample.
+        if(page=="weather"&&Application.Current is App app)return WeatherView.Sample(app,settings,SettingsWindow.SampleForecast(settings),bodyWidth);
+        return IslandSamplePages.Page(page,settings,sampleTime)??Tool(page);
     }
 
     internal Border ClassicCard(string id,double width,Func<double,double,bool,ActivityVisual> newWave)=>id switch
@@ -296,7 +309,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         Foreground=UI.Muted,FontSize=11,Margin=margin,Visibility=settings.ShowDate?Visibility.Visible:Visibility.Collapsed
     };
 
-    private static TextBlock BatterySample()=>UI.Text("78% · "+Localization.Text("Battery"));
+    private static TextBlock BatterySample()=>UI.Text("80% · "+Localization.Text("Battery"));
 
     internal FrameworkElement Hover(double width,double height,bool notch,bool detailed,string? selected,Action<string>? choose,Func<double,double,bool,ActivityVisual> newWave)
     {
@@ -307,6 +320,14 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         if(selected==null)
         {
             body.Children.Add(UI.Caption("Enable widgets in Settings.",12,UI.Muted));
+            return body;
+        }
+        if(detailed&&selected=="media")
+        {
+            string[] all=HoverPages;
+            body.Children.Add(IslandSamplePages.HoverMedia(settings,Artwork,HasSampleMedia,all.Length,Array.IndexOf(all,selected)));
+            double side=notch?IslandMockupStyle.Shoulder*Math.Min(1,width/IslandMockupStyle.HoverWidth):0;
+            body.Width=Math.Max(1,width-2*side);body.Height=Math.Max(1,height);body.Margin=new(0);
             return body;
         }
         double pageHeight=detailed?124:Math.Min(64,safe.Height);
@@ -325,7 +346,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             footer.ColumnDefinitions.Add(new());
             footer.ColumnDefinitions.Add(new(){Width=new(48)});
             footer.ColumnDefinitions.Add(new(){Width=new(detach?74:0)});
-            if(name)footer.Children.Add(UI.Text(IslandPanelPresentation.HoverName(selected),10,UI.Muted));
+            if(name)footer.Children.Add(UI.Text(Localization.Text(IslandPanelPresentation.HoverName(selected)),10,UI.Muted));
             var dots=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
             Grid.SetColumn(dots,1);
             footer.Children.Add(dots);
@@ -351,7 +372,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             {
                 var detachButton=IslandPanelPresentation.HoverButton("Detach preview",noCommand);
                 detachButton.Content=Localization.Text("Detach");
-                detachButton.Width=52;
+                detachButton.Width=74;
                 detachButton.FontSize=10;
                 detachButton.IsHitTestVisible=false;
                 detachButton.HorizontalAlignment=HorizontalAlignment.Right;
@@ -406,7 +427,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             if(detailed)
             {
                 if(HasSampleMedia)page.Children.Add(Progress(42));
-                page.Children.Add(UI.Row(UI.Caption(HasSampleMedia?"1:18":"No active session",11,UI.Muted),UI.Caption(HasSampleMedia?"   3:04":"   Open →",11,UI.Muted)));
+                page.Children.Add(UI.Row(UI.Caption(HasSampleMedia?"1:18":"No active session",11,UI.Muted),UI.Caption(HasSampleMedia?"   3:04":"   "+Localization.Text("Open →"),11,UI.Muted)));
                 page.Children.Add(Volume());
             }
             LauncherPresentation.ApplyMediaTypography(title,null,settings.BoldMediaTitle&&HasSampleMedia);
@@ -425,7 +446,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
             else if(id=="shortcuts")heading.Children.Add(Shortcuts());
             else if(id=="notes")heading.Children.Add(UI.Input("Preview note draft",""));
             var open=IslandPanelPresentation.HoverButton("Open "+IslandPanelPresentation.HoverName(id),noCommand);
-            open.Content=Localization.Text("Open ")+IslandPanelPresentation.HoverName(id);
+            open.Content=Localization.Text("Open ")+Localization.Text(IslandPanelPresentation.HoverName(id));
             open.FontSize=10;
             open.Foreground=UI.Muted;
             open.HorizontalAlignment=HorizontalAlignment.Left;

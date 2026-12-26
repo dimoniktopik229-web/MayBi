@@ -14,7 +14,7 @@ public sealed partial class Settings
     public int MusicDuckingPercent {get;set;}=25;
     public int MusicDuckingTransitionMs {get;set;}=350;
     public List<string> MusicDuckingApps {get;set;}=[];
-    public int PhoneTransferExpiryMinutes {get;set;}=10;
+    public int PhoneTransferExpiryMinutes {get;set;}=15;
     internal void NormalizeDesktopTools()
     {
         FloatingNoteZone=FloatingNoteZonePlacement.Normalize(FloatingNoteZone);

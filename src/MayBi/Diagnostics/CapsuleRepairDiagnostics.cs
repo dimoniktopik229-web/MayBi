@@ -67,6 +67,7 @@ internal static class CapsuleRepairDiagnostics
                 &&ReferenceEquals(await icons.Get(process,240_000),icon)&&ReferenceEquals(await icons.Get(process,480_000),icon)&&loads==2);
             s.MayFinderLeftSlot="Weather";app.ChangeSettings();await Settle();
             app.ShowSettings("ActivityCapsules");await Settle();
+            Click("capsule-tab:3");await Settle();
             var retainedLeft=finder.TrafficWindow.Content;var retainedControls=finder.ToolsWindow.Content;
             Control<ComboBox>("CapsuleLeftActive").SelectedValue="Volume";await Settle();
             Check("Show now stages the selection without changing the live capsule",MayFinderSlotSettings.ActiveSource(s)=="Weather"&&Control<ComboBox>("CapsuleLeftActive").SelectedValue is "Volume");
@@ -96,7 +97,7 @@ internal static class CapsuleRepairDiagnostics
             Click("CapsuleLeftRemove:Battery");await Apply();
             Check("removing the current source selects a retained row without readding it",!s.CapsuleLeftOrder.Contains("Battery")&&s.CapsuleLeftOrder.Contains(s.MayFinderLeftSlot));
             app.ShowSettings("MayFinder");await Settle();
-            Control<ComboBox>("Left capsule content").SelectedValue="Quiet";await Apply();
+            Click("finder-source:Quiet");await Apply();
             Check("the original MayFinder picker uses the same editable selection",s.MayFinderLeftSlot=="Quiet"&&s.CapsuleLeftOrder.Contains("Quiet"));
             var wheelTarget=(FrameworkElement)((Border)finder.TrafficWindow.Content).Child;
             var previous=s.MayFinderLeftSlot;

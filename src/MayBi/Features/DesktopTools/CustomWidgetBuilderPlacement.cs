@@ -119,8 +119,8 @@ internal static class CustomWidgetBuilderPlacement
             this.changed = changed;
             snap = draft.MayFinderMonitoringSnapToGrid;
             palette = MayFinderAppearance.For(draft);
-            accent = Accessibility.HighContrast ? SystemColors.HighlightBrush : UI.Brush(palette.Light ? "#416728" : "#C6E8A1");
-            footprint.Background = Accessibility.HighContrast ? SystemColors.WindowBrush : UI.Brush(palette.Light ? "#59825C" : "#456149");
+            accent = Accessibility.HighContrast ? SystemColors.HighlightBrush : SettingsTheme.NeutralAccent;
+            footprint.Background = Accessibility.HighContrast ? SystemColors.WindowBrush : new SolidColorBrush(((SolidColorBrush)SettingsTheme.NeutralAccent).Color) { Opacity = .32 };
             footprint.BorderBrush = accent;
             marker.Background = Brushes.Transparent;
             var hitTarget = new FrameworkElementFactory(typeof(Border));

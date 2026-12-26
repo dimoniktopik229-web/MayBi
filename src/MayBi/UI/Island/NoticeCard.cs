@@ -25,7 +25,18 @@ internal static class NoticeLook
         "smart-warning"=>Reason(notice) switch{"disk"=>"disk","ram"=>"memory","hung"=>"hung",_=>""},
         _=>""
     };
-    internal static string Place(Settings settings,InternalNotice notice)=>settings.NoticePlaces.GetValueOrDefault(Kind(notice),Island);
+    // A program with a place of its own follows it; "List" means the alert waits in the notification center.
+    internal const string List="List";
+    internal static string Place(Settings settings,InternalNotice notice)=>
+        notice.Kind=="external"&&AppPlace(settings,notice.Source) is {} own?own==List?Nowhere:own:settings.NoticePlaces.GetValueOrDefault(Kind(notice),Island);
+    internal static string? AppPlace(Settings settings,string? app)=>app==null?null:
+        settings.ExternalNotificationPlaces.FirstOrDefault(pair=>string.Equals(pair.Key,app,StringComparison.OrdinalIgnoreCase)).Value;
+    internal static Dictionary<string,string> AppPlaces(Dictionary<string,string>? places)=>
+        (places??new()).Where(pair=>!string.IsNullOrWhiteSpace(pair.Key)&&pair.Value is Island or Card or List)
+            .GroupBy(pair=>pair.Key.Trim(),StringComparer.OrdinalIgnoreCase).TakeLast(1000).ToDictionary(group=>group.Key,group=>group.Last().Value,StringComparer.Ordinal);
+    // Mirrored alerts pop up when all of them may, or when this very program was given a place.
+    internal static bool PopsUp(Settings settings,InternalNotice notice)=>
+        AppPlace(settings,notice.Source) is {} own?own!=List:settings.ExternalNotificationPopup&&Place(settings,notice)!=Nowhere;
     internal static Dictionary<string,string> Places(Dictionary<string,string>? places)=>
         (places??new()).Where(pair=>Kinds.Contains(pair.Key)&&pair.Value is Island or Card or Nowhere).ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal);
     // The settings page draws the same alert from an unsaved draft.
@@ -35,6 +46,8 @@ internal static class NoticeLook
     // Null icon: the alert is shown by a face (a sender, an app or the MayBi pet).
     internal static (Color Tint,string? Icon) For(InternalNotice notice)=>notice.Kind switch
     {
+        // The settings sample is a chat program, and those are blue.
+        "external" when notice.AppId=="Sample.Chat"=>(blue,null),
         "external"=>(ExternalAppIcons.Tint(notice.AppId)??(Color)ColorConverter.ConvertFromString(NoticeAvatar.Color(notice.Source??"App")),null),
         "timer"=>(orange,"timer"),
         "focus"=>(green,"target"),
@@ -217,12 +230,26 @@ internal sealed class NoticeCard
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Runtime.InteropServices.COMException){/* A plain tile stays. */}
         return tile;
     }
+    // The approved alerts draw the timer, the meeting and the error as solid signs.
+    private static FrameworkElement? Filled(string icon,double size,Brush ink)
+    {
+        string? data=icon switch
+        {
+            "timer"=>"F0 M10,1.5 H14 V3.5 H10 Z M12,4.5 A8.5,8.5 0 1 1 11.99,4.5 Z M11.1,8 V13.6 H12.9 V8 Z",
+            "calendar"=>"F0 M7,2 H9 V4 H15 V2 H17 V4 H18 A3,3 0 0 1 21,7 V19 A3,3 0 0 1 18,22 H6 A3,3 0 0 1 3,19 V7 A3,3 0 0 1 6,4 H7 Z M5,9.5 V19 A1,1 0 0 0 6,20 H18 A1,1 0 0 0 19,19 V9.5 Z M7,12 H9 V14 H7 Z M11,12 H13 V14 H11 Z M15,12 H17 V14 H15 Z M7,16 H9 V18 H7 Z M11,16 H13 V18 H11 Z",
+            "error-circle"=>"F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,6.5 V13.5 H13 V6.5 Z M11,15.5 V17.5 H13 V15.5 Z",
+            "downloads"=>"M11,3 H13 V13.6 L16.8,9.8 L18.2,11.2 L12,17.4 L5.8,11.2 L7.2,9.8 L11,13.6 Z M5,19 H19 V21 H5 Z",
+            "chat"=>"M12,2 A10,10 0 1 1 7,20.7 L2,22 L3.3,17 A10,10 0 0 1 12,2 Z M7.5,9 H16.5 V11 H7.5 Z M7.5,13 H13.5 V15 H7.5 Z",
+            _=>null
+        };
+        return data==null?null:new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Fill=ink,Width=size,Height=size,Stretch=Stretch.Uniform};
+    }
     private static FrameworkElement Face(InternalNotice notice,Color tint,string? icon,double size)
     {
         if(notice.Kind=="gif")return Thumbnail(notice.Files?.FirstOrDefault());
         if(icon!=null)
         {
-            var sign=Icons.Create(icon,size*.5,new SolidColorBrush(tint));sign.HorizontalAlignment=HorizontalAlignment.Center;sign.VerticalAlignment=VerticalAlignment.Center;
+            var sign=Filled(icon,size*.5,new SolidColorBrush(tint))??Icons.Create(icon,size*.5,new SolidColorBrush(tint));sign.HorizontalAlignment=HorizontalAlignment.Center;sign.VerticalAlignment=VerticalAlignment.Center;
             return new Border{Width=size,Height=size,CornerRadius=new(Math.Round(size*.36)),Background=Accessibility.HighContrast?Brushes.Transparent:NoticeLook.Shade(tint,.22),Child=sign};
         }
         if(!NoticeLook.Messenger(notice))return NoticeAvatar.Create(notice,size);
@@ -232,7 +259,7 @@ internal sealed class NoticeCard
         var letter=UI.Text(NoticeAvatar.Initial(notice.Title),size*.42);letter.FontWeight=FontWeights.Bold;letter.Foreground=Brushes.White;letter.HorizontalAlignment=HorizontalAlignment.Center;host.Children.Add(letter);
         double badge=Math.Round(size*.43);
         FrameworkElement logo=ExternalAppIcons.Get(notice.AppId) is {} image
-            ?new Image{Source=image,Stretch=Stretch.Uniform,Width=badge-2,Height=badge-2}:Icons.Create("chat",badge*.62);
+            ?new Image{Source=image,Stretch=Stretch.Uniform,Width=badge-2,Height=badge-2}:Filled("chat",badge*.62,Brushes.White)!;
         logo.HorizontalAlignment=HorizontalAlignment.Center;logo.VerticalAlignment=VerticalAlignment.Center;
         host.Children.Add(new Border
         {

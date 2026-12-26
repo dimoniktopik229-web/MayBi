@@ -9,6 +9,12 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
+    private static Border PresetScheduleFrame(string title,UIElement content)
+    {
+        var body=new StackPanel();var heading=UI.Caption(title,17);heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(0,0,0,12);body.Children.Add(heading);body.Children.Add(content);
+        return new Border{Tag=title,Child=body,Padding=new(16),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(12),Margin=new(0,0,0,12)};
+    }
+
     private Border PresetScheduleCard(SettingsPresetLibrary library)
     {
         var names = library.Presets.Select(preset => preset.Name).ToArray();
@@ -22,7 +28,7 @@ public sealed partial class SettingsWindow
         enabled = Check("Enable preset schedule", Draft.PresetScheduleEnabled, value => Draft.PresetScheduleEnabled = value);
 
         UpdateRows();
-        return WallpaperCard("Schedule presets", new StackPanel { Children = { enabled, rows, add, feedback } });
+        return PresetScheduleFrame("Schedule presets", new StackPanel { Children = { enabled, rows, add, feedback } });
 
         void UpdateFeedback()
         {

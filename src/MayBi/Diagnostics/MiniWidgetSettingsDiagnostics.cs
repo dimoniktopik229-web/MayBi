@@ -27,13 +27,12 @@ internal static class MiniWidgetSettingsDiagnostics
             window=await Open();
             var direction=Find<ComboBox>(window,"Mini-widget direction");
             var joined=Find<CheckBox>(window,"Shared glass background");
-            check("Monitoring placement has the direction and glass controls with the original settings",Equals(direction.SelectedValue,"Vertical")&&joined.IsChecked==false);
-            OpenPreview(window,"MayFinderMonitoringDirection");
+            check("Monitoring placement has the direction and glass controls with the original settings",direction.SelectedIndex==0&&joined.IsChecked==false);
             await Settle(window);
             VerifyPreview(window,false,false);
             StartVisualDiagnostics.Save(window,Path.Combine(directory,"settings-vertical.png"));
 
-            direction.SelectedValue="Horizontal";
+            direction.SelectedIndex=1;
             joined.IsChecked=true;
             await Settle(window);
             check("Changing direction and shared glass writes only the draft before Apply",live.MayFinderMonitoringDirection=="Vertical"&&!live.MayFinderMonitoringJoined);
@@ -49,9 +48,9 @@ internal static class MiniWidgetSettingsDiagnostics
             window=await Open();
             direction=Find<ComboBox>(window,"Mini-widget direction");
             joined=Find<CheckBox>(window,"Shared glass background");
-            check("Reopening Settings reloads the applied direction and glass choice",Equals(direction.SelectedValue,"Horizontal")&&joined.IsChecked==true);
+            check("Reopening Settings reloads the applied direction and glass choice",direction.SelectedIndex==1&&joined.IsChecked==true);
 
-            direction.SelectedValue="Vertical";
+            direction.SelectedIndex=0;
             joined.IsChecked=false;
             Click(window,"Discard changes");
             await Settle(window);
@@ -67,7 +66,7 @@ internal static class MiniWidgetSettingsDiagnostics
             settings.Show();
             settings.OpenCategory("MayFinder");
             await Settle(settings);
-            var section=SettingsWindow.SettingTree(settings).OfType<Expander>().First(item=>UI.Identity(item)=="section:Monitoring placement");
+            var section=SettingsWindow.SettingTree(settings).OfType<Expander>().First(item=>UI.Identity(item)=="Rare MayFinder settings");
             section.IsExpanded=true;
             await Settle(settings);
             return settings;
@@ -75,20 +74,17 @@ internal static class MiniWidgetSettingsDiagnostics
 
         void VerifyPreview(SettingsWindow settings,bool horizontal,bool shared)
         {
-            var tray=Diagnostics.Descendants(settings).OfType<Canvas>().FirstOrDefault(item=>
-                AutomationProperties.GetAutomationId(item)=="MonitoringLayoutSample"&&item.IsVisible);
-            if(tray==null){check("Live preview renders the native monitoring layout",false);return;}
-            var pins=tray.Children.OfType<Button>().ToArray();
-            check("Live preview follows the selected layout axis",pins.Length==4&&
-                (horizontal?pins.Select(Canvas.GetLeft).Distinct().Count()==4:pins.Select(Canvas.GetTop).Distinct().Count()==4));
+            var pins=Diagnostics.Descendants(settings).OfType<Button>().Where(item=>item.IsVisible&&
+                AutomationProperties.GetAutomationId(item).StartsWith("MayFinderSampleEdgePin:",StringComparison.Ordinal)).ToArray();
+            check("Live preview follows the selected layout axis",pins.Length>1&&
+                (horizontal?pins.Select(Canvas.GetLeft).Distinct().Count()==pins.Length:pins.Select(Canvas.GetTop).Distinct().Count()==pins.Length));
             check("Live preview follows the draft shared glass setting",
-                tray.Children.OfType<Border>().Any(item=>AutomationProperties.GetAutomationId(item)=="MonitoringLayoutSampleBackdrop")==shared);
+                Diagnostics.Descendants(settings).OfType<Border>().Any(item=>AutomationProperties.GetAutomationId(item)=="finder-stage-backdrop")==shared);
         }
     }
 
     private static T Find<T>(SettingsWindow window,string id) where T:FrameworkElement=>
         SettingsWindow.SettingTree(window).OfType<T>().First(item=>UI.Identity(item)==id||AutomationProperties.GetAutomationId(item)==id);
     private static void Click(SettingsWindow window,string id)=>Find<Button>(window,id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    private static void OpenPreview(SettingsWindow window,string id)=>Click(window,"preview:"+id);
     private static async Task Settle(SettingsWindow window){await Task.Delay(160);window.UpdateLayout();}
 }

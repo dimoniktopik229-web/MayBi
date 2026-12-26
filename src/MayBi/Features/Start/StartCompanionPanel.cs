@@ -38,7 +38,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     private BitmapSource? cachedPicture;
     private string? cachedPictureData;
     private bool dirty;
-    private (string Style,bool HighContrast,bool Simplified,double GlassOpacity,string GlassPalette,double StartBackdropBlur)? appliedTheme;
+    private (string Style,bool HighContrast,bool Simplified,double GlassOpacity,string GlassPalette,double StartBackdropBlur,bool Solid)? appliedTheme;
     private bool phoneOnly,notificationsOnly;
     private (NoticeEntry Entry,InternalNotice Notice,DateTimeOffset At,DateTimeOffset? SnoozedUntil,int RepeatCount)[]? renderedLocalHistory;
     private TextBox? notificationSearchField;
@@ -222,7 +222,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
     // Position and opacity follow animation frames, but the theme does not.
     private void ApplyCompanionTheme(bool force=false)
     {
-        var theme=(MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,GlassTransparency.Level(),GlassTransparency.PaletteKey(),app.Settings.StartBackdropBlur);
+        var theme=(MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,GlassTransparency.Level(),GlassTransparency.PaletteKey(),app.Settings.StartBackdropBlur,app.Settings.StartBackgroundSolid);
         if(!force&&appliedTheme==theme)return;
         if(Content is SurfaceBorder surface)
         {
@@ -310,7 +310,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         var wallpaper=new Image{Source=PreviewArtwork.StartPhoneScreen,Stretch=Stretch.UniformToFill,IsHitTestVisible=false};
         RenderOptions.SetBitmapScalingMode(wallpaper,BitmapScalingMode.HighQuality);
         area.Children.Add(wallpaper);
-        var frame=new Grid{Width=135,Height=270,UseLayoutRounding=true,SnapsToDevicePixels=true};
+        var frame=new Grid{Width=118,Height=246,UseLayoutRounding=true,SnapsToDevicePixels=true};
         // Preserve the approved silhouette, but draw its transparent outside and
         // rounded housing at the destination DPI instead of scaling a PNG rim.
         var housing=new Border
@@ -329,7 +329,8 @@ internal sealed partial class StartCompanionPanel:StableWindow
         hero.Margin=new(0);
         hero.Content=frame;
         hero.ToolTip=Localization.Text("Open phone screen");
-        var deviceView=new Viewbox{Child=hero,StretchDirection=StretchDirection.DownOnly,Margin=new(0,8,0,8)};
+        // The phone takes the room between its name and the buttons, so it grows and shrinks with Start.
+        var deviceView=new Viewbox{Child=hero,Margin=new(0,8,0,8)};
         if(resized!=null)deviceView.SizeChanged+=(_,_)=>resized();
         Grid.SetRow(deviceView,1);
         body.Children.Add(deviceView);

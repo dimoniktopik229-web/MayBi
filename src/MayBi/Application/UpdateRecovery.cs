@@ -182,6 +182,16 @@ internal static class UpdateRecovery
             File.Delete(path);
         }
     }
+    // Going back by hand: the version just left must not install itself again until the person turns that on.
+    internal static void HoldAutoUpdate(string profile)
+    {
+        string path=Path.Combine(ProfileDirectory(profile),"settings.json");
+        if(!File.Exists(path) || System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) is not System.Text.Json.Nodes.JsonObject settings)return;
+        settings["AutoInstallMayBiUpdates"]=false;
+        string temp=path+".restore-"+Guid.NewGuid().ToString("N");
+        try{File.WriteAllText(temp,settings.ToJsonString(new JsonSerializerOptions{WriteIndented=true}));File.Move(temp,path,true);}
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
     internal static void RestoreLegacyBinary(string source,string installed,string hash)
     {
         string staged=installed+".restore-"+Guid.NewGuid().ToString("N");

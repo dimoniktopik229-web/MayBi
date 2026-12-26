@@ -15,7 +15,7 @@ public sealed partial class SettingsWindow
     private void AddGeneralWindowsControls(Dictionary<string,Control> controls,Dictionary<string,FrameworkElement> supplements)
     {
         controls["windowsTaskbars"]=GeneralSwitch(Draft.WindowsTaskbarHideEnabled,value=>Draft.WindowsTaskbarHideEnabled=value);
-        controls["windowsTaskbarModifiers"]=IllustratedChoice(new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value)),
+        controls["windowsTaskbarModifiers"]=IllustratedChoice(new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value.Replace("+"," + "))),
             Draft.WindowsTaskbarHotkeyModifiers,value=>Draft.WindowsTaskbarHotkeyModifiers=value);
         controls["windowsTaskbarKey"]=IllustratedChoice(Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)),
             Draft.WindowsTaskbarHotkeyKey,value=>Draft.WindowsTaskbarHotkeyKey=value);
@@ -53,15 +53,17 @@ public sealed partial class SettingsWindow
         supplements["mediaMenuColors"]=menuColors;
         ComboBox SeekStep(int seconds,Action<int> changed)
         {
+            seconds=Settings.NormalizeMediaSeek(seconds);
+            var steps=Settings.MediaSeekSteps.Where(step=>step is 5 or 10 or 15 or 30||step==seconds).ToArray();
             var box=new ComboBox
             {
-                ItemsSource=Settings.MediaSeekSteps.Select(step=>Localization.Format("{0} s",step)).ToArray(),
-                SelectedIndex=Array.IndexOf(Settings.MediaSeekSteps,Settings.NormalizeMediaSeek(seconds))
+                ItemsSource=steps.Select(step=>Localization.Format("{0} s",step)).ToArray(),
+                SelectedIndex=Array.IndexOf(steps,seconds)
             };
             box.SelectionChanged+=(_,_) =>
             {
                 if (box.SelectedIndex<0) return;
-                changed(Settings.MediaSeekSteps[box.SelectedIndex]);
+                changed(steps[box.SelectedIndex]);
                 Save();
             };
             return box;
@@ -107,7 +109,7 @@ public sealed partial class SettingsWindow
         });
         var restore=GeneralAction("Restore Windows taskbars","Restore now",()=>
         {
-            if(!app.DiagnosticMode)app.WindowsShell?.Restore();
+            if(!app.DiagnosticMode)app.WindowsShell?.AskAndRestore(this);
         });
         controls["windowsTaskbarToggle"]=toggle;
         controls["windowsTaskbarRestore"]=restore;
@@ -162,9 +164,13 @@ public sealed partial class SettingsWindow
             Draft.FileManagerProvider, value => { Draft.FileManagerProvider = value; Update(); });
         UI.LocalizedName(provider, "File manager");
         AutomationProperties.SetAutomationId(provider, "file-manager-provider");
-        explorerDetails.Children.Add(UI.Caption("File manager", 12, SettingsTheme.Bone));
-        explorerDetails.Children.Add(provider);
-        explorerDetails.Children.Add(UI.Caption("The selected file manager is used after Apply changes. Windows integration is optional.", 11, SettingsTheme.Quiet));
+        // One v3 row: badge, name and note on the left, the choice on the right (mockup v3).
+        // The supplement already starts where row names start; the row's badge goes back to the left edge.
+        state.Margin = new(2, 0, 0, 6);
+        var managerRow = RowFrame(RowLayout(RowHeading(RowBadge("File manager"), RowTitle("File manager"),
+            "Takes effect after Apply.¦file manager"), provider));
+        managerRow.Margin = new(-RowTextInset, 0, 0, 0);
+        explorerDetails.Children.Add(managerRow);
         supplements["explorerReplacement"] = explorerDetails;
 
         void Update()

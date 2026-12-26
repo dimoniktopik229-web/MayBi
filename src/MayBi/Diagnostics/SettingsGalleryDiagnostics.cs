@@ -213,24 +213,24 @@ internal static class SettingsGalleryDiagnostics
                 .Where(b=>b.Tag is string id && b.Child is Expander expander && AutomationProperties.GetAutomationId(expander)=="section:"+id)
                 .Select(b=>(string)b.Tag).ToArray();
             navigate.Invoke(window,new object[]{"StartMenu"});window.UpdateLayout();
-            check("Start settings retain monitoring, launcher and search phrases",Sections().SequenceEqual(new[]{"Start monitoring","MayBi Start","Search phrases"}));
+            check("Start settings retain monitoring, launcher and search phrases",Sections().SequenceEqual(new[]{"MayBi Start","Start sections","Start position","Start search","Start monitoring","Search phrases"}));
             navigate.Invoke(window,new object[]{"Appearance"});window.UpdateLayout();
-            string[] appearanceEssentials={"Theme","Shape","Color & material","Appearance packs"};
+            string[] appearanceEssentials={"Theme","Theme colors","Glass lens","Color & material","Colors from music","Controls & outlines"};
             check("Essentials: appearance retains theme, shape, colors, packs and character",Sections().SequenceEqual(appearanceEssentials));
             check("Essentials: detailed pages stay in the catalogue",Nav("Motion").Visibility==Visibility.Visible && Nav("Controls").Visibility==Visibility.Visible && Nav("Appearance").Visibility==Visibility.Visible);
             check("Essentials: the toolbar offers every setting",Diagnostics.Descendants(window).OfType<CheckBox>().Any(b=>UI.Identity(b)=="Show all settings"&&b.IsVisible));
             navigate.Invoke(window,new object[]{"Content"});window.UpdateLayout();
             check("Essentials: clipboard capture stays reachable from widgets",Sections().Contains("Clipboard history"));
             var open=typeof(SettingsWindow).GetMethod("OpenSettingsSearchResult",flags)!;
-            open.Invoke(window,new object[]{new SettingsSearchItem("Quiet hours","Notifications","Quiet hours and snooze","illustrated-control:quiet","quiet")});
+            open.Invoke(window,new object[]{new SettingsSearchItem("Quiet hours","Notifications","Quiet hours and snooze","Scheduled quiet hours","quiet")});
             await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
             check("Essentials: search opens a detailed section directly",Diagnostics.Descendants(settingsPage)
-                .OfType<Expander>().Any(expander=>UI.Identity(expander)=="section:Quiet hours and snooze"&&expander.IsExpanded&&expander.IsVisible));
+                .OfType<System.Windows.Controls.Primitives.Thumb>().Any(edge=>AutomationProperties.GetAutomationId(edge)=="quiet-start"&&edge.IsVisible));
             navigate.Invoke(window,new object[]{"Appearance"});window.UpdateLayout();
             check("Essentials: leaving a search result restores appearance groups",Sections().SequenceEqual(appearanceEssentials));
             var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",flags)!.GetValue(window)!;
             typeof(SettingsWindow).GetMethod("SetShowAllSettings",flags)!.Invoke(window,new object[]{true});window.UpdateLayout();
-            check("Show all: every Look & colors section returns in the draft",Sections().Contains("Typography") && Sections().Contains("Surface") && Nav("Motion").Visibility==Visibility.Visible && draft.SettingsShowAll);
+            check("Show all: every Look & colors section returns in the draft",Sections().Contains("Controls & outlines") && Sections().Contains("Theme colors") && Nav("Motion").Visibility==Visibility.Visible && draft.SettingsShowAll);
             typeof(SettingsWindow).GetMethod("SetShowAllSettings",flags)!.Invoke(window,new object[]{false});window.UpdateLayout();
             check("Show essentials only restores appearance groups in the draft",Sections().SequenceEqual(appearanceEssentials) && !draft.SettingsShowAll);
             var commit=typeof(SettingsWindow).GetMethod("CommitSettings",flags)!;
@@ -267,26 +267,22 @@ internal static class SettingsGalleryDiagnostics
         window.OpenCategory("WidgetBuilder");
         await Task.Delay(220);
         window.UpdateLayout();
-        var toggles=Diagnostics.LogicalDescendants(window).OfType<CheckBox>().ToArray();
-        var starters=toggles.Where(toggle=>UI.Identity(toggle).StartsWith("desktop-widget-starter:",StringComparison.Ordinal)).ToArray();
-        check("Desktop Widgets opens five rendered starter choices",starters.Length==5&&starters.Any(toggle=>toggle.IsVisible));
-        check("Desktop Widgets offers controls for CPU, memory, GPU, network and disk activity",
-            new[]{"cpu","ram","gpu","network","disk-activity"}.All(id=>toggles.Any(toggle=>UI.Identity(toggle)=="desktop-monitor:"+id)));
-        bool EditorVisible()=>Diagnostics.Descendants(window).OfType<Border>().Any(border=>UI.Identity(border)=="settings-editor"&&border.IsVisible);
-        check("The desktop widget overview reserves the full width for its preview and presets",!EditorVisible());
+        var tiles=SettingsWindow.SettingTree(window).OfType<Button>().ToArray();
+        var starters=tiles.Where(tile=>AutomationProperties.GetAutomationId(tile).StartsWith("desktop-widget-starter:",StringComparison.Ordinal)).ToArray();
+        check("Widgets offers every ready widget and an empty one",starters.Length==10&&starters.Any(tile=>tile.IsVisible));
+        check("Widgets offers a square for every kind of reading",
+            new[]{"cpu","ram","gpu","network","disk-activity","disk","battery","clock"}.All(id=>tiles.Any(tile=>AutomationProperties.GetAutomationId(tile)=="desktop-monitor:"+id)));
         Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"desktop-widgets.png"));
-        var system=starters.SingleOrDefault(toggle=>UI.Identity(toggle)=="desktop-widget-starter:system");
+        var system=starters.SingleOrDefault(tile=>AutomationProperties.GetAutomationId(tile)=="desktop-widget-starter:system");
         if(system!=null)
         {
             var flags=BindingFlags.Instance|BindingFlags.NonPublic;
             var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",flags)!.GetValue(window)!;
             int before=app.Settings.CustomIslandWidgets.Count;
-            system.IsChecked=true;
             system.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             window.UpdateLayout();
-            check("Enabling a starter stages it for Apply",SettingsWindow.FindDesktopStarter(draft,"system")?.Enabled==true&&
+            check("Choosing a ready widget stages it for Apply",SettingsWindow.FindDesktopStarter(draft,"system")?.Enabled==true&&
                 app.Settings.CustomIslandWidgets.Count==before);
-            check("Selecting a starter opens its editor",EditorVisible());
             typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",flags)!.Invoke(window,null);
         }
         window.Width=760;
@@ -597,9 +593,9 @@ internal static class SettingsGalleryDiagnostics
                 }
                 if(category.Id=="StartMenuAppearance")
                 {
-                    routes.Add(category.Id+": dedicated Start preview");
-                    check("Start appearance shows its own preview without a second settings rail",!rail.IsVisible&&
-                        Diagnostics.Descendants(page).OfType<FrameworkElement>().Any(element=>Id(element)=="start-appearance-preview"&&element.IsVisible));
+                    routes.Add(category.Id+": the Start menu in the shared preview");
+                    check("Start appearance shows the menu in the shared preview card",rail.IsVisible&&
+                        Diagnostics.Descendants(rail).OfType<FrameworkElement>().Any(element=>Id(element)=="start-appearance-preview"&&element.IsVisible));
                     continue;
                 }
                 routes.Add(category.Id+": "+Describe());
@@ -633,118 +629,35 @@ internal static class SettingsGalleryDiagnostics
         window.OpenCategory("AI");await Layout();
         check("Switching categories leaves the previous inspected row behind",inspected.GetValue(window)==null);
 
+        // The inner glow page: the preview is the real island, and every slider repaints it from the draft only.
         var nativeAmbient=AmbientValues(app.Settings);
-        draft.AmbientColorSource="Accent color";
-        window.OpenSettingsSearchResult(new("Direction","Ambience","Ambient geometry","ambience-row:direction",""));
-        await Layout();
-        var ambience=scene.Child as AmbiencePreviewScene;
-        check("Direct ambience route opens only the geometry tile and its direction scene",
-            ambience?.Selection=="direction"&&SettingsWindow.SettingTree(page).OfType<Expander>().Count(tile=>tile.IsExpanded)==1);
-        var previewScroll=Diagnostics.Descendants(window).OfType<ScrollViewer>().Single(view=>Id(view)=="preview-content-viewport");
-        bool PreviewModesInView()
-        {
-            var previewSwitches=Diagnostics.Descendants(ambience!).OfType<Button>().Where(button=>Id(button) is
-                "AmbiencePreviewClose" or "AmbiencePreviewHover" or "AmbiencePreviewOpen").ToArray();
-            return previewSwitches.Length==3&&previewSwitches.All(button=>button.TransformToAncestor(previewScroll)
-                .TransformBounds(new Rect(button.RenderSize)).Bottom<=previewScroll.ViewportHeight+1);
-        }
-        check("Geometry opens on the compact island with all three preview modes in view",
-            Diagnostics.Descendants(ambience!).Any(element=>Id(element)=="AmbiencePreviewNotch")&&PreviewModesInView());
-        check("All six geometry editors are visible on the detailed route, including balance with a single-color draft",
-            new[]{"strength","direction","balance","reach","softness","spread"}.All(key=>Diagnostics.Descendants(window)
-                .OfType<Button>().Any(button=>Id(button)=="ambience-row:"+key&&button.IsVisible)));
-        static (double Strength,string Direction,double Balance,double Height,double Softness,double Spread,string Source) AmbientValues(Settings settings)=>
-            (settings.AmbientStrength,settings.AmbientDirection,settings.AmbientBalance,settings.AmbientHeight,settings.AmbientSoftness,settings.AmbientSpread,settings.AmbientColorSource);
-        T Editor<T>(string id) where T:FrameworkElement=>Diagnostics.Descendants(window).OfType<T>().Single(element=>Id(element)==id);
+        draft.CoverAmbient=true;draft.AmbientScope="All widgets";draft.AmbientMotion="Still";draft.AmbientColorSource="Custom blend";
+        window.OpenCategory("Ambience");await Layout();
+        var glowScene=Diagnostics.Descendants(rail).OfType<CardScene>().Single(element=>Id(element)=="ambience-stage");
+        var glowSurface=Diagnostics.Descendants(glowScene).OfType<IslandSurface>().Single();
+        check("The glow page lights the real island in the shared preview card",glowScene.IsVisible&&glowSurface.ActualWidth>0&&
+            (Accessibility.HighContrast||glowSurface.AmbientVisible));
+        static (double Strength,double Balance,double Height,double Softness,double Spread) AmbientValues(Settings settings)=>
+            (settings.AmbientStrength,settings.AmbientBalance,settings.AmbientHeight,settings.AmbientSoftness,settings.AmbientSpread);
         byte[] Pixels()
         {
-            var surface=Diagnostics.Descendants(ambience!).OfType<IslandSurface>()
-                .FirstOrDefault(item=>Accessibility.HighContrast||item.AmbientVisible);
-            if(surface==null||surface.ActualWidth<1||surface.ActualHeight<1)return [];
-            int width=(int)Math.Ceiling(surface.ActualWidth),height=(int)Math.Ceiling(surface.ActualHeight);
+            int width=(int)Math.Ceiling(glowSurface.ActualWidth),height=(int)Math.Ceiling(glowSurface.ActualHeight);
+            if(width<1||height<1)return [];
             var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
-            bitmap.Render(surface);
+            bitmap.Render(glowSurface);
             var pixels=new byte[width*height*4];
             bitmap.CopyPixels(pixels,width*4,0);
             return pixels;
         }
-        var direction=Editor<ComboBox>("illustrated-control:direction");
-        foreach(var (key,first,last) in new[]{("strength",30d,90d),("direction",0d,2d),("balance",15d,85d),
-            ("reach",30d,170d),("softness",10d,90d),("spread",28d,215d)})
+        foreach(var (key,first,last) in new[]{("strength",30d,90d),("softness",10d,90d),("spread",28d,215d),("reach",30d,170d),("balance",15d,85d)})
         {
-            Click(Editor<Button>("ambience-row:"+key));
-            void Change(double value)
-            {
-                if(key=="direction")direction.SelectedIndex=(int)value;
-                else Editor<Slider>("ambience-control:"+key).Value=value;
-            }
-            Change(first);await Layout();var before=Pixels();var earlierDraft=AmbientValues(draft);
-            Change(last);await Layout();var after=Pixels();
+            var slider=Diagnostics.LogicalDescendants(window).OfType<Slider>().Single(element=>Id(element)=="ambience-"+key);
+            slider.Value=first;await Layout();var before=Pixels();var earlierDraft=AmbientValues(draft);
+            slider.Value=last;await Layout();var after=Pixels();
             bool samePaint=before.SequenceEqual(after);
-            bool expectedPaint=Accessibility.HighContrast?samePaint:!samePaint;
-            check((Accessibility.HighContrast?"Ambience uses consistent system paint while staging the geometry draft: ":
-                "Ambience geometry changes the painted surface, draft only: ")+key,
-                ambience?.Selection==key&&before.Length>0&&after.Length>0&&expectedPaint&&
+            check("The glow slider repaints the island from the draft only: "+key,before.Length>0&&samePaint==Accessibility.HighContrast&&
                 earlierDraft!=AmbientValues(draft)&&nativeAmbient==AmbientValues(app.Settings));
         }
-        check("Temporary two-color preview does not switch the draft's source",draft.AmbientColorSource=="Accent color" && draft.AmbientBalance==.85);
-        if(!Accessibility.HighContrast)
-        {
-            var extremeSurface=Diagnostics.Descendants(ambience!).OfType<IslandSurface>().First(surface=>surface.AmbientVisible);
-            var pixels=Pixels();
-            int pixelWidth=(int)Math.Ceiling(extremeSurface.ActualWidth);
-            int row=(int)(extremeSurface.ActualHeight*.53);
-            Color ink=MayFinderAppearance.Light&&ThemeInk.Remap(Brushes.White,ThemeInk.Role.Ink) is SolidColorBrush lightInk
-                ?lightInk.Color:Colors.White;
-            double contrast=new[]{.12,.28,.50,.72,.86}.Min(position=>
-            {
-                int index=4*(row*pixelWidth+(int)(pixelWidth*position));
-                return ThemeInk.Contrast(ink,Color.FromRgb(pixels[index+2],pixels[index+1],pixels[index]));
-            });
-            check($"Geometry sample keeps the active theme's ink readable at the tested lighting extreme (contrast {contrast:0.00}:1)",contrast>=4.5);
-        }
-        else
-        {
-            var highContrastSurface=Diagnostics.Descendants(ambience!).OfType<IslandSurface>().First();
-            int paintWidth=(int)Math.Ceiling(highContrastSurface.ActualWidth);
-            var pixels=Pixels();
-            int index=4*(paintWidth*(int)(highContrastSurface.ActualHeight/2)+paintWidth/2);
-            var activeMode=Editor<Button>("AmbiencePreviewClose");
-            check("Geometry preview uses the system canvas and selected mode brushes in high contrast",
-                Color.FromRgb(pixels[index+2],pixels[index+1],pixels[index])==SystemColors.WindowColor&&
-                activeMode.Background is SolidColorBrush activeFill&&activeFill.Color==SystemColors.HighlightColor&&
-                activeMode.Foreground is SolidColorBrush activeInk&&activeInk.Color==SystemColors.HighlightTextColor&&
-                Editor<TextBlock>("AmbienceSceneStatus").Text==Localization.Text("High contrast is enabled."));
-        }
-        foreach(var width in new[]{1468d,900d,660d})
-        {
-            window.Width=width;window.Height=width==660?700:920;await Layout();
-            var editor=Editor<Border>("settings-editor");
-            Rect Relative(FrameworkElement element)=>element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
-            bool sibling=Relative(rail).Right<=Relative(editor).Left+1;
-            bool modesVisible=PreviewModesInView();
-            check($"Ambience geometry stays selected beside its preview at {width:0} DIP",
-                ReferenceEquals(scene.Child,ambience)&&ambience?.Selection=="spread"&&sibling&&
-                SettingsWindow.SettingTree(page).OfType<Expander>().Count(tile=>tile.IsExpanded)==1&&modesVisible);
-            var geometryText=Diagnostics.Descendants(editor).OfType<TextBox>()
-                .Where(input=>UI.Identity(input)=="Enter exact value").ToArray();
-            check($"All five exact geometry values fit the editor at {width:0} DIP",
-                geometryText.Length==5&&geometryText.All(input=>input.ActualWidth>=45&&Relative(input).Right<=Relative(editor).Right-6));
-            if(Environment.GetCommandLineArgs().Contains("--settings-preview-routing-only")||Accessibility.HighContrast)
-                Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,$"native-ambience-geometry-{width:0}.png"));
-        }
-        Click(Editor<Button>("AmbiencePreviewHover"));await Layout();
-        Click(Editor<Button>("ambience-row:direction"));await Layout();
-        check("A chosen geometry mode survives switching settings",ambience?.GeometryPhase=="hover"&&ambience.Selection=="direction");
-        Click(Editor<Button>("AmbiencePreviewOpen"));await Layout();
-        check("Expanded geometry mode uses the actual preview scene",ambience?.GeometryPhase=="open"&&
-            Diagnostics.Descendants(ambience).OfType<IslandSurface>().Count(surface=>surface.AmbientVisible)==1);
-        var scroll=Diagnostics.Descendants(window).OfType<ScrollViewer>().Single(view=>Id(view)=="settings-editor-viewport");
-        var escape=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(window),0,Key.Escape)
-            {RoutedEvent=Keyboard.PreviewKeyDownEvent};
-        scroll.RaiseEvent(escape);await Layout();
-        check("Escape returns from ambience geometry to its overview without switching category",
-            escape.Handled&&ReferenceEquals(scene.Child,ambience)&&ambience?.Selection=="enabled");
         typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",flags)!.Invoke(window,null);
         window.Width=1000;window.Height=750;
     }
@@ -782,9 +695,7 @@ internal static class SettingsGalleryDiagnostics
                 AutomationProperties.GetAutomationId(disclosure).StartsWith("section:",StringComparison.Ordinal)).ToArray();
             var left=Bounds(tiles[0]);var right=Bounds(tiles[1]);var sceneBounds=Bounds(stage);
             var tileGrid=(UniformGrid)((Border)tiles[0].Parent).Parent;
-            bool columnsFit=tileGrid.ActualWidth>=450*Accessibility.TextScale;
-            bool arranged=columnsFit?tileGrid.Columns==2&&left.Right<right.Left&&Math.Abs(left.Top-right.Top)<1:
-                tileGrid.Columns==1&&left.Bottom<=right.Top&&Math.Abs(left.Left-right.Left)<1;
+            bool arranged=tileGrid.Columns==1&&left.Bottom<=right.Top&&Math.Abs(left.Left-right.Left)<1;
             check($"Workspace {size.Item1}: opens with a live sample, adaptive collapsed tiles and a right editor",
                 stage.IsVisible&&scene.Child!=null&&editor.IsVisible&&tiles.All(tile=>!tile.IsExpanded)&&
                 sceneBounds.Bottom<=left.Top+1&&arranged&&sceneBounds.Right<Bounds(editor).Left+1);
@@ -793,7 +704,7 @@ internal static class SettingsGalleryDiagnostics
             await Task.Delay(70);window.UpdateLayout();
             var scroll=Find<ScrollViewer>(window,"settings-editor-viewport");
             check($"Workspace {size.Item1}: tiles have a clear outer surface, an inner selection outline and a keyboard focus target",
-                tiles.All(tile=>tile.Parent is Border {Background:SolidColorBrush {Color.A:0}} frame&&frame.BorderThickness==new Thickness(0))&&
+                tiles.All(tile=>tile.Parent is Border {Background:SolidColorBrush {Color.A:0}} frame&&frame.BorderThickness==new Thickness(0,0,0,1))&&
                 tiles[0].Header is Border {Background:null,BorderBrush:SolidColorBrush {Color.A:>0}} selectedTile&&selectedTile.BorderThickness.Left>0&&
                 tiles[1].Header is Border {Background:null,BorderBrush:SolidColorBrush {Color.A:0}}&&
                 AutomationProperties.GetItemStatus(tiles[0])==Localization.Text("Selected")&&
@@ -902,30 +813,29 @@ internal static class SettingsGalleryDiagnostics
                 .Any(image=>image.Source is BitmapSource {PixelWidth:>0,PixelHeight:>0});
 
             window.OpenCategory("IslandPet");
-            var tile=SettingsWindow.SettingTree(page).OfType<Expander>().Single(section=>UI.Identity(section)=="section:Pet appearance");
-            tile.IsExpanded=true;
             await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            var editor=Find<Border>(window,"settings-editor");
-            string[] petRows=["character","mood","sparkPointer","sparkIdle","petReduced","resetPet","petAnimations","petLive","petRare","petChance","petPause","timerLook"];
-            check("The Spark editor has an illustration on each visible setting",
-                petRows.All(id=>HasArt(Find<Button>(editor,"appearance-row:"+id))));
-            var live=Find<CheckBox>(editor,"illustrated-control:petLive");
-            check("The pet editor paints the switch with the neutral selection resource",
-                live.TryFindResource("CheckedFill") is SolidColorBrush fill&&fill.Color==((SolidColorBrush)SettingsTheme.NeutralAccent).Color);
+            Click(Find<Button>(page,"pet-tab:reactions"));
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var live=Find<CheckBox>(page,"appearance-row:petLive");
             bool oldReactions=app.Settings.PetLiveReactions;
             live.IsChecked=!oldReactions;
-            check("The illustrated pet switch edits only the draft",draft.PetLiveReactions!=oldReactions&&app.Settings.PetLiveReactions==oldReactions);
+            check("The pet page switch edits only the draft",draft.PetLiveReactions!=oldReactions&&app.Settings.PetLiveReactions==oldReactions);
             live.IsChecked=oldReactions;
+            foreach(var (id,read) in new (string,Func<Settings,bool>)[]{("petEyes",value=>value.PetEyesFollowEvents),("petCounts",value=>value.PetScreenCounts)})
+            {
+                var screen=Find<CheckBox>(page,"appearance-row:"+id);bool before=read(app.Settings);
+                screen.IsChecked=!before;
+                check("Spark's screen switch "+id+" edits only the draft",read(draft)!=before&&read(app.Settings)==before);
+                screen.IsChecked=before;
+            }
+            Click(Find<Button>(page,"pet-tab:character"));
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            check("The fitting room shows the pet above its settings",Find<Border>(page,"pet-stage") is {IsVisible:true,ActualHeight:>0});
             Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"pet-editor-wide.png"));
 
             window.Width=660;window.Height=700;
             await window.Dispatcher.InvokeAsync(window.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            var viewport=Find<ScrollViewer>(editor,"settings-editor-viewport");
-            check("The narrow pet editor can scroll through the illustrated controls",viewport.ScrollableHeight>0&&viewport.ExtentWidth<=viewport.ViewportWidth+.5);
             Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"pet-editor-narrow.png"));
-            viewport.ScrollToBottom();window.UpdateLayout();
-            Save(window,window.ActualWidth,window.ActualHeight,Path.Combine(directory,"pet-editor-narrow-bottom.png"));
-
             // An isolated test profile cannot register an Explorer handler. Seed the draft
             // to exercise the supported path where an existing choice can still be turned off.
             draft.ExplorerReplacementEnabled=true;

@@ -112,13 +112,13 @@ Start a [whisper.cpp server](https://github.com/ggml-org/whisper.cpp/tree/master
 
 ## Optional faster-whisper bridge
 
-Use **Save local ASR server template…** to export the bundled script (default filename: `naby-local-asr.py`). The source is [tools/local_voice_server.py](../tools/local_voice_server.py).
+Use **Save local ASR server template…** to export the bundled script (default filename: `maybi-local-asr.py`). The source is [tools/local_voice_server.py](../tools/local_voice_server.py).
 
 In a separate Python environment, install its optional dependencies:
 
 ```powershell
 python -m pip install faster-whisper fastapi python-multipart uvicorn
-python naby-local-asr.py --model small --device cpu --compute-type int8
+python maybi-local-asr.py --model small --device cpu --compute-type int8
 ```
 
 Use **OpenAI-compatible**, base `http://127.0.0.1:8178/v1/`, and model `small`. The first recognition downloads the model if absent. The script is user-run; May Ai never starts or installs it.
@@ -126,7 +126,7 @@ Use **OpenAI-compatible**, base `http://127.0.0.1:8178/v1/`, and model `small`. 
 For supported CUDA/cuDNN setups with enough free GPU memory:
 
 ```powershell
-python naby-local-asr.py --model large-v3-turbo --device cuda --compute-type int8_float16
+python maybi-local-asr.py --model large-v3-turbo --device cuda --compute-type int8_float16
 ```
 
 Set May Ai's ASR model to the same ID. See [faster-whisper prerequisites](https://github.com/SYSTRAN/faster-whisper). Keep the bridge on loopback; it is not an authenticated public server.

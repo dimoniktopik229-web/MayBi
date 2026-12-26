@@ -80,6 +80,13 @@ internal static class Localization
 
     internal static string Text(string english)
     {
+        // "Word¦place" is one place's own Russian wording; every other language reads just "Word".
+        int place=english.IndexOf('¦');
+        if(place>0)
+        {
+            if(Language=="ru"&&Russian.TryGetValue(english,out var own))return own;
+            english=english[..place];
+        }
         if(Language=="ru")return RussianText(english);
         if(Language=="en")return english;
         if (!LocalizationCatalog.English.TryGetValue(english, out var entry)) return english;

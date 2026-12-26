@@ -13,7 +13,7 @@ namespace MayBi;
 internal static class DockIconVisual
 {
     private sealed record PreparedArtwork(BitmapSource Image,double Cover);
-    private sealed record SharedArtwork(DockTileLook.Look Look,BitmapSource Display);
+    private sealed record SharedArtwork(DockTileLook.Look Look,BitmapSource Display,string Shape="Rounded",bool Muted=false);
     private static readonly ConditionalWeakTable<BitmapSource,Lazy<PreparedArtwork>> prepared=new();
     private static readonly ConditionalWeakTable<BitmapSource,Lazy<BitmapSource>> smoothed=new();
     private static readonly ConditionalWeakTable<Border,SharedArtwork> sharedArtwork=new();
@@ -40,14 +40,39 @@ internal static class DockIconVisual
         RenderOptions.SetEdgeMode(frame,EdgeMode.Unspecified);
         return frame;
     }
+    internal static Border Create(double size,string shape,string fallback,Brush ink)
+    {
+        var frame=Create(size,shape!="Original",fallback,ink);
+        ApplyShape(frame,size,shape);
+        return frame;
+    }
+    // Clip the frame so custom artwork, placeholders and both idle layers share the same mask.
+    internal static void ApplyShape(Border frame,double size,string shape)
+    {
+        double radius=shape switch{"Circle"=>size/2,"Rounded"=>size*.24,_=>0};
+        frame.CornerRadius=new(radius);
+        var bounds=new Rect(0,0,size,size);
+        frame.Clip=shape switch
+        {
+            "Original"=>null,
+            "Circle"=>new EllipseGeometry(bounds),
+            _=>new RectangleGeometry(bounds,radius,radius)
+        };
+    }
     internal static void SetImage(Border frame,BitmapSource source,double size,bool rounded,bool shared=false,bool tile=false,DockTileKind kind=DockTileKind.App)
     {
+        // Library frames can switch from a page-specific mask to unified artwork.
+        if(shared&&!Accessibility.HighContrast)frame.Clip=null;
+        SetImage(frame,source,size,rounded?"Rounded":"Original",shared,tile:tile,kind:kind);
+    }
+    internal static void SetImage(Border frame,BitmapSource source,double size,string shape,bool shared=false,string tint="Colored",Color accent=default,bool tile=false,DockTileKind kind=DockTileKind.App)
+    {
         idleLayers.Remove(frame);sharedArtwork.Remove(frame);grayTiles.Remove(frame);
-        var artwork=PrepareArtwork(source);var art=artwork.Image;var display=Smooth(art);
-        if((shared||tile)&&!Accessibility.HighContrast)
+        var artwork=PrepareArtwork(source);var art=artwork.Image;var display=Tint(Smooth(art),tint,accent);
+        if((shared||tile)&&shape!="Original"&&!Accessibility.HighContrast)
         {
             var look=DockTileLook.For(art,artwork.Cover,kind);
-            var state=new SharedArtwork(look,look.Logo is {} logo?Smooth(logo):display);SetSharedImage(frame,state,size);
+            var state=new SharedArtwork(look,look.Logo is {} logo?Tint(Smooth(logo),tint,accent):display,shape,tint is "Accent" or "Muted");SetSharedImage(frame,state,size);
             if(shared)sharedArtwork.Add(frame,state);else grayTiles.Add(frame,()=>Tile(state,size,true));
             return;
         }
@@ -58,11 +83,11 @@ internal static class DockIconVisual
         // WPF's default linear scaling makes a 32/48px legacy application icon
         // look especially poor at the magnified dock size.
         RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
-        frame.Background=rounded&&HasTransparentMargin(art)?Material():Brushes.Transparent;frame.BorderThickness=new(0);frame.Child=image;
+        frame.Background=shape!="Original"&&HasTransparentMargin(art)?Material():Brushes.Transparent;frame.BorderThickness=new(0);frame.Child=image;
     }
     private static void SetSharedImage(Border frame,SharedArtwork state,double size)
     {
-        frame.Clip=null;frame.CornerRadius=new(size*DockTileLook.Radius);frame.Background=Brushes.Transparent;frame.BorderThickness=new(0);frame.Child=Tile(state,size,false);
+        ApplyShape(frame,size,state.Shape);frame.Background=Brushes.Transparent;frame.BorderThickness=new(0);frame.Child=Tile(state,size,false);
     }
     private static Grid Tile(SharedArtwork state,double size,bool gray)
     {
@@ -72,7 +97,7 @@ internal static class DockIconVisual
             SnapsToDevicePixels=false,UseLayoutRounding=true};
         RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
         if(state.Look.Share>=1)image.Clip=new RectangleGeometry(new Rect(0,0,image.Width,image.Height),size*DockTileLook.Radius,size*DockTileLook.Radius);
-        return DockTileLook.Build(size,DockTileLook.Fill(state.Look,gray),image);
+        return DockTileLook.Build(size,DockTileLook.Fill(state.Look,gray||state.Muted),image,state.Shape=="Square"?0:null);
     }
     // The tile of an item whose own colours were not changed by hand; those keep the plain artwork.
     internal static bool Tiled(bool rounded,MayDockItemAppearance appearance)=>rounded&&!Accessibility.HighContrast&&appearance.Accent.Length==0&&appearance.Background.Length==0&&appearance.BackgroundOpacity==100;
@@ -97,6 +122,39 @@ internal static class DockIconVisual
             var result=BitmapSource.Create(width,height,converted.DpiX,converted.DpiY,PixelFormats.Pbgra32,null,pixels,stride);result.Freeze();return result;
         });
     }
+    private static readonly ConditionalWeakTable<BitmapSource,System.Collections.Generic.Dictionary<(string,Color),BitmapSource>> tinted=new();
+    // "Accent" repaints an icon in the accent's shades, "Muted" takes most of its color away.
+    internal static BitmapSource Tint(BitmapSource bitmap,string mode,Color accent)
+    {
+        if(mode is not ("Accent" or "Muted")||Accessibility.HighContrast)return bitmap;
+        var made=tinted.GetOrCreateValue(bitmap);var key=(mode,mode=="Accent"?accent:default);
+        if(made.TryGetValue(key,out var ready))return ready;
+        var converted=bitmap.Format==PixelFormats.Pbgra32?bitmap:new FormatConvertedBitmap(bitmap,PixelFormats.Pbgra32,null,0);
+        int width=converted.PixelWidth,height=converted.PixelHeight,stride=width*4;
+        var pixels=new byte[stride*height];converted.CopyPixels(pixels,stride,0);
+        for(int i=0;i<pixels.Length;i+=4)
+        {
+            int alpha=pixels[i+3];if(alpha==0)continue;
+            double gray=.0722*pixels[i]+.7152*pixels[i+1]+.2126*pixels[i+2];
+            for(int channel=0;channel<3;channel++)
+            {
+                double value;
+                if(mode=="Muted")value=gray+(pixels[i+channel]-gray)*.18;
+                else
+                {
+                    double paint=channel==0?accent.B:channel==1?accent.G:accent.R;
+                    value=paint*(.42*alpha/255d+.72*gray/255d);
+                }
+                pixels[i+channel]=(byte)Math.Clamp((int)Math.Round(value),0,alpha);
+            }
+        }
+        var result=BitmapSource.Create(width,height,converted.DpiX,converted.DpiY,PixelFormats.Pbgra32,null,pixels,stride);result.Freeze();
+        // Only the latest accent is kept, so trying colours does not pile up bitmaps.
+        if(mode=="Accent")foreach(var old in System.Linq.Enumerable.ToArray(made.Keys))if(old.Item1=="Accent")made.Remove(old);
+        return made[key]=result;
+    }
+    // The dock's own accent when it has one, otherwise the shared accent (the dock's factory white would tint nothing).
+    internal static Color TintAccent(Settings settings)=>ThemePalette.Follows(ThemeSurface.Dock,settings)?ThemePalette.SharedAccent(settings):ThemePalette.Accent(ThemeSurface.Dock,settings);
     internal static void SetIdle(Border frame,bool idle,int duration)
     {
         if(IsShared(frame))idle=false;

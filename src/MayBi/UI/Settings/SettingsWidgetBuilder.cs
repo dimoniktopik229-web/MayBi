@@ -30,7 +30,7 @@ public sealed partial class SettingsWindow
     ];
 
     private string? builderSelection;
-    private string builderEditorTab="blocks";
+    private int builderStep;
     private Action<string>? revealWidgetBuilderTarget;
 
     internal static CustomWidgetDefinition CopyWidget(CustomWidgetDefinition original,bool newIdentity=false)=>new()
@@ -38,454 +38,420 @@ public sealed partial class SettingsWindow
         Id=newIdentity?Guid.NewGuid().ToString("N"):original.Id,Name=original.Name,Blocks=original.Blocks.ToList(),
         Tint=original.Tint,Width=original.Width,HeaderIcon=original.HeaderIcon,MetricFill=original.MetricFill,
         AnimateFill=original.AnimateFill,ClickAction=original.ClickAction,Compact=original.Compact,Enabled=original.Enabled,
-        AutoHide=original.AutoHide,Style=original.Style,Presentation=original.Presentation,ShowWhen=original.ShowWhen,ShowLabels=original.ShowLabels,
+        AutoHide=original.AutoHide,Style=original.Style,Background=original.Background,TextColor=original.TextColor,Presentation=original.Presentation,ShowWhen=original.ShowWhen,ShowLabels=original.ShowLabels,
         Position=new(){Monitor=original.Position.Monitor,X=original.Position.X,Y=original.Position.Y}
     };
 
     private static string BuilderWidgetName(CustomWidgetDefinition widget)=>
         string.IsNullOrWhiteSpace(widget.Name)?Localization.Text("Custom widget"):widget.Name;
 
-    private void WidgetBuilderSettings()
+    // The Widgets page of mockup mk23-19: small squares, large widgets, notes, the three-step builder and the grid.
+    private void WidgetsPage()
     {
         var settings=Draft;
-        var selected=settings.CustomIslandWidgets.FirstOrDefault(item=>item.Id==builderSelection)
-            ??settings.CustomIslandWidgets.FirstOrDefault();
-        CustomWidgetDefinition? incomplete=null;
-        var preview=new CustomWidgetBuilderPreview(settings,()=>
-        {
-            var desk=CardDesktopScene(CardDesktopHeight);
-            desk.Paint(settings);
-            return desk;
-        },()=>appearanceRailScroll?.ActualHeight??0);
-        if(appearanceRailScroll is {} railScroll)
-        {
-            SizeChangedEventHandler refit=(_,e)=>{if(e.HeightChanged)preview.Refit();};
-            railScroll.SizeChanged+=refit;
-            preview.Unloaded+=(_,_)=>railScroll.SizeChanged-=refit;
-        }
-        var previewExample=CreateDesktopStarter("system");
-        var library=new StackPanel{Margin=new(12,0,12,10)};
-        var editor=new StackPanel{Margin=new(12,0,12,10)};
-        var placement=new StackPanel{Margin=new(12,0,12,10)};
-        var message=UI.Caption("",11,SettingsTheme.Quiet);
-        var add=GeneralAction("Create widget","Create widget",()=>{});
-        AutomationProperties.SetAutomationId(add,"widget-builder-create");
-        add.HorizontalAlignment=HorizontalAlignment.Right;
-        StyleBuilderPrimary(add);
-        add.Margin=new(0,0,0,12);
-        var listTile=CreateGeneralTile(new("My widgets","My widgets","Select a widget to see it on the right.","nav-launch","widget-collection",[]),library,false);
-        var editorTile=CreateGeneralTile(new("Widget editor","Widget editor","Choose blocks, appearance and when the widget is visible.","settings","widget-editor",[]),editor,false);
-        var placementTile=CreateGeneralTile(new("Arrange on screens","Arrange on screens","Choose a monitor and position your widget.","screen","widget-placement",[]),placement,false);
-        Action refreshStarters=()=>{};
-        page.Children.Add(DesktopWidgetStarters(settings,widget=>
-        {
-            Select(widget,"editor");Stage();
-        },out refreshStarters));
-        page.Children.Add(DesktopMonitoringWidgets(settings));
-        page.Children.Add(add);
-        add.Click+=(_,_)=>OpenCatalog();
-        revealWidgetBuilderTarget=target=>
-        {
-            if(target=="widget-builder-create")return;
-            if(target.StartsWith("widget-builder-placement-",StringComparison.Ordinal))
-            {
-                placementTile.Disclosure.IsExpanded=true;
-                return;
-            }
-            editorTile.Disclosure.IsExpanded=true;
-            if(selected==null)return;
-            builderEditorTab=target switch
-            {
-                "widget-builder-field:Show widget" or "widget-builder-field:Automatically hide widget" or
-                "widget-builder-field:Widget visibility" or "widget-builder-field:Widget click action"=>"behavior",
-                "widget-builder-field:Widget name"=>builderEditorTab,
-                var key when key.StartsWith("widget-builder-add-block:",StringComparison.Ordinal)=>"blocks",
-                _=>"look"
-            };
-            PaintEditor();
-        };
-        page.Children.Add(listTile.Frame);
-        page.Children.Add(editorTile.Frame);
-        page.Children.Add(placementTile.Frame);
-        message.Margin=new(1,4,0,9);
-        page.Children.Add(message);
-        var reset=UI.CaptionButton("Reset custom widgets",()=>ResetPreferences("WidgetBuilder"));
-        reset.HorizontalAlignment=HorizontalAlignment.Center;
-        page.Children.Add(reset);
+        var selected=settings.CustomIslandWidgets.FirstOrDefault(item=>item.Id==builderSelection);
+        var minis=new UniformGrid{Columns=8};
+        var library=new UniformGrid{Columns=4};
+        var editor=new ContentControl{Focusable=false};
+        var rows=new ContentControl{Focusable=false};
+        // True after “New widget” was pressed; otherwise a widget of the list is always the one in view.
+        bool making=false;
+        CustomWidgetDefinition? InView()=>making?null:selected!=null?(settings.CustomIslandWidgets.Contains(selected)?selected:null):settings.CustomIslandWidgets.FirstOrDefault();
+        WidgetDesk desk=null!;
+        desk=new WidgetDesk(()=>{Save();Repaint();},widget=>Open(widget,builderStep));
+        desk.Scene.Height=CardSceneHeight;
+        PublishEffectsScene(desk.Scene,"Widgets");
 
-        if(selected!=null)builderSelection=selected.Id;
-        PaintList();
-        PaintEditor();
-        PaintPlacement();
-        PublishPreview();
-        placementTile.Disclosure.Expanded+=(_,e)=>
-        {
-            if(ReferenceEquals(e.OriginalSource,placementTile.Disclosure))PaintPlacement();
-        };
-
-        void PublishPreview()
-        {
-            var visible=selected??previewExample;
-            appearancePreviewName.Text=BuilderWidgetName(visible);
-            appearancePreviewValue.Text=selected==null?Localization.Text("Sample data"):Localization.Format("{0} px",visible.Width);
-            if(!ReferenceEquals(appearancePreviewBody.Child,preview))appearancePreviewBody.Child=preview;
-            preview.ShowWidget(visible);
-        }
-
+        void Repaint()=>desk.Paint(settings,selected);
         void Stage()
         {
-            if(incomplete is {} candidate&&ReferenceEquals(candidate,selected))
+            // A widget joins the draft with its first block.
+            if(selected is {Blocks.Count:>0}&&!settings.CustomIslandWidgets.Contains(selected))
             {
-                if(candidate.Blocks.Count==0)
-                {
-                    PublishPreview();
-                    return;
-                }
-                settings.CustomIslandWidgets.Add(candidate);
-                incomplete=null;
-                PaintList();
+                if(settings.CustomIslandWidgets.Count>=12)return;
+                settings.CustomIslandWidgets.Add(selected);builderSelection=selected.Id;
             }
-            Save();
-            PublishPreview();
+            Save();PaintLibrary();Repaint();
+        }
+        void Open(CustomWidgetDefinition? widget,int step)
+        {
+            if(widget!=null)making=false;selected=widget;builderSelection=widget?.Id;builderStep=widget==null?0:step;
+            PaintLibrary();PaintEditor();Repaint();
         }
 
-        void Select(CustomWidgetDefinition? item,string? open=null)
+        // ---- Small squares
+        void PaintMinis()
         {
-            if(!ReferenceEquals(incomplete,item))incomplete=null;
-            selected=item;
-            builderSelection=item?.Id;
-            PaintList();
-            PaintEditor();
-            PaintPlacement();
-            PublishPreview();
-            if(open=="editor")editorTile.Disclosure.IsExpanded=true;
-            if(open=="placement")placementTile.Disclosure.IsExpanded=true;
+            minis.Children.Clear();
+            foreach(var (id,title,percent) in WidgetDesk.Minis(settings))
+            {
+                string pin=id;bool on=WidgetDesk.Enabled(settings,id);
+                var square=WidgetDesk.Mini(settings,id,percent);square.LayoutTransform=new ScaleTransform(1.2,1.2);
+                var art=new Viewbox{Child=square,Height=76,StretchDirection=StretchDirection.DownOnly,Opacity=on?1:.65};
+                var tile=PetTile(art,title,null,on,()=>{WidgetDesk.Enable(settings,pin,!WidgetDesk.Enabled(settings,pin));Save();PaintMinis();Repaint();});
+                ((TextBlock)((StackPanel)tile.Content).Children[1]).FontSize=11;
+                AutomationProperties.SetAutomationId(tile,"desktop-monitor:"+id);
+                AutomationProperties.SetItemStatus(tile,Localization.Text(on?"Selected":""));
+                minis.Children.Add(tile);
+            }
         }
+        void Squares(){PaintMinis();Repaint();}
+        page.Children.Add(TaggedCard("Desktop monitoring widgets",PageCard("Mini widgets",
+            CardBlock("Small squares on the desktop","Press to put one on the desktop or take it away. Drag them right on the picture above.",minis),
+            CardRow("Numbers under the squares","Percent, speed and time. Without them only the level and the icon stay.",GestureSwitch("Numbers under the squares",settings.MiniWidgetValuesBelow,on=>{settings.MiniWidgetValuesBelow=on;Squares();})),
+            CardRow("Size of a square","",StartChoice("Size of a square",["Small¦size","Medium¦size","Large¦size"],Math.Max(0,Array.IndexOf(MiniWidgets.Sizes,settings.MiniWidgetSize)),index=>{MiniWidgets.SetSize(settings,MiniWidgets.Sizes[index]);Squares();})),
+            CardRow("Hide them when they are in the way","",GestureSwitch("Automatically hide monitoring pins",settings.MayFinderMonitoringAutoHide,on=>settings.MayFinderMonitoringAutoHide=on)))));
+        page.Children.Add(RareSettings("Rare settings of the squares","3 rare settings: look and moving by hand",PageCard(null,
+            CardRow("Look of the squares","",StartChoice("Look of the squares",["Colored¦squares","Like the panel¦squares"],settings.MiniWidgetLook=="Tile"?0:1,index=>{settings.MiniWidgetLook=index==0?"Tile":"Classic";Squares();})),
+            CardRow("Drag the squares on the desktop","",GestureSwitch("Move monitoring pins",settings.MayFinderMonitoringMoveEnabled,on=>settings.MayFinderMonitoringMoveEnabled=on)),
+            CardRow("Sensors, colors and how often they update","",Identified(StartPill("Monitoring appearance and intervals","Open",()=>Navigate("MayFinder")),"desktop-monitor-settings")))));
 
-        void PaintList()
+        // ---- Large widgets
+        void PaintRows()
         {
-            refreshStarters();
+            var shown=InView();
+            rows.Visibility=shown==null?Visibility.Collapsed:Visibility.Visible;
+            rows.Content=shown==null?null:WidgetRows(settings,shown,focus=>
+            {
+                Save();PaintLibrary();PaintEditor();Repaint();
+                SettingTree(rows).OfType<Button>().FirstOrDefault(button=>AutomationProperties.GetAutomationId(button)==focus)?.Focus();
+            });
+        }
+        void PaintLibrary()
+        {
+            PaintRows();
             library.Children.Clear();
-            int count=settings.CustomIslandWidgets.Count;
-            add.IsEnabled=count<12;
-            library.Children.Add(UI.Text(Localization.Format("{0} of {1} widgets",count,12),11,SettingsTheme.Quiet));
-            if(count==0)library.Children.Add(UI.Caption("Create a widget to start arranging your desktop.",12,SettingsTheme.Quiet));
             foreach(var item in settings.CustomIslandWidgets)
             {
-                var row=new DockPanel{Margin=new(0,5,0,0),LastChildFill=true};
-                var more=BuilderIconButton("widget-more","Widget options",()=>{});
-                var actions=new ContextMenu{Placement=PlacementMode.Bottom,PlacementTarget=more};
-                actions.Resources.MergedDictionaries.Add(SettingsTheme.ChromeResources());
-                AddMenu(item.Enabled?"Hide custom widget":"Show widget",item.Enabled?"widget-eye-off":"eye",()=>
-                {
-                    item.Enabled=!item.Enabled; Select(item); Stage();
-                });
-                AddMenu("Edit widget","settings",()=>Select(item,"editor"));
-                AddMenu("Arrange on screens","screen",()=>Select(item,"placement"));
-                AddMenu("Duplicate widget","layers",()=>
-                {
-                    var copy=CopyWidget(item,true);
-                    copy.Name=Localization.Format("Copy of {0}",BuilderWidgetName(item));
-                    if(copy.Name.Length>60)copy.Name=copy.Name[..60];
-                    copy.Position.X=Math.Clamp(copy.Position.X+.06,0,1);
-                    copy.Position.Y=Math.Clamp(copy.Position.Y+.08,0,1);
-                    settings.CustomIslandWidgets.Add(copy);
-                    Select(copy,"editor"); Stage();
-                },count<12);
-                AddMenu("Delete widget","trash",()=>
-                {
-                    if(MessageBox.Show(this,Localization.Format("Remove “{0}” from the widget draft?",BuilderWidgetName(item)),
-                        Localization.Text("Delete widget"),MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return;
-                    settings.CustomIslandWidgets.Remove(item);
-                    Select(ReferenceEquals(item,selected)?settings.CustomIslandWidgets.FirstOrDefault():selected);
-                    Stage();
-                });
-                more.ContextMenu=actions;
-                more.Click+=(_,_)=>actions.IsOpen=true;
-                AutomationProperties.SetAutomationId(more,"widget-builder-options:"+item.Id);
-                more.Margin=new(5,0,0,0);
-                DockPanel.SetDock(more,Dock.Right);
-                row.Children.Add(more);
-                var edit=BuilderIconButton("notes","Edit widget",()=>Select(item,"editor"));
-                edit.Margin=new(5,0,0,0);
-                AutomationProperties.SetAutomationId(edit,"widget-builder-edit:"+item.Id);
-                DockPanel.SetDock(edit,Dock.Right);
-                row.Children.Add(edit);
-                var detail=Localization.Format("{0} · {1} of {2} blocks",Localization.Text(item.Enabled?"Shown":"Hidden"),item.Blocks.Count,4);
-                var pick=BuilderCardButton(BuilderWidgetName(item),detail,WidgetSymbol(item),()=>Select(item));
-                AutomationProperties.SetAutomationId(pick,"widget-builder-select:"+item.Id);
-                AutomationProperties.SetItemStatus(pick,Localization.Text(ReferenceEquals(item,selected)?"Selected":""));
-                if(ReferenceEquals(item,selected))pick.BorderBrush=HomeAccentInk();
-                row.Children.Add(pick);
-                library.Children.Add(row);
-
-                void AddMenu(string title,string icon,Action invoke,bool enabled=true)
-                {
-                    var entry=new MenuItem{Header=Localization.Text(title),Icon=Icons.Create(icon,14,HomeAccentInk()),IsEnabled=enabled};
-                    UI.LocalizedName(entry,title);
-                    entry.Click+=(_,_)=>invoke();
-                    actions.Items.Add(entry);
-                }
+                var widget=item;
+                var tile=PetTile(WidgetPicture(settings,widget,104,widget.Enabled?1:.45),BuilderWidgetName(widget)," ",ReferenceEquals(widget,InView()),()=>{making=false;Open(widget,1);},captionLeft:true);
+                ((TextBlock)((StackPanel)tile.Content).Children[2]).Text=widget.Enabled?Localization.Format("On screen {0}",ScreenNumber(settings,widget)):Localization.Text("Hidden¦widget");
+                AutomationProperties.SetAutomationId(tile,"widget-builder-select:"+widget.Id);
+                library.Children.Add(tile);
             }
+            var plus=new TextBlock{Text="+",FontSize=34,FontWeight=FontWeights.Light,Foreground=SettingsTheme.NeutralAccent};
+            var create=PetTile(PetScene(Color.FromRgb(40,48,60),104,(plus,0,-4)),"New widget",settings.CustomIslandWidgets.Count<12?"3 steps¦widgets":"12 widgets is the most",InView()==null,()=>{making=true;Open(null,0);},captionLeft:true);
+            create.IsEnabled=settings.CustomIslandWidgets.Count<12;
+            AutomationProperties.SetAutomationId(create,"widget-builder-create");
+            library.Children.Add(create);
         }
+        page.Children.Add(TaggedCard("Desktop widget starters",PageCard("Large widgets",CardBlock("On the desktop¦widgets","Press a widget here or on the picture to change it.",library),rows)));
 
-        void PaintPlacement()
+        page.Children.Add(TaggedCard("Floating notes",new Border{Child=NotesCards()}));
+        page.Children.Add(TaggedCard("Widget editor",new Border{Child=editor}));
+
+        // ---- The grid
+        var screens=System.Windows.Forms.Screen.AllScreens;
+        page.Children.Add(TaggedCard("Arrange on screens",PageCard("Arrangement¦widgets",
+            CardRow("Screen¦widgets","Which screen the picture above shows.",StartChoice("Screen¦widgets",screens.Select(WidgetDesk.ScreenName).ToArray(),Math.Max(0,Array.FindIndex(screens,screen=>screen.Primary)),index=>{desk.Screen=screens[index].DeviceName;Repaint();})),
+            CardRow("Snap to the grid¦widgets","",GestureSwitch("Snap monitoring pins to grid",settings.MayFinderMonitoringSnapToGrid,on=>{settings.MayFinderMonitoringSnapToGrid=on;Repaint();})),
+            CardRow("Reset my widgets","",StartPill("Reset custom widgets","Reset¦pill",()=>{settings.CustomIslandWidgets.Clear();Save();making=false;Open(null,0);})))));
+        page.Children.Add(CompactReset(()=>ResetPreferences(current),"category-reset"));
+
+        revealWidgetBuilderTarget=target=>
         {
-            placement.Children.Clear();
-            if(selected==null||ReferenceEquals(incomplete,selected))
+            if(target.StartsWith("desktop-widget-starter:",StringComparison.Ordinal)){Open(null,0);return;}
+            if(!target.StartsWith("widget-builder-field:",StringComparison.Ordinal)&&!target.StartsWith("widget-builder-placement-",StringComparison.Ordinal))return;
+            if((selected??settings.CustomIslandWidgets.FirstOrDefault()) is not {} widget)return;
+            Open(widget,target switch
             {
-                placement.Children.Add(UI.Caption("Choose a widget with at least one block to place it.",12,SettingsTheme.Quiet));
-                return;
-            }
-            placement.Children.Add(CustomWidgetBuilderPlacement.Create(settings,selected,Stage));
-        }
+                "widget-builder-field:Widget name"=>0,
+                "widget-builder-field:Show widget" or "widget-builder-field:Automatically hide widget" or "widget-builder-field:Widget visibility" or "widget-builder-field:Widget click action"=>2,
+                _=>target.StartsWith("widget-builder-placement-",StringComparison.Ordinal)?2:1
+            });
+        };
 
+        PaintMinis();PaintLibrary();PaintEditor();
+        // The card learns its own width before the first drawing.
+        Repaint();
+
+        // ---- Three steps
         void PaintEditor()
         {
-            editor.Children.Clear();
             var item=selected;
-            if(item==null)
-            {
-                editor.Children.Add(UI.Caption("Select or create a widget to edit it.",12,SettingsTheme.Quiet));
-                return;
-            }
-
-            var name=UI.Input("Widget name",item.Name,"Custom widget");
-            name.MaxLength=60;
-            name.TextChanged+=(_,_)=>{item.Name=name.Text;Stage();};
-            name.LostKeyboardFocus+=(_,_)=>PaintList();
-            editor.Children.Add(BuilderField("Widget name","notes",name));
-            var tabs=new UniformGrid{Columns=3,Margin=new(0,5,0,10)};
-            editor.Children.Add(tabs);
+            int step=item==null?0:Math.Clamp(builderStep,0,2);
+            void Go(int next){builderStep=next;PaintEditor();}
             var body=new StackPanel();
-            editor.Children.Add(body);
-            var tabItems=new List<(string Id,Button Button)>();
-            foreach(var (id,title) in new[]{("blocks","Blocks"),("look","Appearance"),("behavior","Behavior")})
-            {
-                var tab=GeneralAction(title,title,()=>ShowTab(id));
-                tab.HorizontalAlignment=HorizontalAlignment.Stretch;
-                tab.Margin=new(0,0,4,0);
-                AutomationProperties.SetAutomationId(tab,"widget-builder-tab:"+id);
-                tabItems.Add((id,tab));
-                tabs.Children.Add(tab);
-            }
-            ShowTab(builderEditorTab);
+            body.Children.Add(WidgetSteps(step,index=>{if(selected is {Blocks.Count:>0}||index==0)Go(index);}));
+            if(item==null)Templates();
+            else if(step==0)What(item);
+            else if(step==1)Look(item);
+            else Where(item);
 
-            void ShowTab(string id)
+            var foot=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,12,0,2)};
+            void Foot(string name,Action action,bool main=false)
             {
-                builderEditorTab=id;
-                foreach(var tab in tabItems)
+                var button=PagePill(name,action);button.Margin=new(8,4,0,0);
+                if(main&&!Accessibility.HighContrast){button.Background=SettingsTheme.NeutralAccent;button.BorderBrush=SettingsTheme.NeutralAccent;button.Foreground=SettingsTheme.NeutralAccentInk;}
+                AutomationProperties.SetAutomationId(button,"widget-step:"+name.Split('¦')[0]);
+                foot.Children.Add(button);
+            }
+            if(item!=null)
+            {
+                bool saved=settings.CustomIslandWidgets.Contains(item);
+                if(step>0)Foot("Back¦widgets",()=>Go(step-1));
+                if(step==0&&item.Blocks.Count>0)Foot("Next: the look¦widgets",()=>Go(1),true);
+                if(step==1)Foot("Next: where to put it¦widgets",()=>Go(2),true);
+                if(step==2)
                 {
-                    tab.Button.BorderBrush=tab.Id==id?HomeAccentInk():SettingsTheme.LineSoft;
-                    tab.Button.BorderThickness=new(1);
-                    tab.Button.Background=tab.Id==id?SettingsTheme.IconSurface:SettingsTheme.Card;
-                    AutomationProperties.SetItemStatus(tab.Button,Localization.Text(tab.Id==id?"Selected":""));
+                    Foot("Duplicate widget",()=>
+                    {
+                        var copy=CopyWidget(item,true);copy.Name=Localization.Format("Copy of {0}",BuilderWidgetName(item));
+                        if(copy.Name.Length>60)copy.Name=copy.Name[..60];
+                        copy.Position.X=Math.Clamp(copy.Position.X+.06,0,1);copy.Position.Y=Math.Clamp(copy.Position.Y+.08,0,1);
+                        selected=copy;Stage();Open(copy,0);
+                    });
+                    ((Button)foot.Children[^1]).IsEnabled=saved&&settings.CustomIslandWidgets.Count<12;
+                    Foot("Done¦widgets",()=>{making=false;Open(null,0);},true);
                 }
-                body.Children.Clear();
-                if(id=="blocks")BuildBlocks();
-                else if(id=="look")
+                // The draft can always be undone, so nothing asks twice.
+                if(saved)Foot("Delete widget",()=>{settings.CustomIslandWidgets.Remove(item);selected=null;making=false;Save();Open(null,0);});
+            }
+            body.Children.Add(foot);
+            bool known=item!=null&&settings.CustomIslandWidgets.Contains(item);
+            var card=PageCard(known?"Change the widget":"New widget",CardRow(new StackPanel{Children={RowHeading(RowBadge("Build it in three steps"),
+                known?UI.Text(BuilderWidgetName(item!),14,SettingsTheme.Bone):RowTitle("Build it in three steps"),""),body}}));
+            body.Margin=new(RowTextInset,10,0,0);
+            if(((StackPanel)card.Child).Children[0] is TextBlock heading)
+            {
+                var beta=new Border{Child=UI.Text(Localization.Text("Beta¦widgets"),10,SettingsTheme.NeutralAccentInk),Background=SettingsTheme.NeutralAccent,CornerRadius=new(8),Padding=new(8,1,8,2),Margin=new(8+heading.Text.Length*.7,0,0,4),VerticalAlignment=VerticalAlignment.Center};
+                MayFinderAppearance.Preserve(beta);
+                var panel=(StackPanel)card.Child;panel.Children.RemoveAt(0);
+                panel.Children.Insert(0,new StackPanel{Orientation=Orientation.Horizontal,Children={heading,beta}});
+            }
+            editor.Content=card;
+            MayFinderAppearance.Apply(card);
+
+            void Templates()
+            {
+                var grid=new UniformGrid{Columns=4,Margin=new(0,12,0,0)};
+                foreach(var template in WidgetTemplates)
                 {
-                    body.Children.Add(BuilderField("Widget style","layers",BuilderChoice(WidgetPresentation.CustomStyles,item.Style,
-                        id=>Localization.Text(WidgetPresentation.CustomStyleCaption(id)),id=>item.Style=id)));
-                    body.Children.Add(BuilderField("Widget width","screen",BuilderChoice(
-                        new[]{180,220,280,340,item.Width}.Distinct().Order(),item.Width,w=>Localization.Format("{0} px",w),w=>item.Width=w)));
-                    body.Children.Add(BuilderField("Widget tint","widget-tint",BuilderChoice(CustomWidgetCatalog.Tints,item.Tint,Localization.Text,v=>item.Tint=v,
-                        id=>WidgetPresentation.Tint(id))));
-                    body.Children.Add(BuilderField("Widget header icon","image",BuilderChoice(FunctionIconCatalog.Icons.Select(icon=>icon.Id).Prepend(""),
-                        item.HeaderIcon,id=>Localization.Text(id==""?"Default":FunctionIconCatalog.Icons.First(icon=>icon.Id==id).Caption),
-                        id=>item.HeaderIcon=id,id=>Icons.Create(id==""?"nav-launch":id,15,HomeAccentInk()))));
-                    body.Children.Add(BuilderField("Meter style","widget-meter",BuilderChoice(WidgetPresentation.Meters,item.Presentation,
-                        id=>Localization.Text(WidgetPresentation.ChoiceCaption(id)),id=>item.Presentation=id)));
-                    AddToggle("Compact widget","layers",item.Compact,v=>item.Compact=v);
-                    AddToggle("Show widget labels","file-text",item.ShowLabels,v=>item.ShowLabels=v);
-                    AddToggle("Show metric fill","widget-meter",item.MetricFill,v=>item.MetricFill=v);
-                    AddToggle("Animate metric fill","activity",item.AnimateFill,v=>item.AnimateFill=v);
+                    string id=template.Id;bool blank=template.Blocks.Length==0;
+                    var art=blank?PetScene(Color.FromRgb(40,48,60),104,(new TextBlock{Text="+",FontSize=34,FontWeight=FontWeights.Light,Foreground=SettingsTheme.NeutralAccent},0,-4)):WidgetPicture(settings,Fresh(id),104);
+                    var tile=PetTile(art,template.Name,null,false,()=>Open(Fresh(id),blank?0:1),captionLeft:true);
+                    if(!blank)tile.Click+=(_,_)=>Stage();
+                    tile.ToolTip=Localization.Text(template.Description);
+                    tile.IsEnabled=settings.CustomIslandWidgets.Count<12;
+                    AutomationProperties.SetAutomationId(tile,"desktop-widget-starter:"+id);
+                    grid.Children.Add(tile);
                 }
-                else
-                {
-                    AddToggle("Show widget","eye",item.Enabled,v=>{item.Enabled=v;PaintList();});
-                    AddToggle("Automatically hide widget","widget-eye-off",item.AutoHide,v=>item.AutoHide=v);
-                    body.Children.Add(BuilderField("Widget visibility","screen",BuilderChoice(WidgetPresentation.DesktopModes,item.ShowWhen,
-                        id=>Localization.Text(WidgetPresentation.ChoiceCaption(id)),id=>item.ShowWhen=id)));
-                    body.Children.Add(BuilderField("Widget click action","arrow",BuilderChoice(CustomWidgetCatalog.Actions.Select(action=>action.Id),
-                        item.ClickAction,id=>Localization.Text(CustomWidgetCatalog.Actions.First(action=>action.Id==id).Caption),id=>item.ClickAction=id)));
-                }
-                MayFinderAppearance.Apply(body);
+                body.Children.Add(grid);
+            }
+            CustomWidgetDefinition Fresh(string id)
+            {
+                if(id=="blank")return new(){Name="",Blocks=[],Background="Dark",Width=220};
+                var made=CreateDesktopStarter(id);made.Background="Dark";
+                if(FindDesktopStarter(settings,id)!=null)made.Id=Guid.NewGuid().ToString("N");
+                return made;
             }
 
-            void AddToggle(string title,string icon,bool value,Action<bool> changed)
+            void What(CustomWidgetDefinition widget)
             {
-                var toggle=new CheckBox{IsChecked=value,VerticalAlignment=VerticalAlignment.Center};
-                if(TryFindResource("TaskToggle") is Style style)toggle.Style=style;
-                void Change(object sender,RoutedEventArgs args)
+                var name=UI.Input("Widget name",widget.Name,"Custom widget");name.MaxLength=60;name.Width=240;
+                name.TextChanged+=(_,_)=>{widget.Name=name.Text;Stage();};
+                Field("Widget name","",name);
+                var blocks=new StackPanel{Margin=new(0,8,0,0)};body.Children.Add(blocks);
+                PaintBlocks();
+                void Changed(){Stage();PaintEditor();}
+                void PaintBlocks()
                 {
-                    changed(toggle.IsChecked==true);
-                    Stage();
-                    if(placementTile.Disclosure.IsExpanded)PaintPlacement();
+                    var count=UI.Text(Localization.Format("{0} of {1} blocks",widget.Blocks.Count,4),12,SettingsTheme.Quiet);blocks.Children.Add(count);
+                    foreach(string id in widget.Blocks.ToArray())
+                    {
+                        var block=CustomWidgetCatalog.Blocks.First(entry=>entry.Id==id);
+                        int index=widget.Blocks.IndexOf(id);
+                        var line=new DockPanel{LastChildFill=true,AllowDrop=true,Margin=new(0,5,0,0)};
+                        Act("x","Remove",()=>{if(widget.Blocks.Count>1){widget.Blocks.Remove(id);Changed();}}).IsEnabled=widget.Blocks.Count>1;
+                        Act("widget-down","Move down",()=>Move(id,index+1)).IsEnabled=index<widget.Blocks.Count-1;
+                        Act("widget-up","Move up",()=>Move(id,index-1)).IsEnabled=index>0;
+                        var grip=BuilderIconButton("widget-grip",block.Caption,()=>{});
+                        grip.Cursor=Cursors.SizeNS;grip.ToolTip=Localization.Text("Drag to reorder blocks.");
+                        Point? start=null;
+                        grip.PreviewMouseLeftButtonDown+=(_,e)=>start=e.GetPosition(grip);
+                        grip.PreviewMouseMove+=(_,e)=>
+                        {
+                            if(start is not Point point||e.LeftButton!=MouseButtonState.Pressed||(point-e.GetPosition(grip)).Length<SystemParameters.MinimumVerticalDragDistance)return;
+                            start=null;DragDrop.DoDragDrop(grip,new DataObject("MayBi.WidgetBlock",id),DragDropEffects.Move);
+                        };
+                        DockPanel.SetDock(grip,Dock.Left);line.Children.Add(grip);
+                        var face=BuilderCardButton(Localization.Text(block.Caption),"",block.Icon,()=>{});face.Margin=new(5,0,0,0);line.Children.Add(face);
+                        line.DragOver+=(_,e)=>{e.Effects=e.Data.GetDataPresent("MayBi.WidgetBlock")?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;};
+                        line.Drop+=(_,e)=>{if(e.Data.GetData("MayBi.WidgetBlock") is string from)Move(from,index);e.Handled=true;};
+                        blocks.Children.Add(line);
+
+                        Button Act(string icon,string title,Action invoke)
+                        {
+                            var button=BuilderIconButton(icon,title,invoke);button.Margin=new(5,0,0,0);
+                            AutomationProperties.SetAutomationId(button,"widget-builder-"+(title=="Remove"?"remove:":title=="Move up"?"up:":"down:")+id);
+                            DockPanel.SetDock(button,Dock.Right);line.Children.Add(button);
+                            return button;
+                        }
+                    }
+                    var caption=UI.Caption(widget.Blocks.Count==0?"Choose at least one block.":"Add a block",12,SettingsTheme.Quiet);caption.Margin=new(0,12,0,6);blocks.Children.Add(caption);
+                    var options=new WrapPanel();
+                    foreach(var block in CustomWidgetCatalog.Blocks.Where(block=>!widget.Blocks.Contains(block.Id)))
+                    {
+                        var add=BuilderCardButton(Localization.Text(block.Caption),"",block.Icon,()=>{if(widget.Blocks.Count>=4)return;widget.Blocks.Add(block.Id);Changed();});
+                        AutomationProperties.SetAutomationId(add,"widget-builder-add-block:"+block.Id);
+                        add.IsEnabled=widget.Blocks.Count<4;add.Margin=new(0,0,6,6);options.Children.Add(add);
+                    }
+                    blocks.Children.Add(options);
                 }
-                toggle.Checked+=Change;
-                toggle.Unchecked+=Change;
-                body.Children.Add(BuilderField(title,icon,toggle));
+                void Move(string id,int target)
+                {
+                    int from=widget.Blocks.IndexOf(id);
+                    if(from<0||target<0||target>=widget.Blocks.Count||from==target)return;
+                    widget.Blocks.RemoveAt(from);widget.Blocks.Insert(target,id);Changed();
+                    SettingTree(editor).OfType<Button>().FirstOrDefault(button=>AutomationProperties.GetAutomationId(button)=="widget-builder-up:"+id)?.Focus();
+                }
             }
 
-            ComboBox BuilderChoice<T>(IEnumerable<T> values,T currentValue,Func<T,string> caption,Action<T> changed,
-                Func<T,object>? art=null)
+            void Look(CustomWidgetDefinition widget)
             {
-                var choice=new ComboBox{MinWidth=90,MinHeight=34,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+                var looks=new UniformGrid{Columns=4,Margin=new(0,12,0,4)};
+                foreach(var (id,title) in new[]{("Dark","Dark¦widget"),("Glass","Glass¦widget"),("None","No background¦widget"),("Color","Colored¦widget")})
+                {
+                    var sample=CopyWidget(widget);sample.Background=id;
+                    var tile=PetTile(WidgetPicture(settings,sample,104),title,null,widget.Background==id,()=>{widget.Background=id;Stage();PaintEditor();},captionLeft:true);
+                    AutomationProperties.SetAutomationId(tile,"widget-look:"+id);looks.Children.Add(tile);
+                }
+                body.Children.Add(looks);
+                int[] widths=[180,220,280];
+                int near=Enumerable.Range(0,3).MinBy(index=>Math.Abs(widths[index]-widget.Width));
+                Field("Widget size¦builder","",StartChoice("Widget size¦builder",["Small¦size","Medium¦size","Large¦size"],near,index=>{widget.Width=widths[index];Stage();}));
+                bool themed=widget.Background.Length==0;
+                var ink=StartChoice("Text color¦widget",["White¦ink","From the wallpaper¦ink","Accent¦ink"],Math.Max(0,Array.IndexOf(WidgetLook.TextColors,widget.TextColor)),index=>{widget.TextColor=WidgetLook.TextColors[index];Stage();PaintEditor();});
+                ink.IsEnabled=!themed;Field("Text color¦widget",themed?"The panel look has its own colors.":"",ink);
+                var rows=new List<UIElement>();
+                void Rare(string title,FrameworkElement control){Name(title,control);rows.Add(CardRow(title,"",control));}
+                Rare("Take the look of the MayBi panel",GestureSwitch("Take the look of the MayBi panel",themed,on=>{widget.Background=on?"":"Dark";Stage();PaintEditor();}));
+                Rare("Widget style",BuilderChoice(WidgetPresentation.CustomStyles,widget.Style,id=>Localization.Text(WidgetPresentation.CustomStyleCaption(id)),id=>widget.Style=id));
+                Rare("Widget width",TrackNumber("Widget width","widget-builder-field:Widget width",widget.Width,160,340,220,"px",value=>{widget.Width=(int)value;Stage();},5));
+                Rare("Widget tint",BuilderChoice(CustomWidgetCatalog.Tints,widget.Tint,Localization.Text,value=>widget.Tint=value,id=>WidgetPresentation.Tint(id)));
+                Rare("Widget header icon",BuilderChoice(FunctionIconCatalog.Icons.Select(icon=>icon.Id).Prepend(""),widget.HeaderIcon,
+                    id=>Localization.Text(id==""?"Default":FunctionIconCatalog.Icons.First(icon=>icon.Id==id).Caption),id=>widget.HeaderIcon=id,id=>Icons.Create(id==""?"nav-launch":id,15,HomeAccentInk())));
+                Rare("Meter style",BuilderChoice(WidgetPresentation.Meters,widget.Presentation,id=>Localization.Text(WidgetPresentation.ChoiceCaption(id)),id=>widget.Presentation=id));
+                Rare("Compact widget",Toggle("Compact widget",widget.Compact,on=>widget.Compact=on));
+                Rare("Show widget labels",Toggle("Show widget labels",widget.ShowLabels,on=>widget.ShowLabels=on));
+                Rare("Show metric fill",Toggle("Show metric fill",widget.MetricFill,on=>widget.MetricFill=on));
+                Rare("Animate metric fill",Toggle("Animate metric fill",widget.AnimateFill,on=>widget.AnimateFill=on));
+                body.Children.Add(RareSettings("Rare settings of the widget","10 rare settings: exact width, icon, meters",PageCard(null,rows.ToArray())));
+            }
+
+            void Where(CustomWidgetDefinition widget)
+            {
+                var place=CustomWidgetBuilderPlacement.Create(settings,widget,Stage);place.Margin=new(0,12,0,6);body.Children.Add(place);
+                Field("Show widget","",Toggle("Show widget",widget.Enabled,on=>widget.Enabled=on));
+                Field("Automatically hide widget","",Toggle("Automatically hide widget",widget.AutoHide,on=>widget.AutoHide=on));
+                Field("Widget visibility","",BuilderChoice(WidgetPresentation.DesktopModes,widget.ShowWhen,id=>Localization.Text(WidgetPresentation.ChoiceCaption(id)),id=>widget.ShowWhen=id));
+                Field("Widget click action","",BuilderChoice(CustomWidgetCatalog.Actions.Select(action=>action.Id),widget.ClickAction,
+                    id=>Localization.Text(CustomWidgetCatalog.Actions.First(action=>action.Id==id).Caption),id=>widget.ClickAction=id));
+            }
+
+            CheckBox Toggle(string title,bool value,Action<bool> change)=>GestureSwitch(title,value,on=>{change(on);Stage();});
+            void Name(string title,FrameworkElement control)
+            {
+                if(control is Slider or ComboBox or CheckBox or TextBox)AutomationProperties.SetAutomationId(control,"widget-builder-field:"+title);
+                if(control is ComboBox)UI.LocalizedName(control,title);
+            }
+            void Field(string title,string help,FrameworkElement control){Name(title,control);body.Children.Add(CardRow(title,help,control));}
+            ComboBox BuilderChoice<T>(IEnumerable<T> values,T now,Func<T,string> caption,Action<T> change,Func<T,object>? art=null)
+            {
+                var choice=new ComboBox{MinWidth=170,MinHeight=34,HorizontalContentAlignment=HorizontalAlignment.Stretch};
                 foreach(var value in values)
                 {
                     object display=caption(value);
                     if(art!=null)
                     {
                         object image=art(value);
-                        FrameworkElement icon=image is Brush paint?new Border{Width=13,Height=13,CornerRadius=new(4),Background=paint}: (FrameworkElement)image;
+                        FrameworkElement icon=image is Brush paint?new Border{Width=13,Height=13,CornerRadius=new(4),Background=paint}:(FrameworkElement)image;
                         icon.Margin=new(0,0,7,0);
                         display=new StackPanel{Orientation=Orientation.Horizontal,Children={icon,UI.Text(caption(value),12)}};
                     }
-                    var option=new ComboBoxItem{Content=display,Tag=value};
-                    AutomationProperties.SetName(option,caption(value));
+                    var option=new ComboBoxItem{Content=display,Tag=value};AutomationProperties.SetName(option,caption(value));
                     choice.Items.Add(option);
-                    if(EqualityComparer<T>.Default.Equals(value,currentValue))choice.SelectedItem=option;
+                    if(EqualityComparer<T>.Default.Equals(value,now))choice.SelectedItem=option;
                 }
-                choice.SelectionChanged+=(_,_)=>
-                {
-                    if(choice.SelectedItem is not ComboBoxItem {Tag:T value})return;
-                    changed(value);
-                    Stage();
-                    if(placementTile.Disclosure.IsExpanded)PaintPlacement();
-                };
+                choice.SelectionChanged+=(_,_)=>{if(choice.SelectedItem is not ComboBoxItem {Tag:T value})return;change(value);Stage();};
                 return choice;
             }
+        }
+    }
 
-            void BuildBlocks()
+    private static T Identified<T>(T control,string id) where T:FrameworkElement{AutomationProperties.SetAutomationId(control,id);return control;}
+
+    private static int ScreenNumber(Settings settings,CustomWidgetDefinition widget)
+    {
+        string name=CustomWidgetWindow.Target(settings,widget).DeviceName;
+        return Math.Max(1,Array.FindIndex(System.Windows.Forms.Screen.AllScreens,screen=>screen.DeviceName==name)+1);
+    }
+
+    // The real widget, made smaller, on the person's own wallpaper.
+    private static Border WidgetPicture(Settings settings,CustomWidgetDefinition widget,double height,double opacity=1)=>new()
+    {
+        Height=height,CornerRadius=new(14),ClipToBounds=true,Background=PreviewCardWallpaper,IsHitTestVisible=false,
+        Child=new Viewbox{Child=CustomWidgetBuilderPreview.Card(settings,widget),StretchDirection=StretchDirection.DownOnly,Margin=new(14,10,14,10),Opacity=opacity}
+    };
+
+    private static FrameworkElement WidgetSteps(int step,Action<int> go)
+    {
+        string[] titles=["What it shows¦widgets","How it looks¦widgets","Where to put it¦widgets"];
+        var line=new Grid();
+        for(int index=0;index<titles.Length;index++)
+        {
+            int target=index;bool now=index==step,done=index<step;
+            if(index>0)
             {
-                body.Children.Clear();
-                body.Children.Add(UI.Text(Localization.Format("{0} of {1} blocks",item.Blocks.Count,4),11,SettingsTheme.Quiet));
-                if(item.Blocks.Count==0)body.Children.Add(UI.Caption("Choose at least one block.",12,SettingsTheme.Quiet));
-                foreach(string id in item.Blocks.ToArray())
-                {
-                    var block=CustomWidgetCatalog.Blocks.First(entry=>entry.Id==id);
-                    var line=new DockPanel{LastChildFill=true,AllowDrop=true,Margin=new(0,5,0,0)};
-                    int index=item.Blocks.IndexOf(id);
-                    AddBlockAction("x","Remove",()=>{if(item.Blocks.Count>1){item.Blocks.Remove(id);ChangeBlocks();}}).IsEnabled=item.Blocks.Count>1;
-                    AddBlockAction("widget-down","Move down",()=>Move(id,index+1)).IsEnabled=index<item.Blocks.Count-1;
-                    AddBlockAction("widget-up","Move up",()=>Move(id,index-1)).IsEnabled=index>0;
-                    var grip=BuilderIconButton("widget-grip",block.Caption,()=>{});
-                    grip.Cursor=Cursors.SizeNS;
-                    grip.ToolTip=Localization.Text("Drag to reorder blocks.");
-                    Point? start=null;
-                    grip.PreviewMouseLeftButtonDown+=(_,e)=>start=e.GetPosition(grip);
-                    grip.PreviewMouseMove+=(_,e)=>
-                    {
-                        if(start is not Point point||e.LeftButton!=MouseButtonState.Pressed||
-                            (point-e.GetPosition(grip)).Length<SystemParameters.MinimumVerticalDragDistance)return;
-                        start=null;
-                        DragDrop.DoDragDrop(grip,new DataObject("MayBi.WidgetBlock",id),DragDropEffects.Move);
-                    };
-                    DockPanel.SetDock(grip,Dock.Left);
-                    line.Children.Add(grip);
-                    var face=BuilderCardButton(Localization.Text(block.Caption),"",block.Icon,PublishPreview);
-                    line.Children.Add(face);
-                    line.DragOver+=(_,e)=>{e.Effects=e.Data.GetDataPresent("MayBi.WidgetBlock")?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;};
-                    line.Drop+=(_,e)=>{if(e.Data.GetData("MayBi.WidgetBlock") is string from)Move(from,index);e.Handled=true;};
-                    body.Children.Add(line);
-
-                    Button AddBlockAction(string icon,string title,Action invoke)
-                    {
-                        var button=BuilderIconButton(icon,title,invoke);
-                        AutomationProperties.SetAutomationId(button,"widget-builder-"+(title=="Remove"?"remove:":title=="Move up"?"up:":"down:")+id);
-                        DockPanel.SetDock(button,Dock.Right);
-                        line.Children.Add(button);
-                        return button;
-                    }
-                }
-                var options=new WrapPanel{Margin=new(0,8,0,0)};
-                foreach(var block in CustomWidgetCatalog.Blocks.Where(block=>!item.Blocks.Contains(block.Id)))
-                {
-                    var addBlock=BuilderCardButton(Localization.Text(block.Caption),"",block.Icon,()=>
-                    {
-                        if(item.Blocks.Count>=4)return;
-                        item.Blocks.Add(block.Id);
-                        ChangeBlocks();
-                    });
-                    AutomationProperties.SetAutomationId(addBlock,"widget-builder-add-block:"+block.Id);
-                    addBlock.IsEnabled=item.Blocks.Count<4;
-                    addBlock.Margin=new(0,0,5,5);
-                    options.Children.Add(addBlock);
-                }
-                body.Children.Add(UI.Caption("Add a block",12,SettingsTheme.Quiet));
-                body.Children.Add(options);
-                MayFinderAppearance.Apply(body);
-
-                void Move(string id,int target)
-                {
-                    int from=item.Blocks.IndexOf(id);
-                    if(from<0||target<0||target>=item.Blocks.Count||from==target)return;
-                    item.Blocks.RemoveAt(from);
-                    item.Blocks.Insert(target,id);
-                    ChangeBlocks();
-                    body.Children.OfType<DockPanel>().ElementAt(target).Children.OfType<Button>().FirstOrDefault(b=>b.Cursor==Cursors.SizeNS)?.Focus();
-                }
-                void ChangeBlocks()
-                {
-                    Stage();
-                    PaintList();
-                    PaintPlacement();
-                    BuildBlocks();
-                }
+                line.ColumnDefinitions.Add(new());
+                var link=new Border{Height=1,Background=SettingsTheme.Line,Margin=new(8,0,8,0),VerticalAlignment=VerticalAlignment.Center};
+                Grid.SetColumn(link,line.ColumnDefinitions.Count-1);line.Children.Add(link);
             }
+            line.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+            var mark=UI.Text(done?"✓":(index+1).ToString(),11,now?SettingsTheme.NeutralAccentInk:SettingsTheme.Bone);
+            mark.FontWeight=FontWeights.Bold;mark.HorizontalAlignment=HorizontalAlignment.Center;mark.VerticalAlignment=VerticalAlignment.Center;
+            var dot=new Border{Width=22,Height=22,CornerRadius=new(11),Child=mark,Background=now?SettingsTheme.NeutralAccent:done?UI.Brush("#4DF2A07C"):SettingsTheme.CardRaised,Margin=new(0,0,8,0)};
+            var name=UI.Caption(titles[index],12.5,now||done?SettingsTheme.Bone:SettingsTheme.Quiet);name.FontWeight=FontWeights.SemiBold;name.VerticalAlignment=VerticalAlignment.Center;
+            var button=UI.CaptionButton(titles[index],()=>go(target));
+            button.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={dot,name}};
+            button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Padding=new(0,2,0,2);button.Cursor=Cursors.Hand;
+            AutomationProperties.SetAutomationId(button,"widget-step-"+index);AutomationProperties.SetItemStatus(button,Localization.Text(now?"Selected":""));
+            MayFinderAppearance.Preserve(button);
+            Grid.SetColumn(button,line.ColumnDefinitions.Count-1);line.Children.Add(button);
         }
+        return line;
+    }
 
-        Border BuilderField(string title,string icon,Control control)
+    // Notes stand on the same grid as the widgets.
+    private FrameworkElement NotesCards()
+    {
+        var s=Draft;
+        var looks=new UniformGrid{Columns=4};
+        var tiles=new List<(Button Tile,string Id)>();
+        foreach(var (id,title) in new[]{("Widget","Like a widget¦note"),("Glass","Glass¦widget"),("Sheet","Colored sheet¦note"),("Classic","Like the panel¦squares")})
         {
-            UI.LocalizedName(control,title);
-            AutomationProperties.SetAutomationId(control,"widget-builder-field:"+title);
-            var grid=new Grid();
-            grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-            grid.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});
-            grid.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});
-            var mark=Icons.Create(icon,16,HomeAccentInk());
-            mark.Margin=new(0,0,8,0);
-            grid.Children.Add(mark);
-            var label=UI.Caption(title,12);
-            label.Margin=new(0,0,5,0);
-            label.VerticalAlignment=VerticalAlignment.Center;
-            Grid.SetColumn(label,1);grid.Children.Add(label);
-            Grid.SetColumn(control,2);grid.Children.Add(control);
-            return new Border{Child=grid,Padding=new(8,5,6,5),Margin=new(0,0,0,5),
-                CornerRadius=new(9),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft};
+            var note=WidgetLook.NotePreview(id,Localization.Text("Shopping")+"\n"+Localization.Text("Milk, bread, coffee"),190,104);
+            var art=new Border{Height=104,CornerRadius=new(14),ClipToBounds=true,Background=PreviewCardWallpaper,IsHitTestVisible=false,Child=new Viewbox{Child=note,StretchDirection=StretchDirection.DownOnly,Margin=new(14,12,14,12)}};
+            var tile=PetTile(art,title,null,s.NoteLook==id,()=>{s.NoteLook=id;Save();foreach(var item in tiles)MarkTile(item.Tile,item.Id==id);},captionLeft:true);
+            AutomationProperties.SetAutomationId(tile,"note-look:"+id);tiles.Add((tile,id));looks.Children.Add(tile);
         }
-
-        void OpenCatalog()
+        var look=CardBlock("Look of a note","The choice works when the notes are on.",looks);
+        var need=SettingTree(look).OfType<TextBlock>().First(part=>part.Text==Localization.Text("The choice works when the notes are on."));
+        void Available(){look.IsEnabled=s.FloatingNoteEnabled;look.Opacity=s.FloatingNoteEnabled?1:.45;need.Visibility=s.FloatingNoteEnabled?Visibility.Collapsed:Visibility.Visible;}
+        Available();
+        return new StackPanel{Children=
         {
-            if(settings.CustomIslandWidgets.Count>=12)return;
-            var catalog=new CustomWidgetCreationWindow(this,settings);
-            if(catalog.ShowDialog()!=true||catalog.Created==null)return;
-            var widget=catalog.Created;
-            builderEditorTab="blocks";
-            if(widget.Blocks.Count==0)incomplete=widget;
-            else settings.CustomIslandWidgets.Add(widget);
-            Select(widget,"editor");
-            Stage();
-            if(incomplete!=null)Accessibility.Announce(message,Localization.Text("Choose at least one block."));
-            else Accessibility.Announce(message,Localization.Text("Apply settings to save this widget."));
-        }
+            PageCard("Notes¦widgets",CardRow("Notes on the desktop¦tools","Off by default. They stand on the same grid as the widgets.",GestureSwitch("Show floating notes",s.FloatingNoteEnabled,on=>{s.FloatingNoteEnabled=on;Available();})),look),
+            RareSettings("Rare note settings","4 rare settings of the notes",PageCard(null,
+                CardRow("Hide them by themselves¦tools","A pinned note and the one you write in stay.",GestureSwitch("Auto-hide floating notes",s.FloatingNoteAutoHide,on=>s.FloatingNoteAutoHide=on)),
+                CardRow("Snap them to the grid¦tools","The same step as the widgets have.",GestureSwitch("Align notes to widget grid",s.FloatingNoteSnapToGrid,on=>s.FloatingNoteSnapToGrid=on)),
+                CardRow("Your notes¦tools","",StartPill("Open floating notes","Open¦tools",()=>app.Tools?.OpenPage("tools-note"))),
+                CardBlock("Where the notes stand¦tools","",FloatingNoteZoneEditor.Build(app,()=>app.Tools?.DesktopNotes,Draft,Save))))
+        }};
     }
 
     private static string WidgetSymbol(CustomWidgetDefinition item)=>item.HeaderIcon.Length>0?item.HeaderIcon:
         CustomWidgetCatalog.Blocks.FirstOrDefault(block=>item.Blocks.Contains(block.Id)).Icon??"nav-launch";
-
-    private static void StyleBuilderPrimary(Button button)
-    {
-        button.Background=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
-        MayFinderAppearance.Preserve(button);
-        if(button.Content is TextBlock caption)
-        {
-            caption.Foreground=Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.NeutralAccentInk;
-            MayFinderAppearance.Preserve(caption);
-            caption.FontWeight=FontWeights.SemiBold;
-        }
-    }
 
     private static Button BuilderIconButton(string icon,string title,Action invoke)
     {

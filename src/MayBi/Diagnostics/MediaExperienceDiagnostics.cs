@@ -104,11 +104,9 @@ internal static class MediaExperienceDiagnostics
             if(category=="Audio")
             {
                 window.OpenSettingsSearchResult(new("Lyrics animation preset","Audio","Lyrics","Lyrics animation preset",""));
-                await Task.Delay(60);window.UpdateLayout();
-                var sample=Diagnostics.Descendants(window).OfType<LyricsView>().First(view=>view.IsVisible);
-                sample.BringIntoView();await Task.Delay(100);check("Lyrics preview recognizes its actual visible scroll viewport",ElementVisibility.InViewport(sample));
-                check("Synthetic Settings lyrics do not acquire a live lyric consumer or animation clock",app.Lyrics.ConsumerCount==consumersBeforeSettings && !sample.ClockRunning);
-                window.WindowState=WindowState.Minimized;await Task.Delay(60);check("Minimized Settings is not an active lyric preview consumer",!ElementVisibility.InViewport(sample));window.WindowState=WindowState.Normal;
+                await Task.Delay(120);window.UpdateLayout();
+                check("Search opens the lyrics tab",Diagnostics.Descendants(window).OfType<Button>().Any(button=>button.IsVisible&&UI.Identity(button)=="music-lyrics:Karaoke"));
+                check("Settings lyrics do not acquire a live lyric consumer",app.Lyrics.ConsumerCount==consumersBeforeSettings);
                 check("Settings lyric sample never starts an external metadata request",typeof(LyricsService).GetField("pending",Private)!.GetValue(app.Lyrics)==null);
             }
         }

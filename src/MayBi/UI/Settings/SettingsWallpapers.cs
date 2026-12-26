@@ -8,7 +8,10 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
@@ -25,6 +28,7 @@ public sealed partial class SettingsWindow
     private bool allowDiagnosticLockMotion;
     private string? wallpaperSelectedEntryId;
     private string? wallpaperSelectedMonitorId;
+    private ComboBox? wallpaperDisplayPicker;
     private string? wallpaperManagerTab;
     private readonly Dictionary<(string Entry,string Display),WallpaperEditorDraft> wallpaperEditorDrafts=new();
     private readonly Dictionary<string,WallpaperLockProfile> wallpaperLockDrafts=new();
@@ -52,40 +56,61 @@ public sealed partial class SettingsWindow
         var s=app.Settings;var preferences=Draft;var manager=wallpaperSettingsOverride??app.Wallpapers;
         if(manager==null){page.Children.Add(Section("Wallpapers",UI.Caption("Wallpaper controls are unavailable in this isolated session.",12,UI.Muted)));return;}
         var cancellation=new CancellationTokenSource();CancellationTokenSource? workshopWait=null;bool live=true;int selectionVersion=0;
+        IReadOnlyList<WallpaperMonitor> availableMonitors=Array.Empty<WallpaperMonitor>();
         var library=new ListBox{SelectionMode=SelectionMode.Single};
         UI.LocalizedName(library,"Wallpaper library");
         var gallery=BuildWallpaperGallery(library,cancellation.Token);
         gallery.ShowBadges(preferences.WallpaperShowTypeBadges);
         gallery.Motion=!preferences.ReduceMotion;
-        gallery.IsActive=entry=>s.WallpaperAssignments.Any(a=>a.EntryId==entry.Id);
+        gallery.Place=PlaceOf;
+        gallery.IsLock=entry=>s.WallpaperLockProfiles.LastOrDefault()?.EntryId==entry.Id;
+        gallery.IsOwn=entry=>entry.Path.StartsWith(SandboxFolder,StringComparison.OrdinalIgnoreCase);
         gallery.FavoriteChanged+=_=>app.ChangeSettings();
         string activeWallpapers=ActiveWallpapers();
-        string ActiveWallpapers()=>string.Join("|",s.WallpaperAssignments.Select(a=>a.EntryId).Order(StringComparer.Ordinal));
+        string ActiveWallpapers()=>string.Join("|",s.WallpaperAssignments.Select(a=>a.EntryId+"@"+a.Monitor).Order(StringComparer.Ordinal))+"|"+s.WallpaperLockProfiles.LastOrDefault()?.EntryId;
         var selectedTitle=UI.Caption("Choose a wallpaper",17);var kindHint=UI.Caption("Add an image, video or Wallpaper Engine project to get started.",12,UI.Muted);
         var previewImage=new Image{Stretch=Stretch.Uniform,SnapsToDevicePixels=true};
         RenderOptions.SetBitmapScalingMode(previewImage,BitmapScalingMode.HighQuality);
         var previewShade=new Border{Background=Brushes.Black,Opacity=0,IsHitTestVisible=false};
         var previewHint=UI.Caption("No preview available",12,UI.Muted);
-        var wallpaperPreview=new WallpaperManagerPreview(previewImage,previewShade,previewHint,wallpaperDesktopPreviewOverride);
-        var selectedPreview=new Border{CornerRadius=new(12),Margin=new(0,8,0,8),Child=wallpaperPreview.View};
-        var monitorBox=new ComboBox{Margin=new(0,4,0,10)};UI.LocalizedName(monitorBox,"Wallpaper display");
-        IReadOnlyList<WallpaperMonitor> availableMonitors=Array.Empty<WallpaperMonitor>();
+        var wallpaperPreview=new WallpaperManagerPreview(previewImage,previewShade,previewHint,wallpaperDesktopPreviewOverride,24){Wide=true,HeightLimit=300};
+        // The library shows the same picture beside the cards; it repeats whatever the preview has now.
+        var livePicture=new ImageBrush();
+        foreach(var (brushProperty,imageProperty) in new[]{(ImageBrush.ImageSourceProperty,nameof(Image.Source)),(TileBrush.StretchProperty,nameof(Image.Stretch))})
+            BindingOperations.SetBinding(livePicture,brushProperty,new Binding(imageProperty){Source=previewImage});
+        var sideArt=new Border{Background=livePicture};sideArt.SetBinding(EffectProperty,new Binding(nameof(Effect)){Source=previewImage});
+        var sideShade=new Border{Background=Brushes.Black};sideShade.SetBinding(OpacityProperty,new Binding(nameof(Opacity)){Source=previewShade});
+        var sideHint=UI.Caption("",12,SettingsTheme.Quiet);sideHint.HorizontalAlignment=HorizontalAlignment.Center;sideHint.VerticalAlignment=VerticalAlignment.Center;sideHint.Margin=new(14);sideHint.TextAlignment=TextAlignment.Center;
+        var sidePicture=new Grid{ClipToBounds=true,Background=SettingsTheme.IconSurface,Children={sideArt,sideShade,sideHint}};
+        sidePicture.SizeChanged+=(_,args)=>
+        {
+            if(args.WidthChanged)sidePicture.Height=Math.Round(args.NewSize.Width*9/16);
+            sidePicture.Clip=new RectangleGeometry(new Rect(0,0,args.NewSize.Width,args.NewSize.Height+24),17,17);
+        };
+        var monitorBox=wallpaperDisplayPicker=new ComboBox{Margin=new(0,4,0,10)};UI.LocalizedName(monitorBox,"Wallpaper display");
         bool refreshingMonitors=false;
-        var displays=new WrapPanel{Margin=new(0,0,0,8)};
+        // The screens ticked in "Where to put"; the header's list shows the same choice.
+        var pickedMonitors=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var screenTiles=new Canvas{Margin=new(0,5,0,5)};
+        var screenBox=new Border{Margin=new(0,6,0,0),CornerRadius=new(12),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.CardRaised,Child=screenTiles};
+        ComboBox lockMode=null!;CheckBox restoreLock=null!;var ownTiles=new UniformGrid{Columns=4};
+        var put=WallpaperAccentButton(UI.CaptionButton("Put¦wallpaper",()=>{},true));
+        bool lockToo=preferences.WallpaperLockModFeed||s.WallpaperAssignments.Any(a=>a.EntryId==s.WallpaperLockProfiles.LastOrDefault()?.EntryId);
         var placement=new ComboBox{ItemsSource=WallpaperPlacement.Choices,ItemTemplate=Localization.OptionTemplate,SelectedItem="Fill",Margin=new(0,4,0,8)};UI.LocalizedName(placement,"Image placement");
         AppearanceOptions.Decorate(placement,"wallpaper-placement",Draft,WallpaperPlacement.Choices);
         var volume=new Slider{Minimum=0,Maximum=100,TickFrequency=1,IsSnapToTickEnabled=true,Value=0,Margin=new(0,4,0,8)};UI.LocalizedName(volume,"Wallpaper volume");
-        var volumeLabel=UI.Caption("Wallpaper volume · muted",12,UI.Muted);volume.ValueChanged+=(_,_)=>volumeLabel.Text=Localization.Text("Wallpaper volume")+" · "+volume.Value.ToString("0",CultureInfo.CurrentCulture)+"%";
         var brightness=new Slider{Minimum=30,Maximum=100,Value=100,TickFrequency=1,IsSnapToTickEnabled=true,Margin=new(0,4,0,8)};
         UI.LocalizedName(brightness,"Wallpaper brightness");
-        var brightnessLabel=UI.Caption("Brightness",12);
-        var blur=new CheckBox{Content=Localization.Text("Subtle wallpaper blur"),Margin=new(0,2,0,8)};
-        UI.LocalizedName(blur,"Subtle wallpaper blur");
+        var blur=new Slider{Minimum=0,Maximum=100,Value=0,TickFrequency=1,IsSnapToTickEnabled=true,Margin=new(0,4,0,8)};
+        UI.LocalizedName(blur,"Wallpaper blur");
         var speed=new ComboBox{Margin=new(0,4,0,8),SelectedValuePath="Tag"};
         UI.LocalizedName(speed,"Wallpaper video playback speed");
         foreach(double rate in new[]{.5,.75,1,1.25,1.5})
             speed.Items.Add(new ComboBoxItem{Tag=rate,Content=rate.ToString("0.##",CultureInfo.CurrentCulture)+"×"});
         speed.SelectedValue=1d;
+        var speedSlider=new Slider{Minimum=.5,Maximum=1.5,Value=1,TickFrequency=.25,IsSnapToTickEnabled=true,SmallChange=.25,LargeChange=.25};
+        UI.LocalizedName(speedSlider,"Playback speed");
+        speedSlider.ValueChanged+=(_,_)=>speed.SelectedValue=Math.Round(speedSlider.Value*4)/4;
         var target=new ComboBox{Margin=new(0,4,0,8),SelectedValuePath="Tag"};
         UI.LocalizedName(target,"Wallpaper destination");
         target.Items.Add(new ComboBoxItem{Content=Localization.Text("Desktop"),Tag=false});
@@ -107,7 +132,7 @@ public sealed partial class SettingsWindow
         bool loadingEditor=false;
         var propertiesHost=new StackPanel();var propertyValues=new Dictionary<string,JsonElement>();IReadOnlyList<WallpaperProperty> properties=Array.Empty<WallpaperProperty>();
         Dictionary<string,JsonElement> clockOff=new();
-        var feedback=UI.Caption(manager.Status,12,UI.Muted);UI.LocalizedName(feedback,"Wallpaper status");Accessibility.Live(feedback);
+        var feedback=UI.Caption("",12,UI.Muted);UI.LocalizedName(feedback,"Wallpaper status");Accessibility.Live(feedback);
         var playbackState=UI.Caption(manager.PlaybackStatus,12,UI.Muted);UI.LocalizedName(playbackState,"Animated wallpaper playback status");Accessibility.Live(playbackState);
         var activationState=UI.Caption("",11,UI.Muted);UI.LocalizedName(activationState,"Wallpaper apply status");Accessibility.Live(activationState);
         var engineState=UI.Caption("",12,UI.Muted);
@@ -116,30 +141,24 @@ public sealed partial class SettingsWindow
             ?wallpaperLockScreenOverride:(_,png,token)=>app.LockScreenFrame.ApplyAsync(png,token);
         var lockScreenAction=UI.CaptionButton("Set lock screen background",()=>{},true);
         MayFinderAppearance.Preserve(lockScreenAction);
-        lockScreenAction.Loaded+=(_,_)=>lockScreenAction.Foreground=WallpaperButtonInk(lockScreenAction.Background);
         var lockScreenNote=UI.Caption("",11,UI.Muted);
         var lockScreenStatus=UI.Caption("",11,UI.Muted);Accessibility.Live(lockScreenStatus);
         UI.LocalizedName(lockScreenStatus,"Lock screen status");
-        var lockMotionAction=UI.CaptionButton("Preview scene animation",()=>{});
+        var lockMotionAction=StartPill("Preview scene animation","Play¦lock wallpaper",()=>{});
         var lockMotionStatus=UI.Caption("",11,UI.Muted);Accessibility.Live(lockMotionStatus);
-        var frameControls=new StackPanel{Margin=new(0,10,0,6)};
-        var frameLabel=UI.Caption("",12);
+        var frameControls=new StackPanel();
         var framePosition=new Slider{Minimum=0,Maximum=100,Value=25,TickFrequency=1,IsSnapToTickEnabled=true,Margin=new(0,4,0,0)};
         UI.LocalizedName(framePosition,"Video frame position");
-        frameControls.Children.Add(frameLabel);
-        frameControls.Children.Add(framePosition);
-        var lockFormat=UI.Caption("Lock screen preview · still image",12,UI.Muted);
         var lockPlacement=new ComboBox{ItemsSource=new[]{"Fill","Fit","Stretch"},ItemTemplate=Localization.OptionTemplate,SelectedItem="Fill",Margin=new(0,4,0,8)};
         UI.LocalizedName(lockPlacement,"Lock screen image placement");
         var lockBrightness=LockSlider("Lock screen brightness",30,100,100);
         var lockBlur=LockSlider("Lock screen blur",0,12,0);
-        var lockBrightnessLabel=UI.Caption("",12);
-        var lockBlurLabel=UI.Caption("",12);
         var lockAppearanceControls=new StackPanel();
         var showLockClock=new CheckBox{Content=Localization.Text("Show preview clock"),IsChecked=true,Margin=new(0,4,0,6)};
         var showLockWidgets=new CheckBox{Content=Localization.Text("Show preview widgets"),Margin=new(0,0,0,6)};
         var showSignIn=new CheckBox{Content=Localization.Text("Preview sign-in screen"),Margin=new(0,0,0,6)};
         var showCurrentLock=new CheckBox{Content=Localization.Text("Preview current Windows background"),Margin=new(0,6,0,6)};
+        foreach(var option in new[]{showLockClock,showLockWidgets,showSignIn,showCurrentLock}){option.Content=null;option.Margin=new(0);}
         UI.LocalizedName(showLockClock,"Show preview clock");
         UI.LocalizedName(showLockWidgets,"Show preview widgets");
         UI.LocalizedName(showSignIn,"Preview sign-in screen");
@@ -161,9 +180,9 @@ public sealed partial class SettingsWindow
         bool desktopPreviewSuspended=false;
         var scenePreviewApprovals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var previewSceneAction=UI.CaptionButton("Preview installed scene",()=>{});
+        previewSceneAction.Content="\u25B6  "+Localization.Text("Show the movement¦wallpaper");previewSceneAction.HorizontalAlignment=HorizontalAlignment.Left;previewSceneAction.Padding=new(0,5,10,6);previewSceneAction.MinHeight=0;
+        previewSceneAction.ToolTip=Localization.Text("Scene previews run the installed project's scripts in the MayBi renderer.");
         previewSceneAction.Visibility=Visibility.Collapsed;
-        var previewSceneNote=UI.Caption("Scene previews run the installed project's scripts in the MayBi renderer.",11,UI.Muted);
-        previewSceneNote.Visibility=Visibility.Collapsed;
         var sceneCoverNote=UI.Caption("",11,SettingsTheme.Quiet);
         Accessibility.Live(sceneCoverNote);
         WriteableBitmap? lockMotionFrame=null;
@@ -227,13 +246,18 @@ public sealed partial class SettingsWindow
         var discover=UI.CaptionButton("Find installed Wallpaper Engine and wallpapers",()=>{});var addDownloaded=UI.CaptionButton("Add selected downloaded wallpaper",()=>{});addDownloaded.IsEnabled=false;
         var workshopInput=new TextBox{MaxLength=2048,Margin=new(0,6,0,8)};UI.LocalizedName(workshopInput,"Steam Workshop link or item ID");
         WallpaperEntry? Selected()=>gallery.Selected;
-        WallpaperMonitor[] SelectedMonitors()=>monitorBox.SelectedItem is ComboBoxItem choice?choice.Tag is WallpaperMonitor one?new[]{one}:availableMonitors.ToArray():Array.Empty<WallpaperMonitor>();
+        WallpaperMonitor[] SelectedMonitors()=>availableMonitors.Where(monitor=>pickedMonitors.Contains(monitor.Id)).ToArray();
         bool LockTarget()=>target.SelectedValue is true;
         WallpaperMonitor? PreviewMonitor()=>(!LockTarget()&&monitorBox.SelectedItem is ComboBoxItem{Tag:WallpaperMonitor selected})?selected:
             availableMonitors.FirstOrDefault(monitor=>monitor.Primary)??availableMonitors.FirstOrDefault();
+        string PlaceOf(WallpaperEntry entry)
+        {
+            var numbers=availableMonitors.Where(monitor=>s.WallpaperAssignments.Any(a=>a.Monitor.Equals(monitor.Id,StringComparison.OrdinalIgnoreCase)&&a.EntryId==entry.Id)).Select(monitor=>monitor.Index+1).ToArray();
+            return numbers.Length==0?"":numbers.Length==1?Localization.Format("Display {0}",numbers[0]):Localization.Format("Displays {0}¦wallpaper",string.Join(", ",numbers));
+        }
         LockScreenAppearance LockAppearance()=>new(lockPlacement.SelectedItem as string??"Fill",lockBrightness.Value/100,lockBlur.Value);
         double Speed()=>speed.SelectedValue is double rate?rate:1d;
-        double Blur()=>blur.IsChecked==true?4d:0d;
+        double Blur()=>Math.Round(blur.Value)*12/100;
         void UpdateAppearancePreview()
         {
             bool lockTarget=LockTarget();
@@ -259,9 +283,7 @@ public sealed partial class SettingsWindow
             {
                 "Image"=>"Image","Video"=>"Video","Engine"=>"Scene","Web"=>"Web",_=>""
             }),PreviewMonitor(),showLockClock.IsChecked==true,showLockWidgets.IsChecked==true,showSignIn.IsChecked==true,preferences);
-            brightnessLabel.Text=Localization.Text("Brightness")+" · "+brightness.Value.ToString("0",CultureInfo.CurrentCulture)+"%";
-            lockBrightnessLabel.Text=Localization.Text("Lock screen brightness")+" · "+lockBrightness.Value.ToString("0",CultureInfo.CurrentCulture)+"%";
-            lockBlurLabel.Text=Localization.Text("Lock screen blur")+" · "+lockBlur.Value.ToString("0",CultureInfo.CurrentCulture)+" "+Localization.Text("px");
+            sideHint.Visibility=previewHint.Visibility;sideHint.Text=selected==null?Localization.Text("Choose a wallpaper"):previewHint.Text;
         }
         void RememberWallpaperDraft()
         {
@@ -275,10 +297,22 @@ public sealed partial class SettingsWindow
             RememberWallpaperDraft();
         }
         placement.SelectionChanged+=(_,_)=>EditAppearance();
+        void LiveLook(double? light=null,double? soft=null,double? loud=null,double? pace=null)
+        {
+            if(loadingEditor||Selected() is not {} playing||playing.Kind=="Image")return;
+            var on=SelectedMonitors();
+            if(!on.Any(m=>s.WallpaperAssignments.Any(a=>a.Monitor==m.Id&&a.EntryId==playing.Id)))return;
+            try{manager.Adjust(playing,on,light,soft,loud,pace);app.ChangeSettings();}
+            catch(Exception ex){Report(ex);}
+        }
+        brightness.ValueChanged+=(_,_)=>LiveLook(light:brightness.Value/100);
+        blur.ValueChanged+=(_,_)=>LiveLook(soft:Blur());
+        volume.ValueChanged+=(_,_)=>LiveLook(loud:volume.Value/100);
+        speed.SelectionChanged+=(_,_)=>LiveLook(pace:Speed());
         brightness.ValueChanged+=(_,_)=>EditAppearance();
-        blur.Checked+=(_,_)=>EditAppearance();blur.Unchecked+=(_,_)=>EditAppearance();
+        blur.ValueChanged+=(_,_)=>EditAppearance();
         volume.ValueChanged+=(_,_)=>RememberWallpaperDraft();
-        speed.SelectionChanged+=(_,_)=>{desktopMotion.SetSpeed(Speed());RememberWallpaperDraft();};
+        speed.SelectionChanged+=(_,_)=>{speedSlider.Value=Speed();desktopMotion.SetSpeed(Speed());RememberWallpaperDraft();};
         target.SelectionChanged+=(_,_)=>{RenderAuthorFields();RefreshButtons();};
         void LockEditorChanged()
         {
@@ -342,7 +376,7 @@ public sealed partial class SettingsWindow
             if(lockMotion==null)return;
             var stopping=lockMotion;lockMotion=null;stopping.Cancel();
             lockMotionFrame=null;
-            lockMotionAction.Content=Localization.Text("Preview scene animation");
+            lockMotionAction.Content=Localization.Text("Play¦lock wallpaper");
             UI.LocalizedName(lockMotionAction,"Preview scene animation");
             UpdateAppearancePreview();
         }
@@ -350,7 +384,7 @@ public sealed partial class SettingsWindow
         {
             using var request=CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
             lockMotion=request;
-            lockMotionAction.Content=Localization.Text("Stop scene preview");
+            lockMotionAction.Content=Localization.Text("Stop¦lock wallpaper");
             UI.LocalizedName(lockMotionAction,"Stop scene preview");
             Accessibility.Announce(lockMotionStatus,Localization.Text("Starting the scene preview…"));
             try
@@ -541,7 +575,7 @@ public sealed partial class SettingsWindow
                     // column. The device name, primary marker and stable ID remain
                     // available to the pointer and assistive technology.
                     var option=new ComboBoxItem{Content=$"{monitor.Index+1} · {monitor.Bounds.Width}×{monitor.Bounds.Height}",Tag=monitor,ToolTip=full+Environment.NewLine+monitor.Id};
-                    UI.Named(option,full);System.Windows.Automation.AutomationProperties.SetHelpText(option,monitor.Id);monitorBox.Items.Add(option);
+                    UI.Named(option,full);AutomationProperties.SetHelpText(option,monitor.Id);monitorBox.Items.Add(option);
                 }
                 if(monitors.Count>1)monitorBox.Items.Add(new ComboBoxItem{Content=Localization.Text("All displays"),Tag="All"});
                 int selected=wallpaperSelectedMonitorId=="All"&&monitors.Count>1?monitors.Count:monitors.ToList().FindIndex(x=>x.Id==wallpaperSelectedMonitorId);
@@ -549,6 +583,48 @@ public sealed partial class SettingsWindow
             }
             catch(Exception ex){Report(ex);}
             finally{refreshingMonitors=false;}
+            FollowPicker();
+        }
+        bool PlayNative()=>Selected()?.Kind=="Engine"&&playScene.IsEnabled;
+        // Mockup mk60-screens: the screens stand as they stand on the desk, with their own shape and turn.
+        void RenderScreens()
+        {
+            screenTiles.Children.Clear();
+            var places=WallpaperScreenPlaces(availableMonitors.Select(m=>m.Bounds).ToList(),screenTiles.ActualWidth>0?screenTiles.ActualWidth:260);
+            screenTiles.Height=places.Count>0?places.Max(p=>p.Bottom)+10:60;
+            for(int i=0;i<places.Count;i++)
+            {
+                var monitor=availableMonitors[i];
+                var tile=WallpaperScreenTile(monitor,livePicture,places[i].Size,pickedMonitors.Contains(monitor.Id),()=>PickMonitor(monitor.Id));
+                Canvas.SetLeft(tile,places[i].X);Canvas.SetTop(tile,places[i].Y);screenTiles.Children.Add(tile);
+            }
+        }
+        screenTiles.SizeChanged+=(_,args)=>{if(args.WidthChanged)RenderScreens();};
+        // A screen plugged in, unplugged or turned shows at once.
+        void DisplaysChanged(object? sender,EventArgs args)=>Dispatcher.BeginInvoke(()=>
+        {
+            if(!live)return;
+            try{manager.RefreshDisplays();RefreshMonitors();}catch(Exception ex){Report(ex);}
+        });
+        screenTiles.Loaded+=(_,_)=>{Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplaysChanged;};
+        screenTiles.Unloaded+=(_,_)=>Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
+        void PickMonitor(string id)
+        {
+            if(!pickedMonitors.Remove(id))pickedMonitors.Add(id);
+            // The controls keep what is on the panel now, so a second tick does not bring back older values.
+            if(Selected() is {} item&&editorKey is {} key&&wallpaperEditorDrafts.TryGetValue(key,out var draft))wallpaperEditorDrafts[(item.Id,PickedKey())]=draft;
+            wallpaperSelectedMonitorId=PickedKey();
+            refreshingMonitors=true;
+            try{if(pickedMonitors.Count>0)monitorBox.SelectedItem=monitorBox.Items.OfType<ComboBoxItem>().FirstOrDefault(option=>pickedMonitors.Count==1?option.Tag is WallpaperMonitor one&&pickedMonitors.Contains(one.Id):option.Tag is "All");}
+            finally{refreshingMonitors=false;}
+            RenderScreens();_=LoadSelection();
+        }
+        string PickedKey()=>pickedMonitors.Count==1?pickedMonitors.First():pickedMonitors.Count==availableMonitors.Count?"All":string.Join("+",pickedMonitors.Order(StringComparer.Ordinal));
+        void FollowPicker()
+        {
+            pickedMonitors.Clear();
+            foreach(var monitor in monitorBox.SelectedItem is ComboBoxItem{Tag:WallpaperMonitor one}?new[]{one}:availableMonitors)pickedMonitors.Add(monitor.Id);
+            RenderScreens();
         }
         void RefreshButtons()
         {
@@ -577,8 +653,8 @@ public sealed partial class SettingsWindow
             desktopSettings.Visibility=item!=null&&!lockTarget?Visibility.Visible:Visibility.Collapsed;
             target.IsEnabled=item!=null;
             detailTitle.Text=selectedTitle.Text;
-            detailKind.Text=native?Localization.Text("Scene · MayBi playback"):
-                nativeReady?Localization.Text("Scene · MayBi renderer available"):kindHint.Text;
+            detailKind.Text=item==null?kindHint.Text:WallpaperLink.IsLink(item)?Localization.Text(WallpaperLink.IsVideo(item)?"Video · from a link":"Site · from a link"):Localization.Text(item.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>item.Kind})+(gallery.Facts(item) is {Width:>0} info?$" · {info.Width} × {info.Height}":"")+
+                (item.WorkshopId.Length>0?" · "+Localization.Text("from Steam¦wallpaper"):"");
             var source=loadingEditor?null:WallpaperLockScreen.Source(item,packagePath);
             var lockSource=lockTarget?source:null;
             bool sceneFrame=source?.Kind==WallpaperLockScreenSourceKind.SceneFrame;
@@ -587,7 +663,6 @@ public sealed partial class SettingsWindow
             bool sceneApproved=item!=null&&(scenePreviewApprovals.Contains(item.Path)||s.WallpaperAssignments.Any(a=>a.EntryId==item.Id&&a.NativeSceneApproved));
             bool canRenderScene=sceneApproved||wallpaperFrameOverride!=null;
             previewSceneAction.Visibility=sceneFrame&&nativeReady&&!sceneApproved&&(!lockTarget||!current)?Visibility.Visible:Visibility.Collapsed;
-            previewSceneNote.Visibility=previewSceneAction.Visibility;
             bool missingHost=scene&&!loadingEditor&&nativePath.Length==0&&wallpaperFrameOverride==null&&(!lockTarget||!current);
             sceneCoverNote.Text=Localization.Text(desktopPreview==null?"The exact scene preview requires the MayBi scene renderer.":
                 "This preview uses the scene cover. The exact image requires the MayBi scene renderer.");
@@ -595,15 +670,12 @@ public sealed partial class SettingsWindow
             var lockCapture=lockSource!=null&&!current&&(!sceneFrame||canRenderScene&&(nativeReady||wallpaperFrameOverride!=null))
                 ?Frame(lockSource,position,nativePath,PreviewMonitor(),sceneFrame&&item!=null?LockProfile(item).Properties:null,true):null;
             if(lockCapture!=lastLockFrame)_ = RefreshLockPreview(lockCapture);
-            bool showDesktop=!lockTarget&&!loadingEditor&&!desktopPreviewSuspended&&!gallery.HoverPlaying&&wallpaperPreview.View.IsVisible;
+            bool showDesktop=!lockTarget&&!loadingEditor&&!desktopPreviewSuspended&&!gallery.HoverPlaying&&sidePicture.IsVisible;
             bool playDesktop=showDesktop&&!scene&&!preferences.ReduceMotion;
             var desktopCapture=showDesktop&&sceneFrame&&canRenderScene&&source!=null&&(nativeReady||wallpaperFrameOverride!=null)
                 ?Frame(source,0,nativePath,PreviewMonitor(),propertyValues,false):null;
             _=RefreshDesktopMotion(desktopCapture,playDesktop?item:null);
             frameControls.Visibility=videoFrame?Visibility.Visible:Visibility.Collapsed;
-            frameLabel.Text=Localization.Text("Video frame position")+" · "+position.ToString("P0",CultureInfo.CurrentCulture);
-            displays.Visibility=lockTarget?Visibility.Collapsed:Visibility.Visible;
-            lockFormat.Visibility=lockTarget?Visibility.Visible:Visibility.Collapsed;
             lockAppearanceControls.IsEnabled=!current&&lockSource!=null;
             lockAuthorArea.Visibility=sceneFrame&&properties.Count>0?Visibility.Visible:Visibility.Collapsed;
             lockAuthorArea.IsEnabled=!current;
@@ -612,8 +684,7 @@ public sealed partial class SettingsWindow
                 hideSceneClock.IsEnabled=clockOff.Any(option=>!LockProfile(item).Properties.TryGetValue(option.Key,out var value)||
                     value.GetRawText()!=option.Value.GetRawText());
             lockScreenAction.IsEnabled=setLockScreen!=null&&lockImage!=null&&!applyingLockScreen&&!current;
-            lockMotionAction.Visibility=lockSource?.Kind==WallpaperLockScreenSourceKind.SceneFrame&&!current?Visibility.Visible:Visibility.Collapsed;
-            lockMotionAction.IsEnabled=lockMotion!=null||!gallery.HoverPlaying&&!preferences.ReduceMotion&&(!app.DiagnosticMode||allowDiagnosticLockMotion)&&!preparingFrame&&lockImage!=null&&nativeReady;
+            lockMotionAction.IsEnabled=lockMotion!=null||lockSource?.Kind==WallpaperLockScreenSourceKind.SceneFrame&&!current&&!gallery.HoverPlaying&&!preferences.ReduceMotion&&(!app.DiagnosticMode||allowDiagnosticLockMotion)&&!preparingFrame&&lockImage!=null&&nativeReady;
             lockScreenNote.Text=Localization.Text(lockSource?.Kind switch
             {
                 WallpaperLockScreenSourceKind.VideoFrame=>"Choose the video frame Windows will use as a still image.",
@@ -623,13 +694,12 @@ public sealed partial class SettingsWindow
                 WallpaperLockScreenSourceKind.Image or WallpaperLockScreenSourceKind.GifFrame=>"Windows will use a still cover from this project.",
                 _=>"Add an image, a video or a project with a cover to set the lock screen background."
             });
-            apply.IsEnabled=!loadingEditor&&item!=null&&monitors.Length>0&&File.Exists(item.Path)&&(!scene||manager.EngineReady);
-            apply.Visibility=scene&&nativeReady&&!manager.EngineReady?Visibility.Collapsed:Visibility.Visible;
+            apply.IsEnabled=!loadingEditor&&item!=null&&monitors.Length>0&&WallpaperLibraryService.Available(item.Path)&&(!scene||manager.EngineReady);
             apply.Content=Localization.Text(scene?"Apply with Wallpaper Engine":"Apply wallpaper");
             pause.IsEnabled=animated&&manager.HasVideos||scene&&!native&&manager.EngineReady;
             remove.IsEnabled=item!=null;
             placementSection.Visibility=item?.Kind is "Image" or "Video"||scene?Visibility.Visible:Visibility.Collapsed;
-            appearanceSettings.Visibility=item?.Kind is "Image" or "Video"||nativeReady?Visibility.Visible:Visibility.Collapsed;
+            appearanceSettings.Visibility=item?.Kind is "Image" or "Video" or "Web"||nativeReady?Visibility.Visible:Visibility.Collapsed;
             audioSettings.Visibility=video||web?Visibility.Visible:Visibility.Collapsed;
             speedSettings.Visibility=video?Visibility.Visible:Visibility.Collapsed;
             projectProperties.Visibility=scene||web?Visibility.Visible:Visibility.Collapsed;stop.IsEnabled=manager.HasVideos;
@@ -646,6 +716,10 @@ public sealed partial class SettingsWindow
             sceneAssetsState.Text=preferences.WallpaperSceneAssetsPath.Length>0?preferences.WallpaperSceneAssetsPath:Localization.Text("Using the scene helper default assets.");
             playScene.Visibility=scene&&packagePath.Length>0?Visibility.Visible:Visibility.Collapsed;
             playScene.IsEnabled=nativeReady&&!loadingEditor&&monitors.Length>0;
+            bool byMayBi=PlayNative();
+            put.IsEnabled=item!=null&&!loadingEditor&&!applyingLockScreen&&(pickedMonitors.Count>0&&(byMayBi||apply.IsEnabled)||lockToo&&pickedMonitors.Count==0&&setLockScreen!=null);
+            // Both ways to run a scene are ready: the big button uses MayBi, the other one stays among the extras.
+            apply.Visibility=scene&&byMayBi&&manager.EngineReady?Visibility.Visible:Visibility.Collapsed;
             importAsset.IsEnabled=!preparingAsset&&sceneAssets.SelectedItem is WorkshopSceneMediaItem;
             applyProperties.IsEnabled=!loadingEditor&&(web||native||scene&&manager.EngineReady)&&monitors.Length>0&&properties.Count>0&&
                 monitors.All(m=>s.WallpaperAssignments.Any(a=>a.Monitor==m.Id&&a.EntryId==item!.Id&&(!web||a.NativeWebApproved)));
@@ -696,9 +770,11 @@ public sealed partial class SettingsWindow
                 foreach(var field in fields)
                     field.Control.Visibility=WallpaperAuthorCondition(field.Property.Condition,Resolve)?Visibility.Visible:Visibility.Collapsed;
             }
+            // A short list is worth seeing at once.
+            propertiesDisclosure.IsExpanded=properties.Count<=6;
             foreach(var group in properties.GroupBy(p=>p.Group))
             {
-                var content=new StackPanel();
+                var content=WallpaperAuthorPanel();
                 foreach(var property in group)
                 {
                     JsonElement value=values.TryGetValue(property.Key,out var saved)?saved:property.Value;
@@ -749,7 +825,7 @@ public sealed partial class SettingsWindow
                 if(placement.SelectedIndex<0)placement.SelectedItem="Fill";
                 volume.Value=(cached?.Volume??applied?.Volume??0)*100;
                 brightness.Value=(cached?.Brightness??applied?.Brightness??1)*100;
-                blur.IsChecked=(cached?.Blur??applied?.Blur??0)>0;
+                blur.Value=(cached?.Blur??applied?.Blur??0)*100/12;
                 speed.SelectedValue=cached?.Speed??applied?.Speed??1d;
                 try
                 {
@@ -792,9 +868,11 @@ public sealed partial class SettingsWindow
         };
         monitorBox.SelectionChanged+=async(_,_)=>
         {
-            if(monitorBox.SelectedItem is ComboBoxItem choice)wallpaperSelectedMonitorId=choice.Tag is WallpaperMonitor display?display.Id:"All";
+            if(!refreshingMonitors&&monitorBox.SelectedItem is ComboBoxItem choice)wallpaperSelectedMonitorId=choice.Tag is WallpaperMonitor display?display.Id:"All";
+            RefreshModeMenu();
+            if(!refreshingMonitors)FollowPicker();
             monitorBox.ToolTip=(monitorBox.SelectedItem as ComboBoxItem)?.ToolTip;
-            System.Windows.Automation.AutomationProperties.SetHelpText(monitorBox,monitorBox.ToolTip?.ToString()??"");
+            AutomationProperties.SetHelpText(monitorBox,monitorBox.ToolTip?.ToString()??"");
             if(live&&!refreshingMonitors)await LoadSelection();
         };
         playScene.Click+=(_,_)=>
@@ -817,7 +895,7 @@ public sealed partial class SettingsWindow
             if(Selected() is not WallpaperEntry selected)return;
             try
             {
-                bool useAppearance=selected.Kind is "Image" or "Video";
+                bool useAppearance=selected.Kind is "Image" or "Video" or "Web";
                 var author=selected.Kind=="Web"||propertyValues.Count>0?propertyValues:null;
                 manager.Apply(selected,SelectedMonitors(),placement.SelectedItem as string??"Fill",volume.Value/100,author,
                     brightness:useAppearance?brightness.Value/100:1,blur:useAppearance?Blur():0,speed:Speed());
@@ -838,27 +916,87 @@ public sealed partial class SettingsWindow
                 FramePosition=framePosition.Value,Properties=new(LockProfile(item).Properties)
             };
             StopLockMotion();
+            await ApplyLock(capture,png,appearance,saved,lockScreenStatus);
+        };
+        async Task ApplyLock(WallpaperFrameRequest capture,byte[]? ready,LockScreenAppearance appearance,WallpaperLockProfile saved,TextBlock report)
+        {
             applyingLockScreen=true;RefreshButtons();
-            Accessibility.Announce(lockScreenStatus,Localization.Text("Setting the Windows lock screen background…"));
+            Accessibility.Announce(report,Localization.Text("Setting the Windows lock screen background…"));
             try
             {
-                var image=await WallpaperLockScreen.ComposeAsync(png,appearance,capture.Width,capture.Height,cancellation.Token);
-                await setLockScreen(capture.Source,image,cancellation.Token);
+                var image=await WallpaperLockScreen.ComposeAsync(ready??await PrepareFrame(capture,cancellation.Token),appearance,capture.Width,capture.Height,cancellation.Token);
+                await setLockScreen!(capture.Source,image,cancellation.Token);
                 if(s.WallpaperLibrary.Any(entry=>entry.Id==saved.EntryId))
                 {
                     s.WallpaperLockProfiles.RemoveAll(profile=>profile.EntryId==saved.EntryId);
                     s.WallpaperLockProfiles.Add(saved);
                     if(!app.DiagnosticMode)app.ChangeSettings();
                 }
-                if(live&&ReferenceEquals(lockImage,png))Accessibility.Announce(lockScreenStatus,Localization.Text("Windows lock screen background updated."));
+                if(live){Accessibility.Announce(report,Localization.Text("Windows lock screen background updated."));MarkPlaces();}
             }
             catch(OperationCanceledException){}
             catch(Exception ex)
             {
                 app.Store.Log(ex);
-                if(live&&ReferenceEquals(lockImage,png))Accessibility.Announce(lockScreenStatus,Localization.Text("Windows could not set this lock screen background."));
+                if(live)Accessibility.Announce(report,Localization.Text("Windows could not set this lock screen background."));
             }
             finally{applyingLockScreen=false;if(live)RefreshButtons();}
+        }
+        void RenderLockTiles()
+        {
+            ownTiles.Children.Clear();
+            var entries=s.WallpaperLibrary.OrderByDescending(entry=>gallery.IsLock(entry)).ThenByDescending(entry=>entry.Favorite).ThenByDescending(entry=>entry.AddedAt??DateTime.MinValue).Take(7).ToList();
+            if(Selected() is {} chosen&&!entries.Contains(chosen)){if(entries.Count==7)entries.RemoveAt(6);entries.Insert(0,chosen);}
+            foreach(var entry in entries)
+            {
+                var picture=new Border{CornerRadius=new(15,15,4,4),Background=SettingsTheme.IconSurface};
+                gallery.Paint(picture,entry);
+                // Mockup mk28-14: on the small lock tiles the clock stands near the top, clear of the sun.
+                var clock=WallpaperClock(17,false);clock.VerticalAlignment=VerticalAlignment.Top;clock.Margin=new(0,6,0,0);
+                var art=new Border{Height=74,Child=new Grid{Children={picture,clock}}};
+                var tile=PetTile(art,entry.Name.Length>0?entry.Name:"Wallpaper",null,entry==Selected()&&showCurrentLock.IsChecked!=true,()=>
+                {
+                    lockMode.SelectedIndex=1;showCurrentLock.IsChecked=false;gallery.Select(entry.Id);
+                    RenderLockTiles();
+                },true);
+                AutomationProperties.SetAutomationId(tile,"wallpaper-lock:"+entry.Id);
+                ownTiles.Children.Add(tile);
+            }
+            var whole=UI.CaptionButton("The whole library¦wallpaper",()=>selectWallpaperTab?.Invoke("collection"));
+            whole.Background=Brushes.Transparent;whole.BorderThickness=new(0);whole.Padding=new(0);whole.Margin=new(0,0,8,8);whole.MinHeight=100;whole.Tag=new CornerRadius(18);
+            whole.HorizontalContentAlignment=HorizontalAlignment.Stretch;whole.VerticalContentAlignment=VerticalAlignment.Stretch;MayFinderAppearance.Preserve(whole);
+            var words=UI.Caption("The whole library¦wallpaper",12.5,SettingsTheme.Bone);words.FontWeight=FontWeights.SemiBold;words.HorizontalAlignment=HorizontalAlignment.Center;words.VerticalAlignment=VerticalAlignment.Center;words.TextAlignment=TextAlignment.Center;
+            whole.Content=new Grid{Children={new System.Windows.Shapes.Rectangle{RadiusX=17,RadiusY=17,Stroke=SettingsTheme.Line,StrokeThickness=1,StrokeDashArray=new([4,3])},
+                new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={new System.Windows.Shapes.Path{Data=Geometry.Parse("M1,0 h5 a1,1 0 0 1 1,1 v5 a1,1 0 0 1 -1,1 h-5 a1,1 0 0 1 -1,-1 v-5 a1,1 0 0 1 1,-1 z M10,0 h5 a1,1 0 0 1 1,1 v5 a1,1 0 0 1 -1,1 h-5 a1,1 0 0 1 -1,-1 v-5 a1,1 0 0 1 1,-1 z M1,9 h5 a1,1 0 0 1 1,1 v5 a1,1 0 0 1 -1,1 h-5 a1,1 0 0 1 -1,-1 v-5 a1,1 0 0 1 1,-1 z M10,9 h5 a1,1 0 0 1 1,1 v5 a1,1 0 0 1 -1,1 h-5 a1,1 0 0 1 -1,-1 v-5 a1,1 0 0 1 1,-1 z"),
+                    Fill=SettingsTheme.Bone,Width=16,Height=16,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,7)},words}}}};
+            ownTiles.Children.Add(whole);
+        }
+        // "Together with the desktop": the same wallpaper with the same look goes to the lock screen.
+        async Task PutOnLock(WallpaperEntry item)
+        {
+            if(applyingLockScreen||setLockScreen==null||WallpaperLockScreen.Source(item,packagePath) is not {} source)return;
+            bool scene=source.Kind==WallpaperLockScreenSourceKind.SceneFrame;
+            string host=manager.ResolveSceneHost(preferences.WallpaperSceneHostPath);
+            if(scene&&host.Length==0&&wallpaperFrameOverride==null)
+            {
+                Accessibility.Announce(activationState,Localization.Text("The scene renderer is required to set this scene on the lock screen."));
+                return;
+            }
+            var look=new LockScreenAppearance(placement.SelectedItem is "Fit" or "Stretch"?(string)placement.SelectedItem:"Fill",Math.Max(.3,brightness.Value/100),Blur());
+            var saved=new WallpaperLockProfile{EntryId=item.Id,Placement=look.Placement,Brightness=look.Brightness,Blur=look.Blur,FramePosition=LockProfile(item).FramePosition,Properties=new(propertyValues)};
+            wallpaperLockDrafts.Remove(item.Id);lockDraftId=null;
+            var capture=Frame(source,source.Kind==WallpaperLockScreenSourceKind.VideoFrame?saved.FramePosition/100:0,host,PreviewMonitor(),scene?propertyValues:null,true);
+            await ApplyLock(capture,null,look,saved,activationState);
+        }
+        void MarkPlaces()
+        {
+            if(ActiveWallpapers() is var nowActive&&nowActive!=activeWallpapers){activeWallpapers=nowActive;gallery.Refresh();RenderLockTiles();}
+        }
+        put.Click+=async(_,_)=>
+        {
+            if(Selected() is not {} item)return;
+            if(pickedMonitors.Count>0)(PlayNative()?playScene:apply).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if(lockToo)await PutOnLock(item);
         };
         pause.Click+=(_,_)=>{try{manager.TogglePause(Selected());}catch(Exception ex){Report(ex);}};
         remove.Click+=(_,_)=>
@@ -960,177 +1098,18 @@ public sealed partial class SettingsWindow
             var picker=new Microsoft.Win32.OpenFolderDialog{Title=Localization.Text("Open downloaded project folder…")};
             if(picker.ShowDialog(this)==true)ImportLibraryPaths(new[]{picker.FolderName});
         });
-        var headerActions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,0,0,8)};
-        var importSteam=UI.CaptionButton("Import Steam wallpapers",()=>{});
-        headerActions.Children.Add(import);
-        headerActions.Children.Add(importSteam);
-        var previewBody=new StackPanel();
-        var displayLabel=UI.Caption("Display",12,UI.Muted);displayLabel.Margin=new(0,0,8,0);
-        monitorBox.MinWidth=112;monitorBox.MaxWidth=240*Accessibility.TextScale;monitorBox.Margin=new(0,0,0,0);
-        displays.Children.Add(displayLabel);displays.Children.Add(monitorBox);
-        var titleLine=new WrapPanel();
-        var previewTitle=UI.Caption("Preview",17);
-        previewTitle.FontFamily=SettingsTheme.Display;
-        previewTitle.FontWeight=FontWeights.SemiBold;
-        titleLine.Children.Add(previewTitle);
-        previewTitle.Margin=new(0,0,14,0);
-        titleLine.Children.Add(displays);
-        previewBody.Children.Add(titleLine);previewBody.Children.Add(lockFormat);previewBody.Children.Add(selectedPreview);
-        previewBody.Children.Add(previewSceneAction);previewBody.Children.Add(previewSceneNote);
-        previewBody.Children.Add(sceneCoverNote);
         wallpaperPreview.View.IsVisibleChanged+=(_,_)=>{if(live)RefreshButtons();};
-        var details=new StackPanel();
-        detailTitle.FontWeight=FontWeights.SemiBold;
-        details.Children.Add(detailTitle);details.Children.Add(detailKind);
-        details.Children.Add(WallpaperSectionHeading("Wallpaper destination"));details.Children.Add(target);
-        details.Children.Add(desktopSettings);details.Children.Add(lockSettings);
-        lockSettings.Children.Add(lockScreenNote);
-        lockAuthorArea.Children.Add(hideSceneClock);
-        lockSettings.Children.Add(lockAuthorArea);
-        lockAppearanceControls.Children.Add(WallpaperSectionHeading("Lock screen appearance"));
-        lockAppearanceControls.Children.Add(UI.Caption("Lock screen image placement",12,UI.Muted));
-        lockAppearanceControls.Children.Add(lockPlacement);
-        lockAppearanceControls.Children.Add(lockBrightnessLabel);
-        lockAppearanceControls.Children.Add(lockBrightness);
-        lockAppearanceControls.Children.Add(lockBlurLabel);
-        lockAppearanceControls.Children.Add(lockBlur);
-        lockAppearanceControls.Children.Add(frameControls);
-        lockSettings.Children.Add(lockAppearanceControls);
-        lockSettings.Children.Add(lockMotionAction);
-        lockSettings.Children.Add(lockMotionStatus);
-        lockSettings.Children.Add(lockScreenAction);
-        lockSettings.Children.Add(lockScreenStatus);
-        var previewOptions=new StackPanel();
-        previewOptions.Children.Add(showLockClock);
-        previewOptions.Children.Add(showLockWidgets);
-        previewOptions.Children.Add(showSignIn);
-        var previewOptionsGroup=new Expander{Header=Localization.Text("Lock screen preview options"),Content=previewOptions,Margin=new(0,8,0,4)};
-        WallpaperArea(previewOptionsGroup,"lock-preview-options","Lock screen preview options");
-        lockSettings.Children.Add(previewOptionsGroup);
-        var windowsOptions=new StackPanel();
-        windowsOptions.Children.Add(showCurrentLock);
-        windowsOptions.Children.Add(windowsStatus);
-        windowsOptions.Children.Add(Check("Restore the last MayBi lock screen image after sign-in and sleep",
-            preferences.WallpaperRestoreLockScreenFrame,value=>preferences.WallpaperRestoreLockScreenFrame=value));
-        windowsOptions.Children.Add(UI.Caption("Manage Spotlight, slideshows, widgets and the sign-in background in Windows Settings.",11,UI.Muted));
-        var openWindowsLockSettings=UI.CaptionButton("Open Windows lock screen settings",()=>
-        {
-            if(app.DiagnosticMode)return;
-            try{using var settings=Process.Start(new ProcessStartInfo("ms-settings:lockscreen"){UseShellExecute=true});}
-            catch(Exception ex){app.Store.Log(ex);Accessibility.Announce(windowsStatus,ex.Message);}
-        });
-        windowsOptions.Children.Add(openWindowsLockSettings);
-        var windowsOptionsGroup=new Expander{Header=Localization.Text("Windows settings"),Content=windowsOptions,Margin=new(0,8,0,4)};
-        WallpaperArea(windowsOptionsGroup,"lock-windows-options","Windows settings");
-        lockSettings.Children.Add(windowsOptionsGroup);
-        placementSection.Children.Add(WallpaperSectionHeading("Wallpaper appearance"));
-        placementSection.Children.Add(UI.Caption("Image placement",12,UI.Muted));
-        placementSection.Children.Add(placement);
-        var actions=new WrapPanel{Margin=new(0,3,0,8)};
-        actions.Children.Add(playScene);actions.Children.Add(apply);actions.Children.Add(pause);
-        desktopSettings.Children.Add(WallpaperSectionHeading("Apply to display"));
-        desktopSettings.Children.Add(actions);desktopSettings.Children.Add(activationState);desktopSettings.Children.Add(playbackState);
-        desktopSettings.Children.Add(placementSection);
-        appearanceSettings.Children.Add(brightnessLabel);appearanceSettings.Children.Add(brightness);appearanceSettings.Children.Add(blur);
-        desktopSettings.Children.Add(appearanceSettings);
-        audioSettings.Children.Add(WallpaperSectionHeading("Wallpaper playback"));
-        speedSettings.Children.Add(UI.Caption("Playback speed",12,UI.Muted));speedSettings.Children.Add(speed);
-        audioSettings.Children.Add(speedSettings);audioSettings.Children.Add(volumeLabel);audioSettings.Children.Add(volume);
-        desktopSettings.Children.Add(audioSettings);
-        propertiesDisclosure.Content=propertiesHost;
-        authorArea.Children.Add(propertiesDisclosure);
-        authorArea.Children.Add(applyProperties);
-        desktopSettings.Children.Add(authorArea);
-        projectProperties.Children.Add(webHelp);projectProperties.Children.Add(nativeSetup);
-        projectProperties.Children.Add(addCover);projectProperties.Children.Add(listAssets);
-        projectProperties.Children.Add(sceneAssets);projectProperties.Children.Add(importAsset);projectProperties.Children.Add(sceneRenderer);
-        var managementActions=new WrapPanel{Margin=new(0,8,0,0)};
-        managementActions.Children.Add(remove);managementActions.Children.Add(stop);
-        var moreBody=new StackPanel();moreBody.Children.Add(projectProperties);moreBody.Children.Add(managementActions);
-        var more=new Expander{Header=Localization.Text("More actions"),Content=moreBody,Margin=new(0,10,0,0)};
-        WallpaperArea(more,"wallpaper-more-actions","More actions");
-        desktopSettings.Children.Add(more);
-        var performance=new StackPanel();
-        performance.Children.Add(WallpaperSectionHeading("Wallpaper quality and frame limit"));
-        var quality=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,12)};
-        UI.LocalizedName(quality,"Wallpaper quality");
-        foreach(var (id,label) in new[]{("Low","Wallpaper quality low"),("Balanced","Wallpaper quality balanced"),("High","Wallpaper quality high")})
-            quality.Items.Add(new ComboBoxItem{Tag=id,Content=Localization.Text(label)});
-        quality.SelectedValue=preferences.WallpaperQuality;
-        quality.SelectionChanged+=(_,_)=>{if(quality.SelectedValue is string choice){preferences.WallpaperQuality=choice;Save();}};
-        performance.Children.Add(UI.Caption("Wallpaper quality",12,UI.Muted));
-        performance.Children.Add(quality);
-        var fps=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,12)};
-        UI.LocalizedName(fps,"Wallpaper scene FPS");
-        foreach(int frameRate in new[]{15,30,60})
-            fps.Items.Add(new ComboBoxItem{Tag=frameRate,Content=frameRate.ToString(CultureInfo.CurrentCulture)+" FPS"});
-        fps.SelectedValue=preferences.WallpaperFps;
-        fps.SelectionChanged+=(_,_)=>{if(fps.SelectedValue is int frameRate){preferences.WallpaperFps=frameRate;Save();}};
-        performance.Children.Add(UI.Caption("Wallpaper scene FPS",12,UI.Muted));
-        performance.Children.Add(fps);
-        var resolution=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,12)};
-        UI.LocalizedName(resolution,"Wallpaper scene resolution");
-        foreach(var (id,label) in new[]{("Display","Native display resolution (up to 4K)"),("1080","Up to 1920 × 1080"),("720","Up to 1280 × 720"),("Quality","Use the quality preset")})
-            resolution.Items.Add(new ComboBoxItem{Tag=id,Content=Localization.Text(label)});
-        resolution.SelectedValue=preferences.WallpaperSceneResolution;
-        quality.IsEnabled=preferences.WallpaperSceneResolution=="Quality";
-        resolution.SelectionChanged+=(_,_)=>
-        {
-            if(resolution.SelectedValue is not string selected)return;
-            preferences.WallpaperSceneResolution=selected;
-            quality.IsEnabled=selected=="Quality";
-            Save();
-        };
-        performance.Children.Add(UI.Caption("Wallpaper scene resolution",12,UI.Muted));
-        performance.Children.Add(resolution);
-        performance.Children.Add(UI.Caption("Quality presets set the resolution in the preset mode.",11,UI.Muted));
-        performance.Children.Add(UI.Caption("These limits apply to scenes rendered by MayBi. Video uses the resolution and frame rate of its source.",11,UI.Muted));
-        performance.Children.Add(WallpaperSectionHeading("Wallpaper pause rules"));
-        performance.Children.Add(Check("Pause during fullscreen apps and games",preferences.WallpaperPauseFullscreen,v=>preferences.WallpaperPauseFullscreen=v));
-        performance.Children.Add(Check("Pause when a window is maximized",preferences.WallpaperPauseMaximized,v=>preferences.WallpaperPauseMaximized=v));
-        performance.Children.Add(Check("Pause on battery power",preferences.WallpaperPauseBattery,v=>preferences.WallpaperPauseBattery=v));
-        performance.Children.Add(UI.Caption("Pause when the computer is busy",12,UI.Muted));
-        var busyBox=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,8)};UI.LocalizedName(busyBox,"Pause when the computer is busy");
-        foreach(int percent in Settings.WallpaperBusyChoices)
-            busyBox.Items.Add(new ComboBoxItem{Tag=percent,Content=percent==0?Localization.Text("Never"):Localization.Format("CPU or GPU above {0}%",percent)});
-        busyBox.SelectedValue=preferences.WallpaperPauseBusy;
-        busyBox.SelectionChanged+=(_,_)=>{if(busyBox.SelectedValue is int percent){preferences.WallpaperPauseBusy=percent;Save();}};
-        performance.Children.Add(busyBox);
-        performance.Children.Add(Check("Pause when Windows is locked",preferences.WallpaperPauseLocked,v=>preferences.WallpaperPauseLocked=v));
-        performance.Children.Add(Check("Pause only the covered display",preferences.WallpaperPausePerMonitor,v=>preferences.WallpaperPausePerMonitor=v));
-        performance.Children.Add(UI.Caption("MayBi resumes playback when the pause reason clears. A manual pause lasts until you resume.",11,UI.Muted));
-        performance.Children.Add(WallpaperSectionHeading("Wallpaper cache"));
-        var cacheState=UI.Caption("",11,UI.Muted);Accessibility.Live(cacheState);
+        sidePicture.IsVisibleChanged+=(_,_)=>{if(live)RefreshButtons();};
         string cacheFolder=Path.Combine(app.Store.DirectoryPath,"wallpaper-image-cache");
-        void ShowCache()=>cacheState.Text=Localization.Format("Brightened and blurred copies of your images: {0}",WallpaperCacheSize(cacheFolder));
-        ShowCache();
-        performance.Children.Add(cacheState);
-        performance.Children.Add(UI.CaptionButton("Clear wallpaper cache",()=>
+        string ClearCache()=>Localization.Format("Removed {0} files. MayBi makes them again when needed.",ClearWallpaperCache(cacheFolder,app.Store.Log));
+        void ChooseEngine()
         {
-            int removed=ClearWallpaperCache(cacheFolder,app.Store.Log);ShowCache();
-            Accessibility.Announce(cacheState,Localization.Format("Removed {0} files. MayBi makes them again when needed.",removed));
-        }));
-        var managerPreferences=new StackPanel();managerPreferences.Children.Add(LiveLockSettings(preferences));
-        managerPreferences.Children.Add(Check("Remember the tab while Settings is open",preferences.WallpaperRememberManagerTab,v=>preferences.WallpaperRememberManagerTab=v));
-        managerPreferences.Children.Add(Check("Show wallpaper types on cards",preferences.WallpaperShowTypeBadges,v=>
-        {
-            preferences.WallpaperShowTypeBadges=v;
-            gallery.ShowBadges(v);
-        }));
-        var firstTab=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,12)};
-        UI.LocalizedName(firstTab,"Open wallpaper manager on");
-        foreach(var (id,label) in new[]{("collection","My wallpapers"),("workshop","Steam Workshop")})
-            firstTab.Items.Add(new ComboBoxItem{Tag=id,Content=Localization.Text(label)});
-        firstTab.SelectedValue=preferences.WallpaperManagerHomeTab;
-        firstTab.SelectionChanged+=(_,_)=>{if(firstTab.SelectedValue is string id){preferences.WallpaperManagerHomeTab=id;Save();}};
-        managerPreferences.Children.Add(UI.Caption("Open wallpaper manager on",12,UI.Muted));
-        managerPreferences.Children.Add(firstTab);
-        managerPreferences.Children.Add(UI.CaptionButton("Refresh displays",()=>{try{manager.RefreshDisplays();RefreshMonitors();_=LoadSelection();}catch(Exception ex){Report(ex);}}));
+            var picker=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Choose installed Wallpaper Engine"),Filter="Wallpaper Engine|wallpaper32.exe;wallpaper64.exe"};
+            if(picker.ShowDialog(this)!=true)return;
+            if(!new WallpaperEngineClient().Available(picker.FileName)){Report(new InvalidOperationException(Localization.Text("Choose installed Wallpaper Engine")));return;}
+            preferences.WallpaperEnginePath=picker.FileName;Save();RefreshButtons();
+        }
         engineBody.Children.Add(addProject);engineBody.Children.Add(engineState);engineBody.Children.Add(discover);engineBody.Children.Add(discoveryStatus);engineBody.Children.Add(downloaded);engineBody.Children.Add(addDownloaded);
-        engineBody.Children.Add(UI.CaptionButton("Choose Wallpaper Engine executable…",()=>
-        {
-            var picker=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Choose installed Wallpaper Engine"),Filter="Wallpaper Engine|wallpaper32.exe;wallpaper64.exe"};if(picker.ShowDialog(this)!=true)return;var adapter=new WallpaperEngineClient();if(!adapter.Available(picker.FileName))return;preferences.WallpaperEnginePath=picker.FileName;Save();RefreshButtons();
-        }));
         engineBody.Children.Add(UI.CaptionButton("Open Wallpaper Engine",()=>{try{if(manager.EngineInstalled)Process.Start(new ProcessStartInfo(manager.EnginePath){UseShellExecute=true});else Process.Start(new ProcessStartInfo("steam://run/431960"){UseShellExecute=true});}catch(Exception ex){Report(ex);}}));
         engineBody.Children.Add(UI.CaptionButton("Refresh engine status",RefreshButtons));engineBody.Children.Add(UI.CaptionButton("Browse Steam Workshop",()=>{try{Process.Start(new ProcessStartInfo("https://steamcommunity.com/app/431960/workshop/"){UseShellExecute=true});}catch(Exception ex){Report(ex);}}));
         engineBody.Children.Add(UI.Caption("Steam Workshop link or item ID",12,UI.Muted));engineBody.Children.Add(workshopInput);
@@ -1176,111 +1155,184 @@ public sealed partial class SettingsWindow
         var waitForDownload=UI.CaptionButton("Wait for download and add",()=>{});
         var stopWaiting=UI.CaptionButton("Stop waiting",()=>workshopWait?.Cancel());stopWaiting.IsEnabled=false;
         engineBody.Children.Add(waitForDownload);engineBody.Children.Add(stopWaiting);engineBody.Children.Add(waitStatus);
-        var workspace=new StackPanel();
-        var tabs=WallpaperManagerTabs();
-        var tabHeader=new Grid();
-        tabHeader.ColumnDefinitions.Add(new ColumnDefinition());
-        tabHeader.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        tabHeader.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        tabHeader.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        Grid.SetRow(headerActions,1);
-        tabHeader.Children.Add(tabs);tabHeader.Children.Add(headerActions);
-        var collection=new Grid();collection.ColumnDefinitions.Add(new());collection.ColumnDefinitions.Add(new());collection.RowDefinitions.Add(new(){Height=GridLength.Auto});collection.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        collection.IsVisibleChanged+=(_,_)=>{if(!collection.IsVisible)StopLockMotion();};
-        var collectionBody=new StackPanel();
-        var previewCard=new Border{Child=previewBody};
-        WallpaperArea(previewCard,"wallpaper-area:preview","Wallpaper preview");
-        var libraryCard=new Border{Child=gallery.Root,Margin=new(0,16,0,12)};
-        WallpaperArea(libraryCard,"wallpaper-area:library","Wallpaper library collection");
-        var detailsCard=WallpaperCard("Settings",details);WallpaperArea(detailsCard,"wallpaper-area:properties","Selected wallpaper properties");
-        detailsCard.VerticalAlignment=VerticalAlignment.Top;
-        var playlistCard=WallpaperCard("Wallpaper playlist",WallpaperPlaylistSettings(preferences,()=>{RefreshLibrary();Changed();}));
-        WallpaperArea(playlistCard,"wallpaper-area:playlist","Wallpaper playlist");
-        var sideColumn=new StackPanel{VerticalAlignment=VerticalAlignment.Top};sideColumn.Children.Add(detailsCard);sideColumn.Children.Add(playlistCard);
-        collectionBody.Children.Add(previewCard);collectionBody.Children.Add(libraryCard);collection.Children.Add(collectionBody);collection.Children.Add(sideColumn);
-        var workshop=new StackPanel();
-        workshop.Children.Add(WallpaperCard("Steam Workshop",WallpaperPublicCatalogControls(workshopInput,ImportWorkshopDownload,cancellation.Token,manager)));
-        var downloadControls=new Expander{Header=Localization.Text("Workshop downloads and import"),Content=engineBody,Margin=new(0,6,0,12)};
-        WallpaperArea(downloadControls,"workshop-downloads","Workshop downloads and import");
-        workshop.Children.Add(downloadControls);
-        var global=new Grid();
-        global.ColumnDefinitions.Add(new ColumnDefinition());
-        global.ColumnDefinitions.Add(new ColumnDefinition());
-        global.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        global.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        global.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        var parallaxCard=WallpaperParallaxCard(preferences,s);Grid.SetColumnSpan(parallaxCard,2);
-        global.Children.Add(parallaxCard);
-        var managerCard=WallpaperCard("Wallpaper manager settings",managerPreferences);Grid.SetRow(managerCard,1);
-        var performanceCard=WallpaperCard("Performance",performance);
-        managerCard.VerticalAlignment=performanceCard.VerticalAlignment=VerticalAlignment.Top;
-        global.Children.Add(managerCard);global.Children.Add(performanceCard);
-        WallpaperArea(collection,"wallpaper-view:collection","My wallpapers");WallpaperArea(workshop,"wallpaper-view:workshop","Steam Workshop");WallpaperArea(global,"wallpaper-view:settings","Wallpaper settings");
-        // Keep every view attached. TabControl normally unloads inactive content,
-        // which would cancel the library's requests and detach the controller.
-        var views=new Grid();views.Children.Add(collection);views.Children.Add(workshop);views.Children.Add(global);
-        workspace.Children.Add(tabHeader);workspace.Children.Add(views);workspace.Children.Add(feedback);page.Children.Add(workspace);
-        var tabViews=new[]{("collection","My wallpapers",(FrameworkElement)collection),("workshop","Steam Workshop",(FrameworkElement)workshop),("settings","Settings",(FrameworkElement)global)};
-        var tabLabels=new Dictionary<TabItem,TextBlock>();
-        foreach(var (id,title,_) in tabViews)
+        // ---- Library: filters, cards, and the panel of the chosen wallpaper
+        var add=WallpaperAccentButton(UI.CaptionButton("Add wallpaper…",()=>{},true));
+        add.Content="+  "+Localization.Text("Add¦wallpaper");add.Padding=new(18,0,20,1);add.Height=38*Math.Max(1,Accessibility.TextScale);add.VerticalAlignment=VerticalAlignment.Center;
+        var libraryBar=WallpaperToolbar(gallery.SearchField,gallery.SortBox,add);
+        // What a scene still needs before it can be shown; the lines follow the open tab.
+        var sceneHints=new StackPanel{Margin=new(0,8,0,0),Children={previewSceneAction,sceneCoverNote}};
+        speedSettings.Children.Add(WallpaperSlider("Speed¦wallpaper",speedSlider,value=>value.ToString("0.0#",CultureInfo.CurrentCulture)+"×"));
+        audioSettings.Children.Add(WallpaperSlider("Volume¦wallpaper",volume,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
+        appearanceSettings.Children.Add(WallpaperSlider("Brightness",brightness,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
+        appearanceSettings.Children.Add(WallpaperSlider("Blur¦wallpaper",blur,value=>value.ToString("0",CultureInfo.CurrentCulture)+" %"));
+        propertiesDisclosure.Content=propertiesHost;
+        authorArea.Children.Add(propertiesDisclosure);
+        desktopSettings.Children.Add(WallpaperCaps("Settings of this wallpaper¦wallpaper"));
+        desktopSettings.Children.Add(speedSettings);desktopSettings.Children.Add(audioSettings);desktopSettings.Children.Add(appearanceSettings);
+        desktopSettings.Children.Add(authorArea);
+        desktopSettings.Children.Add(WallpaperCaps("Where to put¦wallpaper"));
+        desktopSettings.Children.Add(UI.Caption("Desktop",12,SettingsTheme.Quiet));desktopSettings.Children.Add(screenBox);
+        desktopSettings.Children.Add(new Border{Margin=new(0,8,0,0),Child=UI.Caption("Lock screen",12,SettingsTheme.Quiet)});
+        var lockTile=new Border{Margin=new(0,6,0,0)};
+        void RenderLockTile()
         {
-            var label=UI.Caption(title,13);label.TextWrapping=TextWrapping.NoWrap;
-            var tab=new TabItem{Header=WallpaperPillHeader(id switch{"collection"=>"\uE8B9","workshop"=>"\uE719",_=>"\uE713"},label),Tag=id,Style=tabs.ItemContainerStyle};
-            tabLabels[tab]=label;
-            WallpaperArea(tab,"wallpaper-tab:"+id,title);tabs.Items.Add(tab);
+            var tile=WallpaperTarget(Localization.Text(lockToo?"Together with the desktop¦wallpaper":"Stays as it is¦wallpaper"),Localization.Text("Lock screen"),livePicture,
+            new(Math.Max(120,lockTile.ActualWidth>0?lockTile.ActualWidth-6:200),96),WallpaperClock(28,true),lockToo,()=>{lockToo=!lockToo;RenderLockTile();RefreshButtons();});
+            tile.Margin=new(0,0,0,4);lockTile.Child=tile;
         }
-        // "Create" opens the Sandbox page, where new wallpapers are made and saved to this library.
-        var create=new Button{Content=WallpaperPillHeader("\uE790",UI.Caption("Create",13)),Padding=new(14,7,16,7),Margin=new(0,0,6,3),
-            Background=Brushes.Transparent,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Foreground=SettingsTheme.Bone,Cursor=System.Windows.Input.Cursors.Hand,
-            Template=WallpaperPillTemplate()};
-        WallpaperArea(create,"wallpaper-tab:create","Create");
-        create.Click+=(_,_)=>Navigate("Sandbox");
-        tabs.Items.Add(new TabItem{Header=create,Focusable=false,Style=WallpaperBareTabStyle()});
-        void SelectView()
-        {
-            if(tabs.SelectedItem is not TabItem {Tag:string id})return;
-            wallpaperManagerTab=id;
-            foreach(TabItem tab in tabs.Items)
+        lockTile.SizeChanged+=(_,args)=>{if(args.WidthChanged)RenderLockTile();};RenderLockTile();
+        desktopSettings.Children.Add(lockTile);
+        put.Margin=new(0,12,0,0);put.Padding=new(12,9,12,10);put.HorizontalAlignment=HorizontalAlignment.Stretch;put.FontSize=14*Accessibility.TextScale;
+        desktopSettings.Children.Add(put);
+        activationState.Margin=new(0,8,0,0);playbackState.Margin=new(0,4,0,0);
+        // With nothing to say the two lines take no room between the button and what follows.
+        var silent=new Style(typeof(TextBlock),activationState.Style);
+        silent.Triggers.Add(new Trigger{Property=TextBlock.TextProperty,Value="",Setters={new Setter(VisibilityProperty,Visibility.Collapsed)}});
+        activationState.Style=silent;
+        // "Nothing is playing" is no news under a picture that stands still.
+        void ShowPlayback()=>playbackState.Visibility=manager.HasVideos?Visibility.Visible:Visibility.Collapsed;
+        ShowPlayback();
+        desktopSettings.Children.Add(activationState);desktopSettings.Children.Add(playbackState);
+        placementSection.Children.Add(UI.Caption("Image placement",12,UI.Muted));placementSection.Children.Add(placement);
+        projectProperties.Children.Add(webHelp);projectProperties.Children.Add(nativeSetup);
+        projectProperties.Children.Add(addCover);projectProperties.Children.Add(listAssets);
+        projectProperties.Children.Add(sceneAssets);projectProperties.Children.Add(importAsset);projectProperties.Children.Add(sceneRenderer);
+        var extras=new WrapPanel{Margin=new(0,8,0,0)};
+        foreach(var button in new[]{apply,applyProperties,pause,stop,remove})extras.Children.Add(button);
+        var more=WallpaperMoreLine(placementSection,extras,projectProperties);
+        WallpaperArea(more,"wallpaper-more-actions","More actions");
+        detailTitle.FontSize=15*Accessibility.TextScale;detailTitle.FontWeight=FontWeights.SemiBold;detailTitle.TextWrapping=TextWrapping.Wrap;detailKind.TextWrapping=TextWrapping.Wrap;detailKind.Margin=new(0,2,0,0);
+        var sideHints=new StackPanel();
+        var side=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.Card,VerticalAlignment=VerticalAlignment.Top,
+            Child=new StackPanel{Children={sidePicture,new StackPanel{Margin=new(14,12,14,14),Children={detailTitle,detailKind,sideHints,desktopSettings,more}}}}};
+        MayFinderAppearance.Preserve(side);WallpaperArea(side,"wallpaper-area:properties","Selected wallpaper properties");
+        var columns=WallpaperColumns(gallery.Filters,gallery.Root,side);
+        void FitLibrary()=>library.MaxHeight=Math.Max(560*Accessibility.TextScale,Math.Max(side.ActualHeight,gallery.Filters.View.ActualHeight));
+        side.SizeChanged+=(_,_)=>FitLibrary();
+        WallpaperArea(gallery.Root,"wallpaper-area:library","Wallpaper library collection");
+        var recent=WallpaperRecentStrip(gallery,manager,()=>SelectedMonitors() is {Length:>0} ticked?ticked:availableMonitors,Report,RefreshButtons);
+        var collection=new StackPanel{Children={libraryBar,recent.View,TaggedCard("Library",new Border{Child=columns})}};
+
+        // ---- Workshop
+        var workshop=new StackPanel{Children={WallpaperPublicCatalogControls(workshopInput,ImportWorkshopDownload,cancellation.Token,manager),
+            RareSettings("Workshop downloads and import","2 rare settings: add by a link or from a folder",PageCard(null,engineBody))}};
+
+        // ---- Lock screen
+        var lockChip=new Border{Child=new StackPanel{Orientation=Orientation.Horizontal,Children={
+                new System.Windows.Shapes.Ellipse{Width=6,Height=6,Fill=SettingsTheme.NeutralAccent,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,0,7,0)},
+                new TextBlock{Text=Localization.Text("Lock screen"),FontSize=12*Accessibility.TextScale,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White},
+                new TextBlock{Text="  "+Localization.Text("how it will look¦wallpaper"),FontSize=12*Accessibility.TextScale,Foreground=UI.Brush("#C8FFFFFF")}}},
+            Background=UI.Brush("#A6141414"),CornerRadius=new(11),Padding=new(11,5,12,6),Margin=new(12),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
+        var lockStage=new Grid{Margin=new(0,14,0,6),Children={wallpaperPreview.View,lockChip}};
+        var lockHints=new StackPanel();
+        UI.LocalizedName(ownTiles,"Lock screen background");
+        // As on the desktop: the live picture is passed on. Own: the one set here stays. Windows: MayBi leaves the lock screen alone.
+        lockMode=StartChoice("Lock screen wallpaper",["As on the desktop¦wallpaper","Own¦lock wallpaper","As in Windows¦wallpaper"],
+            preferences.WallpaperLockModFeed?0:preferences.WallpaperRestoreLockScreenFrame&&s.WallpaperLockProfiles.Count>0?1:2,index=>
             {
-                if(!tabLabels.TryGetValue(tab,out var label))continue;
-                label.FontWeight=tab.IsSelected?FontWeights.SemiBold:FontWeights.Normal;
-                label.Foreground=Accessibility.HighContrast&&tab.IsSelected?SystemColors.HighlightTextBrush:SettingsTheme.Bone;
-            }
-            foreach(var (viewId,_,view) in tabViews)view.Visibility=viewId==id?Visibility.Visible:Visibility.Collapsed;
-        }
-        tabs.SelectionChanged+=(_,args)=>{if(ReferenceEquals(args.Source,tabs))SelectView();};
-        importSteam.Click+=(_,_)=>{tabs.SelectedIndex=1;downloadControls.IsExpanded=true;};
-        var initialTab=preferences.WallpaperRememberManagerTab?wallpaperManagerTab??preferences.WallpaperManagerHomeTab:preferences.WallpaperManagerHomeTab;
-        tabs.SelectedIndex=Array.FindIndex(tabViews,x=>x.Item1==initialTab);
-        if(tabs.SelectedIndex<0)tabs.SelectedIndex=0;SelectView();
-        void ArrangeCollection()
+                preferences.WallpaperLockModFeed=index==0;
+                restoreLock.IsChecked=index==1||index==0&&restoreLock.IsChecked==true;
+                showCurrentLock.IsChecked=index==2&&showCurrentLock.IsEnabled;
+                if(index==0&&PreviewMonitor() is {} primary&&s.WallpaperAssignments.FirstOrDefault(a=>a.Monitor.Equals(primary.Id,StringComparison.OrdinalIgnoreCase)) is {} shown)gallery.Select(shown.EntryId);
+                RenderLockTiles();
+            });
+        restoreLock=GestureSwitch("Restore the last MayBi lock screen image after sign-in and sleep",preferences.WallpaperRestoreLockScreenFrame,on=>preferences.WallpaperRestoreLockScreenFrame=on);
+        WallpaperAccentButton(lockScreenAction,"Put on the lock screen¦wallpaper");lockScreenAction.Padding=new(16,7,16,8);lockScreenAction.HorizontalAlignment=HorizontalAlignment.Left;
+        lockScreenAction.Margin=new(RowTextInset+2,4,0,4);lockScreenStatus.Margin=lockScreenNote.Margin=new(RowTextInset+2,2,0,4);lockScreenNote.TextWrapping=lockScreenStatus.TextWrapping=TextWrapping.Wrap;
+        var lockWhat=PageCard("What is on the lock screen¦wallpaper",
+            CardRow("Lock screen wallpaper¦wallpaper","Seen when the PC is locked and when you sign in.¦wallpaper",lockMode),
+            CardBlock("From your library¦wallpaper","Press one and it shows on the preview.¦wallpaper",ownTiles),
+            lockScreenNote,new StackPanel{Children={lockScreenAction,lockScreenStatus}});
+        var service=UI.Text(LockScreenHostStatus.Describe(),12,SettingsTheme.Quiet);service.TextWrapping=TextWrapping.Wrap;service.Margin=new(0,3,0,0);Accessibility.Live(service);
+        var serviceButton=WallpaperAccentButton(StartPill("Install or update MayBi service","Install or update¦wallpaper",async()=>
         {
-            bool wide=collection.ActualWidth>=740*Accessibility.TextScale;
-            collection.ColumnDefinitions[0].Width=new GridLength(1,GridUnitType.Star);
-            collection.ColumnDefinitions[1].Width=wide?new GridLength(306*Accessibility.TextScale):new GridLength(0);
-            Grid.SetColumn(sideColumn,wide?1:0);Grid.SetRow(sideColumn,wide?0:1);
-            sideColumn.Margin=new Thickness(wide?12:0,0,0,12);
-            wallpaperPreview.HeightLimit=Math.Clamp(ActualHeight*.44,215,510);
-            wallpaperPreview.Arrange();
-        }
-        tabHeader.SizeChanged+=(_,_)=>
+            Accessibility.Announce(service,Localization.Text("Windows asks permission to update the MayBi service."));
+            var result=await NetworkCounterSetup.Request(false);
+            Accessibility.Announce(service,Localization.Text(result.Success?"MayBi service updated.":result.Status)+" "+LockScreenHostStatus.Describe());
+        }));
+        var serviceHeading=RowHeading(RowBadge("MayBi service¦wallpaper"),RowTitle("MayBi service¦wallpaper"),"Moves the picture on the real lock screen. Windows asks for permission.¦wallpaper");
+        ((StackPanel)serviceHeading.Children[1]).Children.Add(service);
+        lockMotionStatus.Margin=new(RowTextInset+2,2,0,6);
+        var lockLive=PageCard("Live wallpapers¦wallpaper",CardRow(RowLayout(serviceHeading,serviceButton)),
+            CardRow("See how it will look¦wallpaper","Works for scenes.¦wallpaper",lockMotionAction),
+            CardRow("Bring the picture back after sleep and sign-in¦wallpaper","",restoreLock),
+            CardRow("Lock now¦wallpaper","Check it for real.¦wallpaper",StartPill("Lock now","Lock¦wallpaper",()=>app.LiveLock?.Show())),lockMotionStatus);
+        frameControls.Children.Add(CardRow("Frame of the video¦wallpaper","Windows shows a still picture: choose the moment.¦wallpaper",WallpaperTrack("Video frame position","wallpaper-lock-frame",framePosition," %",25)));
+        var openWindows=StartPill("Open Windows lock screen settings","Open¦wallpaper",()=>
         {
-            bool inline=tabHeader.ActualWidth>=820*Accessibility.TextScale;
-            Grid.SetColumn(headerActions,inline?1:0);
-            Grid.SetRow(headerActions,inline?0:1);
-            headerActions.HorizontalAlignment=inline?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            if(app.DiagnosticMode)return;
+            try{using var settings=Process.Start(new ProcessStartInfo("ms-settings:lockscreen"){UseShellExecute=true});}
+            catch(Exception ex){app.Store.Log(ex);Accessibility.Announce(windowsStatus,ex.Message);}
+        });
+        lockAppearanceControls.Children.Add(CardRow("Brightness¦lock wallpaper","",WallpaperTrack("Lock screen brightness","wallpaper-lock-brightness",lockBrightness," %",100)));
+        lockAppearanceControls.Children.Add(CardRow("Blur¦lock wallpaper","",WallpaperTrack("Lock screen blur","wallpaper-lock-blur",lockBlur," px",0)));
+        lockAppearanceControls.Children.Add(frameControls);
+        windowsStatus.Margin=new(RowTextInset+2,2,0,4);
+        var lockPicture=PageCard("Picture¦lock wallpaper",lockAppearanceControls,
+            CardRow("Windows settings¦lock wallpaper","The clock and notifications on the lock screen.¦wallpaper",openWindows),windowsStatus);
+        var lockClock=LockClockCard(preferences,back=>{if(Selected() is {} shown)gallery.Paint(back,shown);},()=>UpdateAppearancePreview(),out var renderLockClock);
+        var idle=new[]{0,1,2,3,5,10,15,20,30,45,60}.Append(preferences.WallpaperLiveLockIdleMinutes).Distinct().Order().ToArray();
+        lockAuthorArea.Children.Add(hideSceneClock);
+        lockSettings.Children.Add(lockHints);lockSettings.Children.Add(lockWhat);lockSettings.Children.Add(lockClock);lockSettings.Children.Add(lockLive);lockSettings.Children.Add(lockPicture);
+        lockSettings.Children.Add(RareSettings("Rare lock screen settings","7 rare settings: MayBi’s own lock screen, what the preview shows",
+            PageCard("Own lock screen¦wallpaper",
+                CardRow("MayBi’s own lock screen¦wallpaper","Full-screen, used while the wallpaper is not “As on the desktop”.¦wallpaper",GestureSwitch("Live lock screen",preferences.WallpaperLiveLockEnabled,on=>{preferences.WallpaperLiveLockEnabled=on;OwnLockClock();UpdateAppearancePreview();})),
+                CardRow("Show by itself¦wallpaper","After this time without the mouse and keyboard. Not over a film or a game.¦wallpaper",StartChoice("Show after inactivity",
+                    idle.Select(minutes=>minutes==0?Localization.Text("Only by the button"):Localization.Format("{0} min",minutes)).ToArray(),Array.IndexOf(idle,preferences.WallpaperLiveLockIdleMinutes),index=>preferences.WallpaperLiveLockIdleMinutes=idle[index]))),
+            PageCard("Preview¦wallpaper",CardRow("How the picture fits¦wallpaper","",lockPlacement),
+                CardRow("Show the clock¦lock preview","",showLockClock),CardRow("Show widgets¦lock preview","",showLockWidgets),
+                CardRow("Show the sign-in screen¦lock preview","",showSignIn),CardRow("Show the Windows picture¦lock preview","The one set in Windows now.¦lock preview",showCurrentLock),lockAuthorArea)));
+        var lockView=TaggedCard("Lock screen background",new Border{Child=new StackPanel{Children={lockStage,lockSettings}}});
+        lockView.IsVisibleChanged+=(_,_)=>{if(!lockView.IsVisible)StopLockMotion();else{RenderLockTiles();renderLockClock();OwnLockClock();}};
+        void OwnLockClock()=>DependRows(lockClock,preferences.WallpaperLiveLockEnabled,"MayBi’s own lock screen¦wallpaper","Wallpapers","Selected wallpaper","Live lock screen");
+
+        // ---- The six tabs
+        gallery.FactsRead+=()=>
+        {
+            if(gallery.Selected is {} shown&&!WallpaperLink.IsLink(shown)&&gallery.Facts(shown) is {Width:>0} info&&!detailKind.Text.Contains('×'))
+                detailKind.Text=Localization.Text(shown.Kind switch{"Image"=>"Photo¦wallpaper","Video"=>"Video","Web"=>"Web¦wallpaper","Engine"=>"Scene",_=>shown.Kind})+$" · {info.Width} × {info.Height}"+(shown.WorkshopId.Length>0?" · "+Localization.Text("from Steam¦wallpaper"):"");
         };
-        collection.SizeChanged+=(_,_)=>ArrangeCollection();ArrangeCollection();
-        void ArrangeGlobal()
+        var rotation=WallpaperRotationTab(preferences,gallery,()=>{RefreshLibrary();Changed();});
+        var pauses=WallpaperPauseTab(preferences,ClearCache);
+        var options=WallpaperOptionsTab(preferences,gallery,ClearCache,()=>WallpaperCacheSize(cacheFolder),
+            ()=>preferences.WallpaperEnginePath.Length>0?preferences.WallpaperEnginePath:manager.EngineInstalled?manager.EnginePath:"",ChooseEngine,
+            ()=>{try{manager.RefreshDisplays();RefreshMonitors();_=LoadSelection();}catch(Exception ex){Report(ex);}});
+        // Keep every view attached: taking one out would cancel the library's requests and detach the controller.
+        var views=new Grid();var strip=new SettingsTabStrip();
+        var tabViews=new FrameworkElement[]{collection,workshop,rotation,pauses,lockView,options};
+        for(int i=0;i<tabViews.Length;i++)
         {
-            bool wide=global.ActualWidth>=680*Accessibility.TextScale;
-            global.ColumnDefinitions[0].Width=new GridLength(1,GridUnitType.Star);
-            global.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(performanceCard,wide?1:0);
-            Grid.SetRow(performanceCard,wide?1:2);
-            performanceCard.Margin=new Thickness(wide?12:0,0,0,12);
+            string id=WallpaperTabs[i].Id;
+            WallpaperArea(tabViews[i],"wallpaper-view:"+id,WallpaperTabs[i].Label);views.Children.Add(tabViews[i]);
+            strip.Add(WallpaperTabs[i].Label,"wallpaper-tab:"+id,()=>selectWallpaperTab?.Invoke(id));
         }
-        global.SizeChanged+=(_,_)=>ArrangeGlobal();ArrangeGlobal();
+        pageTabsHost.Content=strip;
+        void SelectView(string id)
+        {
+            int index=Math.Max(0,Array.FindIndex(WallpaperTabs,tab=>tab.Id==id));
+            wallpaperManagerTab=WallpaperTabs[index].Id;
+            strip.Select(index);feedback.Text="";
+            bool locking=wallpaperManagerTab=="lock";
+            var hints=locking?lockHints:sideHints;
+            if(!ReferenceEquals(sceneHints.Parent,hints)){(sceneHints.Parent as Panel)?.Children.Remove(sceneHints);hints.Children.Add(sceneHints);}
+            for(int i=0;i<tabViews.Length;i++)tabViews[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;
+            // Everything else on the page speaks about the desktop.
+            target.SelectedValue=locking;
+        }
+        selectWallpaperTab=SelectView;
+        feedback.Margin=new(2,10,2,0);
+        var workspace=new StackPanel{Children={views,feedback}};
+        page.Children.Add(workspace);
+        void Press(Button button)=>button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        add.Click+=(_,_)=>OpenGlassMenu(add,close=>new UIElement[]
+        {
+            GlassRow("image","Pictures and videos¦wallpaper","From this computer¦wallpaper",()=>Press(import),close),
+            GlassRow("folder","A project folder¦wallpaper","Wallpaper Engine¦folder",()=>Press(addProject),close),
+            GlassRow("link","A link¦wallpaper","A site or a video¦wallpaper",()=>OpenWallpaperLink(manager,entry=>{app.ChangeSettings();RefreshLibrary(entry.Id);},Report),close),
+            GlassRow("downloads","Find in the Workshop¦wallpaper","Thousands of live wallpapers¦wallpaper",()=>SelectView("workshop"),close),
+            GlassRow("sparkles","Make your own¦wallpaper","Colors, a photo, shapes¦wallpaper",()=>Navigate("Sandbox"),close)
+        });
+        SelectView((preferences.WallpaperRememberManagerTab?wallpaperManagerTab:null)??preferences.WallpaperManagerHomeTab);
         waitForDownload.Click+=async(_,_)=>
         {
             string? id=WallpaperLibraryService.WorkshopId(workshopInput.Text);
@@ -1314,9 +1366,9 @@ public sealed partial class SettingsWindow
         void Changed()
         {
             if(!live)return;
-            feedback.Text=activationState.Text=Localization.Text(manager.Status);
-            if(ActiveWallpapers() is var nowActive&&nowActive!=activeWallpapers){activeWallpapers=nowActive;gallery.Refresh();}
-            playbackState.Text=Localization.Text(manager.PlaybackStatus);
+            activationState.Text=Localization.Text(manager.Status);
+            MarkPlaces();
+            playbackState.Text=Localization.Text(manager.PlaybackStatus);ShowPlayback();
             RefreshButtons();
         }
         void StopMotionOnDeactivate(object? sender,EventArgs args)
@@ -1382,57 +1434,7 @@ public sealed partial class SettingsWindow
     }
     private static void WallpaperArea(DependencyObject element,string id,string caption)
     {
-        UI.Named(element,Localization.Text(caption));System.Windows.Automation.AutomationProperties.SetAutomationId(element,id);
-    }
-    private TabControl WallpaperManagerTabs()
-    {
-        var tabs=new TabControl{Margin=new(0,0,0,12),Background=Brushes.Transparent,BorderThickness=new(0)};
-        WallpaperArea(tabs,"wallpaper-manager-tabs","Wallpaper manager sections");
-        MayFinderAppearance.Preserve(tabs);
-        // Only the native tab headers are hosted here; the three content panels
-        // remain siblings so switching sections never unloads live controls.
-        var headers=new FrameworkElementFactory(typeof(WrapPanel));headers.SetValue(Panel.IsItemsHostProperty,true);
-        tabs.Template=new ControlTemplate(typeof(TabControl)){VisualTree=headers};
-        var style=new Style(typeof(TabItem));style.Setters.Add(new Setter(Control.ForegroundProperty,SettingsTheme.Bone));style.Setters.Add(new Setter(Control.BackgroundProperty,Brushes.Transparent));style.Setters.Add(new Setter(Control.BorderBrushProperty,Brushes.Transparent));style.Setters.Add(new Setter(Control.BorderThicknessProperty,new Thickness(1)));style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(14,7,16,7)));style.Setters.Add(new Setter(FrameworkElement.MarginProperty,new Thickness(0,0,6,3)));style.Setters.Add(new Setter(Control.CursorProperty,System.Windows.Input.Cursors.Hand));style.Setters.Add(new Setter(Control.FontSizeProperty,13d));
-        var frame=new FrameworkElementFactory(typeof(Border));frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(17));frame.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));frame.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));frame.SetValue(Border.BorderThicknessProperty,new TemplateBindingExtension(Control.BorderThicknessProperty));frame.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
-        var caption=new FrameworkElementFactory(typeof(ContentPresenter));caption.SetValue(ContentPresenter.ContentSourceProperty,"Header");caption.SetValue(ContentPresenter.RecognizesAccessKeyProperty,true);frame.AppendChild(caption);style.Setters.Add(new Setter(Control.TemplateProperty,new ControlTemplate(typeof(TabItem)){VisualTree=frame}));
-        var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Control.BackgroundProperty,SettingsTheme.Card));style.Triggers.Add(hover);
-        var selected=new Trigger{Property=TabItem.IsSelectedProperty,Value=true};selected.Setters.Add(new Setter(Control.BackgroundProperty,Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.SelectionSurface));selected.Setters.Add(new Setter(Control.ForegroundProperty,Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone));selected.Setters.Add(new Setter(Control.BorderBrushProperty,Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Line));style.Triggers.Add(selected);
-        style.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty,(Style)FindResource("KeyboardFocusOutline")));
-        tabs.ItemContainerStyle=style;
-        return tabs;
-    }
-    // Playlist: change the wallpaper on its own every few minutes, from favourites or the whole library.
-    private StackPanel WallpaperPlaylistSettings(Settings preferences,Action changed)
-    {
-        var body=new StackPanel();
-        body.Children.Add(UI.Caption("MayBi puts the next wallpaper on each screen. Placement, brightness and sound stay as you set them.",11,UI.Muted));
-        var options=new StackPanel();
-        body.Children.Add(Check("Change wallpapers automatically",preferences.WallpaperRotate,v=>{preferences.WallpaperRotate=v;options.IsEnabled=v;}));
-        options.IsEnabled=preferences.WallpaperRotate;
-        options.Children.Add(UI.Caption("Change every",12,UI.Muted));
-        var every=new ComboBox{SelectedValuePath="Tag",Margin=new(0,4,0,8)};UI.LocalizedName(every,"Change every");
-        foreach(int minutes in Settings.WallpaperRotateChoices)
-            every.Items.Add(new ComboBoxItem{Tag=minutes,Content=minutes<60?Localization.Format("{0} min",minutes):minutes<1440?Localization.Format("{0} h",minutes/60):Localization.Text("Once a day")});
-        every.SelectedValue=preferences.WallpaperRotateMinutes;
-        every.SelectionChanged+=(_,_)=>{if(every.SelectedValue is int minutes){preferences.WallpaperRotateMinutes=minutes;Save();}};
-        options.Children.Add(every);
-        options.Children.Add(Check("Only favourites",preferences.WallpaperRotateFavorites,v=>preferences.WallpaperRotateFavorites=v));
-        options.Children.Add(Check("Random order",preferences.WallpaperRotateShuffle,v=>preferences.WallpaperRotateShuffle=v));
-        options.Children.Add(Check("Keep the wallpaper during games",preferences.WallpaperRotatePauseGames,v=>preferences.WallpaperRotatePauseGames=v));
-        var status=UI.Caption("",11,UI.Muted);Accessibility.Live(status);
-        var next=UI.CaptionButton("Next wallpaper",()=>
-        {
-            if(app.WallpaperRotation==null){Accessibility.Announce(status,Localization.Text("Wallpaper controls are unavailable in this isolated session."));return;}
-            Accessibility.Announce(status,Localization.Text(app.WallpaperRotation.Advance()?"Next wallpaper is on the screen.":"Add at least two wallpapers to the playlist."));
-            changed();
-        });
-        options.Children.Add(next);options.Children.Add(status);
-        int favourites=app.Settings.WallpaperLibrary.Count(e=>e.Favorite);
-        options.Children.Add(UI.Caption(favourites>0?Localization.Format("Favourites: {0}. Mark more with the heart on a card.",favourites)
-            :Localization.Text("No favourites yet, so the whole library takes part. Mark wallpapers with the heart on a card."),11,UI.Muted));
-        body.Children.Add(options);
-        return body;
+        UI.Named(element,Localization.Text(caption));AutomationProperties.SetAutomationId(element,id);
     }
     private static string WallpaperCacheSize(string folder)
     {
@@ -1455,45 +1457,6 @@ public sealed partial class SettingsWindow
         }
         return removed;
     }
-    private static StackPanel WallpaperPillHeader(string glyph,TextBlock label)
-    {
-        var icon=UI.Text(glyph,13,SettingsTheme.Quiet);icon.FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
-        icon.Margin=new(0,0,8,0);icon.VerticalAlignment=VerticalAlignment.Center;label.VerticalAlignment=VerticalAlignment.Center;
-        var row=new StackPanel{Orientation=Orientation.Horizontal};row.Children.Add(icon);row.Children.Add(label);return row;
-    }
-    private static ControlTemplate WallpaperPillTemplate()
-    {
-        var frame=new FrameworkElementFactory(typeof(Border));frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(17));
-        frame.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
-        frame.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));
-        frame.SetValue(Border.BorderThicknessProperty,new TemplateBindingExtension(Control.BorderThicknessProperty));
-        frame.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
-        frame.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
-        var template=new ControlTemplate(typeof(Button)){VisualTree=frame};
-        var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Control.BackgroundProperty,SettingsTheme.Card));template.Triggers.Add(hover);
-        return template;
-    }
-    // A tab slot that only hosts the Create button: it never becomes the selected section.
-    private static Style WallpaperBareTabStyle()
-    {
-        var style=new Style(typeof(TabItem));
-        var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(ContentPresenter.ContentSourceProperty,"Header");
-        style.Setters.Add(new Setter(Control.TemplateProperty,new ControlTemplate(typeof(TabItem)){VisualTree=presenter}));
-        return style;
-    }
-    private static Border WallpaperCard(string title,UIElement content)
-    {
-        var body=new StackPanel();var heading=UI.Caption(title,17);heading.FontFamily=SettingsTheme.Display;heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(0,0,0,12);body.Children.Add(heading);body.Children.Add(content);
-        return new Border{Tag=title,Child=body,Padding=new(16),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(12),Margin=new(0,0,0,12)};
-    }
-    private static Style WallpaperLibraryItemStyle()
-    {
-        var style=new Style(typeof(ListBoxItem));style.Setters.Add(new Setter(Control.ForegroundProperty,SettingsTheme.Bone));style.Setters.Add(new Setter(Control.BackgroundProperty,Brushes.Transparent));style.Setters.Add(new Setter(Control.BorderBrushProperty,Brushes.Transparent));style.Setters.Add(new Setter(Control.BorderThicknessProperty,new Thickness(1)));style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(10,7,10,7)));style.Setters.Add(new Setter(FrameworkElement.MarginProperty,new Thickness(3,1,3,1)));style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch));
-        var frame=new FrameworkElementFactory(typeof(Border),"WallpaperLibraryFrame");frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(6));frame.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));frame.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));frame.SetValue(Border.BorderThicknessProperty,new TemplateBindingExtension(Control.BorderThicknessProperty));frame.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
-        var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(ContentPresenter.ContentProperty,new TemplateBindingExtension(ContentControl.ContentProperty));presenter.SetValue(ContentPresenter.ContentTemplateProperty,new TemplateBindingExtension(ContentControl.ContentTemplateProperty));presenter.SetValue(ContentPresenter.ContentTemplateSelectorProperty,new TemplateBindingExtension(ContentControl.ContentTemplateSelectorProperty));presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);frame.AppendChild(presenter);style.Setters.Add(new Setter(Control.TemplateProperty,new ControlTemplate(typeof(ListBoxItem)){VisualTree=frame}));
-        var selected=new Trigger{Property=ListBoxItem.IsSelectedProperty,Value=true};selected.Setters.Add(new Setter(Control.BackgroundProperty,Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.SelectionSurface));selected.Setters.Add(new Setter(Control.ForegroundProperty,Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.NeutralAccent));selected.Setters.Add(new Setter(Control.BorderBrushProperty,Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.NeutralAccent));style.Triggers.Add(selected);
-        var focused=new Trigger{Property=UIElement.IsKeyboardFocusedProperty,Value=true};focused.Setters.Add(new Setter(Control.BorderBrushProperty,Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.NeutralAccent));style.Triggers.Add(focused);return style;
-    }
     private static Brush WallpaperButtonInk(Brush background)
     {
         if(Accessibility.HighContrast)return SystemColors.HighlightTextBrush;
@@ -1501,40 +1464,5 @@ public sealed partial class SettingsWindow
         static double Linear(byte value){double v=value/255d;return v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);}
         var c=solid.Color;double luminance=.2126*Linear(c.R)+.7152*Linear(c.G)+.0722*Linear(c.B);
         return luminance>.179?Brushes.Black:Brushes.White;
-    }
-
-    private StackPanel LiveLockSettings(Settings preferences)
-    {
-        var body=new StackPanel();
-        body.Children.Add(UI.Caption("MayBi plays your live wallpaper on the real Windows lock screen and on the sign-in screen after the PC starts. The MayBi service loads MayBi's lock screen module into it; Windhawk is not needed.",11,UI.Muted));
-        body.Children.Add(Check("Live wallpaper on the Windows lock screen",preferences.WallpaperLockModFeed,v=>preferences.WallpaperLockModFeed=v));
-        var status=UI.Caption(LockScreenHostStatus.Describe(),11,UI.Muted);Accessibility.Live(status);
-        body.Children.Add(status);
-        body.Children.Add(UI.CaptionButton("Install or update MayBi service",async ()=>
-        {
-            Accessibility.Announce(status,Localization.Text("Windows asks permission to update the MayBi service."));
-            var result=await NetworkCounterSetup.Request(false);
-            Accessibility.Announce(status,Localization.Text(result.Success?"MayBi service updated.":result.Status)+" "+LockScreenHostStatus.Describe());
-        }));
-        body.Children.Add(UI.CaptionButton("Lock now",()=>app.LiveLock?.Show()));
-        // MayBi's own full-screen live lock screen still starts after inactivity when the
-        // switch above is off, so its own switch and delay stay here.
-        body.Children.Add(Check("Live lock screen",preferences.WallpaperLiveLockEnabled,v=>preferences.WallpaperLiveLockEnabled=v));
-        body.Children.Add(UI.Caption("MayBi's own full-screen live lock screen, used only while the switch above is off.",11,UI.Muted));
-        body.Children.Add(UI.Caption("Show after inactivity",12,UI.Muted));
-        var idle=new ComboBox{Margin=new(0,4,0,8)};UI.LocalizedName(idle,"Show after inactivity");
-        foreach(int minutes in new[]{0,1,2,3,5,10,15,20,30,45,60})
-        {
-            string text=minutes==0?Localization.Text("Only from the tray or this button"):Localization.Format("{0} min",minutes);
-            idle.Items.Add(new ComboBoxItem{Content=text,Tag=minutes});
-        }
-        int current=preferences.WallpaperLiveLockIdleMinutes;
-        if(!idle.Items.Cast<ComboBoxItem>().Any(i=>(int)i.Tag==current))idle.Items.Add(new ComboBoxItem{Content=Localization.Format("{0} min",current),Tag=current});
-        idle.SelectedItem=idle.Items.Cast<ComboBoxItem>().First(i=>(int)i.Tag==current);
-        idle.SelectionChanged+=(_,_)=>{if(idle.SelectedItem is ComboBoxItem {Tag:int minutes}){preferences.WallpaperLiveLockIdleMinutes=minutes;Save();}};
-        body.Children.Add(idle);
-        body.Children.Add(UI.Caption("It does not start while a video or game keeps the screen on, or while a full-screen app is open.",11,UI.Muted));
-        body.Children.Add(UI.Caption("Right after the PC starts MayBi is not running yet: the sign-in screen plays a short loop that MayBi's module recorded from your live wallpaper the last time the PC was locked, or your video wallpaper. If the lock screen ever fails twice in a row, the module turns itself off and Windows shows its normal picture.",11,UI.Muted));
-        return body;
     }
 }

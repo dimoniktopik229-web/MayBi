@@ -28,13 +28,11 @@ internal static class PetAnimationPreviewDiagnostics
         var settingsWindow=new SettingsWindow(app);settingsWindow.Show();settingsWindow.OpenCategory("IslandPet");await Task.Delay(100);
         const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
         var page=(Panel)typeof(SettingsWindow).GetField("page",flags)!.GetValue(settingsWindow)!;
-        var petSection=SettingsWindow.SettingTree(page).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Pet appearance");
-        petSection.IsExpanded=true;
+        // The player sits with the scenes: pick that tile in the fitting room first.
+        var sceneTile=Diagnostics.Descendants(page).OfType<Button>().Single(b=>UI.Identity(b)=="pet-tab:scenes");
+        sceneTile.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await settingsWindow.Dispatcher.InvokeAsync(settingsWindow.UpdateLayout,System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        // Expanding a workspace tile moves its controls into the shared inspector host.
-        var editor=Diagnostics.Descendants(settingsWindow).OfType<Border>().Single(control=>UI.Identity(control)=="settings-editor");
-        var entry=Diagnostics.Descendants(editor).OfType<Button>().SingleOrDefault(b=>
-            UI.Identity(b) is "illustrated-control:petAnimations" or "Preview pet animations");
+        var entry=Diagnostics.Descendants(page).OfType<Button>().SingleOrDefault(b=>UI.Identity(b)=="appearance-row:petAnimations");
         entry?.BringIntoView();settingsWindow.UpdateLayout();
         check("Pet preview entry is available from the Island pet category",entry is {IsEnabled:true,IsVisible:true});
         if(entry==null)throw new InvalidOperationException("The Island pet category has no pet animation preview command.");

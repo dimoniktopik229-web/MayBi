@@ -37,6 +37,7 @@ public sealed partial class App : Application
     internal MayDockCoordinator? DesktopDock {get;private set;}
     internal WindowsShellController? WindowsShell {get;private set;}
     internal MayDockLibraryHotkey? LibraryHotkey {get;private set;}
+    internal SettingsHotkey? OpenSettingsHotkey {get;private set;}
     internal RecordingHotkey? RecordingKeys {get;private set;}
     internal HotCornerController? HotCorners {get;private set;}
     internal SelectedTextService? SelectedText {get;private set;}
@@ -233,7 +234,7 @@ public sealed partial class App : Application
         bool assistantFixture=Array.Exists(e.Args,a=>a=="--assistant-only") && Array.Exists(e.Args,a=>a=="--diagnostics");
         bool showcaseFixture=Array.Exists(e.Args,a=>a=="--showcase") && Array.Exists(e.Args,a=>a=="--diagnostics");
         bool isolatedFixture=Array.Exists(e.Args,a=>a=="--isolated-diagnostics") && Array.IndexOf(e.Args,"--diagnostics") is int diagnosticAt && diagnosticAt>=0 && diagnosticAt+1<e.Args.Length;
-        string instance=isolatedFixture?"Local\\MayBi.IsolatedDiagnostics":showcaseFixture?"Local\\MayBi.Showcase":assistantFixture?"Local\\MayBi.AssistantDiagnostics":"Local\\MayBi";
+        string instance=isolatedFixture?"Local\\MayBi.IsolatedDiagnostics"+(Array.Exists(e.Args,a=>a=="--settings-shots")?"."+Environment.ProcessId:""):showcaseFixture?"Local\\MayBi.Showcase":assistantFixture?"Local\\MayBi.AssistantDiagnostics":"Local\\MayBi";
         mutex=new Mutex(true,instance+".Desktop",out var created);
         if(!created) {if(!Array.Exists(e.Args,a=>a=="--background")){try {using var signal=EventWaitHandle.OpenExisting(instance+".OpenSettings");signal.Set();}catch(WaitHandleCannotBeOpenedException){}}Shutdown();return; }
         openEvent=new EventWaitHandle(false,EventResetMode.AutoReset,instance+".OpenSettings");
@@ -298,7 +299,7 @@ public sealed partial class App : Application
         if(!diagnosticMode){startMenu=new CornerStartWindow(this);if(Settings.StartMenuEnabled)startMenu.Show();DesktopDock=new MayDockCoordinator(this);PinnedWindows?.Restore();GameBoost=new GameBoostRuntime(this);}
         if(!diagnosticMode){LibraryHotkey=new MayDockLibraryHotkey(this);RecordingKeys=new RecordingHotkey(this);}
         if(!diagnosticMode)Zones=new WindowZoneController(this);
-        if(!diagnosticMode){HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);selectedTextBar=new SelectedTextBar(this,SelectedText);}
+        if(!diagnosticMode){OpenSettingsHotkey=new SettingsHotkey(this);HotCorners=new HotCornerController(this);SelectedText=new SelectedTextService(this);selectedTextBar=new SelectedTextBar(this,SelectedText);}
         if(diagnosticPath==null){Wallpapers=new WallpaperController(Settings,Store.Log,runtimeStatusPath:Path.Combine(Store.DirectoryPath,"wallpaper-runtime.json"),persistSceneSettings:()=>Store.Save("settings",Settings));Wallpapers.Start();SettingsChanged+=Wallpapers.SettingsChanged;
             LiveLock=new LiveLockScreen(Settings,Wallpapers,Store.Log,LockReadings,command=>_=Media.Command(command));SettingsChanged+=LiveLock.SettingsChanged;
             DesktopEffects=new DesktopEffectsController(this);SettingsChanged+=DesktopEffects.SettingsChanged;
@@ -318,6 +319,14 @@ public sealed partial class App : Application
             diagnosticMode && releaseIdentity!=null && Array.Exists(e.Args,a=>a=="--stage3-only")?new Stage3Diagnostics.ReleaseNetwork(releaseIdentity):null);
         ReleaseFeed.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("A new MayBi is out"),Localization.Format("Version {0}, installs in a minute",release.Version.ToString(3)),Reason:"update:available")));
         ReleaseFeed.BackgroundReleaseChecked+=()=>{_=MayBiAutoUpdate.Background(this);};
+        ReleaseFeed.Trial=()=>Settings.MayBiUpdateChannel=="Beta";
+        string updateChannel=Settings.MayBiUpdateChannel;
+        SettingsChanged+=()=>
+        {
+            if(updateChannel==Settings.MayBiUpdateChannel)return;
+            updateChannel=Settings.MayBiUpdateChannel;
+            if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check(true);
+        };
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)MayBiAutoUpdate.AfterStart(this);
         if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReportEarlierCrashes();
@@ -640,6 +649,7 @@ public sealed partial class App : Application
         _ = ExplorerStyle.RestoreAsync();
         return saved;
     }
+    internal void ShowSettingsSearch(){ShowSettings();settingsWindow?.FocusSearch();}
     internal void ShowSettings(string category){ShowSettings();settingsWindow?.OpenCategory(category);}
     internal void OpenSetupLink(string link){ShowSettings();settingsWindow?.OpenIncomingSetup(link);}
     public void ShowSettings()
@@ -694,7 +704,7 @@ public sealed partial class App : Application
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
         Safe(()=>LibraryHotkey?.Dispose());Safe(()=>RecordingKeys?.Dispose());
-        Safe(()=>HotCorners?.Dispose());Safe(()=>selectedTextBar?.Dispose());Safe(()=>SelectedText?.Dispose());
+        Safe(()=>OpenSettingsHotkey?.Dispose());Safe(()=>HotCorners?.Dispose());Safe(()=>selectedTextBar?.Dispose());Safe(()=>SelectedText?.Dispose());
         Safe(()=>ExplorerStyle?.Dispose());
         Safe(()=>Zones?.Dispose());
         Safe(()=>PinnedWindows?.Dispose());Safe(()=>AdminWindowAccess.Configure(false));

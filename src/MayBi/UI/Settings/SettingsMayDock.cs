@@ -16,17 +16,20 @@ public sealed partial class SettingsWindow
     private JsonElement newPanelProfileBaseline;
     internal void OpenMayDockProfile(string monitorId){mayDockSettingsMonitor=monitorId;OpenCategory("MayDock");}
     internal void OpenMayStageProfile(string monitorId){mayDockSettingsMonitor=monitorId;OpenCategory("MayStage");}
-    private IMayDockSurfaceSettings MayPanelDisplaySettings(string category)
+    private IMayDockSurfaceSettings MayPanelDisplaySettings(string category,Panel? cards=null)
     {
         newPanelProfile=null;
         var shared=Draft;
         var displays=new StackPanel();
-        displays.Children.Add(Check("Independent panels on every display",shared.MayDockIndependentDisplays,v=>
+        void Separate(bool on)
         {
-            shared.MayDockIndependentDisplays=v;
-            if(v)EnsureDisplayProfiles();
+            shared.MayDockIndependentDisplays=on;
+            if(on)EnsureDisplayProfiles();
             OpenCategory(category);
-        }));
+        }
+        cards?.Children.Add(CardRow("Independent panels on every display","Each screen keeps its own dock, pinned programs and stage.",
+            GestureSwitch("Independent panels on every display",shared.MayDockIndependentDisplays,Separate)));
+        displays.Children.Add(Check("Independent panels on every display",shared.MayDockIndependentDisplays,Separate));
         displays.Children.Add(UI.Caption("Each connected display has its own dock, pinned items and Stage layout. Disconnected display preferences are kept.",11,UI.Muted));
         IMayDockSurfaceSettings s=shared;
         if(shared.MayDockIndependentDisplays)
@@ -48,13 +51,15 @@ public sealed partial class SettingsWindow
             if(selected!=null)
             {
                 mayDockSettingsMonitor=selected.MonitorId;
+                cards?.Children.Add(CardRow("Display to configure","The settings above belong to this screen.",StartChoice("Display to configure",choices.Select(choice=>choice.Item2).ToArray(),
+                    Array.FindIndex(choices,choice=>choice.MonitorId==mayDockSettingsMonitor),index=>{mayDockSettingsMonitor=choices[index].MonitorId;OpenCategory(category);})));
                 SelectPanelOption(displays,"Display to configure",choices,mayDockSettingsMonitor,value=>{mayDockSettingsMonitor=value;OpenCategory(category);},updatesSettings:false);
                 s=selected;
                 if(!shared.MayDockDisplayProfiles.Contains(selected))
                 {newPanelProfile=selected;newPanelProfileBaseline=JsonSerializer.SerializeToElement(selected);}
             }
         }
-        page.Children.Add(Section("Independent displays",displays));
+        if(cards==null)page.Children.Add(Section("Independent displays",displays));
         void EnsureDisplayProfiles()
         {
             foreach(var (screen,index) in Forms.Screen.AllScreens.Select((screen,index)=>(screen,index)))
@@ -76,7 +81,6 @@ public sealed partial class SettingsWindow
         var shared=Draft;
         var s=MayPanelDisplaySettings("MayDock");
         var dock=new StackPanel();
-        dock.Children.Add(Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v));
         var style=new StackPanel();var items=new StackPanel();var placement=new StackPanel();var actions=new StackPanel();
         var fine=new StackPanel();
         var delay=new StackPanel{Visibility=s.MayDockHoverPreviews?Visibility.Visible:Visibility.Collapsed};
@@ -88,14 +92,22 @@ public sealed partial class SettingsWindow
         if(!shared.MayDockIndependentDisplays)SelectPanelOption(placement,"MayDock screen",PanelMonitorOptions(s.MayDockMonitor),s.MayDockMonitor,v=>s.MayDockMonitor=v);
         SelectPanelOption(placement,"Dock screen edge",DockPlacement.Edges.Select(x=>(x,x)).ToArray(),s.MayDockEdge,v=>s.MayDockEdge=v);
         SelectPanelOption(placement,"Dock visibility",PanelVisibilityModes,s.MayDockVisibility,v=>s.MayDockVisibility=v);
-        fine.Children.Add(Check("Show names under app icons",s.MayDockShowNames,v=>s.MayDockShowNames=v));
         fine.Children.Add(Check("Grayscale icons while idle",s.MayDockIdleMonochrome,v=>s.MayDockIdleMonochrome=v));
-        SelectPanelOption(style,"Dock icon style",new[]{("Rounded","Rounded app icons"),("Original","Original app icons")},s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
-        fine.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
         AddArcDials(style,("Dock icon size",s.MayDockIconSize,28,76,v=>s.MayDockIconSize=(int)v," px",2),
             ("Dock icon spacing",s.MayDockSpacing,2,14,v=>s.MayDockSpacing=(int)v," px",1));
-        AddSlider(fine,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
-        AddSlider(fine,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
+        SelectPanelOption(style,"Dock icon style",[("Original","Original¦shape"),("Rounded","Rounded"),("Circle","Circle"),("Square","Square")],s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
+        SelectPanelOption(style,"Dock icon labels",[("Always","Always"),("Hover","On hover"),("Never","Never")],s.MayDockLabelMode,v=>s.MayDockLabelMode=v);
+        // Mockup v3-2: one switch for the magnification with its strength and wave under it, then the indicator.
+        style.Children.Add(Check("Magnify icons on hover",s.MayDockMagnify,v=>{s.MayDockMagnify=v;zoom.Visibility=v?Visibility.Visible:Visibility.Collapsed;}));
+        AddSlider(zoom,"Dock magnification",s.MayDockMagnification,0,100,v=>s.MayDockMagnification=(int)v,"%",5);
+        AddSlider(zoom,"Hover wave width",s.MayDockWaveWidth,40,300,v=>s.MayDockWaveWidth=(int)v,"%",10);
+        style.Children.Add(zoom);
+        SelectPanelOption(style,"Running indicator shape",[("Line","Line"),("Dot","Dot"),("Square","Square"),("Count","Window count"),("Halo","Soft halo"),("None","Hidden")],s.MayDockIndicatorStyle,value=>s.MayDockIndicatorStyle=value);
+        SelectPanelOption(style,"Dock icon color",new[]{("Colored","Colored"),("Accent","Follow accent"),("Muted","Subdued")},s.MayDockIconColor,v=>s.MayDockIconColor=v);
+        SelectPanelOption(style,"Dock background material",[("Glass","Glass"),("Acrylic","Acrylic"),("Solid","Solid")],s.MayDockMaterial,v=>s.MayDockMaterial=v);
+        AddSlider(style,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
+        AddSlider(style,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
+        fine.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
         AddSlider(fine,"Idle icon opacity",s.MayDockIdleOpacity,20,100,v=>s.MayDockIdleOpacity=(int)v,"%",5);
         fine.Children.Add(Check("Show dock rail while idle",s.MayDockIdleRail,v=>s.MayDockIdleRail=v));
         SelectPanelOption(items,"Running applications",[("Off","Do not show"),("Mixed","With pinned apps"),("Group","Separate group")],
@@ -107,7 +119,7 @@ public sealed partial class SettingsWindow
         actions.Children.Add(Check("Notification counts on icons",shared.DockNotificationBadges,v=>shared.DockNotificationBadges=v));
         if(!shared.ExternalNotifications||app.ExternalNotifications?.Status=="Blocked by Windows")
             actions.Children.Add(UI.CaptionButton(!shared.ExternalNotifications?"To show counts, turn on Notifications from other apps":"Allow notification access in Windows to show counts",
-                ()=>OpenSettingsSearchResult(new("Notifications from other apps","Notifications","Other apps",IllustratedControlId("external"),""))));
+                ()=>OpenSettingsSearchResult(new("Notifications from other apps","Notifications","Other apps","Notifications from other apps",""))));
         actions.Children.Add(Check("Bounce when an app needs attention",shared.DockAttentionBounce,v=>shared.DockAttentionBounce=v));
         actions.Children.Add(Check("Click active app to minimize",s.MayDockClickMinimize,v=>s.MayDockClickMinimize=v));
         actions.Children.Add(Check("Open folder stacks",s.MayDockFolderStacks,v=>s.MayDockFolderStacks=v));
@@ -115,13 +127,11 @@ public sealed partial class SettingsWindow
         actions.Children.Add(Check("Show live window previews on hover",s.MayDockHoverPreviews,v=>{s.MayDockHoverPreviews=v;delay.Visibility=v?Visibility.Visible:Visibility.Collapsed;}));
         AddSlider(delay,"Window preview delay",s.MayDockPreviewDelayMs,150,1200,v=>s.MayDockPreviewDelayMs=(int)v," ms",50);
         actions.Children.Add(delay);
-        actions.Children.Add(Check("Magnify icons on hover",s.MayDockMagnify,v=>{s.MayDockMagnify=v;zoom.Visibility=v?Visibility.Visible:Visibility.Collapsed;}));
-        AddSlider(zoom,"Dock magnification",s.MayDockMagnification,0,100,v=>s.MayDockMagnification=(int)v,"%",5);
-        actions.Children.Add(zoom);
         AddSlider(actions,"Hover animation duration",s.MayDockHoverAnimationMs,60,500,v=>s.MayDockHoverAnimationMs=(int)v," ms",20);
         AddSlider(actions,"Dock hide animation duration",s.MayDockHideAnimationMs,80,650,v=>s.MayDockHideAnimationMs=(int)v," ms",20);
-        MayDockAdvancedOptions(style,s);
-        style.Children.Add(Advanced("Dock appearance",fine));
+        style.Children.Add(RareSettings("Rare dock settings","Rare settings: offsets, sections, indicator and idle icons¦dock",MayDockAdvancedOptions(s),fine));
+        // The switch in the page header mirrors this one; a second copy on every tab is not shown.
+        dock.Children.Add(new StackPanel{Visibility=Visibility.Collapsed,Children={Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v)}});
         page.Children.Add(Section("MayDock",dock));
 
         var utilities=new WrapPanel();
@@ -278,28 +288,6 @@ public sealed partial class SettingsWindow
         SelectPanelOption(library,"Library shortcut key",Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)).ToArray(),
             shared.MayDockLibraryHotkeyKey,value=>shared.MayDockLibraryHotkeyKey=value);
         library.Children.Add(ShortcutPreview("Library"));
-        LibraryGroup("Hot corners");
-        library.Children.Add(Check("Run actions in screen corners",shared.HotCornersEnabled,v=>{shared.HotCornersEnabled=v;OpenCategory("MayDock");}));
-        if(shared.HotCornersEnabled)
-        {
-            foreach(var (corner,caption) in new[]{(HotCorner.TopLeft,"Top left corner"),(HotCorner.TopRight,"Top right corner"),(HotCorner.BottomLeft,"Bottom left corner"),(HotCorner.BottomRight,"Bottom right corner"),(HotCorner.LeftMiddle,"Middle of the left edge"),(HotCorner.RightMiddle,"Middle of the right edge")})
-                SelectPanelOption(library,caption,HotCornerPolicy.Actions.Where(action=>action.Id is not ("Open" or "Keys")).ToArray(),HotCornerPolicy.Action(shared,corner),value=>
-                {
-                    switch(corner)
-                    {
-                        case HotCorner.TopLeft:shared.HotCornerTopLeft=value;break;
-                        case HotCorner.TopRight:shared.HotCornerTopRight=value;break;
-                        case HotCorner.BottomLeft:shared.HotCornerBottomLeft=value;break;
-                        case HotCorner.LeftMiddle:shared.HotCornerLeft=value;break;
-                        case HotCorner.RightMiddle:shared.HotCornerRight=value;break;
-                        default:shared.HotCornerBottomRight=value;break;
-                    }
-                });
-            AddSlider(library,"Corner hold time",shared.HotCornerDelayMs,0,1500,v=>shared.HotCornerDelayMs=(int)v," ms",50);
-            AddSlider(library,"Corner size",shared.HotCornerSize,2,30,v=>shared.HotCornerSize=(int)v," px",1);
-            library.Children.Add(Check("Pause in fullscreen apps and games",shared.HotCornersPauseInFullscreen,v=>shared.HotCornersPauseInFullscreen=v));
-            library.Children.Add(Note("Move the pointer into the corner and hold it there. Nothing runs while a mouse button is held."));
-        }
         var openLibrary=UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();});
         openLibrary.Content=UI.Caption("Open application library",12,SettingsTheme.Bone);
         openLibrary.Margin=new(5,10,5,4);
@@ -307,6 +295,7 @@ public sealed partial class SettingsWindow
         openLibrary.HorizontalContentAlignment=HorizontalAlignment.Left;
         library.Children.Add(openLibrary);
         page.Children.Add(Section("Application library",library));
+        page.Children.Add(TaggedCard("Hot corners",HotCornersCard(shared)));
 
         void LibraryGroup(string title)
         {

@@ -6,7 +6,7 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
-    private void MayDockAdvancedOptions(Panel dock,IMayDockSurfaceSettings s)
+    private StackPanel MayDockAdvancedOptions(IMayDockSurfaceSettings s)
     {
         var options=new StackPanel();
         options.Children.Add(UI.Caption("The selected screen edge chooses the dock orientation automatically.",11,UI.Muted));
@@ -20,12 +20,10 @@ public sealed partial class SettingsWindow
         AddSlider(options,"Pinned section icon size",s.MayDockPinnedSizePercent,65,100,v=>s.MayDockPinnedSizePercent=(int)v,"%",5);
         AddSlider(options,"Running section icon size",s.MayDockRunningSizePercent,65,100,v=>s.MayDockRunningSizePercent=(int)v,"%",5);
         AddSlider(options,"Utility section icon size",s.MayDockUtilitySizePercent,65,100,v=>s.MayDockUtilitySizePercent=(int)v,"%",5);
-        AddSlider(options,"Hover wave width",s.MayDockWaveWidth,40,300,v=>s.MayDockWaveWidth=(int)v,"%",10);
-        SelectPanelOption(options,"Running indicator shape",[("Line","Line"),("Dot","Dot"),("Square","Square"),("Count","Window count"),("Halo","Soft halo"),("None","Hidden")],s.MayDockIndicatorStyle,value=>s.MayDockIndicatorStyle=value);
         AddSlider(options,"Running indicator length",s.MayDockIndicatorLength,4,30,v=>s.MayDockIndicatorLength=(int)v," px",1);
         AddSlider(options,"Running indicator thickness",s.MayDockIndicatorThickness,1,6,v=>s.MayDockIndicatorThickness=(int)v," px",1);
         AddSlider(options,"Running indicator opacity",s.MayDockIndicatorOpacity,20,100,v=>s.MayDockIndicatorOpacity=(int)v,"%",5);
         options.Children.Add(Check("Preview folders on hover",s.MayDockFolderHoverPreview,v=>s.MayDockFolderHoverPreview=v));
-        dock.Children.Add(Advanced("Dock sections and addons",options));
+        return options;
     }
 }

@@ -43,32 +43,10 @@ public sealed partial class SettingsWindow
         var hover=new StackPanel();AddSlider(hover,"Preview width",s.HoverWidth,300,760,v=>s.HoverWidth=v,"px");AddSlider(hover,"Preview height",s.HoverHeight,184,440,v=>s.HoverHeight=v,"px");page.Children.Add(Section("Hover preview",hover));
         page.Children.Add(Section("Layout profile",new WrapPanel{Children={UI.CaptionButton("Export layout",ExportCustomization),UI.CaptionButton("Import layout",ImportCustomization)}},UI.Text(Localization.Text("Includes appearance, layout, widget order and gestures. Personal notes, shortcuts and startup settings are excluded."),11,UI.Muted)));
     }
-    private void AudioSettings()
-    {
-        MediaAppearanceSettings();MediaExperienceSettings();AudioFeedbackSettings();
-        page.Children.Add(Section("Volume mixer",UI.Text(Localization.Text("In the compact media panel, choose the speaker button for volume and mute. The mixer icon opens Apps or Outputs; the chevron opens devices and microphone controls. Choose the media source button to switch playing apps. Tab to a button and press Enter or Space; Esc closes its popover."),12,UI.Muted),UI.CaptionButton("Open volume mixer",()=>app.OpenMixer())));
-        var signal=new StackPanel();audioSignalWave=new ActivityVisual{WaveOnly=true,Width=96,Height=16,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,4,0,12)};signal.Children.Add(audioSignalWave);audioSignalState=UI.Text(Localization.Text("Reading selected app…"),11,UI.Muted);signal.Children.Add(audioSignalState);
-        page.Children.Add(Section("Live signal",UI.Text(Localization.Text("Follows the selected app across its active outputs. Spectrum can include other sounds on those outputs. When no audio session matches, both Spectrum and Amplitude history use the default Windows output, including other apps."),11,UI.Muted),signal,UI.Text(Localization.Text("Spectrum shows 25 real frequency bands from low to high. If output capture is unavailable, the waveform uses measured amplitude history. Sensitivity changes the visible range without adding artificial beats."),11,UI.Muted)));
-        page.Children.Add(Section("Audio behavior",UI.Text(Localization.Text("Output selection changes the Windows default device. Microphone mute is available from the audio menu."),12,UI.Muted),LazyToolSettings("tools-audio-profiles"),UI.CaptionButton("Windows sound settings",()=>ShortcutService.Open(new(){Target="ms-settings:sound"}))));
-
-    }
-    private void SystemSettings()
-    {
-        var s=Draft;page.Children.Add(Section("Monitor details",Check("Network transfer rates",s.MonitorNetwork,v=>s.MonitorNetwork=v),Check("Storage capacity",s.MonitorStorage,v=>s.MonitorStorage=v),Check("Processes by memory",s.MonitorProcesses,v=>s.MonitorProcesses=v),UI.Text(Localization.Text("Overview shows CPU, memory and uptime. Switch tabs for network, storage or processes. Sampling stops when Status is hidden."),11,UI.Muted)));
-        page.Children.Add(Section("Clock",Check("24-hour clock",s.Clock24Hour,v=>s.Clock24Hour=v),Check("Show seconds in Status",s.ClockSeconds,v=>s.ClockSeconds=v),Check("Show date",s.ShowDate,v=>s.ShowDate=v)));
-    }
     private void HoverControls()
     {
         var s=Draft;var timing=new StackPanel();AddSlider(timing,"Hover delay",s.HoverDelayMs,80,900,v=>s.HoverDelayMs=(int)v,"ms",10);AddSlider(timing,"Detail delay",s.HoverDetailDelayMs,200,1200,v=>s.HoverDetailDelayMs=(int)v,"ms",10);AddSlider(timing,"Swipe distance",s.SwipeDistance,24,100,v=>s.SwipeDistance=v,"px");page.Children.Add(Section("Hover & swipe",UI.Text(Localization.Text("Scroll anywhere on a preview to browse. Click to open its panel."),11,UI.Muted),Check("Preview on hover",s.HoverPeek,v=>s.HoverPeek=v),Check("Two-stage reveal",s.TwoStageHover,v=>s.TwoStageHover=v),Advanced("Hover timing",timing)));
     }
-    private void HoverPageSettings()
-    {
-        var s=Draft;
-        var views=new StackPanel{Visibility=s.HoverFollowsWidgets?Visibility.Collapsed:Visibility.Visible};
-        views.Children.Add(WidgetOrder(s.HoverViews,"hover"));
-        page.Children.Add(Section("Hover pages",Check("Show all active widgets in hover",s.HoverFollowsWidgets,v=>{s.HoverFollowsWidgets=v;views.Visibility=v?Visibility.Collapsed:Visibility.Visible;}),UI.Text(Localization.Text("Uses the same order as Your widgets. Turn this off to choose a separate hover order below."),11,UI.Muted),views));
-    }
-
     private void RenderSettingsPreview()
     {
         if(preview==null)return;if(previewExamples!=null && previewExamples.Items.Contains(previewContent) && previewExamples.SelectedItem?.ToString()!=previewContent)previewExamples.SelectedItem=previewContent;var s=Draft;bool closed=previewMode=="Closed",hover=previewMode=="Hover";double width=closed?s.Width:hover?Math.Min(s.HoverWidth,s.PanelWidth):s.PanelWidth;double height=closed?s.Height:hover?s.HoverHeight:s.PanelMaxHeight;

@@ -33,6 +33,10 @@ public sealed partial class Settings
     // How an arriving alert looks (Glow, Calm, Line) and where each kind appears (Island, Card, Nowhere).
     public string NoticeLook {get;set;}="Glow";
     public Dictionary<string,string> NoticePlaces {get;set;}=new(StringComparer.Ordinal);
+    // Programs with a place of their own: Island, Card or List.
+    public Dictionary<string,string> ExternalNotificationPlaces {get;set;}=new(StringComparer.Ordinal);
+    // Several alerts at once: "Stack" shows that others wait, "Queue" brings them one after another.
+    public string NoticeQueue {get;set;}="Stack";
     // Alerts other apps show in Windows (Claude, Telegram, ...). Off until the person turns it on.
     public bool ExternalNotifications {get;set;}
     public bool ExternalNotificationPopup {get;set;}=true;
@@ -54,6 +58,9 @@ public sealed partial class Settings
     public string SettingsMaterial { get; set; } = "";
     internal const double MinSettingsContentScale=.65, MaxSettingsContentScale=1.50;
     public double SettingsContentScale { get; set; } = 1.0;
+    public int SettingsWindowTransparency { get; set; }
+    public bool SettingsWheelZoom { get; set; } = true;
+    public string SettingsRowDensity { get; set; } = "Normal";
     // Settings opens in essentials mode; this reveals every section and detailed help.
     public bool SettingsShowAll { get; set; }
     public bool LiveActivity { get; set; } = true;
@@ -174,8 +181,11 @@ public sealed partial class Settings
         NormalizeActivityTools();NormalizeDesktopTools();NormalizePetCharacter();CaptureRecordingFps=MayBi.CapturePresets.Rate(CaptureRecordingFps);CaptureRecordingCountdown=CountdownSeconds(CaptureRecordingCountdown);CaptureRecordingFolder??="";CaptureOcrLanguage=string.IsNullOrWhiteSpace(CaptureOcrLanguage)?"auto":CaptureOcrLanguage;NormalizeLanguageAccessibility();NormalizeStartMenu();NormalizeMonitoringPerformance();NormalizeGameBoost();NormalizeMonitoringPlacement();NormalizeWallpapers();NormalizeWallpaperRotation();NormalizeDesktopEffects();NormalizeCursors();NormalizeCursorTrail();NormalizeWindowMotion();NormalizeDockAttention();NormalizePrivacyDot();NormalizeMonitorSensors();NormalizeWindowPin();WindowZonePolicy.Normalize(this);NormalizeFocusDim();NormalizeFrameGlow();NormalizeClipboard();NormalizeLiquidGlass();NormalizeUiSounds();PetReactionChance=Math.Clamp(PetReactionChance,0,100);PetReactionCooldownSeconds=Math.Clamp(PetReactionCooldownSeconds,10,600);if(PowerTimerAppearance is not ("Auto" or "Liquid" or "Spring" or "Quiet"))PowerTimerAppearance="Auto";
         if(Array.IndexOf(SettingsBackdrop.Choices,SettingsMaterial)<0)SettingsMaterial="";
         SettingsContentScale=Clamp(SettingsContentScale,MinSettingsContentScale,MaxSettingsContentScale,1);
+        SettingsWindowTransparency=Math.Clamp(SettingsWindowTransparency,0,40);
+        SettingsRowDensity=SettingsRowDensity is "Spacious" or "Compact"?SettingsRowDensity:"Normal";
         if(NotificationDelivery is not ("Notch" or "Windows" or "Both" or "Off"))NotificationDelivery="Notch";
-        NoticeLook=MayBi.NoticeLook.Normalize(NoticeLook);NoticePlaces=MayBi.NoticeLook.Places(NoticePlaces);
+        NoticeLook=MayBi.NoticeLook.Normalize(NoticeLook);NoticePlaces=MayBi.NoticeLook.Places(NoticePlaces);ExternalNotificationPlaces=MayBi.NoticeLook.AppPlaces(ExternalNotificationPlaces);
+        if(NoticeQueue!="Queue")NoticeQueue="Stack";
         ExternalNotificationMuted=(ExternalNotificationMuted??new()).Where(n=>!string.IsNullOrWhiteSpace(n)).Select(n=>n.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(1000).ToList();
         static double Clamp(double value,double min,double max,double fallback) => double.IsFinite(value) ? Math.Clamp(value,min,max) : fallback;
         TuckEdge=Clamp(TuckEdge,0,12,6);

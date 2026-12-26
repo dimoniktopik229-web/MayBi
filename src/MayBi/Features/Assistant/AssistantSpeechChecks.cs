@@ -11,7 +11,8 @@ using NAudio.Wave;
 namespace MayBi;
 internal sealed partial class AssistantProviderSettings
 {
-    private Action? testSelectedMicrophone;
+    private Action? testSelectedMicrophone,playSpeechSample;
+    private Action<int>? microphoneLevel;
     private FrameworkElement SpeechChecks()
     {
         var body=new StackPanel();body.Children.Add(UI.Text(Localization.Text("Tests use your saved setup. Microphone tests record four seconds on this PC; transcription is sent only to your configured speech service, never to the chat model. Play sample speaks a fixed sentence. Nothing is added to chat or saved as an audio file."),11,UI.Muted));
@@ -29,14 +30,18 @@ internal sealed partial class AssistantProviderSettings
                 var options=JsonSerializer.Deserialize<AssistantLocalVoiceOptions>(JsonSerializer.Serialize(ai.Options.LocalVoice))!;
                 await using var test=new LocalAssistantVoice(options,(_,_,_,_)=>throw new InvalidOperationException("Speech checks cannot send chat."),ai.Speech,ai.Options.MicrophoneId);
                 feedback.Text=kind=="sample"?Localization.Text("Preparing the saved speaking voice…"):Localization.Text("Microphone on for four seconds. Say a short sentence.");
-                feedback.Text=await test.Check(kind,message=>Dispatcher.BeginInvoke(()=>{if(pending is {IsCancellationRequested:false})feedback.Text=message;}),pending.Token);Feedback(feedback.Text);
+                feedback.Text=await test.Check(kind,message=>Dispatcher.BeginInvoke(()=>
+                {
+                    if(pending is not {IsCancellationRequested:false})return;feedback.Text=message;
+                    var level=System.Text.RegularExpressions.Regex.Match(message,@"input level (\d+)%");if(level.Success)microphoneLevel?.Invoke(int.Parse(level.Groups[1].Value));
+                }),pending.Token);Feedback(feedback.Text);
             }
             catch(Exception ex){feedback.Text=ex is OperationCanceledException?Localization.Text("Test cancelled or timed out. Microphone and test engines are closed."):Localization.Text("Test needs attention · ")+ex.Message;Feedback(feedback.Text,true);}
-            finally{ai.EndSpeechCheck();pending.Dispose();pending=null;foreach(Button button in actions.Children)button.IsEnabled=true;}
+            finally{microphoneLevel?.Invoke(0);ai.EndSpeechCheck();pending.Dispose();pending=null;foreach(Button button in actions.Children)button.IsEnabled=true;}
         }
         foreach(var item in new[]{("Test microphone","microphone"),("Test transcription","transcription"),("Play sample","sample")}){string kind=item.Item2;actions.Children.Add(AssistantWindow.Pill(item.Item1,()=>_=Run(kind)));}
         actions.Children.Add(AssistantWindow.Pill("Cancel test",()=>pending?.Cancel()));body.Children.Add(actions);body.Children.Add(feedback);
-        testSelectedMicrophone=()=>_=Run("microphone");
+        testSelectedMicrophone=()=>_=Run("microphone");playSpeechSample=()=>_=Run("sample");
         body.Unloaded+=(_,_)=>pending?.Cancel();body.IsVisibleChanged+=(_,_)=>{if(!body.IsVisible)pending?.Cancel();};var expander=new Expander{Header=Localization.Text("Test microphone & speech"),Content=body,Margin=new(0,12,0,8)};UI.LocalizedName(expander,"Speech checks");return expander;
     }
 }

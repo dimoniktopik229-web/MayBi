@@ -11,6 +11,9 @@ internal static class ShortcutFolders
     {
         internal bool IsFolder=>Folder.Length>0;
     }
+    // The two shortcuts every new profile starts with are named in the person's language until they rename them.
+    internal static string Caption(Shortcut shortcut)=>shortcut is {Name:"Explorer",Target:"explorer.exe"} or {Name:"Settings",Target:"ms-settings:"}
+        ?Localization.Text(shortcut.Name):shortcut.Name;
     internal static List<Tile> Group(IEnumerable<Shortcut> shortcuts)
     {
         var tiles=new List<Tile>();var folders=new Dictionary<string,Tile>(StringComparer.CurrentCultureIgnoreCase);

@@ -32,6 +32,25 @@ internal static class MayDockTests
             Assert(!DockWindowActions.ShouldMinimize(window,true,false,other,false,down.Foreground,dock),
                 "A different live foreground on release did not supersede the press.");
         });
+        test("MayDock migrates app labels and shares the selected display's appearance independently of the library",()=>
+        {
+            var s=JsonSerializer.Deserialize<Settings>("""{"MayDockShowNames":true,"MayDockDisplayProfiles":[{"MonitorId":"one","MayDockShowNames":false}]}""")!;
+            s.Normalize();
+            var profile=s.MayDockDisplayProfiles.Single();
+            Assert(s.MayDockLabelMode=="Always"&&profile.MayDockLabelMode=="Never","Legacy label settings were lost.");
+            s.MayDockIndependentDisplays=true;
+            profile.MayDockIconStyle="Circle";profile.MayDockLabelMode="Hover";profile.MayDockMaterial="Acrylic";
+            var preset=SettingsPresetFile.Export("Dock",s);
+            Assert(SettingsPresetFile.TryRead(preset,s,out _,out var snapshot),"Dock preset was rejected.");
+            var copy=SettingsPresetPolicy.Read(snapshot)!;
+            Assert(copy.MayDockIconStyle=="Circle"&&copy.MayDockLabelMode=="Hover"&&copy.MayDockMaterial=="Acrylic"&&
+                copy.MayDockLibraryLabelMode==s.MayDockLibraryLabelMode,"Dock preset lost the selected display or changed library labels.");
+            copy.MayDockIconStyle="Square";copy.MayDockMaterial="Solid";
+            var captured=DockSavedLayoutPolicy.Capture(copy);
+            Assert(captured.MayDockIconStyle=="Square"&&captured.MayDockMaterial=="Solid"&&captured.MayDockLabelMode=="Hover","Saved layout lost the dock appearance.");
+            var reset=PreferenceReset.ResetCandidate(copy,"MayDock");
+            Assert(reset.MayDockDisplayProfiles.Single() is {MayDockIconStyle:"Rounded",MayDockLabelMode:"Never",MayDockMaterial:"Glass"},"Reset left display overrides.");
+        });
         test("MayDock pins remain independent, validate settings and preserve saved order",()=>
         {
             var s=new Settings{MayDockIconSize=500,MayDockMagnification=-5,MayStagePreviewSize=2,MayDockEdge="Bad",MayStageEdge="Top",MayDockPins=[

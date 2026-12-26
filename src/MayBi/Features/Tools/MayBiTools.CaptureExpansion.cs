@@ -63,7 +63,7 @@ internal sealed partial class MayBiTools
 
     // Keep mixed-mode binding inside the guarded settings call.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (string Id, string Label)[] RecordingAudioEndpoints(bool microphone) =>
+    internal static (string Id, string Label)[] RecordingAudioEndpoints(bool microphone) =>
         microphone
             ? ScreenRecorderLib.Recorder.GetSystemAudioCaptureDevices().Select(d => (d.DeviceName, d.FriendlyName)).ToArray()
             : ScreenRecorderLib.Recorder.GetSystemAudioLoopbackDevices().Select(d => (d.DeviceName, d.FriendlyName)).ToArray();

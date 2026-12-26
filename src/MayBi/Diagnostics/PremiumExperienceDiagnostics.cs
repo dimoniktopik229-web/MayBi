@@ -58,27 +58,22 @@ internal static class PremiumExperienceDiagnostics
             void Navigate(string page)=>typeof(SettingsWindow).GetMethod("Navigate",flags)!.Invoke(window,new object[]{page});
             Navigate("Appearance");await Task.Delay(70);Capture(window,"settings-appearance");
 
-            var slider=Diagnostics.Descendants(window).OfType<Slider>().First(c=>c.IsVisible && c.IsLoaded);slider.ApplyTemplate();var thumb=((Track)slider.Template.FindName("PART_Track",slider)).Thumb;
-            s.ReduceMotion=false;s.InteractionMotion="Expressive";app.ChangeSettings();thumb.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseEnterEvent});await Task.Delay(190);
-            check("Sliders provide hover feedback without changing their value",!Motion.Enabled || thumb.RenderTransform is ScaleTransform {ScaleX:>1.1});
+            var slider=Diagnostics.Descendants(window).OfType<ArcDial>().First(c=>c.IsVisible && c.IsLoaded);double Knob()=>(double)slider.GetValue(ArcDial.KnobScaleProperty);
+            s.ReduceMotion=false;s.InteractionMotion="Expressive";app.ChangeSettings();slider.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseEnterEvent});await Task.Delay(190);
+            check("Sliders provide hover feedback without changing their value",!Motion.Enabled || Knob()>1.1);
             var toggle=Diagnostics.Descendants(window).OfType<CheckBox>().Single(c=>AutomationProperties.GetName(c)=="Bold media titles");toggle.IsChecked=!toggle.IsChecked;
             check("Checkboxes animate their selection feedback",!Motion.Enabled || (toggle.Template.FindName("Knob",toggle)??toggle.Template.FindName("Ring",toggle)) is FrameworkElement ring && ring.RenderTransform.HasAnimatedProperties);
-            s.InteractionMotion="Off";app.ChangeSettings();thumb.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseLeaveEvent});await Task.Delay(190);check("Interaction Off restores the neutral thumb",thumb.RenderTransform is ScaleTransform {ScaleX:1});
+            s.InteractionMotion="Off";app.ChangeSettings();slider.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,0){RoutedEvent=Mouse.MouseLeaveEvent});await Task.Delay(190);check("Interaction Off restores the neutral knob",Knob()==1);
             s.InteractionMotion="Subtle";s.ReduceMotion=true;app.ChangeSettings();
             Navigate("Ambience");await Task.Delay(60);
-            var ambientMotion=Diagnostics.LogicalDescendants(window).OfType<ComboBox>().Single(c=>UI.Identity(c)=="illustrated-control:motion");
-            Diagnostics.ExpandSettingsAncestors(ambientMotion);
-            check("Ambience exposes movement",ambientMotion.IsVisible&&ambientMotion.Items.Count==3);
-            check("Ambient example is rendered",Diagnostics.Descendants(window).OfType<AmbiencePreviewScene>().Any(c=>c.SurfaceCount>0&&c.ActualWidth>0&&c.ActualHeight>0));Capture(window,"settings-ambience");
-            Navigate("Motion");await Task.Delay(60);check("Motion exposes interaction feedback",Diagnostics.Descendants(window).OfType<ComboBox>().Any(c=>AutomationProperties.GetName(c)=="Interaction feedback"));
+            var ambientMotion=Diagnostics.Descendants(window).OfType<UniformGrid>().Single(c=>UI.Identity(c)=="Light movement");
+            check("Ambience exposes movement",ambientMotion.IsVisible&&ambientMotion.Children.OfType<Button>().Count()==3);
+            check("Ambient example is rendered",Diagnostics.Descendants(window).OfType<CardScene>().Any(c=>AutomationProperties.GetAutomationId(c)=="ambience-stage"&&c.ActualWidth>0&&c.ActualHeight>0));Capture(window,"settings-ambience");
+            Navigate("Motion");await Task.Delay(60);check("Motion exposes interaction feedback",Diagnostics.Descendants(window).OfType<UniformGrid>().Any(c=>UI.Identity(c)=="Interaction feedback"));
             Navigate("Notifications");await Task.Delay(60);Capture(window,"settings-notifications");
-            var choices=Diagnostics.LogicalDescendants(window).OfType<ComboBox>().ToArray();
-            var animation=choices.Single(c=>UI.Identity(c)=="illustrated-control:animation");
-            var quietStart=choices.Single(c=>UI.Identity(c)=="illustrated-control:quietStart");
-            Diagnostics.ExpandSettingsAncestors(animation);
-            bool animationVisible=animation.IsVisible&&animation.Items.Count==3;
-            Diagnostics.ExpandSettingsAncestors(quietStart);
-            check("Notifications exposes presentation and quiet schedule",animationVisible&&quietStart.IsVisible&&quietStart.Items.Count==24);
+            var parts=SettingsWindow.SettingTree(window).OfType<FrameworkElement>().ToArray();
+            check("Notifications exposes presentation and quiet schedule",new[]{"Lift","Fade","Soft scale"}.All(id=>parts.Any(part=>AutomationProperties.GetAutomationId(part)=="notice-motion:"+id))
+                &&new[]{"quiet-start","quiet-end"}.All(id=>parts.Any(part=>AutomationProperties.GetAutomationId(part)==id)));
             Navigate("AI");await Task.Delay(60);
             var presets=Diagnostics.Descendants(window).OfType<ComboBox>().Single(c=>ReferenceEquals(c.ItemsSource,AssistantProviderCatalog.Presets));Diagnostics.Descendants(window).OfType<AssistantProviderSettings>().Single().RevealSetupTarget(presets);presets.SelectedItem="Hermes Agent";
             Diagnostics.Descendants(window).OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Add provider").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(60);

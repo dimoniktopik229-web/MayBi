@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -11,137 +12,66 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
-    // The soft windows section of the Effects page: a card where a little window can be dragged and
-    // thrown with the real engine (it also shows itself off when left alone), the five motions,
-    // strength, springiness and when windows keep still.
-    private void WindowMotionSection(StackPanel body)
+    // Soft windows: the preview shows a little window that can be dragged and thrown with the real engine;
+    // it also shows itself off when left alone. The kinds of motion and the pauses are rare settings.
+    private Grid? windowMotionStage;
+    private bool windowMotionShown;
+
+    private void ShowSoftWindows(bool on)
     {
-        var s=Draft;
-        var heading=new TextBlock{Text=Localization.Text("Soft windows"),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-            FontSize=17*Accessibility.TextScale,Foreground=SettingsTheme.Bone,Margin=new(2,28,0,4)};
-        var intro=UI.Caption("Windows spring, wobble or glide on when you drag them and let go. MayBi moves the window the way Windows does, so apps keep working as usual.",11.5,UI.Muted);
-        intro.TextWrapping=TextWrapping.Wrap;intro.Margin=new(2,0,0,12);
-        body.Children.Add(heading);body.Children.Add(intro);
+        if(windowMotionShown==on||current!="Effects")return;
+        windowMotionShown=on;ShowEffectsStage();
+    }
 
-        var layout=new Grid();
-        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        var controls=new StackPanel();
-        AutomationProperties.SetAutomationId(layout,"window-motion");
+    private Border SoftWindowsCards(Settings s)
+    {
+        var motion=new WindowMotionPreview(WindowMotionTuning.From(s));
+        UI.LocalizedName(motion,"Soft windows preview");AutomationProperties.SetAutomationId(motion,"window-motion-preview");
+        var hint=CardScene.Chip("Drag the little window and let go, or throw it.");
+        hint.HorizontalAlignment=HorizontalAlignment.Left;hint.VerticalAlignment=VerticalAlignment.Top;hint.Margin=new(12,10,0,0);
+        windowMotionStage=new CardScene(motion,hint){Background=Brushes.Transparent,OwnCaption=true};
+        ((CardScene)windowMotionStage).Steady(hint);
 
-        var stage=new WindowMotionPreview(WindowMotionTuning.From(s)){MinHeight=300};
-        UI.LocalizedName(stage,"Soft windows preview");AutomationProperties.SetAutomationId(stage,"window-motion-preview");
-        var hint=new Border{CornerRadius=new(10),Padding=new(10,5,10,6),Margin=new(0,0,0,14),Background=new SolidColorBrush(Color.FromArgb(0x99,0,0,0)),
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,IsHitTestVisible=false,
-            Child=UI.Caption("Drag the little window and let go, or throw it.",11.5,Brushes.White)};
-        var pill=new Border
-        {
-            CornerRadius=new(12),Padding=new(12,5,12,6),Margin=new(12),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,
-            Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),BorderBrush=new SolidColorBrush(Color.FromArgb(46,255,255,255)),BorderThickness=new(.8),
-            Child=new TextBlock{Text=SpacedTitle(Localization.Text("Soft windows")),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-                FontSize=10.5*Accessibility.TextScale,Foreground=Brushes.White}
-        };
-        var styleName=new TextBlock{FontFamily=SettingsTheme.Display,FontWeight=FontWeights.SemiBold,FontSize=12*Accessibility.TextScale,Foreground=Brushes.White,
-            Margin=new(14),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
-        var card=new Border
-        {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,ClipToBounds=true,
-            VerticalAlignment=VerticalAlignment.Top,Child=new Grid{Children={stage,hint,pill,styleName}},
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}
-        };
-        var panel=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,
-            Padding=new(18,14,18,16),VerticalAlignment=VerticalAlignment.Top,Child=controls};
-        layout.Children.Add(card);layout.Children.Add(panel);body.Children.Add(layout);
-        void Arrange()
-        {
-            bool wide=layout.ActualWidth>=770*Accessibility.TextScale;
-            layout.ColumnDefinitions[0].Width=new GridLength(wide?1.35:1,GridUnitType.Star);
-            layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
-            panel.Margin=wide?new Thickness(16,0,0,0):new Thickness(0,16,0,0);
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
-
-        var options=new StackPanel();
-        var description=UI.Caption("",11,UI.Muted);description.TextWrapping=TextWrapping.Wrap;description.Margin=new(0,2,0,0);
-        AutomationProperties.SetAutomationId(description,"window-motion-description");
-        CheckBox edges=null!;
-        edges=Check("Bounce off the screen edges",s.WindowMotionEdgeBounce,v=>{s.WindowMotionEdgeBounce=v;Preview();});
-        AutomationProperties.SetAutomationId(edges,nameof(Settings.WindowMotionEdgeBounce));
+        Action preview=()=>{};
+        Border edges=CardRow("Bounce off the screen edges¦motion","",GestureSwitch("Bounce off the screen edges",s.WindowMotionEdgeBounce,on=>{s.WindowMotionEdgeBounce=on;preview();}));
+        var about=CardNote("");AutomationProperties.SetAutomationId(about,"window-motion-description");
         void Preview()
         {
-            stage.Tuning=WindowMotionTuning.From(s);
+            motion.Tuning=WindowMotionTuning.From(s);
             var style=WindowMotionStyles.Find(s.WindowMotionStyle);
-            styleName.Text=Localization.Text(style.Title);
-            description.Text=Localization.Text(style.Description);
+            about.Text=Localization.Text(style.Description);
             edges.Visibility=style.Id=="Throw"?Visibility.Visible:Visibility.Collapsed;
-            options.IsEnabled=s.WindowMotionEnabled;options.Opacity=s.WindowMotionEnabled?1:.5;
-            stage.Opacity=s.WindowMotionEnabled?1:.6;
         }
-        void Heading(Panel target,string text,bool first=false)
+        preview=Preview;
+        var kinds=StartChoice("Kind of motion",WindowMotionStyles.All.Select(style=>style.Title).ToArray(),Math.Max(0,Array.FindIndex(WindowMotionStyles.All,style=>style.Id==s.WindowMotionStyle)),index=>
         {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,first?0:16,0,6);
-            target.Children.Add(label);
-        }
-        var toggle=Check("Soft windows when you drag them",s.WindowMotionEnabled,v=>{s.WindowMotionEnabled=v;Preview();});
-        AutomationProperties.SetAutomationId(toggle,nameof(Settings.WindowMotionEnabled));
-        controls.Children.Add(toggle);
-        controls.Children.Add(options);
+            s.WindowMotionStyle=WindowMotionStyles.All[index].Id;Preview();ShowSoftWindows(true);motion.Replay();
+        });
+        var pauses=new UniformGrid{Columns=2};UI.LocalizedName(pauses,"When windows keep still");
+        pauses.Children.Add(PauseTile("Keep windows still in full-screen apps","A program on the whole screen¦motion","Windows keep still¦motion",PausePicture("film"),s.WindowMotionPauseFullscreen,on=>s.WindowMotionPauseFullscreen=on));
+        pauses.Children.Add(PauseTile("Keep windows still during games","Games¦motion","Windows keep still¦motion",PausePicture("game"),s.WindowMotionPauseGames,on=>s.WindowMotionPauseGames=on));
+        pauses.Children.Add(PauseTile("Keep windows still on battery power","On battery¦motion","Windows keep still¦motion",PausePicture("battery"),s.WindowMotionPauseBattery,on=>s.WindowMotionPauseBattery=on));
 
-        Heading(options,"Motion");
-        var chips=new WrapPanel{Margin=new(0,0,0,4)};UI.LocalizedName(chips,"Motion");
-        var styleChips=new List<(Button Button,string Id)>();
-        void PaintChips()
-        {
-            foreach(var (button,id) in styleChips)
-            {
-                bool on=id==s.WindowMotionStyle;
-                button.Background=on?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Line):Brushes.Transparent;
-                if(button.Content is TextBlock text)text.Foreground=on?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Bone):SettingsTheme.Quiet;
-                AutomationProperties.SetItemStatus(button,on?Localization.Text("Selected"):"");
-            }
-        }
-        foreach(var style in WindowMotionStyles.All)
-        {
-            string id=style.Id;
-            var text=UI.Caption(style.Title,12,SettingsTheme.Quiet);MayFinderAppearance.Preserve(text);
-            var button=UI.CaptionButton(style.Title,()=>{s.WindowMotionStyle=id;PaintChips();Preview();stage.Replay();Save();});
-            button.Content=text;button.Padding=new(12,4,12,5);button.MinHeight=28;button.Margin=new(0,0,6,6);button.Tag=new CornerRadius(14);
-            button.BorderThickness=new(.7);button.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Line;
-            button.ToolTip=Localization.Text(style.Description);
-            AutomationProperties.SetAutomationId(button,"window-motion-"+id);MayFinderAppearance.Preserve(button);
-            styleChips.Add((button,id));chips.Children.Add(button);
-        }
-        options.Children.Add(chips);
-        options.Children.Add(description);
-        options.Children.Add(edges);
-
-        Heading(options,"Feel");
-        AddSlider(options,"Motion strength",s.WindowMotionStrength,25,200,v=>{s.WindowMotionStrength=(int)v;Preview();},"%",5);
-        AutomationProperties.SetAutomationId(SettingTree(options).OfType<Slider>().Last(),nameof(Settings.WindowMotionStrength));
-        AddSlider(options,"Springiness",s.WindowMotionBounce,0,100,v=>{s.WindowMotionBounce=(int)v;Preview();},"%",5);
-        AutomationProperties.SetAutomationId(SettingTree(options).OfType<Slider>().Last(),nameof(Settings.WindowMotionBounce));
-
-        Heading(options,"When to keep still");
-        options.Children.Add(Check("Pause during games and in Gaming mode",s.WindowMotionPauseGames,v=>s.WindowMotionPauseGames=v));
-        options.Children.Add(Check("Pause in full-screen apps",s.WindowMotionPauseFullscreen,v=>s.WindowMotionPauseFullscreen=v));
-        options.Children.Add(Check("Pause on battery power",s.WindowMotionPauseBattery,v=>s.WindowMotionPauseBattery=v));
-        var note=UI.Caption("Resizing, snapping and maximizing work as usual. Windows of apps running as administrator, and MayBi's own windows, keep still.",11,UI.Muted);
-        note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,10,0,0);options.Children.Add(note);
-
+        var main=PageCard("Soft windows",CardRow("Soft windows when dragged¦motion","The window sways a little when you let it go.",
+            GestureSwitch("Soft windows when you drag them",s.WindowMotionEnabled,on=>{s.WindowMotionEnabled=on;ShowSoftWindows(true);})));
         string reason=app.WindowMotion?.PauseReason??"";
-        if(app.Settings.WindowMotionEnabled&&reason.Length>0&&reason!="Off")
-        {
-            var status=UI.Caption(reason switch
+        if(app.Settings.WindowMotionEnabled&&reason.Length>0&&reason!="Off"&&main.Child is Panel rows)
+            rows.Children.Add(CardNote(reason switch
             {
                 "Game"=>"Paused now: a game is running.","Fullscreen"=>"Paused now: an app fills the screen.","Battery"=>"Paused now: running on battery.",
                 "Motion"=>"Paused now: animations are turned off in Windows.","Contrast"=>"Paused now: high contrast is on.",_=>"Paused now."
-            },11,UI.Muted);
-            status.TextWrapping=TextWrapping.Wrap;status.Margin=new(0,10,0,0);controls.Children.Add(status);
-        }
-
-        PaintChips();Preview();
+            }));
+        var rare=RareSettings("Rare settings of soft windows","6 rare settings: kind of motion, strength, when windows keep still",
+            PageCard(null,CardRow("Kind of motion¦motion","",kinds),about,edges,
+                CardRow("Strength¦motion","",TrackNumber("Motion strength",nameof(Settings.WindowMotionStrength),s.WindowMotionStrength,25,200,100," %",value=>{s.WindowMotionStrength=(int)value;Preview();},5)),
+                CardRow("Springiness¦motion","",TrackNumber("Springiness",nameof(Settings.WindowMotionBounce),s.WindowMotionBounce,0,100,50," %",value=>{s.WindowMotionBounce=(int)value;Preview();},5)),
+                CardBlock("When windows keep still¦motion","Windows of programs run as administrator always keep still.",pauses)));
+        var body=new Border{Background=Brushes.Transparent,Child=new StackPanel{Children={main,rare}}};
+        AutomationProperties.SetAutomationId(body,"window-motion");
+        body.MouseEnter+=(_,_)=>ShowSoftWindows(true);
+        body.IsKeyboardFocusWithinChanged+=(_,args)=>{if(args.NewValue is true)ShowSoftWindows(true);};
+        Preview();
+        return body;
     }
 }
 

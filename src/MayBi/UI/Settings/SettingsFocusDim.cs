@@ -49,7 +49,7 @@ public sealed partial class SettingsWindow
         layout.Children.Add(card);layout.Children.Add(panel);root.Children.Add(layout);
         void Arrange()
         {
-            bool wide=layout.ActualWidth>=720*Accessibility.TextScale;
+            bool wide=layout.ActualWidth>=1000*Accessibility.TextScale;
             layout.ColumnDefinitions[0].Width=new GridLength(wide?1.2:1,GridUnitType.Star);
             layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
             Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
@@ -74,11 +74,6 @@ public sealed partial class SettingsWindow
         var toggle=Check("Dim everything except the active window",s.FocusDimEnabled,v=>{s.FocusDimEnabled=v;Preview();});
         AutomationProperties.SetAutomationId(toggle,nameof(Settings.FocusDimEnabled));
         controls.Children.Add(toggle);
-        var timer=Check("Dim automatically during focus sessions",s.FocusDimWithTimer,v=>{s.FocusDimWithTimer=v;Preview();});
-        AutomationProperties.SetAutomationId(timer,nameof(Settings.FocusDimWithTimer));
-        controls.Children.Add(timer);
-        var timerNote=UI.Caption("Only while you focus: the shade lifts for breaks and when the session ends.",11,UI.Muted);
-        timerNote.TextWrapping=TextWrapping.Wrap;timerNote.Margin=new(0,0,0,2);controls.Children.Add(timerNote);
         controls.Children.Add(options);
 
         // Shade color: chips with a dot of the real shade.
@@ -136,6 +131,8 @@ public sealed partial class SettingsWindow
             status.TextWrapping=TextWrapping.Wrap;status.Margin=new(0,10,0,0);controls.Children.Add(status);
         }
         PaintStyles();Preview();
+        // The switch that follows the focus session stands on the page itself.
+        stage.Loaded+=(_,_)=>Preview();
         return root;
     }
 }

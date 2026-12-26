@@ -83,18 +83,12 @@ internal static class ExpandedFeatureDiagnostics
         try
         {
             preferences.OpenCategory("ModeFeatures");await Task.Delay(180);
-            var selector=Diagnostics.Descendants(preferences).OfType<ComboBox>().Single(c=>UI.Identity(c)=="Choose a feature");
-            check("Profile settings contain only their profile and local-rule editors",selector.Items.Count==2 && Diagnostics.Descendants(preferences).OfType<ComboBox>().Any(c=>UI.Identity(c)=="Choose a profile to edit"));
-            bool ProfileLabelsUnique()
-            {
-                var editor=Diagnostics.Descendants(preferences).OfType<FrameworkElement>().Single(e=>UI.Identity(e)=="settings-tool-page:tools-profiles");
-                return new[]{"Choose a profile to edit","Ambient motion","Performance"}.All(key=>Diagnostics.Descendants(editor).OfType<TextBlock>().Count(t=>t.Text==Localization.Text(key))==1);
-            }
-            check("Profile settings reuse authored labels rather than duplicating them",ProfileLabelsUnique());
-            selector.SelectedIndex=1;await Task.Delay(150);
-            check("Local rules remain directly selectable inside profile settings",Diagnostics.Descendants(preferences).OfType<FrameworkElement>().Any(c=>UI.Identity(c)=="settings-tool-page:tools-rules"));
-            selector.SelectedIndex=0;await Task.Delay(120);
-            check("Returning to profiles rebuilds compact rows without duplicate labels",ProfileLabelsUnique());
+            var shown=Diagnostics.Descendants(preferences).OfType<FrameworkElement>().Select(System.Windows.Automation.AutomationProperties.GetAutomationId).ToArray();
+            check("Profiles page shows one tile for every profile, the usual one first",
+                shown.Where(id=>id.StartsWith("profile-tile:")).SequenceEqual(ModeProfile.Ids.Select(id=>"profile-tile:"+id))&&ModeProfile.Ids[0]=="Normal");
+            check("Profiles page keeps the local rules switch and the add button",
+                Diagnostics.Descendants(preferences).OfType<CheckBox>().Any(c=>UI.Identity(c)=="Enable local rules")&&
+                Diagnostics.Descendants(preferences).OfType<Button>().Any(c=>UI.Identity(c)=="Add rule"));
             preferences.OpenCategory("Appearance");
             var colors=Diagnostics.Descendants(preferences).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Color & material");
             colors.IsExpanded=true;preferences.UpdateLayout();await Task.Delay(140);
@@ -102,12 +96,9 @@ internal static class ExpandedFeatureDiagnostics
                 Diagnostics.Descendants(colors).OfType<ComboBox>().Any(c=>UI.Identity(c)=="illustrated-control:contrast"&&c.Items.Count==4)&&
                 Diagnostics.Descendants(colors).OfType<Slider>().Any(c=>UI.Identity(c)=="illustrated-control:manualOpacity"));
             preferences.OpenCategory("IslandPet");
-            var pets=Diagnostics.Descendants(preferences).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Pet appearance");
-            pets.IsExpanded=true;preferences.UpdateLayout();await Task.Delay(140);
-            check("Pet appearance keeps one character chooser and all four editor controls",
-                Diagnostics.Descendants(pets).OfType<ComboBox>().Count(c=>UI.Identity(c)=="illustrated-control:character")==1&&
-                new[]{"petColor","hat","mood","petReduced"}.All(id=>Diagnostics.Descendants(pets).OfType<Button>().Any(b=>UI.Identity(b)=="appearance-row:"+id)));
-            foreach(var (category,label,route) in new[]{("Content","Context suggestions","tools-context"),("Visibility","Cinema mode","tools-video"),("Audio","Audio profiles","tools-audio-profiles")})
+            check("Pet page keeps one character chooser and all four editor controls",
+                new[]{"character","petColor","hat","mood","petReduced"}.All(id=>Diagnostics.LogicalDescendants(preferences).OfType<FrameworkElement>().Count(c=>UI.Identity(c)=="appearance-row:"+id)==1));
+            foreach(var (category,label,route) in new[]{("Content","Context suggestions","tools-context"),("Audio","Audio profiles","tools-audio-profiles")})
             {
                 preferences.OpenCategory(category);await Task.Delay(120);
                 var disclosure=Diagnostics.Descendants(preferences).OfType<Expander>().Single(e=>UI.Identity(e)==label);

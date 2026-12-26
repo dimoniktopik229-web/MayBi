@@ -36,9 +36,7 @@ internal static class StatusTabDiagnostics
         try
         {
             window.Show();window.OpenCategory("Content");await Settle();
-            var section=SettingsWindow.SettingTree(window).OfType<Expander>().First(item=>UI.Identity(item)=="section:Enabled widgets & order");
-            section.IsExpanded=true;window.UpdateLayout();
-            var toggle=SettingsWindow.SettingTree(window).OfType<CheckBox>().First(item=>UI.Identity(item)=="Show Status tab");
+            var toggle=SettingsWindow.SettingTree(window).OfType<CheckBox>().First(item=>UI.Identity(item)=="widget-tab:status");
             toggle.Focus();toggle.IsChecked=false;await Settle();
             var draft=Field<SettingsDraft>(window,"settingsDraft");
             check("Status switch edits the draft without hiding the live tab",!draft.Working.StatusTabEnabled&&s.StatusTabEnabled&&Tabs().ContainsKey("status"));
@@ -89,7 +87,7 @@ internal static class StatusTabDiagnostics
                 CheckBox FindSystem()
                 {
                     var section=SettingsWindow.SettingTree(monitorSettings).OfType<Expander>().First(
-                        item=>UI.Identity(item)=="section:Enabled widgets & order");
+                        item=>UI.Identity(item)=="Rare widget settings");
                     section.IsExpanded=true;monitorSettings.UpdateLayout();
                     return SettingsWindow.SettingTree(monitorSettings).OfType<CheckBox>().First(
                         item=>item.IsVisible&&AutomationProperties.GetAutomationId(item)=="widget-order:widgets:system");

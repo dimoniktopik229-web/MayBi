@@ -16,7 +16,7 @@ public sealed partial class SettingsWindow
 {
     private string? illustratedPreviewId;
     private Action<string,bool>? illustratedPreview;
-    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Colors" or "Effects" or "Cursors" or "Sounds" or "FrameGlow" or "Sandbox" or WindowsIntegrationCategory or StartMenuAppearanceCategory or SettingsWindowAppearanceCategory or "Notifications" or "Performance" or "Appearance" or IslandPetCategory or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
+    private static bool UsesIllustratedSettings(string category)=>category is "Application" or "Colors" or "Sandbox" or WindowsIntegrationCategory or SettingsWindowAppearanceCategory or "Appearance" or IslandPetCategory or "Ambience" or "WidgetBuilder" || UsesGeometryPage(category);
     private static string GeneralControlId(string id)=>"general-control:"+id;
     private static string IllustratedControlId(string id)=>"illustrated-control:"+id;
     private void ShowIllustratedPreview(string id)=>illustratedPreview?.Invoke(id,true);
@@ -53,13 +53,6 @@ public sealed partial class SettingsWindow
                 previous.Scene.Child=null;
                 previous.Scene.Visibility=Visibility.Collapsed;
                 if(previous.Report!=null)previous.Report.Visibility=Visibility.Collapsed;
-                previous.Frame.BorderBrush=NeutralRowDivider();
-                if(!neutral)
-                {
-                    previous.Frame.BorderThickness=new(0,0,0,1);
-                    previous.Frame.CornerRadius=new(0);
-                    previous.Frame.Background=Brushes.Transparent;
-                }
                 previous.Preview.Background=Brushes.Transparent;
                 AutomationProperties.SetItemStatus(previous.Preview,Localization.Text("Not selected"));
             }
@@ -68,14 +61,10 @@ public sealed partial class SettingsWindow
             if(wasComparingDesktopMenus!=ComparingDesktopMenus)refreshSettingsLayout?.Invoke();
             if(id==null)return;
             var row=rows[id];
-            // Notification rows open on the person's own desktop, the alert coming out of their island.
-            var desktopScene=rail&&category=="Notifications"?NotificationCardScene(id):null;
             if(rail)
             {
-                appearancePreviewBody.Child=desktopScene??StageForCard(id=="resetPage"?IllustratedResetSample(category):createSample(id));
-                // Over a desktop the caption stays short, so it does not cover the island.
-                appearancePreviewName.Text=desktopScene!=null&&groups.SelectMany(g=>g.Options).FirstOrDefault(o=>o.Id==id) is {} named
-                    ?Localization.Text(named.Title):AutomationProperties.GetName(row.Preview);
+                appearancePreviewBody.Child=StageForCard(id=="resetPage"?IllustratedResetSample(category):createSample(id));
+                appearancePreviewName.Text=AutomationProperties.GetName(row.Preview);
                 appearancePreviewValue.Text="";
                 row.Scene.Visibility=Visibility.Collapsed;
             }
@@ -85,13 +74,6 @@ public sealed partial class SettingsWindow
                 row.Scene.Visibility=Visibility.Visible;
             }
             if(row.Report!=null)row.Report.Visibility=Visibility.Visible;
-            row.Frame.BorderBrush=SettingsTheme.NeutralAccent;
-            if(!neutral)
-            {
-                row.Frame.BorderThickness=new(2,0,0,1);
-                row.Frame.CornerRadius=new(0);
-                row.Frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.SelectionSurface;
-            }
             row.Preview.Background=Brushes.Transparent;
             AutomationProperties.SetItemStatus(row.Preview,Localization.Text("Selected"));
             if(reveal&&!rail)
@@ -125,8 +107,6 @@ public sealed partial class SettingsWindow
                     row.Frame.GotKeyboardFocus+=(_,_)=>Show(option.Id);
                 }
                 rows.Add(option.Id,row);
-                bool hasSupplement=supplements?.GetValueOrDefault(option.Id)!=null;
-                row.Frame.SetValue(CompatibleEditorRowProperty,hasSupplement?0:control is CheckBox?1:control is ComboBox?2:0);
                 body.Children.Add(row.Frame);
                 void Update()
                 {
@@ -144,8 +124,7 @@ public sealed partial class SettingsWindow
                     control.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((_,_)=>Update()));
                 }
             }
-            var card=CreateGeneralTile(group,body,general);
-            if(rail)PairCompatibleEditorRows(card.Frame);
+            var card=CreateGeneralTile(group,body);
             sections.Add(card);
             page.Children.Add(card.Frame);
             card.Disclosure.Expanded+=(_,args)=>
@@ -204,11 +183,10 @@ public sealed partial class SettingsWindow
 
     private static FrameworkElement IllustratedResetSample(string category)
     {
-        bool notifications=category=="Notifications";
         return IllustratedScene("resetPage","reset","Category reset",
             GeneralTiles(3,
-                GeneralTile(notifications?"bell":"chip",notifications?"Notification preferences":"Two performance settings",
-                    notifications?"Delivery, quiet hours, sounds, filters and downloads":"Economy mode and WPF rendering"),
+                GeneralTile("chip","Two performance settings",
+                    "Economy mode and WPF rendering"),
                 GeneralTile("sliders","Draft","Standard values are staged"),
                 GeneralTile("backup","Apply changes","MayBi saves a backup before applying")));
     }
@@ -226,43 +204,25 @@ public sealed partial class SettingsWindow
     }
 
     private FrameworkElement IllustratedSlider(double value,double min,double max,string unit,Action<double> stage,double step=1,
-        Func<bool>? canStage=null,bool adaptive=false)
+        Func<bool>? canStage=null,bool adaptive=false,double usual=double.NaN)
     {
-        string Format(double n)=>n.ToString("0",CultureInfo.InvariantCulture);
-        var slider=new Slider { Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true };
-        var input=UI.Input("Enter exact value",Format(value));
-        input.Width=46;
-        input.Margin=new(8,0,0,0);
-        input.Padding=new(5,4,5,4);
-        input.HorizontalContentAlignment=HorizontalAlignment.Right;
-        var suffix=UI.Caption(unit,11,SettingsTheme.Quiet);
-        suffix.Margin=new(4,0,0,0);
-        var row=new DockPanel
-        {
-            Width=adaptive?double.NaN:203,MaxWidth=203,
-            HorizontalAlignment=adaptive?HorizontalAlignment.Stretch:HorizontalAlignment.Left
-        };
-        if(adaptive)slider.MinWidth=24;
-        DockPanel.SetDock(suffix,Dock.Right);
-        DockPanel.SetDock(input,Dock.Right);
-        row.Children.Add(suffix);
-        row.Children.Add(input);
-        row.Children.Add(slider);
+        var (view,slider,input)=TrackField("",value,min,max,unit,step,usual);
+        if(!adaptive)view.Width=SliderRowWidth;else view.MinWidth=280;
         slider.ValueChanged+=(_,_) =>
         {
-            if(!input.IsKeyboardFocusWithin)input.Text=Format(slider.Value);
+            if(!input.IsKeyboardFocusWithin)input.Text=NumberText(slider.Value);
             if(canStage?.Invoke()==false)return;
             stage(slider.Value);
             Save();
         };
         void Commit()
         {
-            if(double.TryParse(input.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out double candidate) && double.IsFinite(candidate))
+            if(double.TryParse(input.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out double candidate) && double.IsFinite(candidate))
                 slider.Value=Math.Clamp(Math.Round(candidate/step)*step,min,max);
-            input.Text=Format(slider.Value);
+            input.Text=NumberText(slider.Value);
         }
         input.LostKeyboardFocus+=(_,_)=>Commit();
         input.KeyDown+=(_,e)=> { if(e.Key==Key.Enter){Commit();e.Handled=true;} };
-        return row;
+        return view;
     }
 }

@@ -31,7 +31,7 @@ internal sealed partial class AssistantProviderSettings
         var agent=new ComboBox{IsEditable=true,IsTextSearchEnabled=true,Text=saved?.Model??"hermes-agent"};Label(p,"3 · Check the server and choose its advertised agent",agent);
         var images=new CheckBox{Content=UI.Text(Localization.Text("Allow the window/display images I choose to share"),11),IsChecked=saved?.Vision==true,Margin=new(0,12,0,8)};p.Children.Add(images);
         p.Children.Add(UI.Text(Localization.Text("Image understanding depends on the model configured in Hermes. The agent/model list is not a list of all underlying LLMs; change the agent’s LLM in Hermes."),11,UI.Muted));
-        var result=UI.Text(Localization.Text("Not connected yet. Check server reads metadata only; it does not start an agent task."),11,UI.Muted);result.Margin=new(0,8,0,8);p.Children.Add(result);
+        var result=UI.Text(embeddedLook?"":Localization.Text("Not connected yet. Check server reads metadata only; it does not start an agent task."),11,UI.Muted);result.Margin=new(0,8,0,8);p.Children.Add(result);if(embeddedLook)QuietWhenEmpty(result);
         var buttons=new WrapPanel();var check=AssistantWindow.Pill("Check server",()=>{});var connect=AssistantWindow.Pill("Connect & use Hermes",()=>{},true);buttons.Children.Add(check);buttons.Children.Add(connect);p.Children.Add(buttons);
         CancellationTokenSource? pending=null;
         string BaseUrl()
@@ -82,6 +82,57 @@ internal sealed partial class AssistantProviderSettings
             }
             catch(Exception ex){result.Text=Localization.Text("Could not save Hermes connection: ")+ex.Message;Feedback(result.Text,true);}
         };
-        p.Unloaded+=(_,_)=>{pending?.Cancel();secret.Clear();};hermesSetup=new Expander{Header=Localization.Text("Connect Hermes · guided setup"),Content=p,Margin=new(0,12,0,10)};return hermesSetup;
+        if(!embeddedLook){p.Unloaded+=(_,_)=>{pending?.Cancel();secret.Clear();};return hermesSetup=new Expander{Header=Localization.Text("Connect Hermes · guided setup"),Content=p,Margin=new(0,12,0,10)};}
+        // Mockup 30: four numbered steps in one card, the rest below. The controls and handlers are the ones above.
+        p.Children.Clear();buttons.Children.Clear();
+        foreach(var box in new FrameworkElement[]{address,profile,secret,agent}){box.Margin=new(0);box.MinHeight=36;box.Height=36;box.VerticalAlignment=VerticalAlignment.Center;}
+        foreach(var box in new Control[]{address,profile,secret}){box.Background=SettingsTheme.Void;box.BorderBrush=SettingsTheme.Line;}
+        address.Width=250;profile.Width=130;secret.Width=300;agent.Width=230;images.Content=null;images.Margin=new(0);images.VerticalAlignment=VerticalAlignment.Center;UI.LocalizedName(images,"Allow window and screen pictures");
+        SettingsWindow.Pill(check,false);check.Margin=connect.Margin=new(0);result.Margin=new(2,6,0,0);result.FontSize=12;result.TextWrapping=TextWrapping.Wrap;
+        var marks=new (Border Circle,TextBlock Number)[4];
+        Border Step(int index,string title,string help,params FrameworkElement[] controls)
+        {
+            var number=UI.Text((index+1).ToString(),12,SettingsTheme.Bone);number.FontWeight=FontWeights.SemiBold;number.HorizontalAlignment=HorizontalAlignment.Center;number.VerticalAlignment=VerticalAlignment.Center;
+            var circle=new Border{Width=28,Height=28,CornerRadius=new(14),Child=number,Background=SettingsTheme.LineSoft,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
+            marks[index]=(circle,number);
+            var heading=SettingsWindow.RowHeading(circle,SettingsWindow.RowTitle(title),help);
+            var row=SettingsWindow.CardRow(SettingsWindow.RowLayout(heading,Line(controls)));
+            return new Border{CornerRadius=new(12),Padding=new(14,0,14,0),Margin=new(0,0,0,6),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),Child=row};
+        }
+        // An empty box says what goes into it.
+        static Grid Hinted(TextBox box,string hint)
+        {
+            var words=UI.Caption(hint,12,SettingsTheme.Quiet);words.IsHitTestVisible=false;words.VerticalAlignment=VerticalAlignment.Center;words.Margin=new(12,0,0,0);
+            void Show()=>words.Visibility=box.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+            box.TextChanged+=(_,_)=>Show();Show();
+            return new Grid{Children={box,words}};
+        }
+        var numbered=new StackPanel{Children=
+        {
+            Step(0,"Hermes address","The profile can be left empty.",address,Hinted(profile,"Profile¦hermes")),
+            Step(1,"Key","API_SERVER_KEY from your Hermes.",secret),
+            Step(2,"Check the server","No tasks are sent to the agent.",check),
+            Step(3,"Choose an agent","It will answer in chat.",agent,connect)
+        }};
+        var steps=SettingsWindow.PageCard("Connect step by step",numbered,result);
+        var more=SettingsWindow.PageCard("More¦options",
+            Row("Allow window and screen pictures","Only the ones you share yourself.","background","screen",images),
+            Row("Setup on the Hermes side","A ready template and a guide.","size","settings",
+                Action("Copy template",()=>Clipboard.SetText("API_SERVER_ENABLED=true\nAPI_SERVER_KEY=<your-own-long-random-key>\n\n# Start or restart after saving the profile .env:\nhermes gateway")),
+                Action("Guide",()=>Process.Start(new ProcessStartInfo("https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server/"){UseShellExecute=true}))));
+        void Mark()
+        {
+            bool[] done={address.Text.Trim().Length>0,secret.Password.Length>0||ai.Options.Providers.Any(v=>v.Backend=="Hermes"),agent.ItemsSource!=null,ai.Provider?.Backend=="Hermes"};
+            for(int i=0;i<4;i++)
+            {
+                // A drawn tick sits in the middle of the circle; the text one hangs below it.
+                marks[i].Circle.Child=done[i]?new System.Windows.Shapes.Path{Data=System.Windows.Media.Geometry.Parse("M0,5 L4.5,9.5 L13,0"),Stroke=Good,StrokeThickness=2.4,StrokeStartLineCap=System.Windows.Media.PenLineCap.Round,StrokeEndLineCap=System.Windows.Media.PenLineCap.Round,StrokeLineJoin=System.Windows.Media.PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}:marks[i].Number;
+                marks[i].Circle.Background=done[i]?UI.Brush("#334ADE80"):SettingsTheme.LineSoft;
+            }
+        }
+        address.TextChanged+=(_,_)=>Mark();secret.PasswordChanged+=(_,_)=>Mark();System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty,typeof(ComboBox)).AddValueChanged(agent,(_,_)=>Mark());
+        var layout=new StackPanel{Children={steps,more}};layout.IsVisibleChanged+=(_,_)=>Mark();Mark();
+        layout.Unloaded+=(_,_)=>{pending?.Cancel();secret.Clear();};
+        hermesSetup=new Expander{Content=layout};UI.LocalizedName(hermesSetup,"Connect Hermes");WithoutHeader(hermesSetup);return hermesSetup;
     }
 }
