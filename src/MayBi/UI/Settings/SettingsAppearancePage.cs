@@ -358,34 +358,46 @@ public sealed partial class SettingsWindow
             if(Chosen() is not {Custom:true} selected)return;
             s.AppearancePacks.Remove(selected.Pack);appearanceSelectedPack=null;Save();Navigate(current);
         });
-        remove.Visibility=Chosen()?.Custom==true?Visibility.Visible:Visibility.Collapsed;
+        remove.Visibility=Visibility.Collapsed;
         if(appearanceSelectedPack!=null)appearancePackExample=Chosen()?.Pack;
         var packPanel=new StackPanel();
         choice.MaxWidth=320;choice.HorizontalAlignment=HorizontalAlignment.Left;
         packPanel.Children.Add(choice);
         // The thumbnails are the choice; the list and its button stay only as their model.
         choice.Visibility=apply.Visibility=Visibility.Collapsed;
-        var actions=new WrapPanel{Margin=new(0,5,0,0),Children={apply,remove}};
-        remove.Margin=new(5,0,0,0);
-        packPanel.Children.Add(actions);
-        // Every pack as a thumbnail: a click shows it in the preview, a double click applies it.
-        var gallery=new WrapPanel{Margin=new(-3,10,-3,0)};
+        // Every look as a picture of the desktop in it; a click puts it into the draft.
+        var hint=UI.Caption(Localization.Text("Click a look and it appears in the preview at once. “Apply” keeps it."),12,SettingsTheme.Quiet);
+        hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new(0,0,0,10);packPanel.Children.Add(hint);
+        var gallery=new UniformGrid{Columns=3,Margin=new(0,0,-10,0)};
+        var mine=new UniformGrid{Columns=3,Margin=new(0,0,-10,0)};
         var frames=new List<Border>();
-        void Mark(){for(int i=0;i<frames.Count;i++)frames[i].BorderBrush=i==choice.SelectedIndex?SettingsTheme.NeutralAccent:Brushes.Transparent;}
+        void Mark(){for(int i=0;i<frames.Count;i++)frames[i].BorderBrush=i==choice.SelectedIndex?SettingsTheme.NeutralAccent:SettingsTheme.LineSoft;}
         for(int i=0;i<entries.Length;i++)
         {
             int index=i;var entry=entries[i];
-            var label=UI.Caption(entry.Caption,11,SettingsTheme.Bone);label.TextTrimming=TextTrimming.CharacterEllipsis;label.TextWrapping=TextWrapping.NoWrap;label.MaxWidth=114;label.Margin=new(2,4,2,0);label.ToolTip=entry.Caption;
-            var frame=new Border{BorderThickness=new(1.5),CornerRadius=new(12),Padding=new(2),Child=PresetThumbnail(entry.Pack,112,64)};
-            var thumb=new Button{Content=new StackPanel{Children={frame,label}},Padding=new(3),Margin=new(0,0,8,6),Background=Brushes.Transparent,
-                BorderThickness=new(0),Tag=new CornerRadius(12),HorizontalContentAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand};
+            var label=UI.Caption(entry.Caption,12.5,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.TextWrapping=TextWrapping.Wrap;label.Margin=new(10,8,10,9);
+            var frame=new Border{BorderThickness=new(1.5),CornerRadius=new(14),Background=SettingsTheme.CardRaised,Child=new StackPanel{Children={PackScene(entry.Pack),label}}};
+            var thumb=new Button{Content=frame,Padding=new(0),Background=Brushes.Transparent,BorderThickness=new(0),Tag=new CornerRadius(14),
+                HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Top,Cursor=System.Windows.Input.Cursors.Hand};
             System.Windows.Automation.AutomationProperties.SetName(thumb,entry.Caption);
             System.Windows.Automation.AutomationProperties.SetAutomationId(thumb,"appearance-pack-thumb:"+index);
             thumb.ToolTip=entry.Caption;
             thumb.Click+=(_,_)=>{choice.SelectedIndex=index;AppearancePackPolicy.Apply(s,entry.Pack);Save();Navigate(current);};
-            frames.Add(frame);gallery.Children.Add(thumb);
+            frames.Add(frame);
+            var holder=new Grid{Margin=new(0,0,10,10),Children={thumb}};
+            if(entry.Custom)
+            {
+                var cross=UI.Button("\u00D7",()=>{s.AppearancePacks.Remove(entry.Pack);appearanceSelectedPack=null;Save();Navigate(current);});
+                cross.Width=cross.Height=24;cross.Padding=new(0);cross.HorizontalAlignment=HorizontalAlignment.Right;cross.VerticalAlignment=VerticalAlignment.Top;cross.Margin=new(0,6,6,0);
+                System.Windows.Automation.AutomationProperties.SetName(cross,Localization.Text("Remove appearance pack")+": "+entry.Caption);
+                System.Windows.Automation.AutomationProperties.SetAutomationId(cross,"appearance-pack-remove:"+index);
+                holder.Children.Add(cross);
+                mine.Children.Add(holder);
+            }
+            else gallery.Children.Add(holder);
         }
         Mark();packPanel.Children.Add(gallery);
+        packPanel.Children.Add(new StackPanel{Children={apply,remove}});
         choice.SelectionChanged+=(_,_)=>Mark();
         choice.SelectionChanged+=(_,_) =>
         {
@@ -413,14 +425,55 @@ public sealed partial class SettingsWindow
             Save();Navigate(current);SetSaveFeedback("Appearance pack saved in the draft.");
         });
         Outlined(save);
-        editors["savePack"]=new(new StackPanel{Children={name,save,report}});
-        var restore=GeneralAction("Restore previous appearance","Restore",()=>
+        // Own looks and the tile that saves the present one.
+        var words=UI.Caption(Localization.Text("New look¦pack"),12.5,SettingsTheme.Bone);words.FontWeight=FontWeights.SemiBold;
+        var same=UI.Caption(Localization.Text("The same name updates the old one"),11.5,SettingsTheme.Quiet);same.TextWrapping=TextWrapping.Wrap;
+        save.Content=Localization.Text("Save the present look");save.HorizontalAlignment=HorizontalAlignment.Stretch;
+        var make=new Border{BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,CornerRadius=new(14),Background=SettingsTheme.CardRaised,Margin=new(0,0,10,10),VerticalAlignment=VerticalAlignment.Top,
+            Padding=new(12),Child=new StackPanel{Children={name,save,report,words,same}}};
+        words.Margin=new(0,10,0,0);
+        mine.Children.Add(make);
+        var heading=new DockPanel{Margin=new(0,0,0,8)};
+        var count=UI.Caption(Localization.Format("{0} of 32",s.AppearancePacks.Count),11.5,SettingsTheme.Quiet);DockPanel.SetDock(count,Dock.Right);heading.Children.Add(count);
+        heading.Children.Add(UI.Caption(Localization.Text("Your looks"),12.5,SettingsTheme.Quiet));
+        editors["savePack"]=new(new StackPanel{Children={heading,mine}});
+        var restore=GeneralAction("Restore previous appearance","Bring back¦caps",()=>
         {
             if(AppearancePackPolicy.Restore(s)){Save();Navigate(current);}
         });
         restore.IsEnabled=s.PreviousAppearance!=null;
         Outlined(restore);
         editors["restorePack"]=new(restore);
+    }
+
+    // A desktop in the look of a pack: island, what is playing, weather and dock (mockup mk64-1).
+    private static FrameworkElement PackScene(AppearancePack p)
+    {
+        bool light=p.Style=="Light",contrast=Accessibility.HighContrast;
+        var tone=PresetSurface(p);
+        Brush surface=contrast?SystemColors.WindowBrush:new SolidColorBrush(p.Style=="Glass"?Color.FromArgb((byte)(150+Math.Clamp(p.GlassOpacity,0,1)*90),tone.R,tone.G,tone.B):tone);
+        Brush ink=contrast?SystemColors.WindowTextBrush:light?UI.Brush("#202331"):Brushes.White,accent=PresetAccent(p);
+        double radius=Math.Clamp(p.CornerRadius/2,4,12);
+        var scene=new Canvas{Width=224,Height=120,ClipToBounds=true,Background=contrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}};
+        TextBlock Words(string text,double size,bool strong=false)=>new(){Text=text,FontSize=size,Foreground=ink,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal};
+        void Put(FrameworkElement part,double x,double y){Canvas.SetLeft(part,x);Canvas.SetTop(part,y);scene.Children.Add(part);}
+        Put(new Border{Width=96,Height=15,CornerRadius=new(0,0,radius,radius),Background=surface,Padding=new(10,1,8,0),Child=new DockPanel{LastChildFill=false,Children={Words("12:30",8,true)}}},64,0);
+        var progress=new Grid{Height=3,Width=96,HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,5,0,0),Children=
+        {
+            new Border{CornerRadius=new(1.5),Background=ink,Opacity=.25},
+            new Border{CornerRadius=new(1.5),Background=accent,Width=54,HorizontalAlignment=HorizontalAlignment.Left}
+        }};
+        var song=new StackPanel{Children={Words(Localization.Text("Quiet wave¦sample"),8.5,true),Words(Localization.Text("Northern shore¦sample"),7.5)}};
+        var cover=new Border{Width=22,Height=22,CornerRadius=new(5),Margin=new(0,0,7,0),Background=new ImageBrush(PreviewArtwork.SongCover){Stretch=Stretch.UniformToFill}};
+        Put(new Border{Width=114,CornerRadius=new(radius),Background=surface,Padding=new(8,7,8,8),
+            Child=new StackPanel{Children={new StackPanel{Orientation=Orientation.Horizontal,Children={cover,song}},progress}}},11,30);
+        var weather=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Children={Words("21°",15,true),Words(Localization.Text("Cloudy¦preview"),7.5)}};
+        Put(new Border{Width=50,Height=49,CornerRadius=new(radius),Background=surface,Child=weather},163,30);
+        var icons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        foreach(string tint in new[]{"#8E8E93","#5AA8FF","#F4C04E","#79D88B","#B18CF2"})
+            icons.Children.Add(new Border{Width=13,Height=13,CornerRadius=new(4),Margin=new(2.5,0,2.5,0),Background=UI.Brush(tint)});
+        Put(new Border{Width=112,Height=23,CornerRadius=new(radius),Background=surface,Child=icons},56,91);
+        return new Viewbox{Child=new Border{Child=scene,CornerRadius=new(12),Clip=new RectangleGeometry(new Rect(0,0,224,120),12,12)},Stretch=Stretch.Uniform};
     }
 
     private static void Outlined(FrameworkElement action)
@@ -482,7 +535,7 @@ public sealed partial class SettingsWindow
                 var frame=CreateAppearanceRow(option,editor.View,()=>Show(option.Id,false));
                 rows.Add(option.Id,(frame,option,editor));
                 // "From music" draws its own cards (mockup mk64-5), with its heading inside them.
-                if(option.Id is "trackColors" or "style" or "surfaces" or "pack")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
+                if(option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack")appearanceRows[option.Id].Visibility=Visibility.Collapsed;
                 if(current!="Appearance"||group.Section=="Colors from music"){body.Children.Add(frame);continue;}
                 string? title=ThemeCardTitle(option.Id);
                 if(title!=null||runs.Count==0)runs.Add((title,[]));
@@ -586,10 +639,9 @@ public sealed partial class SettingsWindow
             control.Resources.Remove("CheckedFill");
             control.Resources.Remove("CheckedText");
         }
-        if(option.Id is "savePack")control.Width=230;
-        // Rows named by their card heading start at the card's left edge.
-        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack";
-        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id=="pack",headed?0:RowTextInset));
+                // Rows named by their card heading start at the card's left edge.
+        bool headed=option.Id is "trackColors" or "style" or "surfaces" or "pack" or "savePack";
+        var frame=RowFrame(RowLayout(selector,control,fullWidth||composite||control is ColorPicker||option.Id is "pack" or "savePack",headed?0:RowTextInset));
         // Clicking unused row space selects its example. The editor keeps its own input behavior.
         frame.PreviewMouseDown+=(_,args)=>
         {

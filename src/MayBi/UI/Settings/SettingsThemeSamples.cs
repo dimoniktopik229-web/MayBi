@@ -55,7 +55,9 @@ public sealed partial class SettingsWindow
         line1.Children.Add(UI.Text(Localization.Text("Now playing"),12,look.Ink));
         var wave=new ActivityVisual{Width=26,Height=16,WaveOnly=true,Slender=true,Margin=new(8,0,0,0)};wave.Pose();
         line1.Children.Add(wave);
-        Part(line1,left+island.Size.Width+8,3,176,34,17);
+        // It hangs from the edge like the island: square above, round below.
+        Part(line1,left+island.Size.Width+8,0,176,34,17);
+        ((Border)desk.Children[desk.Children.Count-1]).CornerRadius=new(0,0,17,17);
         var forecast=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         forecast.Children.Add(SampleWords(PreviewCity(s),14,look.Ink));
         forecast.Children.Add(SampleWords(Localization.Text("Today"),11,look.Ink));
@@ -88,7 +90,7 @@ public sealed partial class SettingsWindow
             pills.Children.Add(new Border{Child=words,Height=28,CornerRadius=new(14),Padding=new(0,5,0,0),Margin=new(0,0,6,0),Background=on?Accent(ThemeSurface.Settings):look.Tile});
         }
         sound.Children.Add(pills);
-        Part(sound,694,48,234,128,22);
+        Part(sound,694,56,234,118,22);
         return new Viewbox{Child=desk,Stretch=Stretch.Uniform,VerticalAlignment=VerticalAlignment.Center};
     }
 
