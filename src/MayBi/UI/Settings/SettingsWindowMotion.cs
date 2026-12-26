@@ -30,6 +30,7 @@ public sealed partial class SettingsWindow
         var hint=CardScene.Chip("Drag the little window and let go, or throw it.");
         hint.HorizontalAlignment=HorizontalAlignment.Left;hint.VerticalAlignment=VerticalAlignment.Top;hint.Margin=new(12,10,0,0);
         windowMotionStage=new CardScene(motion,hint){Background=Brushes.Transparent,OwnCaption=true};
+        ((CardScene)windowMotionStage).Steady(hint);
 
         Action preview=()=>{};
         Border edges=CardRow("Bounce off the screen edges¦motion","",GestureSwitch("Bounce off the screen edges",s.WindowMotionEdgeBounce,on=>{s.WindowMotionEdgeBounce=on;preview();}));

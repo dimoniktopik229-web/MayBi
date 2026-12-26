@@ -600,6 +600,13 @@ internal static class SettingsControlsAudit
         // The card with the look of the snow, lit while the snow is chosen.
         SettingsWindow.SettingTree(window).OfType<FrameworkElement>().First(part=>System.Windows.Automation.AutomationProperties.GetAutomationId(part)=="effect-style-Depth").BringIntoView();
         await Settle();Save("snow-card");
+        // The whole page with the snow chosen, so the lit cards can be compared with the mockup.
+        for(int part=0;part<8;part++)
+        {
+            double offset=part*scroll.ViewportHeight*.6;
+            scroll.ScrollToVerticalOffset(offset);await Settle();Save("snow-s"+part);
+            if(offset>=scroll.ScrollableHeight)break;
+        }
         Call("DiscardSettingsDraft");await Settle();
         check("Effects: cancel returns the choice",Draft().DesktopEffect==before);
         Click(ById<Button>("effect-Snow"));Click(ById<Button>("effect-style-Depth"));await Settle();
