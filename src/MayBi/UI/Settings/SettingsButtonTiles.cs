@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -40,7 +40,8 @@ public sealed partial class SettingsWindow
         Border Box(UIElement child,Brush back,Thickness padding)=>new(){Child=child,Background=back,BorderBrush=line,BorderThickness=new(1),CornerRadius=new(10),Padding=padding};
         TextBlock Words(string text,double size,Brush brush)=>UI.Text(Localization.Text(text),size,brush);
         var title=Words("Smart clipboard¦sample",18,Brushes.White);title.FontWeight=s.BoldHeadings?FontWeights.Bold:FontWeights.Normal;
-        var search=Box(Words("Search text¦sample",13,ink),fill,new(14,8,14,8));search.Margin=new(0,10,0,10);
+        var lens=Icons.Create("search",14,ink);lens.Margin=new(0,0,10,0);
+        var search=Box(new StackPanel{Orientation=Orientation.Horizontal,Children={lens,Words("Search text¦sample",13,ink)}},fill,new(14,8,14,8));search.Margin=new(0,12,0,12);
         var filters=new StackPanel{Orientation=Orientation.Horizontal};
         foreach(var (name,index) in new[]{"All¦sample","Text¦sample","Links¦sample","Colors¦sample"}.Select((name,index)=>(name,index)))
         {
@@ -52,20 +53,26 @@ public sealed partial class SettingsWindow
         row.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Children={new Border{Width=28,Height=28,CornerRadius=new(8),Margin=new(0,0,12,0),Background=UI.Brush("#7C5CFF")},code}});
         var dots=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new(0,0,0,10)};
         for(int i=0;i<5;i++)dots.Children.Add(new Border{Width=i==1?18:6,Height=6,CornerRadius=new(3),Margin=new(3,0,3,0),Background=i==1?Brushes.White:UI.Brush("#70FFFFFF")});
-        var body=new Border{Padding=new(28,12,28,14),VerticalAlignment=VerticalAlignment.Top,Child=new StackPanel{Children={dots,title,search,filters,row}}};
-        var size=new Size(520,236);
+        var body=new Border{Padding=new(36,14,36,18),VerticalAlignment=VerticalAlignment.Top,Child=new StackPanel{Children={dots,title,search,filters,row}}};
+        var size=new Size(520,250);
         return (OpenWeatherIsland(s,size,body),size);
     }
 
-    private static Border TilePicture(double height,UIElement over)=>new()
+    private static Border TilePicture(double height,UIElement over)
     {
-        Height=height,CornerRadius=new(14),ClipToBounds=true,IsHitTestVisible=false,
+        var picture=new Border
+        {
+        Height=height,CornerRadius=new(16,16,0,0),ClipToBounds=true,IsHitTestVisible=false,
         // The wallpaper fills the tile at any width; the menu or island keeps its size.
         Child=new Grid{Children=
         {
             new Border{Background=Accessibility.HighContrast?SystemColors.WindowBrush:new ImageBrush(PreviewArtwork.Coast){Stretch=Stretch.UniformToFill}},over
         }}
     };
+        // A border does not clip its child to its round corners by itself; the top corners follow the tile's.
+        picture.SizeChanged+=(_,_)=>picture.Clip=new RectangleGeometry(new Rect(0,0,picture.ActualWidth,picture.ActualHeight+16),16,16);
+        return picture;
+    }
 
     private static Border MenuPicture(bool glass)
     {

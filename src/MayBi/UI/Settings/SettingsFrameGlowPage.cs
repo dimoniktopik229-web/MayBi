@@ -227,7 +227,8 @@ public sealed partial class SettingsWindow
             scene.Children.Add(new Rectangle{RadiusX=5,RadiusY=5,Stroke=white,StrokeThickness=1.4,StrokeDashArray=new([3,2.4]),Margin=new(9,8,9,8)});
             scene.Children.Add(new Ellipse{Width=16,Height=16,Stroke=white,StrokeThickness=1.6,Fill=UI.Brush("#F0503C")});
         }
-        return new Border{Child=scene,Width=78,Height=52,CornerRadius=new(10),ClipToBounds=true,Background=PreviewCardWallpaper,IsHitTestVisible=false};
+        // The fixed clip rounds the window picture too: a border does not clip its child by itself.
+        return new Border{Child=scene,Width=78,Height=52,CornerRadius=new(10),ClipToBounds=true,Clip=new RectangleGeometry(new Rect(0,0,78,52),10,10),Background=PreviewCardWallpaper,IsHitTestVisible=false};
     }
 
     // Round colors; a color set earlier that is not among them takes the last place.

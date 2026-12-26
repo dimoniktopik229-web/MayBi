@@ -33,7 +33,8 @@ public sealed partial class SettingsWindow
             { } id when IslandRows.Contains(id)=>"media",
             _=>null
         };
-        var desk=DeskWall(s,light);
+        // The buttons tab is judged on the clipboard alone, as in the mockup: no dock under it.
+        var desk=DeskWall(s,light,open!="clips");
         if(open!=null)return OpenDesk(desk,s,open);
         var look=MayFinderAppearance.For(s);
         Brush Accent(ThemeSurface surface)=>Accessibility.HighContrast||ThemePalette.UsesDefault(surface,s)
@@ -105,30 +106,30 @@ public sealed partial class SettingsWindow
     private static readonly string[] IslandRows=["islandStyle","same","islandColor","collapsedColor","collapsedOpacity","useTheme","accent","opacity","blackGlass","contrast","manualOpacity","glassStrength"];
 
     // The wallpaper with the person's dock, as wide as the preview card.
-    private Grid DeskWall(Settings s,bool light)
+    private Grid DeskWall(Settings s,bool light,bool dock=true)
     {
         var desk=new Grid{Width=960,Height=240,ClipToBounds=true};
         if(Accessibility.HighContrast)return desk;
         var wall=new StudioDesktop(false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,new Size(960,240))
-            {NoIsland=true,SampleDock=true,LightWallpaper=light};
+            {NoIsland=true,SampleDock=dock,Bare=!dock,LightWallpaper=light};
         wall.Paint(s);desk.Children.Add(wall);
         return desk;
     }
 
     private FrameworkElement OpenDesk(Grid desk,Settings s,string tab)
     {
-        if(tab=="media"){s=PreferenceReset.CloneOf(s);s.LyricsEnabled=false;}
         // On "From music" the player shows the chosen cover, and its background when that is switched on.
         ImageSource? cover=activeAppearanceOption?.Id is "trackColors" or "album"?trackSample.Cover:null;
+        // The island and music rows use the player of "Music and sound": large, with no column of words.
         var made=tab=="closed"?CapsuleIsland(s,false):tab=="clips"?ClipboardIsland(s)
-            :OpenTab(app,s,tab,false,tab!="media"?null:cover==null?SampleSleeve():new ImageBrush(cover){Stretch=Stretch.UniformToFill});
+            :HoverMusic(s,cover==null?null:new ImageBrush(cover){Stretch=Stretch.UniformToFill});
         if(cover!=null&&(s.AlbumCoverBackdrop||s.AlbumAccent)&&made.Island.Children[0] is IslandSurface surface)
         {
             if(s.AlbumCoverBackdrop&&cover is System.Windows.Media.Imaging.BitmapSource picture)surface.AlbumCover=picture;
             else surface.AlbumTint=IslandMockupStyle.ApplyColors(made.Island.Resources,trackSample.Palette.Primary);
         }
-        // Whole, with its round corners, above the dock.
-        double scale=Math.Min(1,136/made.Size.Height);
+        // Whole, with its round corners: about half the picture wide, above the dock where there is one.
+        double scale=tab switch{"closed"=>1,"clips"=>Math.Min(1,210/made.Size.Height),_=>Math.Min(170/made.Size.Height,500/made.Size.Width)};
         made.Island.LayoutTransform=new ScaleTransform(scale,scale);
         made.Island.HorizontalAlignment=HorizontalAlignment.Center;made.Island.VerticalAlignment=VerticalAlignment.Top;
         desk.Children.Add(made.Island);

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Automation;
@@ -71,6 +72,9 @@ public sealed partial class SettingsWindow
     private FrameworkElement IslandStyleSwatch(Settings s,string style)
     {
         var sample=PreferenceReset.CloneOf(s);sample.IslandStyle=style;
-        return new Viewbox{Child=ThemeTileDesk(sample,132,72,null,dock:false),Stretch=Stretch.Uniform,IsHitTestVisible=false};
+        var desk=ThemeTileDesk(sample,132,72,null,dock:false);
+        // The pet and its hat are a little taller than the closed island, which would cut them off.
+        foreach(var orb in SettingTree(desk).OfType<AssistantOrb>()){orb.RenderTransformOrigin=new(.5,.7);orb.RenderTransform=new ScaleTransform(.74,.74);}
+        return new Viewbox{Child=desk,Stretch=Stretch.Uniform,IsHitTestVisible=false};
     }
 }

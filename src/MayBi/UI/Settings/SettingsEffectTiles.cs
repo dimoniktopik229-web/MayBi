@@ -33,16 +33,16 @@ internal sealed class EffectTileArt:FrameworkElement
             for(int column=0;column<columns;column++)
                 draw(new Point((column+random.NextDouble())*w,height*top+(row+random.NextDouble())*h),random.NextDouble());
         }
-        void Shape(Geometry shape,Brush fill,Point at,double turn,double size)
+        void Shape(Geometry shape,Brush fill,Point at,double turn,double size,double narrow=1)
         {
-            var matrix=Matrix.Identity;matrix.Scale(size,size*.8);matrix.Rotate(turn);matrix.Translate(at.X,at.Y);
+            var matrix=Matrix.Identity;matrix.Scale(size*narrow,size*.8/narrow);matrix.Rotate(turn);matrix.Translate(at.X,at.Y);
             dc.PushTransform(new MatrixTransform(matrix));dc.DrawGeometry(fill,null,shape);dc.Pop();
         }
         switch(kind)
         {
             case "Sakura":
                 Brush pink=Solid(255,255,160,190),pale=Solid(255,255,200,216);
-                Scatter(30,0,1,(at,tone)=>Shape(Petal,tone<.6?pink:pale,at,random.NextDouble()*360,.6+tone*.3));
+                Scatter(29,0,1,(at,tone)=>Shape(Leaf,tone<.6?pink:pale,at,random.NextDouble()*360,.6+tone*.25,.62));
                 break;
             case "Leaves":
                 Brush[] autumn=[Solid(255,250,184,40),Solid(255,245,132,28),Solid(255,226,88,30),Solid(255,255,160,36)];
@@ -66,9 +66,11 @@ internal sealed class EffectTileArt:FrameworkElement
                 });
                 break;
             case "Fog":
-                // Separate banks over the water; the mountain stays in sight above them.
-                Brush bank=Soft(Color.FromArgb(175,228,233,240),.65);
-                Scatter(30,.55,1,(at,tone)=>dc.DrawEllipse(bank,null,at,22+tone*24,8+random.NextDouble()*9));
+                // Ragged banks, layer on layer over the lower half; the mountain stays in sight above them.
+                Brush bank=Soft(Color.FromArgb(120,228,233,240),.6),thin=Soft(Color.FromArgb(75,228,233,240),.5);
+                dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(0,224,231,238),Color.FromArgb(130,224,231,238),90),null,new Rect(0,height*.5,width,height*.5));
+                Scatter(13,.52,.98,(at,tone)=>dc.DrawEllipse(tone<.5?bank:thin,null,at,8+random.NextDouble()*17,3+random.NextDouble()*6));
+                Scatter(21,.6,1,(at,tone)=>dc.DrawEllipse(thin,null,at,20+tone*22,3+random.NextDouble()*4));
                 break;
         }
     }

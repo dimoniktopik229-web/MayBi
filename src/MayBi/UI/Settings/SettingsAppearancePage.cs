@@ -251,7 +251,8 @@ public sealed partial class SettingsWindow
             Range("collapsedOpacity",s.CollapsedOpacity*100,20,100,"%",value=>s.CollapsedOpacity=value/100);
             var whole=ArcDialCard("Whole island¦opacity",s.Opacity*100,65,100,value=>s.Opacity=value/100,"%",1,"Opacity in every state.¦island");
             var shut=ArcDialCard("Closed island¦opacity",s.CollapsedOpacity*100,20,100,value=>s.CollapsedOpacity=value/100,"%",1,"The background changes, the text stays sharp.¦island");
-            ActionRow("useTheme","Use MayBi theme material","Restore",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
+            var back=GeneralAction("Use MayBi theme material","Revert¦button",()=>{s.CollapsedSameColor=null;Save();Navigate(current);});
+            back.Background=SettingsTheme.CardRaised;back.Padding=new(16,6,16,6);Add("useTheme",back);
             ColorChoice("accent","Accent color",ThemePalette.Hex(ThemeSurface.Island, s),["#FFFFFF","#E3D2AF","#A8C6F2","#B7D6BC"],value=>ThemePalette.SetLegacyAccent(s, value));
             Range("opacity",s.Opacity*100,65,100,"%",value=>s.Opacity=value/100);
             if(current=="Appearance"){shut.IsEnabled=!IslandPalette.SameColor(s);shut.Opacity=shut.IsEnabled?1:.5;editors["opacity"]=new(DialPair(whole,shut),editors["opacity"].Value);}
@@ -525,7 +526,11 @@ public sealed partial class SettingsWindow
             if(rows.TryGetValue("collapsedOpacity",out var second))second.Frame.Visibility=Visibility.Collapsed;
             if(rows.TryGetValue("useTheme",out var restore))restore.Frame.IsEnabled=IslandPalette.CustomColors(Draft);
             if(rows.TryGetValue("manualOpacity",out var manual))
+                {
                 Depend(manual.Frame,Draft.AdaptiveContrast=="Manual","Manual","Appearance","Color & material","illustrated-control:contrast","Choose “{0}” first¦need");
+                // The slider and its number stand beside the heading, so they are greyed here.
+                manual.Editor.View.IsEnabled=Draft.AdaptiveContrast=="Manual";manual.Editor.View.Opacity=manual.Editor.View.IsEnabled?1:.45;
+            }
             foreach(var (box,members) in themeCards)
                 box.Visibility=members.Any(member=>member.Visibility==Visibility.Visible)?Visibility.Visible:Visibility.Collapsed;
         };

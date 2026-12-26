@@ -376,11 +376,11 @@ public sealed partial class SettingsWindow
             }));
     }
 
-    private (Grid Island,Size Size) HoverMusic(Settings source)
+    private (Grid Island,Size Size) HoverMusic(Settings source,Brush? sleeve=null)
     {
         var s=MusicSettings(source);
         return MusicIsland(s,new(IslandMockupStyle.HoverWidth,IslandMockupStyle.HoverHeight),false,surface=>
-            new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,SampleSleeve()).Hover(surface.Width,surface.Height,surface.Notch,true,"media",null,
+            new IslandProfilePreview(s,true,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter,sleeve??SampleSleeve()).Hover(surface.Width,surface.Height,surface.Notch,true,"media",null,
                 (width,height,slender)=>new ActivityVisual{Width=width,Height=height,WaveOnly=true,Slender=slender}));
     }
 
