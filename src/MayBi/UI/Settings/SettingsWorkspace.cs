@@ -236,7 +236,7 @@ public sealed partial class SettingsWindow
         }
         if(UsesCardDesktop(current))
         {
-            appearancePreviewName.Text=desktopOverviewTitle=current=="MayDock"?Localization.Text("Icon size"):current=="MayStage"?Localization.Text("Live thumbnails¦preview"):CategoryTitle(current);
+            appearancePreviewName.Text=desktopOverviewTitle=current=="MayDock"?Localization.Text(DockTabChip(dockTab)):current=="MayStage"?Localization.Text("Live thumbnails¦preview"):CategoryTitle(current);
             appearancePreviewValue.Text="";
             appearancePreviewBody.Child=desktopOverviewScene=CardDesktop(current);
             return;

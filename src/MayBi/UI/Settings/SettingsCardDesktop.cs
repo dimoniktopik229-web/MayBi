@@ -24,7 +24,9 @@ public sealed partial class SettingsWindow
     {
         double height=CardDesktopHeight;
         var desk=CardDesktopScene(height,category=="MayDock"?820:1280);desk.Height=height;
-        desk.CapsuleIsland=category is "MayDock" or "Wallpapers" or "DesktopTools";
+        desk.CapsuleIsland=category is "Wallpapers" or "DesktopTools";
+        // The dock page shows the dock alone: no old black capsule over it (mockup v3-1).
+        desk.NoIsland=category=="MayDock";
         desk.OwnElement=category=="MayStage";
         if(category=="MayStage")desk.MinimumHeight=400;
         // The icon size is outlined only on the tab that sets it.

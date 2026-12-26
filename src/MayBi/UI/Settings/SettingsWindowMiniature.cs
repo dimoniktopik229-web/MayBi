@@ -28,7 +28,10 @@ public sealed partial class SettingsWindow
         var search=UI.Input("Settings search example",Localization.Text("Find a setting"));
         search.IsReadOnly=true;search.FontSize=13*Accessibility.TextScale;search.Margin=new(0,10,0,8);
         AutomationProperties.SetAutomationId(search,"settings-material-preview-input");
-        side.Children.Add(search);
+        // The real search box carries its shortcut on the right (mockup v3-5).
+        var keys=new Border{Child=UI.Text("Ctrl K",11,quiet),BorderThickness=new(1),BorderBrush=quiet,Opacity=.8,Background=Brushes.Transparent,CornerRadius=new(6),Padding=new(7,2,7,2),
+            HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,Margin=new(0,10,10,8)};
+        side.Children.Add(new Grid{Children={search,keys}});
         void Navigation(string picture,string label,bool nested=false)
         {
             var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(nested?32:6,0,0,0),Height=38+density/2};
@@ -46,7 +49,10 @@ public sealed partial class SettingsWindow
         }
 
         var page=new StackPanel{Margin=new(24,18,24,0)};
-        page.Children.Add(UI.Text("←    "+Localization.Text("Panels and windows")+"    ›    MayDock",13,quiet));
+        // The path and, at the right, the window buttons of the real window.
+        var buttons=new TextBlock{Text="\uE921      \uE922      \uE8BB",FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=11,Foreground=quiet,
+            HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
+        page.Children.Add(new Grid{Children={UI.Text("←    "+Localization.Text("Panels and windows")+"    ›    MayDock",13,quiet),buttons}});
         var heading=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(0,16,0,14)};
         if(CatalogPicture("group-"+SidebarGroupPicture("WindowsLook")) is {} icon)heading.Children.Add(CatalogImage(icon,30,30));
         var title=UI.Caption("MayDock",23,ink);title.FontWeight=FontWeights.Bold;title.Margin=new(10,0,0,0);

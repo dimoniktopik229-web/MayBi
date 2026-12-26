@@ -263,7 +263,23 @@ public sealed partial class SettingsWindow
     private static Border GlowPictureFrame(Image picture,double height)
     {
         picture.HorizontalAlignment=HorizontalAlignment.Center;picture.VerticalAlignment=VerticalAlignment.Top;
-        return new Border{Child=new Grid{Children={new Border{Background=UI.Brush("#8C080D1A")},picture}},Height=height,ClipToBounds=true,CornerRadius=new(14,14,0,0),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+        var frame=new Border{Child=new Grid{Children={new Border{Background=UI.Brush("#8C080D1A")},picture}},Height=height,ClipToBounds=true,CornerRadius=new(14,14,0,0),Background=PreviewCardWallpaper,IsHitTestVisible=false};
+        // CornerRadius alone does not cut the picture: without this clip its square top corners stick out of the tile.
+        frame.SizeChanged+=(_,e)=>frame.Clip=TopRounded(e.NewSize.Width,e.NewSize.Height,13);
+        return frame;
+    }
+
+    private static Geometry TopRounded(double width,double height,double radius)
+    {
+        radius=Math.Min(radius,Math.Min(width,height)/2);
+        var figure=new PathFigure{StartPoint=new(0,height),IsClosed=true};
+        figure.Segments.Add(new LineSegment(new(0,radius),true));
+        figure.Segments.Add(new ArcSegment(new(radius,0),new(radius,radius),0,false,SweepDirection.Clockwise,true));
+        figure.Segments.Add(new LineSegment(new(width-radius,0),true));
+        figure.Segments.Add(new ArcSegment(new(width,radius),new(radius,radius),0,false,SweepDirection.Clockwise,true));
+        figure.Segments.Add(new LineSegment(new(width,height),true));
+        var geometry=new PathGeometry([figure]);geometry.Freeze();
+        return geometry;
     }
 
     // ---- Preview

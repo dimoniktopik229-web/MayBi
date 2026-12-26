@@ -381,6 +381,8 @@ public sealed partial class SettingsWindow
         surface.BeginUpdate();surface.SurfaceWidth=width;surface.SurfaceHeight=height;surface.EndUpdate();surface.Refresh();
         var content=new IslandProfilePreview(s,music,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter).Closed(width,height,s.PanelWidth,surface.Notch,Wave);
         content.Clip=surface.Contour;
+        // The thin strip is only its lower edge: nothing of the clock or the pet peeks out of it (mockup mk11-01).
+        if(shape=="Strip")content.Visibility=Visibility.Collapsed;
         foreach(var wave in waves)wave.Pose();
         var island=new Grid{Width=width,Height=height,LayoutTransform=new ScaleTransform(scale,scale),Children={surface,content}};
         if(dot is {} color)

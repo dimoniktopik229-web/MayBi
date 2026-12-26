@@ -547,11 +547,12 @@ internal sealed class GeometrySettingsPreview : Grid
         else if(category=="Layout"&&phase=="closed"&&selection is "width" or "height")
         {
             // Changing the size shows the island's frame and its size under it (mockup v3 page 1).
-            DrawHandles(width,height,false);
-            var words=UI.Text(Localization.Format("{0} × {1} px",Math.Round(width),Math.Round(height)),13,Brushes.White);words.FontWeight=FontWeights.SemiBold;
-            var chip=new Border{Child=words,Background=UI.Brush("#E6202226"),CornerRadius=new(9),Padding=new(12,6,12,6)};
+            DrawHandles(width,height,false,s.Radius);
+            // The scene is drawn at the desktop's scale and shown larger, so the size chip is drawn smaller to match the other chips.
+            var words=UI.Text(Localization.Format("{0} × {1} px",Math.Round(width),Math.Round(height)),9.5,Brushes.White);words.FontWeight=FontWeights.SemiBold;
+            var chip=new Border{Child=words,Background=UI.Brush("#E6202226"),CornerRadius=new(7),Padding=new(9,4,9,4)};
             chip.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
-            At(handles,chip,(width-chip.DesiredSize.Width)/2,height+20);
+            At(handles,chip,(width-chip.DesiredSize.Width)/2,height+12);
         }
         if(CanMove)
         {
@@ -562,9 +563,13 @@ internal sealed class GeometrySettingsPreview : Grid
     }
 
     // What the switch brings to the real island: a frame with a grip on top and one at each lower corner.
-    private void DrawHandles(double width,double height,bool guide=true)
+    private void DrawHandles(double width,double height,bool guide=true,double radius=0)
     {
-        var frame=new System.Windows.Shapes.Rectangle{Width=width,Height=height,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.4,IsHitTestVisible=false};
+        // For a size change the frame follows the island: flat at the screen edge, rounded below (mockup mk11-01).
+        FrameworkElement frame=radius>0
+            ?new Border{Width=width,Height=height,BorderBrush=SettingsTheme.NeutralAccent,BorderThickness=new(1.4),IsHitTestVisible=false,
+                CornerRadius=new(0,0,Math.Min(radius,height/2),Math.Min(radius,height/2))}
+            :new System.Windows.Shapes.Rectangle{Width=width,Height=height,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.4,IsHitTestVisible=false};
         var middle=new System.Windows.Shapes.Line{X1=width/2,X2=width/2,Y1=height,Y2=height+420,Stroke=SettingsTheme.NeutralAccent,StrokeThickness=1.2,StrokeDashArray=new([4,3]),IsHitTestVisible=false};
         if(guide)At(handles,middle,0,0);At(handles,frame,0,0);
         if(guide){Grip(24,8,width/2-12,-1);Grip(9,9,-4.5,height-4.5);Grip(9,9,width-4.5,height-4.5);}

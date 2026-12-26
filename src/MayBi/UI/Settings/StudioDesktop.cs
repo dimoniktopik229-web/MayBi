@@ -255,7 +255,8 @@ internal sealed partial class StudioDesktop : Grid
         var chip=new Border{Width=76,Height=22,CornerRadius=new(11),Background=UI.Brush("#D0141416"),
             Child=new TextBlock{Text=iconSize.ToString()+" "+Localization.Text("px"),FontSize=11,Foreground=accent,
                 HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
-        double top=icon.Top-40;
+        // The size sits just above the outlined icon, as in mockup v3-1.
+        double top=icon.Top-4-chip.Height-6;
         if(icon.Top<chip.Height+8&&icon.Bottom+chip.Height+12<=screenHeight)top=icon.Bottom+8;
         Canvas.SetLeft(chip,Math.Clamp(icon.Left+(icon.Width-chip.Width)/2,4,screenWidth-chip.Width-4));
         Canvas.SetTop(chip,Math.Clamp(top,4,Math.Max(4,screenHeight-chip.Height-4)));

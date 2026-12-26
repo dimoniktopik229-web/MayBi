@@ -118,8 +118,13 @@ public sealed partial class SettingsWindow
             });
         actions.Children.Add(Check("Notification counts on icons",shared.DockNotificationBadges,v=>shared.DockNotificationBadges=v));
         if(!shared.ExternalNotifications||app.ExternalNotifications?.Status=="Blocked by Windows")
-            actions.Children.Add(UI.CaptionButton(!shared.ExternalNotifications?"To show counts, turn on Notifications from other apps":"Allow notification access in Windows to show counts",
-                ()=>OpenSettingsSearchResult(new("Notifications from other apps","Notifications","Other apps","Notifications from other apps",""))));
+        {
+            // A small button under the row's own text, not a grey bar across the card.
+            var turnOn=UI.CaptionButton(!shared.ExternalNotifications?"To show counts, turn on Notifications from other apps":"Allow notification access in Windows to show counts",
+                ()=>OpenSettingsSearchResult(new("Notifications from other apps","Notifications","Other apps","Notifications from other apps","")));
+            turnOn.HorizontalAlignment=HorizontalAlignment.Left;turnOn.Margin=new(RowTextInset,-2,0,8);turnOn.Padding=new(10,5,10,5);
+            actions.Children.Add(turnOn);
+        }
         actions.Children.Add(Check("Bounce when an app needs attention",shared.DockAttentionBounce,v=>shared.DockAttentionBounce=v));
         actions.Children.Add(Check("Click active app to minimize",s.MayDockClickMinimize,v=>s.MayDockClickMinimize=v));
         actions.Children.Add(Check("Open folder stacks",s.MayDockFolderStacks,v=>s.MayDockFolderStacks=v));

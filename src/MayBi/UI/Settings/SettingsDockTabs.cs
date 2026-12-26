@@ -21,6 +21,22 @@ public sealed partial class SettingsWindow
         _=>-1
     };
 
+    // The other tabs keep their groups in cards with a small accent heading, as the other v3 pages do.
+    private static void DockCard(Border section)
+    {
+        section.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Card;
+        section.BorderBrush=SettingsTheme.LineSoft;section.BorderThickness=new(1);
+        section.CornerRadius=new(18);section.Padding=new(16,12,16,12);section.Margin=new(0,8,0,8);
+        if(section.Child is StackPanel {Children.Count:>0} body&&body.Children[0] is TextBlock heading)
+        {
+            heading.Text=heading.Text.ToUpper(System.Globalization.CultureInfo.CurrentCulture);
+            heading.FontSize=11;heading.ClearValue(TextBlock.FontFamilyProperty);heading.FontWeight=FontWeights.SemiBold;
+            heading.Foreground=SettingsTheme.NeutralAccent;heading.Margin=new(2,2,0,6);
+        }
+    }
+
+    private static string DockTabChip(int tab)=>tab switch{1=>"Running apps",2=>"MayDock screen",3=>"Notification counts on icons",_=>"Icon size"};
+
     private void RevealDockTab(string section,Control? target)
     {
         int index=DockSectionTab(section);
@@ -39,14 +55,15 @@ public sealed partial class SettingsWindow
         {
             if(section.Tag is "Application library" or WindowsTaskbarSection)
                 AddSectionDisclosure(section,false);
-            else
+            else if(section.Tag is "MayDock")
             {
                 section.Background=Brushes.Transparent;
                 section.BorderThickness=new(0);
                 section.Padding=new(0);
-                if(section.Tag is "MayDock" && section.Child is StackPanel content)
+                if(section.Child is StackPanel content)
                     content.Children[0].Visibility=Visibility.Collapsed;
             }
+            if(section.Tag is not "MayDock")DockCard(section);
         }
         selectDockTab=selected=>
         {
@@ -57,6 +74,9 @@ public sealed partial class SettingsWindow
             }
             strip.Select(selected);
             if(desktopOverviewScene is StudioDesktop desk&&desk.ShowDockSize!=(selected==0)){desk.ShowDockSize=selected==0;desk.Paint(Draft);}
+            // The chip names the main setting of the open tab.
+            if(current=="MayDock"&&inspectedSetting==null)
+                appearancePreviewName.Text=desktopOverviewTitle=Localization.Text(DockTabChip(selected));
             foreach(var section in sections)
             {
                 int index=DockSectionTab((string)section.Tag);
