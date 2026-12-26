@@ -419,6 +419,17 @@ internal static class SettingsControlsAudit
                 if(id=="Content")await ContentScenario(app,window,directory,check);
                 if(id=="Clipboard")await ClipboardScenario(app,window,directory,check);
                 if(id=="Effects")await EffectsScenario(app,window,directory,check);
+                if(id=="SettingsWindowAppearance")
+                {
+                    // Mockup v3-5 shows the window 30 % transparent with its card pointed at.
+                    window.OpenCategory(id);await Task.Delay(400);window.UpdateLayout();
+                    var dial=SettingsWindow.SettingTree(window).OfType<ArcDial>().Last();
+                    dial.Value=30;
+                    dial.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=UIElement.MouseEnterEvent});
+                    await Task.Delay(400);window.UpdateLayout();
+                    Shot(window,Path.Combine(directory,id+"-glass.png"));
+                    typeof(SettingsWindow).GetMethod("DiscardSettingsDraft",Hidden)!.Invoke(window,null);await Task.Delay(100);
+                }
                 if(id=="Audio")await MusicScenario(app,window,directory,check);
                 if(id=="Notifications")await NoticesScenario(app,window,directory,check);
                 if(id=="SmartWarnings")await WarningsScenario(app,window,directory,check);

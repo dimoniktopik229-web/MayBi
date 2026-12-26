@@ -58,7 +58,7 @@ public sealed partial class SettingsWindow
         contentScaleDial=SettingTree(page).OfType<ArcDial>().FirstOrDefault();
         if(contentScaleDial is {} dial)dial.Unloaded+=(_,_)=>{if(ReferenceEquals(contentScaleDial,dial))contentScaleDial=null;};
         // The mockup's two rows under the dials.
-        var density=new ComboBox{ItemsSource=new[]{Localization.Text("Spacious"),Localization.Text("Normal"),Localization.Text("Compact")},
+        var density=new ComboBox{ItemsSource=new[]{Localization.Text("Spacious"),Localization.Text("Normal¦density"),Localization.Text("Compact")},
             SelectedIndex=Array.IndexOf(RowDensities,Draft.SettingsRowDensity),Style=SettingsChoiceMenu.SegmentsStyle};
         UI.LocalizedName(density,"Row density");
         // The page is rebuilt to show the new spacing, so this choice has no preview on hover.
