@@ -162,7 +162,7 @@ internal static class StartIntegrationTests
         test("Power deadline handles immediate, delayed and failed execution without repetition",()=>
         {
             int calls=0,errors=0;var now=DateTimeOffset.UtcNow;using var timer=new StartPowerTimer(_=>{calls++;throw new InvalidOperationException();},_=>errors++,_=>0);
-            foreach(int seconds in new[]{0,1,5,10,30,31,59,60,3599,3600,86400}){timer.ScheduleDuration(StartPowerAction.Shutdown,TimeSpan.FromSeconds(seconds),now,false);timer.Tick(now.AddDays(2));timer.Tick(now.AddDays(3));}
+            foreach(int seconds in new[]{0,1,5,10,30,31,59,60,3599,3600,86400}){timer.ScheduleDuration(StartPowerAction.Shutdown,TimeSpan.FromSeconds(seconds),now,false);timer.Tick(now.AddSeconds(seconds).AddMinutes(5));timer.Tick(now.AddDays(3));}
             Assert(calls==11&&errors==11&&timer.Due==null,"Immediate/late/error action repeated or vanished.");
         });
         test("Power duration accepts seconds minutes hours with a one-day limit",()=>
@@ -275,6 +275,17 @@ internal static class StartIntegrationTests
             p.Process(0x5B,true,Modifier);p.Reset();
             Assert(!p.Tracking&&p.Process(0x5B,false,Modifier)==StartKeyAction.Pass,"A resumed hook reused a Win press from before suspension.");
             p.Process(0x5B,true,Modifier);Assert(p.Process(0x5B,false,Modifier)==StartKeyAction.MayBi,"Resuming lost the normal Win action.");
+        });
+        test("The first Win press after the lock screen opens MayBi Start",()=>
+        {
+            var p=new StartKeyPolicy();bool Free(int _)=>false;
+            // Win + L: the lock screen takes the release of Win.
+            p.Process(0x5B,true,Free);p.Process(0x4C,true,Free);
+            p.Process(0x5B,true,Free);
+            Assert(p.Process(0x5B,false,Free)==StartKeyAction.MayBi,"A Win press remembered from before the lock screen swallowed the next one.");
+            // A held Win repeats and stays one press.
+            p.Process(0x5B,true,Free);p.Process(0x09,true,Free);p.Process(0x5B,true,key=>key==0x5B);
+            Assert(p.Process(0x5B,false,Free)==StartKeyAction.Pass,"A repeat of a held Win forgot the shortcut.");
         });
         test("Win key replacement is suspended for windowed games and all managed fullscreen states",()=>
         {

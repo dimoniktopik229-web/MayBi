@@ -19,6 +19,8 @@ internal sealed class StartKeyPolicy
         // Most input must not query modifier state, schedule work, or do
         // anything other than pass through. Only a Win gesture needs it.
         if(key is not (0x5B or 0x5C))return Tracking?Process(key,down,false,false,false):StartKeyAction.Pass;
+        // The release of Win is not seen on the lock screen (Win + L), so a new press checks a remembered one against the keyboard.
+        if(down){if(left&&!pressed(0x5B))left=false;if(right&&!pressed(0x5C))right=false;}
         return Process(key,down,pressed(0x11),down&&pressed(0x12),down&&pressed(0x10));
     }
     internal StartKeyAction Process(int key,bool down,bool ctrl,bool alt,bool shift)

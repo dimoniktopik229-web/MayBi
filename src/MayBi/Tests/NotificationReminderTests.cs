@@ -42,6 +42,10 @@ internal static class NotificationReminderTests
         var snapshot=ExternalRepeatPolicy.DisplayHistory([], [WindowsRow(6,"A"),WindowsRow(7,"A"),WindowsRow(8,"B")],5).ToArray();
         test("Windows history groups identical hidden bodies without confusing different hidden messages",snapshot.Length==2&&snapshot[0].RepeatCount==2&&snapshot[1].RepeatCount==1&&snapshot.All(row=>row.Notice.Detail==""));
 
+        var read=new[]{WindowsRow(9,"A")};
+        test("Turning off Windows notification reading takes the ones already read out of the panel",
+            ReferenceEquals(StartCompanionPanel.ShownWindowsNotices(new Settings{ExternalNotifications=true},read),read)&&StartCompanionPanel.ShownWindowsNotices(new Settings{ExternalNotifications=false},read)==null);
+
         string directory=Path.Combine(Path.GetTempPath(),"MayBi-notification-reminder-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try

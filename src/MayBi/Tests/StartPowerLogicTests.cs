@@ -56,6 +56,18 @@ internal static class StartPowerLogicTests
             timer.Tick(now.AddMinutes(1));
             Assert(timer.Due==null&&actions.SequenceEqual(new[]{StartPowerAction.Lock,StartPowerAction.Sleep}));
         });
+        test("A power timer the PC slept through does nothing after waking",()=>
+        {
+            var now=new DateTimeOffset(2026,12,23,23,0,0,TimeSpan.Zero);var actions=new List<StartPowerAction>();
+            using var timer=new StartPowerTimer(actions.Add,_=>{},_=>0);
+            timer.ScheduleDuration(StartPowerAction.Shutdown,TimeSpan.FromMinutes(30),now,automatic:false);
+            timer.Tick(now.AddHours(8));
+            Assert(actions.Count==0&&timer.Due==null);
+            // A short delay, for example a busy PC, still runs it.
+            timer.ScheduleDuration(StartPowerAction.Sleep,TimeSpan.FromMinutes(30),now,automatic:false);
+            timer.Tick(now.AddMinutes(35));
+            Assert(actions.SequenceEqual(new[]{StartPowerAction.Sleep}));
+        });
         test("A power timer continues after MayBi restarts, but not after a new sign-in",()=>
         {
             var now=new DateTimeOffset(2026,12,23,12,0,0,TimeSpan.Zero);var logon=now.AddHours(-3);var actions=new List<StartPowerAction>();
