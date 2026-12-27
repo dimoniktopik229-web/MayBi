@@ -11,6 +11,8 @@ public sealed partial class Settings
     public double StartBackgroundBlur {get;set;}=0;
     public double StartBackdropBlur {get;set;}=.35;
     public string StartBackgroundFit {get;set;}="Cover";
+    // An opaque menu without the desktop behind it.
+    public bool StartBackgroundSolid {get;set;}
     internal void NormalizeStartBackground()
     {
         StartBackgroundPath??="";

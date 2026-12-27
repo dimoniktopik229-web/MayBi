@@ -68,6 +68,18 @@ public sealed partial class SettingsWindow
         }));
     }
 
+    private static WrapPanel WallpaperAuthorPanel()
+    {
+        var panel=new WrapPanel();
+        void Fit()
+        {
+            if(panel.ActualWidth<=0)return;
+            foreach(var row in panel.Children.OfType<FrameworkElement>())row.Width=row.Tag is "switch"?Math.Floor(panel.ActualWidth/2):panel.ActualWidth;
+        }
+        panel.SizeChanged+=(_,args)=>{if(args.WidthChanged)Fit();};panel.Loaded+=(_,_)=>Fit();
+        return panel;
+    }
+
     private static FrameworkElement WallpaperAuthorControl(WallpaperProperty property,JsonElement value,Action<JsonElement> setValue)
     {
         var row=new StackPanel{Margin=new(0,3,0,8)};
@@ -78,15 +90,21 @@ public sealed partial class SettingsWindow
             UI.Named(element,caption);
             AutomationProperties.SetAutomationId(element,"wallpaper-author:"+property.Key);
         }
-        if(property.Type!="bool")row.Children.Add(UI.Text(caption,12));
+        if(property.Type is not ("bool" or "color"))row.Children.Add(UI.Text(caption,12));
         switch(property.Type)
         {
             case "bool":
-                var check=new CheckBox{Content=UI.Text(caption,12),IsChecked=value.ValueKind==JsonValueKind.True};
+                // Mockup mk60-panel: a small switch with its words beside it, two to a line; long words wrap under themselves.
+                var check=new CheckBox{IsChecked=value.ValueKind==JsonValueKind.True,MinHeight=0,Margin=new(-14,0,6,0),VerticalAlignment=VerticalAlignment.Center};
+                check.Resources["SwitchWidth"]=32d;check.Resources["SwitchHeight"]=18d;check.Resources["SwitchKnobSize"]=12d;check.Resources["SwitchKnobPressed"]=14d;check.Resources["SwitchRadius"]=new CornerRadius(9);
                 Name(check);
                 check.Checked+=(_,_)=>setValue(JsonSerializer.SerializeToElement(true));
                 check.Unchecked+=(_,_)=>setValue(JsonSerializer.SerializeToElement(false));
-                row.Children.Add(check);
+                var words=UI.Text(caption,12,SettingsTheme.Bone);words.TextWrapping=TextWrapping.Wrap;words.VerticalAlignment=VerticalAlignment.Center;words.Cursor=System.Windows.Input.Cursors.Hand;
+                words.MouseLeftButtonUp+=(_,_)=>check.IsChecked=check.IsChecked!=true;
+                var line=new DockPanel();DockPanel.SetDock(check,Dock.Left);line.Children.Add(check);line.Children.Add(words);
+                row.Children.Add(line);
+                row.Tag="switch";
                 break;
             case "slider":
                 var slider=new Slider{Minimum=property.Minimum,Maximum=property.Maximum,Margin=new(0,4,0,3)};
@@ -114,8 +132,11 @@ public sealed partial class SettingsWindow
                 {
                     var rgb=(Color)ColorConverter.ConvertFromString(color);
                     setValue(JsonSerializer.SerializeToElement(FormattableString.Invariant($"{rgb.R/255d:G6} {rgb.G/255d:G6} {rgb.B/255d:G6}")));
-                },_=>{}){Margin=new(0,4,0,0)};
-                Name(swatch);row.Children.Add(swatch);
+                },_=>{});
+                Name(swatch);
+                var colored=new DockPanel();DockPanel.SetDock(swatch,Dock.Right);colored.Children.Add(swatch);
+                var colorName=UI.Text(caption,12,SettingsTheme.Bone);colorName.VerticalAlignment=VerticalAlignment.Center;colored.Children.Add(colorName);
+                row.Children.Add(colored);
                 break;
             default:
                 var input=new TextBox{Text=value.ValueKind==JsonValueKind.String?value.GetString()??"":value.ToString(),MaxLength=4096,Margin=new(0,4,0,0)};

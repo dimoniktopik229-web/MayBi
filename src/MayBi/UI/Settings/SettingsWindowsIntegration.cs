@@ -52,18 +52,6 @@ public sealed partial class SettingsWindow
                 new GeneralOption(entry.ModId, entry.Title, entry.Description, entry.Glyph)).ToArray())
     ];
 
-    private void WindowsIntegrationSettings()
-    {
-        var controls=new Dictionary<string,Control>();
-        var supplements=new Dictionary<string,FrameworkElement>();
-        AddGeneralWindowsControls(controls,supplements);
-        AddWindowsAppearanceControls(controls,supplements);
-        BuildIllustratedSettings(WindowsIntegrationGroups,
-            controls.ToDictionary(entry=>entry.Key,entry=>(FrameworkElement)entry.Value),
-            WindowsIntegrationPreview,
-            supplements,WindowsIntegrationOverview);
-    }
-
     private static SettingsSearchItem WindowsIntegrationTarget(string optionId)
     {
         foreach(var group in WindowsIntegrationGroups)

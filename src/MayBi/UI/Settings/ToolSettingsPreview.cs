@@ -758,7 +758,7 @@ internal static class ToolSettingsPreview
     }
 
     private static double PendingNumber(FrameworkElement source,double saved,double min,double max)=>
-        source is TextBox box&&double.TryParse(box.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out double parsed)&&double.IsFinite(parsed)?
+        source is TextBox box&&double.TryParse(box.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out double parsed)&&double.IsFinite(parsed)?
             Math.Clamp(parsed,min,max):saved;
 
     private static void Warning(StackPanel panel,bool visible,string title,string detail)

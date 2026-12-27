@@ -134,7 +134,7 @@ internal sealed partial class CornerStartWindow
     private void RefreshActions()
     {
         actions.Clear();
-        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((saved.Name,"arrow",()=>ShortcutService.Open(saved),true,saved));}
+        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((ShortcutFolders.Caption(saved),"arrow",()=>ShortcutService.Open(saved),true,saved));}
         foreach(var tool in CornerStartVisual.DefaultTools)
             actions.Add((tool.Title,tool.Icon,tool.Feature.Length==0?()=>app.ShowSettings():()=>app.OpenStartFeature(tool.Feature),false,null));
         RenderEntries();
@@ -220,7 +220,7 @@ internal sealed partial class CornerStartWindow
         foreach(var tile in ShortcutFolders.Group(settings.Shortcuts).Take(columns*PinnedRows(CornerStartVisual.Preferred(settings).Height)))
         {
             if(tile.IsFolder){items.Children.Add(FolderTile(tile,palette,settings,false));continue;}
-            var button=UI.Button(tile.Items[0].Name,()=>{});PinnedTile(button,StartCards.AppTile(tile.Items[0],PinnedSize,true,palette),tile.Items[0].Name,palette,settings);items.Children.Add(button);
+            var caption=ShortcutFolders.Caption(tile.Items[0]);var button=UI.Button(caption,()=>{});PinnedTile(button,StartCards.AppTile(tile.Items[0],PinnedSize,true,palette),caption,palette,settings);items.Children.Add(button);
         }
         group.Children.Add(items);return StartCards.Card(group,palette);
     }
@@ -267,7 +267,9 @@ internal sealed partial class CornerStartWindow
             var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             var icon=StartLineIcons.Create(glyph,17,palette.Ink);icon.Margin=new(0,0,8,0);icon.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(icon);
             row.Children.Add(StartCards.Text(Localization.Text(title),14,palette.Ink));
-            var button=StartCards.Plain(Localization.Text(title),()=>open?.Invoke(feature),row,19);
+            var button=StartCards.Plain(Localization.Text(title),()=>open?.Invoke(feature),
+                // In the smallest Start the words step down rather than lose their end.
+                new Viewbox{Child=row,StretchDirection=StretchDirection.DownOnly,Margin=new(6,0,6,0)},19);
             button.Height=38;button.HorizontalContentAlignment=HorizontalAlignment.Center;button.Margin=new(chips.Children.Count==0?0:9,0,0,0);
             button.Background=StartCards.Chip(palette);button.BorderBrush=StartCards.Line(palette);button.BorderThickness=new(Accessibility.HighContrast?1:0);MayFinderAppearance.Preserve(button);
             Grid.SetColumn(button,chips.Children.Count);chips.ColumnDefinitions.Add(new());chips.Children.Add(button);

@@ -58,6 +58,7 @@
   "StartBackgroundBlur": 0,
   "StartBackdropBlur": 0.35,
   "StartBackgroundFit": "Cover",
+  "StartBackgroundSolid": false,
   "AccessibilityTextScale": 1,
   "AccessibilityHighContrast": false,
   "BrowserMediaPreviews": true,
@@ -116,6 +117,9 @@
   "GlassStyle": false,
   "SettingsMaterial": "Solid",
   "SettingsContentScale": 1.0,
+  "SettingsWindowTransparency": 0,
+  "SettingsWheelZoom": true,
+  "SettingsRowDensity": "Normal",
   "SettingsShowAll": false,
   "LiveActivity": true,
   "ClosedMediaIcon": "Artwork",
@@ -511,6 +515,7 @@
   "QuietEnd": 7,
   "AutoDownloadUpdates": false,
   "AutoInstallMayBiUpdates": false,
+  "MayBiUpdateChannel": "Stable",
   "Monitor": "",
   "WeatherCity": "",
   "WeatherLatitude": null,
@@ -860,15 +865,28 @@
   "CaptureMaximumHeight": 0,
   "ModeProfiles": [
     {
-      "Id": "Work",
+      "Id": "Normal",
       "Values": {
         "ReduceMotion": false,
         "Quiet": false,
         "HideFullscreen": true,
         "ClockSeconds": false,
+        "AmbientMotion": "Drift",
+        "Performance": "Auto"
+      },
+      "Revision": 1
+    },
+    {
+      "Id": "Work",
+      "Values": {
+        "ReduceMotion": false,
+        "Quiet": true,
+        "HideFullscreen": true,
+        "ClockSeconds": true,
         "AmbientMotion": "Still",
         "Performance": "Auto"
-      }
+      },
+      "Revision": 1
     },
     {
       "Id": "Game",
@@ -879,18 +897,20 @@
         "ClockSeconds": false,
         "AmbientMotion": "Still",
         "Performance": "Hemat"
-      }
+      },
+      "Revision": 1
     },
     {
       "Id": "Rest",
       "Values": {
         "ReduceMotion": false,
-        "Quiet": true,
+        "Quiet": false,
         "HideFullscreen": true,
         "ClockSeconds": false,
-        "AmbientMotion": "Breathe",
-        "Performance": "Auto"
-      }
+        "AmbientMotion": "Drift",
+        "Performance": "Maksimal"
+      },
+      "Revision": 1
     }
   ],
   "FunctionIcons": {},
@@ -899,7 +919,8 @@
   "MayDockEnabled": true,
   "MayDockShowRunning": true,
   "MayDockMagnify": true,
-  "MayDockShowNames": false,
+  "MayDockLabelMode": "Never",
+  "MayDockMaterial": "Glass",
   "MayDockClickMinimize": true,
   "MayDockGenieAnimationEnabled": false,
   "MayDockGenieAnimationStyle": "classic",
@@ -952,6 +973,7 @@
   "MayDockHoverAnimationMs": 180,
   "MayDockHideAnimationMs": 240,
   "MayDockIconStyle": "Rounded",
+  "MayDockIconColor": "Colored",
   "MayDockSharedAppIcons": false,
   "MayDockLibraryEnabled": true,
   "MayDockLibraryColumns": 7,
@@ -1005,7 +1027,7 @@
   "LiquidGlassFinder": true,
   "LiquidGlassStrength": 60,
   "LiquidGlassTint": 22,
-  "UiAccent": "#C7FF91",
+  "UiAccent": "#F2A07C",
   "SurfaceAccents": {},
   "ThemeMigrated": true,
   "NavigationIconsOffered": true,
@@ -1129,5 +1151,9 @@
     "mpv",
     "PotPlayerMini64"
   ],
-  "GameBoostIslandNotice": true
+  "GameBoostIslandNotice": true,
+  "HiddenMediaApps": [],
+  "NoticeQueue": "Stack",
+  "ExternalNotificationPlaces": {},
+  "SmartWarningsFollowQuiet": true
 }

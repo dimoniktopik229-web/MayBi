@@ -100,8 +100,8 @@ internal static class Stage4Diagnostics
             // Settings tiles keep their controls in the logical tree before expansion.
             var elements=SettingsWindow.SettingTree(window).OfType<FrameworkElement>().ToArray();
             check("Stage4 general delivery and independent transfer controls remain",
-                elements.Any(control=>UI.Identity(control)=="illustrated-control:delivery")&&
-                new[]{"progressSteam","progressBrowser","progressCopy"}.All(id=>elements.Any(control=>UI.Identity(control)=="illustrated-control:"+id)));
+                elements.Any(control=>UI.Identity(control)=="Notification delivery")&&
+                new[]{"Steam downloads and updates","Browser downloads","Copying and moving in Explorer"}.All(id=>elements.Any(control=>UI.Identity(control)==id)));
             check("Stage4 retired folder-monitoring controls are absent",
                 new[]{"watch","folder","defaultFolder"}.All(id=>!elements.Any(control=>UI.Identity(control)=="illustrated-control:"+id)));
             Capture(window,"stage4-notification-settings");

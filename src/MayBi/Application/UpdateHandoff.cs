@@ -232,7 +232,7 @@ internal static class UpdateHandoff
                 if(!parent.WaitForExit(120000))throw new IOException("MayBi did not quit. Installation cancelled.");
                 ClearInstalledCopy(data.InstalledPath);
                 previous=UpdateRecovery.PreviousId();
-                if(restore){snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);UpdateRecovery.Restore(data.RestoreId,data.InstalledPath);Launch(data.InstalledPath,false);UpdateRecovery.Prune(snapshot);}
+                if(restore){snapshot=UpdateRecovery.Capture(data.InstalledPath,data.ProfileDirectory);UpdateRecovery.Restore(data.RestoreId,data.InstalledPath);UpdateRecovery.HoldAutoUpdate(data.ProfileDirectory);Launch(data.InstalledPath,false);UpdateRecovery.Prune(snapshot);}
                 else
                 {
                     string setup=Path.Combine(Folder,"MayBi-Setup.exe");

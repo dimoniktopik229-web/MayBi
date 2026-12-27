@@ -131,7 +131,7 @@ internal static class AppIconCache
         }
         finally{ShellWorker.Release(link);ShellWorker.Release(shell);}
     }
-    private static BitmapSource? ResourceIcon(string path,int index,int pixels)
+    internal static BitmapSource? ResourceIcon(string path,int index,int pixels)
     {
         if(!LocalPath(path)||!File.Exists(path))return null;
         IntPtr large=IntPtr.Zero,small=IntPtr.Zero;

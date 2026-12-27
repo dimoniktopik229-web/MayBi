@@ -60,6 +60,8 @@ internal static class StartBackground
         // Photo effects stay below the independent readability scrim. Never
         // blur/fade the Start content or its surrounding system glass.
         double opacity=double.IsFinite(settings.StartBackgroundOpacity)?Math.Clamp(settings.StartBackgroundOpacity,0,100)/100:1;
+        // Without the picture its scrims would only stain the glass.
+        if(opacity<=0)return surface;
         double radius=double.IsFinite(settings.StartBackgroundBlur)?Math.Clamp(settings.StartBackgroundBlur,0,30):0;
         var photo=new Image{Source=Tone(source as BitmapSource??Standard,settings.StartBackgroundSaturation),Stretch=settings.StartBackgroundFit=="Contain"?Stretch.Uniform:Stretch.UniformToFill,Opacity=opacity};
         if(radius>0)

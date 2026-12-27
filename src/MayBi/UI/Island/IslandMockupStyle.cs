@@ -19,7 +19,10 @@ internal static class IslandMockupStyle
 
     // Neutral by default; with "colours from the cover" the hue follows the artwork and
     // saturation and lightness stay at the mockup values.
-    internal static Color ApplyColors(Color? cover)
+    internal static Color ApplyColors(Color? cover)=>ApplyColors(cover,Set);
+    // A preview keeps the colours to itself.
+    internal static Color ApplyColors(ResourceDictionary scope,Color? cover)=>ApplyColors(cover,(key,color)=>{if(!Accessibility.HighContrast)scope[key]=new SolidColorBrush(color);});
+    private static Color ApplyColors(Color? cover,Action<string,Color> Set)
     {
         double? hue=cover is {} c && c.A>0?System.Drawing.Color.FromArgb(c.R,c.G,c.B).GetHue():null;
         Color white=Colors.White,accent=hue is {} a?Hsl(a,.624,.573):white,soft=hue is {} b?Hsl(b,.73,.853):white;

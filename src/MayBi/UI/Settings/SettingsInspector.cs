@@ -22,7 +22,10 @@ public sealed partial class SettingsWindow
     private double InspectorWidth {get;set;}
     // Dedicated appearance, geometry and wallpaper pages supply their own previews.
     private static bool UsesDesktopPreviewRail(string category)=>
-        category is not ("Home" or "Updates" or "Appearance" or IslandPetCategory or "Ambience" or "Motion" or "Layout" or "Colors" or "Effects" or "Cursors" or "Sounds" or "FrameGlow" or "Sandbox" or StartMenuAppearanceCategory);
+        category is not ("Home" or "Updates" or "Performance" or "ModeFeatures" or "Appearance" or IslandPetCategory or "Layout" or "Colors" or "Controls" or "Sounds");
+    // Gestures and shortcuts change what the island does, not its look, so this page has no preview (mockup v2-03).
+    // Wallpapers show the picture itself on every tab (mockup mk28-14).
+    private static bool HasPagePreview(string category)=>category is not ("Controls" or "Sounds" or "Wallpapers" or "Cursors" or "Application" or "Updates" or "Performance" or "ModeFeatures" or "AI" or IslandPetCategory or WindowsIntegrationCategory);
 
     private void InitializeSettingInspector(Grid workspace)
     {
@@ -137,12 +140,6 @@ public sealed partial class SettingsWindow
     private void Outline(Border preview,bool on)
     {
         if(preview.Tag is not Border row)return;
-        // The control keeps its own keyboard focus ring; the selected preview
-        // row only needs a leading mark and background, not a second frame.
-        row.BorderThickness=on?new(2,0,0,1):new(0,0,0,1);
-        row.CornerRadius=new(0);
-        row.BorderBrush=on?SettingsTheme.NeutralAccent:SettingsTheme.LineSoft;
-        row.Background=Accessibility.HighContrast?SystemColors.WindowBrush:Brushes.Transparent;
         if(row.Tag is Button disclosure)
         {
             AutomationProperties.SetItemStatus(disclosure,Localization.Text(on?"Selected":"Not selected"));

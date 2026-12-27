@@ -142,13 +142,20 @@ internal static class SettingsPresetFileTests
     private static void TestThemePalette(Action<string, bool> check)
     {
         var defaults = FactoryDefaults.Create();
-        check("Factory accents preserve white island surfaces and the lime interface",
+        check("Factory accents preserve white island surfaces and the peach interface",
             defaults.SurfaceAccents.Count == 0 && defaults.ThemeMigrated &&
+            defaults.UiAccent == new Settings().UiAccent && defaults.UiAccent == SettingsTheme.DefaultAccent &&
             ThemePalette.Accent(ThemeSurface.Island, defaults) == Colors.White &&
             ThemePalette.Accent(ThemeSurface.Capsules, defaults) == Colors.White &&
             ThemePalette.Accent(ThemeSurface.Dock, defaults) == Colors.White &&
-            ThemePalette.Accent(ThemeSurface.Settings, defaults) == Color.FromRgb(0xC7, 0xFF, 0x91) &&
+            ThemePalette.Accent(ThemeSurface.Settings, defaults) == Color.FromRgb(0xF2, 0xA0, 0x7C) &&
             ThemePalette.Accent(ThemeSurface.Menus, defaults) == ThemePalette.Accent(ThemeSurface.Settings, defaults));
+        var legacy = new Settings { UiAccent = SettingsTheme.LegacyDefaultAccent };
+        legacy.Normalize();
+        check("A profile saved with the old lime default keeps it and still counts as untouched",
+            legacy.UiAccent == SettingsTheme.LegacyDefaultAccent && ThemePalette.UsesDefault(ThemeSurface.Settings, legacy) &&
+            ThemePalette.Accent(ThemeSurface.Island, legacy) == Colors.White &&
+            ThemePalette.Accent(ThemeSurface.Start, legacy) == Color.FromRgb(0xC7, 0xFF, 0x91));
 
         defaults.UiAccent = "#123456";
         var shared = Color.FromRgb(0x12, 0x34, 0x56);

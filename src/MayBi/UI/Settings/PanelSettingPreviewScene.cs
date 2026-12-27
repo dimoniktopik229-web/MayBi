@@ -31,6 +31,7 @@ internal static partial class PanelSettingPreviewScene
     {
         if(entry.Category=="MayFinder"&&entry.Key is "MayFinderMonitoringDirection" or "MayFinderMonitoringJoined")
             return MonitoringLayoutPreview.Create(shared);
+        if(entry.Section=="Floating widget visibility")return VisibilityScene(shared);
         var panel=new StackPanel();
         bool nativePanel=(entry.Category is "MayDock" or "MayStage")&&
             entry.Key is not ("MayDockFileDropEnabled" or "MayDockLibraryAutoRefresh" or "MayStageAppPreferences");
@@ -60,7 +61,6 @@ internal static partial class PanelSettingPreviewScene
         {
             _ when entry.Category=="MayFinder"=>DrawFinder(picture,entry.Key,shared,value),
             _ when entry.Category is "StartMenu" or "StartPet"=>DrawStart(picture,entry.Key,shared,value,source),
-            _ when entry.Section=="Floating widget visibility"=>DrawFinderVisibility(picture,entry.Key,shared),
             _ when entry.Category=="Notifications"=>DrawNotification(picture,entry,shared,value),
             "CaptureRecordingReserveMiB" or "CaptureRecordingWarningMinutes"=>DrawRecordingSpace(picture,entry.Key,shared),
             "MayDockIndependentDisplays" or "DisplayProfile" or "MayDockMonitor" or "MayStageMonitor"=>DrawDisplays(picture,entry,shared,surface,source),
@@ -427,6 +427,7 @@ internal static partial class PanelSettingPreviewScene
                 (source,_)=>DockIconVisual.SetImage(tile,source,width,true));
             return tile;
         });
+        DockIconVisual.ApplyShape(frame,size,surface.MayDockIconStyle);
         var id=DockAppGroupPolicy.Identity(group);
         BindPreviewArtwork(frame,settings,null,DockPersonalization.Icon(surface,id),(source,_)=>
         {
@@ -445,10 +446,11 @@ internal static partial class PanelSettingPreviewScene
     }
 
     // Draws the draft's dock straight onto a desktop-sized canvas (the full-screen studio).
-    internal static void DrawDockOn(Canvas canvas,Settings draft)=>DrawDock(canvas,"MayDockEdge",draft,draft,drawDesktop:false);
+    internal static void DrawDockOn(Canvas canvas,Settings draft,IMayDockSurfaceSettings dock,bool sampleDock=false)=>
+        DrawDock(canvas,"MayDockEdge",draft,dock,drawDesktop:false,sampleDock:sampleDock);
 
     private static string DrawDock(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
-        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
+        bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true,bool sampleDock=false)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display,taskbar:key=="MayDockRespectTaskbar");
@@ -483,6 +485,7 @@ internal static partial class PanelSettingPreviewScene
             At(canvas,activeWindow,new(work.X+(work.Width-activeWindow.Width)/2,work.Y+17));
         }
 
+        var hoverSample=s.MayDockLabelMode=="Hover"&&!idle?content.Items.FirstOrDefault(item=>item.App!=null||item.Group!=null):null;
         MayDockWindow.DockMotionItem Tile(DockDraftItem item,bool emphasized)
         {
             var shortcut=item.App!;
@@ -492,7 +495,7 @@ internal static partial class PanelSettingPreviewScene
                 :item.Running?[PanelSampleWindow(1,3,L("Downloads"))]:[];
             string caption=DockPersonalization.Name(s,item.Id,shortcut.Name);
             var entry=new DockEntry(item.Id,shortcut,!item.Running,windows);
-            var visual=new MayDockWindow.DockTile(shared,s,entry,size,caption);
+            var visual=new MayDockWindow.DockTile(shared,s,entry,size,caption,item==hoverSample);
             visual.Root.Focusable=false;
             var appearance=DockAppearancePolicy.Get(s,item.Id);
             bool folderStyle=LooksLikeFolder(shortcut)&&appearance.FolderStyle!="Mosaic";
@@ -501,11 +504,11 @@ internal static partial class PanelSettingPreviewScene
             DockAppearancePolicy.ApplyArtwork(visual.Artwork,appearance,horizontal);
             var custom=DockPersonalization.Icon(s,item.Id);
             bool unified=shared.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(shortcut,custom!=null,appearance);
-            if(item.Running)DockIconVisual.SetImage(visual.Artwork,PanelSampleIcon(3),size,s.MayDockIconStyle!="Original",shared:unified,tile:tiled);
+            if(item.Running)DockIconVisual.SetImage(visual.Artwork,PanelSampleIcon(3),size,s.MayDockIconStyle,unified,s.MayDockIconColor,DockIconVisual.TintAccent(shared),tile:tiled);
             else BindPreviewArtwork(visual.Root,shared,folderStyle?null:shortcut,custom,(source,replaced)=>
             {
                 bool useShared=shared.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(shortcut,replaced,appearance);
-                DockIconVisual.SetImage(visual.Artwork,source,size,s.MayDockIconStyle!="Original",shared:useShared,tile:tiled,kind:DockTileLook.Kind(shortcut));
+                DockIconVisual.SetImage(visual.Artwork,source,size,s.MayDockIconStyle,useShared,s.MayDockIconColor,DockIconVisual.TintAccent(shared),tile:tiled,kind:DockTileLook.Kind(shortcut));
                 DockAppearancePolicy.ApplyArtwork(visual.Artwork,appearance,horizontal);
                 DockIconVisual.SetIdle(visual.Artwork,idle&&s.MayDockIdleMonochrome&&!Accessibility.HighContrast,0);
             });
@@ -525,18 +528,18 @@ internal static partial class PanelSettingPreviewScene
             if(item.Group is {} appGroup)glyph.Children.Add(SafeGroupIcon(shared,s,appGroup,size));
             else
             {
-                var artwork=DockIconVisual.Create(size,s.MayDockIconStyle!="Original","nav-tools",MayFinderAppearance.Ink);
+                var artwork=DockIconVisual.Create(size,s.MayDockIconStyle,"nav-tools",MayFinderAppearance.Ink);
                 var appearance=DockAppearancePolicy.Get(s,item.Id);bool tiled=DockIconVisual.Tiled(s.MayDockIconStyle!="Original",appearance);
                 DockIconVisual.SetUtility(artwork,item.Id,size,tiled);glyph.Children.Add(artwork);
                 DockAppearancePolicy.ApplyArtwork(artwork,appearance,horizontal);
                 BindPreviewArtwork(button,shared,null,DockPersonalization.Icon(s,item.Id),(source,_)=>
                 {
-                    DockIconVisual.SetImage(artwork,source,size,s.MayDockIconStyle!="Original",tile:tiled);
+                    DockIconVisual.SetImage(artwork,source,size,s.MayDockIconStyle,false,s.MayDockIconColor,DockIconVisual.TintAccent(shared),tile:tiled);
                     DockAppearancePolicy.ApplyArtwork(artwork,appearance,horizontal);
                     DockIconVisual.SetIdle(artwork,idle&&s.MayDockIdleMonochrome&&!Accessibility.HighContrast,0);
                 });
             }
-            button.Content=group?DockTileAir.Group(s,glyph,size,caption):glyph;
+            button.Content=group?DockTileAir.Group(s,glyph,size,caption,button,item==hoverSample):glyph;
             var motion=new MayDockWindow.DockMotionItem(button,glyph,size,s.MayDockEdge);
             if(group)motion.SetCrossRoom(DockTileAir.Room(s));
             return motion;
@@ -555,13 +558,24 @@ internal static partial class PanelSettingPreviewScene
 
         var firstApp=content.Items.FirstOrDefault(item=>item.App!=null);
         var firstFolder=content.Items.FirstOrDefault(item=>item.App is {} app&&LooksLikeFolder(app));
+        // Keep the overview's marks while trying appearance controls, without changing the user's pin order.
+        sampleDock|=key is "MayDockIconSize" or "MayDockSpacing" or "MayDockIconStyle" or "MayDockIconColor"
+            or "MayDockLabelMode" or "MayDockMaterial" or "MayDockOpacity" or "MayDockCornerRadius";
+        int sampleDivider=sampleDock&&s.MayDockDividers.Count==0
+            ?Array.FindIndex(content.Items,item=>item.Id is "utility:recycle" or "utility:settings"):-1;
         MayDockWindow.DockMotionItem? anchorItem=null,folderItem=null;
         var (leading,trailing)=DockGroupingLayout.UtilityEdges(content.Items.Select(item=>item.Id).ToArray());
         for(int index=0;index<content.Items.Length;index++)
         {
             var item=content.Items[index];
             bool hasDivider=s.MayDockDividers.TryGetValue(item.Id,out var kind);
-            if(hasDivider||index==content.Separator||index==leading||index==trailing)
+            if(index>0&&index==sampleDivider)
+            {
+                var line=MayDockWindow.CreateDockSeparator(s,horizontal,iconSize,MayDockDividerKind.Line);
+                if(horizontal)line.Height=iconSize;else line.Width=iconSize;
+                Add(new(line,null,0,s.MayDockEdge),true);
+            }
+            else if(hasDivider||index==content.Separator||index==leading||index==trailing)
             {
                 var separator=MayDockWindow.CreateDockSeparator(s,horizontal,iconSize,hasDivider?kind:null);
                 Add(new(separator,null,0,s.MayDockEdge),true);
@@ -603,7 +617,7 @@ internal static partial class PanelSettingPreviewScene
 
         var railSlots=panelItems.Select(pair=>new MayDockWindow.RailSlot(pair.Item.Center,pair.Item.Length,pair.Divider)).ToArray();
         var rail=new Path{Data=MayDockWindow.CreateRailGeometry(s,horizontal,railLength,railCross,contentStart-railAxis,railSlots),
-            Fill=DockMaterial.Rail(s.MayDockOpacity,shared),Stroke=DockMaterial.RailOutline(shared),StrokeThickness=.65,
+            Fill=DockMaterial.Rail(s.MayDockOpacity,shared,s.MayDockMaterial),Stroke=DockMaterial.RailOutline(shared),StrokeThickness=.65,
             Stretch=Stretch.None,Width=horizontal?railLength:railCross,Height=horizontal?railCross:railLength,
             Opacity=idle&&!Accessibility.HighContrast?(s.MayDockIdleRail?.52:0):1};
         var railTransform=new ScaleTransform(1,1);
@@ -625,6 +639,19 @@ internal static partial class PanelSettingPreviewScene
             item.SetFrame(0,horizontal);
         }
 
+        if(sampleDock&&s.MayDockShowRunning&&s.MayDockIndicatorStyle!="None")
+        {
+            var pins=content.Items.Where(item=>item.App!=null).Take(3).Select(item=>item.Id).ToHashSet();
+            foreach(var (item,_) in panelItems)
+                if(item.Element.Tag is string id&&pins.Contains(id))
+                {
+                    // A line under the program as the real dock draws it, a dot for the other shapes.
+                    bool line=s.MayDockIndicatorStyle=="Line";
+                    double along=line?Math.Min(s.MayDockIndicatorLength,iconSize*.6):4,thick=line?Math.Max(2,s.MayDockIndicatorThickness):4;
+                    At(tileHost,new System.Windows.Shapes.Rectangle{Width=horizontal?along:thick,Height=horizontal?thick:along,RadiusX=thick/2,RadiusY=thick/2,Fill=Brushes.White,Opacity=s.MayDockIndicatorOpacity/100d,
+                        IsHitTestVisible=false},Axis(contentStart+item.Center-along/2,railDepth+railCross-6));
+                }
+        }
         host.Width=horizontal?length:cross;host.Height=horizontal?cross:length;
         var visible=DockPlacement.Place(work,host.Width*scale,host.Height*scale,s.MayDockEdge,8*scale);
         visible=DockPanelOptions.Offset(visible,work,s.MayDockOffsetX*scale,s.MayDockOffsetY*scale,8*scale);
@@ -765,16 +792,22 @@ internal static partial class PanelSettingPreviewScene
             BorderBrush=MayFinderAppearance.Line,Background=MayFinderAppearance.Surface,Child=panel};
     }
 
+    // The page's own desktop: a work window, a chat with two windows, notes, and what is minimized.
+    private const string StagePageKey="MayStagePage";
+
     private static string DrawStage(Canvas canvas,string key,Settings shared,IMayDockSurfaceSettings s,bool drawDesktop=true,
         bool fixedPreviewScale=false,double? previewScale=null,bool sampleWindow=true)
     {
         var display=new Rect(10,8,canvas.Width-20,canvas.Height-16);
         if(drawDesktop)PanelDesktop(canvas,display);
-        if(key=="MayStageEnabled"&&!s.MayStageEnabled)return L("Hidden");
+        if(key is "MayStageEnabled" or StagePageKey&&!s.MayStageEnabled)return L("Hidden");
 
         double scale=previewScale??(canvas.Width>=700?.53:.87);
         bool left=s.MayStageEdge=="Left";
         var work=new Rect(display.Left,display.Top,display.Width,display.Height-24);
+        // On the page's desktop the caption and the preview buttons float over the top corners.
+        const double pageTop=58;
+        if(key==StagePageKey)work=new(work.Left,work.Top+pageTop,work.Width,work.Height-pageTop);
         double available=(fixedPreviewScale?445:work.Height)/scale-20,availableWidth=work.Width/scale-20;
         bool groupBy=key=="MayStageGroupByApp",compact=key=="MayStageCompactStack",paginate=key=="MayStageMaxCards";
         var look=StageLook.From(shared);
@@ -784,6 +817,9 @@ internal static partial class PanelSettingPreviewScene
         var minimized=PanelSampleWindow(4,3,L("Downloads"),true);
         DockWindow[] catalog=key switch
         {
+            StagePageKey=>new[]{PanelSampleWindow(1,1,L("Plan.pdf¦window")),PanelSampleWindow(2,0,L("Project files"),false,1100,750),PanelSampleWindow(3,2,L("Design notes")),
+                PanelSampleWindow(5,3,L("Downloads"),true)}
+                .Where(window=>window.Minimized?s.MayStageIncludeMinimized:s.MayStageIncludeOpen).ToArray(),
             "MayStagePreviewSize" or "MayStageLivePreviews" or "MayStageShowWindowTitle"=>[files],
             "MayStageOrder"=>shared.MayStageOrder=="Recent"?[other,notes,files]:[files,notes,other],
             "MayStageIncludeMinimized"=>s.MayStageIncludeMinimized?[files,minimized]:[files],
@@ -794,16 +830,17 @@ internal static partial class PanelSettingPreviewScene
         };
         // An explicit sample group isolates the compact-stack switch even if
         // automatic grouping is disabled in the current monitor profile.
-        var groupPolicy=new Settings{MayStageGroupByApp=compact||groupBy&&shared.MayStageGroupByApp};
-        var active=MayStageWindow.ActivePreviewToHide(catalog,files.Handle,"settings-sample",s.MayStageHideActive&&key=="MayStageHideActive");
+        var groupPolicy=new Settings{MayStageGroupByApp=compact||(groupBy||key==StagePageKey)&&shared.MayStageGroupByApp};
+        var active=MayStageWindow.ActivePreviewToHide(catalog,files.Handle,"settings-sample",s.MayStageHideActive&&key is "MayStageHideActive" or StagePageKey&&s.MayStageHideActive);
         var groups=MayStagePolicy.Collections(groupPolicy,catalog.Where(w=>w!=active).ToArray(),new());
-        bool stack=shared.MayStageCompactStack&&compact;
+        bool stack=shared.MayStageCompactStack&&(compact||key==StagePageKey);
         var entries=groups.SelectMany(group=>group.Windows.Take(stack&&group.Windows.Length>1?1:group.Windows.Length).Select(window=>(Window:window,Group:group))).ToArray();
         double budget=Math.Max(1,available-(active!=null?MayStageWindow.ActiveChipSize+MayStageWindow.CardGap:0)-
             MayStageWindow.PageHeight-MayStageWindow.CardGap);
         // On the page-limit row use a roomy desktop so the configured
         // limit, rather than the Stage height, determines the page count.
-        if(paginate)budget=2040;
+        // The page's own picture (mockup v3-9) keeps the chosen size and shrinks as a whole, so the thumbnails stay readable.
+        if(paginate||key==StagePageKey)budget=2040;
         double max=MayStagePolicy.AdaptiveSize(s.MayStagePreviewSize,budget,Math.Min(entries.Length,s.MayStageMaxCards),shared.MayStageAutoSize);
         double groupWidth=Math.Min(availableWidth,Math.Max(272,max*1.65+2*MayStageWindow.GroupPadding+MayStageWindow.GroupCardGap));
         double groupPreviewSize=Math.Max(1,Math.Min(max*.82,(groupWidth-2*MayStageWindow.GroupPadding-MayStageWindow.GroupCardGap)/2));
@@ -832,9 +869,14 @@ internal static partial class PanelSettingPreviewScene
             var dimensionsForCard=dimensions[i];
             var sample=dimensionsForCard.Stack?window with{Title=group.Name}:window;
             int iconIndex=Math.Clamp((int)sample.Pid-1,0,panelApps.Length-1);
-            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,PanelSampleBody(iconIndex,window.Title),PanelSampleIcon(iconIndex),look);
+            // The page's own picture is drawn as the mockup has it: rounded sketches with a name, no program marks below.
+            FrameworkElement thumbnail=key==StagePageKey
+                ?new Viewbox{Stretch=Stretch.Uniform,IsHitTestVisible=false,Child=SketchWindow(i,L(i%3==0?"Browser¦stage":i%3==1?"Chat¦stage":"Notes¦stage"),134,134*window.SourceHeight/Math.Max(1d,window.SourceWidth),i==0&&shared.MayStageHighlightActive)}
+                :PanelSampleBody(iconIndex,window.Title);
+            var card=new MayStageWindow.StageCard(s,sample,dimensionsForCard,thumbnail,PanelSampleIcon(iconIndex),look);
+            if(key==StagePageKey)card.Bare();
             card.Root.Focusable=false;
-            card.Update(sample,(key is "MayStageHideActive" or "MayStageHighlightActive" or "MayStageCardStyle")&&sample==files);
+            card.Update(sample,(key is "MayStageHideActive" or "MayStageHighlightActive" or "MayStageCardStyle")&&sample==files||key==StagePageKey&&shared.MayStageHighlightActive&&window.Handle==files.Handle);
             // The hover row shows a pointer resting on the second card.
             if(key is "MayStageTitlesOnHover" or "MayStageMiddleClick"&&i==Math.Min(1,count-1))card.Highlight(true);
             AutomationProperties.SetAutomationId(card.Root,"MayStageSampleWindow:"+i);
@@ -849,7 +891,8 @@ internal static partial class PanelSettingPreviewScene
             At(host,controls,new((page.Width-controls.Width)/2,height));
             height+=controls.Height;
         }
-        if(active!=null)
+        // The page's own picture shows the thumbnails alone: no small icon under them (owner, mockup 9).
+        if(active!=null&&key!=StagePageKey)
         {
             height+=MayStageWindow.CardGap;
             var icon=new Grid();
@@ -864,7 +907,7 @@ internal static partial class PanelSettingPreviewScene
         }
 
         host.Height=Math.Max(1,height);
-        double factor=paginate?Math.Min(scale,(work.Height-16)/host.Height):scale;
+        double factor=paginate||key==StagePageKey?Math.Min(scale,(work.Height-16)/host.Height):scale;
         host.RenderTransform=new ScaleTransform(factor,factor);
         var bounds=DockPlacement.Place(work,host.Width*factor,host.Height*factor,s.MayStageEdge,8*factor);
         if(sampleWindow&&(key=="MayStageEdge"||key=="MayStageEnabled"))
@@ -873,6 +916,14 @@ internal static partial class PanelSettingPreviewScene
             var desktopWindow=PanelSampleBody(0,files.Title);
             desktopWindow.Width=appWidth;desktopWindow.Height=appHeight;
             At(canvas,desktopWindow,new(work.Left+(work.Width-appWidth)/2,work.Top+(work.Height-appHeight)/2));
+        }
+        if(sampleWindow&&key==StagePageKey)
+        {
+            // The window in front stands in the free space beside the stage, under the island.
+            double free=work.Width-bounds.Width-8*factor,appWidth=free*.72,appHeight=work.Height-116+pageTop;
+            var desktopWindow=SketchWindow(0,L("Browser — Plan.pdf¦window"),appWidth,appHeight);
+            AutomationProperties.SetAutomationId(desktopWindow,"MayStagePageWindow");
+            At(canvas,desktopWindow,new((left?bounds.Right:work.Left)+(free-appWidth)/2,work.Top+62-pageTop));
         }
         if(sampleWindow&&key is "MayStageArrange" or "MayStageArrangeGap")
         {

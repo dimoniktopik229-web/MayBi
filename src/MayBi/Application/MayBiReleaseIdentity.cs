@@ -23,11 +23,28 @@ internal sealed record MayBiReleaseIdentity(string Repository)
         if(repository==null || !Regex.IsMatch(repository,@"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"))return null;
         return new(repository);
     }
-    internal MayBiRelease? Parse(string json,Version installed)
+    internal MayBiRelease? Parse(string json,Version installed,bool trial=false)
     {
-        using var document=JsonDocument.Parse(json);var root=document.RootElement;
+        using var document=JsonDocument.Parse(json);return Parse(document.RootElement,installed,trial);
+    }
+    // The newest release of the list, trial ones included.
+    internal MayBiRelease? ParseNewest(string json,Version installed)
+    {
+        using var document=JsonDocument.Parse(json);
+        if(document.RootElement.ValueKind!=JsonValueKind.Array)return null;
+        JsonElement? newest=null;Version? best=null;
+        foreach(var item in document.RootElement.EnumerateArray())
+        {
+            string tagName=item.TryGetProperty("tag_name",out var t)?t.GetString()??"":"";
+            if(!Regex.IsMatch(tagName,@"^v\d+\.\d+\.\d+$") || !Version.TryParse(tagName[1..],out var found) || !item.TryGetProperty("draft",out var draft) || draft.GetBoolean())continue;
+            if(best==null || found>best){best=found;newest=item;}
+        }
+        return newest is {} release?Parse(release,installed,true):null;
+    }
+    private MayBiRelease? Parse(JsonElement root,Version installed,bool trial)
+    {
         string tag=root.GetProperty("tag_name").GetString()??"";
-        if(!Regex.IsMatch(tag,@"^v\d+\.\d+\.\d+$") || !Version.TryParse(tag[1..],out var version) || root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())throw new InvalidDataException("Expected a stable MayBi release.");
+        if(!Regex.IsMatch(tag,@"^v\d+\.\d+\.\d+$") || !Version.TryParse(tag[1..],out var version) || root.GetProperty("draft").GetBoolean() || !trial && root.GetProperty("prerelease").GetBoolean())throw new InvalidDataException("Expected a stable MayBi release.");
         if(root.GetProperty("html_url").GetString()!=LatestPage.GetLeftPart(UriPartial.Authority)+"/"+Repository+"/releases/tag/"+tag)throw new InvalidDataException("Release does not belong to the configured MayBi repository.");
         MayBiInstaller? installer=null;
         if(root.TryGetProperty("assets",out var assets) && assets.ValueKind==JsonValueKind.Array)
@@ -49,7 +66,7 @@ internal sealed record MayBiReleaseIdentity(string Repository)
         {Installer=installer,Notes=notes.Length>24000?notes[..24000]:notes}:null;
     }
     // Published stable releases, newest first. Anything that does not belong to this repository is skipped.
-    internal System.Collections.Generic.List<MayBiReleaseNotes> ParseHistory(string json)
+    internal System.Collections.Generic.List<MayBiReleaseNotes> ParseHistory(string json,bool trial=false)
     {
         var result=new System.Collections.Generic.List<MayBiReleaseNotes>();
         using var document=JsonDocument.Parse(json);
@@ -59,7 +76,7 @@ internal sealed record MayBiReleaseIdentity(string Repository)
             try
             {
                 string tag=root.GetProperty("tag_name").GetString()??"";
-                if(!Regex.IsMatch(tag,@"^v\d+\.\d+\.\d+$") || !Version.TryParse(tag[1..],out var version) || root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())continue;
+                if(!Regex.IsMatch(tag,@"^v\d+\.\d+\.\d+$") || !Version.TryParse(tag[1..],out var version) || root.GetProperty("draft").GetBoolean() || !trial && root.GetProperty("prerelease").GetBoolean())continue;
                 if(root.GetProperty("html_url").GetString()!=LatestPage.GetLeftPart(UriPartial.Authority)+"/"+Repository+"/releases/tag/"+tag)continue;
                 string notes=root.TryGetProperty("body",out var body) && body.ValueKind==JsonValueKind.String?body.GetString()?.Trim()??"":"";
                 DateTimeOffset? published=root.TryGetProperty("published_at",out var date) && date.ValueKind==JsonValueKind.String && DateTimeOffset.TryParse(date.GetString(),System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.AssumeUniversal,out var parsed)?parsed:null;

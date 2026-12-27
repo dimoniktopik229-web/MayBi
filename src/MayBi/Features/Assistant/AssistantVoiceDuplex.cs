@@ -52,6 +52,7 @@ internal sealed partial class AssistantProviderSettings
             try{ai.SaveVoiceBargeIn(toggle.IsChecked==true);Feedback(Localization.Format("Voice interruption saved · {0}",Localization.Text(ai.Options.VoiceBargeIn?"On":"Off"))+(ai.VoiceConnected?Localization.Text(". It applies to your next voice conversation."):"."));}
             catch(Exception ex){toggle.IsChecked=ai.Options.VoiceBargeIn;Feedback("Not saved · "+ex.Message,true);}
         };
+        if(embeddedLook){toggle.Content=null;toggle.Margin=new(0);return toggle;}
         body.Children.Add(toggle);
         body.Children.Add(UI.Caption(Localization.Text("For live voice (OpenAI Realtime, Gemini Live). Off: the microphone pauses while MayBi speaks and for a moment after, so speakers cannot make MayBi interrupt itself. On: talk over MayBi at any time; use headphones so it does not hear its own voice."),11,UI.Muted));
         return body;

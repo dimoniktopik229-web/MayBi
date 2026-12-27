@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -13,17 +14,17 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string[]> EssentialSections=new()
     {
-        ["Appearance"]=new[]{"Theme","Glass lens","Appearance packs","Shape","Island style","Color & material","Context menus"},
+        ["Appearance"]=new[]{"Theme","Theme colors","Glass lens","Color & material","Colors from music","Controls & outlines"},
         ["Motion"]=new[]{"Motion"},
         ["Layout"]=new[]{"Display","Dock placement","Move & resize","Closed island"},
         ["Visibility"]=new[]{"Floating widget visibility","Automatic tucking","Hide or show the island"},
         ["Controls"]=new[]{"Notch gestures","Global hotkey"},
-        ["Content"]=new[]{"Enabled widgets & order","Quick access tiles","Function icons","Focus sessions","Clipboard history"},
+        ["Content"]=new[]{"Enabled widgets & order","Quick access tiles","Focus sessions"},
         ["Audio"]=new[]{"Media sources","Closed media display","Lyrics","Audio behavior"},
         ["Notifications"]=new[]{"Notifications","Other apps"},
         ["Application"]=new[]{"Language & accessibility","Behavior","Updates","Local storage","About MayBi","Settings detail level"},
         ["System"]=new[]{"Clock"},
-        ["StartMenu"]=new[]{"MayBi Start","Start monitoring","Search phrases"},
+        ["StartMenu"]=new[]{"MayBi Start","Start sections","Start position","Start search","Start monitoring","Search phrases"},
         ["MayDock"]=new[]{"Independent displays","MayDock","Utility icons","Pinned items","Application library","Original Windows taskbars"},
         ["MayStage"]=new[]{"Independent displays","Stage placement and visibility","Stage thumbnails","Always on top","Stage look","Window arranging","Stage groups","MayStage app rules"},
         ["Launch"]=new[]{"Shortcuts"}
@@ -47,8 +48,43 @@ public sealed partial class SettingsWindow
     {
         if(showAllSwitch!=null && showAllSwitch.IsChecked!=Draft.SettingsShowAll)
             showAllSwitch.IsChecked=Draft.SettingsShowAll;
+        if(detailSwitch!=null)detailSwitch.SelectedIndex=Draft.SettingsShowAll?1:0;
         RefreshModeMenu();
     }
+    // "Simple / All" stands in the header of every page (owner's decision of 22 December).
+    private ComboBox? detailSwitch;
+    private ComboBox DetailSwitch()
+    {
+        detailSwitch=new ComboBox{ItemsSource=new[]{"Simple¦detail","All¦detail"},SelectedIndex=Draft.SettingsShowAll?1:0,ItemTemplate=Localization.OptionTemplate,
+            Style=SettingsChoiceMenu.SegmentsStyle,VerticalAlignment=VerticalAlignment.Center,ToolTip=Localization.Text("Simple hides rare settings. Search finds them all.")};
+        UI.LocalizedName(detailSwitch,"Settings detail");
+        AutomationProperties.SetAutomationId(detailSwitch,"top-detail-switch");
+        detailSwitch.SelectionChanged+=(_,_)=>
+        {
+            if(detailSwitch.SelectedIndex<0||detailSwitch.SelectedIndex==1==Draft.SettingsShowAll)return;
+            SetShowAllSettings(detailSwitch.SelectedIndex==1);
+        };
+        return detailSwitch;
+    }
+
+    // The pin keeps this window over the others while the look of a game or a browser is being tuned.
+    private Button PinWindowButton()
+    {
+        var pin=Icons.Button("settings-pin","Keep this window on top",()=>{},false,34);
+        pin.Tag=new CornerRadius(12);pin.BorderThickness=new(.7);pin.Margin=new(12,0,8,0);
+        AutomationProperties.SetAutomationId(pin,"top-pin-window");
+        MayFinderAppearance.Preserve(pin);
+        void Paint()
+        {
+            pin.Background=Accessibility.HighContrast?(Topmost?SystemColors.HighlightBrush:SystemColors.WindowBrush):Topmost?SettingsTheme.SelectionSurface:UI.Brush("#14FFFFFF");
+            pin.BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:Topmost?SettingsTheme.NeutralAccent:SettingsTheme.Line;
+            AutomationProperties.SetItemStatus(pin,Localization.Text(Topmost?"Selected":"Not selected"));
+        }
+        pin.Click+=(_,_)=>{Topmost=!Topmost;Paint();};
+        Paint();
+        return pin;
+    }
+
     private void SetShowAllSettings(bool value)
     {
         revealAllSettings=false;
@@ -68,20 +104,18 @@ public sealed partial class SettingsWindow
             var retained=page.Children.OfType<Border>().Select(b=>b.Tag as string).ToHashSet();settingExamples.RemoveAll(scene=>!retained.Contains(scene.Section));
             foreach(var section in page.Children.OfType<Border>().Where(b=>b.Tag is string))PruneDetailedHelp(section);
         }
-        if(detailed==0 || revealAllSettings)return;
+        if(detailed==0 || revealAllSettings || ShowAllSettings)return;
         var card=DisclosureCard(ShowAllSettings,detailed);
         int at=page.Children.Count;if(at>0 && page.Children[at-1] is Button)at--;
         page.Children.Insert(at,card);
     }
+    // A quiet line at the end of the page instead of a card.
     private Border DisclosureCard(bool showingAll,int detailed)
     {
-        var row=new DockPanel();
-        var action=UI.CaptionButton(showingAll?"Show essentials only":"Show all settings",()=>SetShowAllSettings(!showingAll),!showingAll);action.VerticalAlignment=VerticalAlignment.Center;action.Margin=new(12,0,0,0);DockPanel.SetDock(action,Dock.Right);row.Children.Add(action);
-        var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        text.Children.Add(UI.Caption(showingAll?"Showing all settings":"Showing the essentials",13));
-        var detail=UI.Text(showingAll?Localization.Text("Detailed options and help text are visible on every page."):Localization.Format(detailed==1?"{0} more section with detailed options.":"{0} more sections with detailed options.",detailed),11,UI.Muted);detail.Margin=new(0,3,0,0);text.Children.Add(detail);
-        row.Children.Add(text);
-        var card=new Border{Background=Brushes.Transparent,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),CornerRadius=new(12),Padding=new(16,12,12,12),Margin=new(0,0,0,15),Child=row};
+        var action=UI.CaptionButton(showingAll?"Show essentials only":"Show all settings",()=>SetShowAllSettings(!showingAll),false);
+        action.Background=Brushes.Transparent;action.BorderThickness=new(0);action.Padding=new(2,8,12,8);action.HorizontalAlignment=HorizontalAlignment.Left;
+        action.ToolTip=showingAll?Localization.Text("Detailed options and help text are visible on every page."):Localization.Format(detailed==1?"{0} more section with detailed options.":"{0} more sections with detailed options.",detailed);
+        var card=new Border{Background=Brushes.Transparent,Margin=new(0,4,0,10),Child=action};
         UI.LocalizedName(card,"Settings detail level");return card;
     }
     // Essentials keep labels and controls; long explanations stay in tooltips and in "Show all settings".

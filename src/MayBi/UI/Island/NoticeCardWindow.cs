@@ -29,19 +29,24 @@ internal sealed class NoticeCardWindow:StableWindow
         WindowStartupLocation=WindowStartupLocation.Manual;AllowsTransparency=true;Background=Brushes.Transparent;SizeToContent=SizeToContent.Height;
         FontFamily=IslandMockupStyle.Font;FontSize=13;IslandControlStyles.Apply(this);
         if(!Accessibility.HighContrast){Resources["ControlText"]=Brushes.White;Resources["SelectionText"]=Brushes.White;}
-        var fill=new LinearGradientBrush(Color.FromArgb(242,38,40,44),Color.FromArgb(242,26,27,30),90);fill.Freeze();
-        plate=new()
-        {
-            CornerRadius=new(22),BorderThickness=new(1),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#1AFFFFFF"),
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:fill,
-            Effect=Motion.SimplifyEffects||Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=26,ShadowDepth=8,Direction=270,Opacity=.42,Color=Colors.Black}
-        };
+        plate=Plate();
         host.Margin=new(Shadow,Gap,Shadow,Shadow+8);host.RenderTransform=slide;host.Children.Add(stack);host.Children.Add(plate);Content=host;
         plate.SizeChanged+=(_,_)=>PlaceStack();
         SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(this).Handle;Native.SetWindowLong(handle,-20,Native.GetWindowLong(handle,-20)|0x08000080);};
         MouseEnter+=(_,_)=>timer.Stop();MouseLeave+=(_,_)=>Restart();
         timer.Tick+=(_,_)=>{if(IsMouseOver)return;timer.Stop();TimedOut?.Invoke();};
         Closed+=(_,_)=>timer.Stop();
+    }
+    // The settings page draws its samples on the same plate.
+    internal static Border Plate()
+    {
+        var fill=new LinearGradientBrush(Color.FromArgb(242,38,40,44),Color.FromArgb(242,26,27,30),90);fill.Freeze();
+        return new()
+        {
+            CornerRadius=new(22),BorderThickness=new(1),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#1AFFFFFF"),
+            Background=Accessibility.HighContrast?SystemColors.WindowBrush:fill,
+            Effect=Motion.SimplifyEffects||Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=26,ShadowDepth=8,Direction=270,Opacity=.42,Color=Colors.Black}
+        };
     }
     internal void Present(NoticeCard next,long revision,double seconds,int waiting)
     {

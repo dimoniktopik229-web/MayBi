@@ -53,6 +53,21 @@ internal static class SteamWorkshopPublicCatalogTests
             if(fetches!=3||!cache.TryGet(uri,out var saved)||saved?[0]!=3)
                 throw new InvalidOperationException("Successful retry was not cached.");
         });
+        test("Several Workshop choices in one group exclude the rest of that group", () =>
+        {
+            var one = SteamWorkshopPublicCatalog.AnyOf(SteamWorkshopPublicCatalog.Types, new[] { "Video" });
+            var two = SteamWorkshopPublicCatalog.AnyOf(SteamWorkshopPublicCatalog.Types, new[] { "Scene", "Video" });
+            string single = SteamWorkshopPublicCatalog.BrowseRequestUri(new("") { Required = one.Required, Excluded = one.Excluded }).AbsoluteUri;
+            string several = SteamWorkshopPublicCatalog.BrowseRequestUri(new("") { Required = two.Required, Excluded = two.Excluded }).AbsoluteUri;
+            if (!single.Contains("&requiredtags%5B%5D=Video", StringComparison.Ordinal) || single.Contains("excludedtags", StringComparison.Ordinal) ||
+                several.Contains("requiredtags", StringComparison.Ordinal) ||
+                !several.EndsWith("&excludedtags%5B%5D=Web&excludedtags%5B%5D=Application", StringComparison.Ordinal))
+                throw new InvalidOperationException("Workshop choices were not turned into tags: " + several);
+            bool refused = false;
+            try { SteamWorkshopPublicCatalog.BrowseRequestUri(new("") { Excluded = new[] { "Anything" } }); }
+            catch (ArgumentException) { refused = true; }
+            if (!refused) throw new InvalidOperationException("An unknown Workshop tag was sent.");
+        });
         test("Workshop browsing uses the search, page and wallpaper type chosen by the user", () =>
         {
             var method = typeof(SteamWorkshopPublicCatalog).GetMethod("BrowseUri", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
@@ -88,6 +103,16 @@ internal static class SteamWorkshopPublicCatalogTests
                 item.Subscriptions != 1024 || item.Favorites != null ||
                 item.UpdatedAt != DateTimeOffset.FromUnixTimeSeconds(1796247275))
                 throw new InvalidOperationException("Unexpected public metadata.");
+        });
+        test("Workshop totals and screen sizes are read without guessing", () =>
+        {
+            if (SteamWorkshopPublicCatalog.ParseTotal("{\\\"total_count\\\":6111,") != 6111 ||
+                SteamWorkshopPublicCatalog.ParseTotal("nothing here") != null)
+                throw new InvalidOperationException("Unexpected Workshop total.");
+            if (!SteamWorkshopPublicCatalog.ForScreen(1920, 1080).Contains("1920 x 1080") ||
+                SteamWorkshopPublicCatalog.ForScreen(1080, 1900).Any(size => !size.StartsWith("Portrait", StringComparison.Ordinal)) ||
+                SteamWorkshopPublicCatalog.ForScreen(5000, 1400).Any(size => !size.StartsWith("Ultrawide", StringComparison.Ordinal)))
+                throw new InvalidOperationException("Unexpected Workshop screen size.");
         });
         test("Public Workshop catalog accepts only bounded official result links", () =>
         {

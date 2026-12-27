@@ -18,6 +18,11 @@ internal sealed partial class AssistantProviderSettings
     private TextBlock? setupMap;
     private bool setupSubscribed,setupRefreshQueued;
     private string setupSection="";
+    // The settings window shows these as its own page tabs (mockup v3), so the embedded panel hides its pill row.
+    internal static readonly (string Key,string Label)[] SetupSections=[("Overview","Get started"),("Chat","Chat"),("Voice","Voice"),("Hermes","Hermes"),("Advanced","More")];
+    internal event Action<string>? SetupSectionChanged;
+    internal string CurrentSetupSection=>setupSection;
+    internal void ShowSetupSection(string section)=>SelectSetupSection(section);
     internal void OpenSetupOverview()=>SelectSetupSection("Overview");
     internal void OpenChatSetup()=>SelectSetupSection("Chat");
     internal void OpenVoiceChecks(){OpenVoiceSetup();selectVoicePage?.Invoke("Audio");}
@@ -38,7 +43,9 @@ internal sealed partial class AssistantProviderSettings
             button.Margin=new(0,0,4,4);setupTabs[section]=button;tabs.Children.Add(button);setupPages[section]=new StackPanel();
         }
         UI.LocalizedName(tabs,"AI settings categories");page.Children.Add(tabs);
+        if(embeddedLook)tabs.Visibility=Visibility.Collapsed;
         var overview=setupPages["Overview"];
+        if(embeddedLook){BuildOverviewCards(overview);FinishSetupPages(page);return;}
         overview.Children.Add(setupTitle);setupDescription.Margin=new(0,6,0,16);overview.Children.Add(setupDescription);
         void Choice(string title,string description,string action,Action open)
         {
@@ -49,6 +56,10 @@ internal sealed partial class AssistantProviderSettings
         Choice("Use your Hermes agent","Bring your agent's memory and tools into May Ai.","Connect Hermes",OpenHermesSetup);
         setupMap=UI.Text(Localization.Text(""),12,UI.Muted);var saved=new Expander{Header=Localization.Text("Your current setup"),Content=setupMap,IsExpanded=false,Margin=new(0,0,0,20)};overview.Children.Add(saved);
         nextSetup=AssistantWindow.Pill("Continue setup",NextSetup,true);nextSetup.HorizontalAlignment=HorizontalAlignment.Left;overview.Children.Add(nextSetup);
+        FinishSetupPages(page);
+    }
+    private void FinishSetupPages(StackPanel page)
+    {
         foreach(var body in setupPages.Values)page.Children.Add(body);
         Loaded+=(_,_)=>{if(!setupSubscribed){setupSubscribed=true;ai.Changed+=QueueSetupRefresh;ai.Speech.Changed+=QueueSetupRefresh;}RefreshSetupOverview();};
         Unloaded+=(_,_)=>{setupSubscribed=false;ai.Changed-=QueueSetupRefresh;ai.Speech.Changed-=QueueSetupRefresh;};
@@ -66,6 +77,7 @@ internal sealed partial class AssistantProviderSettings
             System.Windows.Automation.AutomationProperties.SetHelpText(item.Value,selected?"Current category":"Open "+item.Key+" settings");
         }
         RefreshSetupOverview();
+        SetupSectionChanged?.Invoke(section);
     }
     private void QueueSetupRefresh()
     {
@@ -74,6 +86,7 @@ internal sealed partial class AssistantProviderSettings
     }
     private void RefreshSetupOverview()
     {
+        if(embeddedLook){refreshOverviewCard?.Invoke();refreshConnections?.Invoke();refreshToggles?.Invoke();return;}
         if(nextSetup==null)return;
         var ready=ai.Setup;
         setupTitle.Text=Localization.Text(ready.Chat.Verified?"Your companion is ready":"How would you like to use May Ai?");

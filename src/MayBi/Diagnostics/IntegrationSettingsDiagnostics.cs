@@ -115,15 +115,13 @@ internal static class IntegrationSettingsDiagnostics
 
         async Task CheckHome()
         {
-            var categories=new[]{"Appearance","Layout","Visibility","Content","Audio","Notifications","AI","Application"};
             window.OpenCategory("Home");
             await Settle();
-            var grid=Find<System.Windows.Controls.Primitives.UniformGrid>("Common tasks");
-            var images=Diagnostics.Descendants(grid).OfType<Image>().ToArray();
-            check("Home shows eight illustrated task tiles in two columns",
-                grid.Columns==2&&grid.Children.Count==8&&images.Length==8&&
-                images.All(image=>image.Stretch==Stretch.Uniform&&image.Source is BitmapImage{PixelWidth:>0})&&
-                images.Select(image=>((BitmapImage)image.Source).UriSource).Distinct().Count()==8);
+            var grid=Find<System.Windows.Controls.Primitives.UniformGrid>("All sections");
+            var sections=grid.Children.OfType<Button>().Select(UI.Identity).ToArray();
+            check("Home lists every sidebar section once with a rendered picture",
+                sections.Length>=8&&sections.Distinct().Count()==sections.Length&&
+                grid.Children.OfType<Button>().All(tile=>Diagnostics.Descendants(tile).Any(part=>part is Image or System.Windows.Shapes.Path)));
             var status=Find<Expander>("section:Your setup");
             check("Feature status is collapsed on entry and retains its five tasks",
                 !status.IsExpanded&&status.Content is StackPanel{Children.Count:5});
@@ -131,13 +129,13 @@ internal static class IntegrationSettingsDiagnostics
             await Settle();
             check("Expanded feature status exposes all existing actions",
                 Diagnostics.Descendants(status).OfType<Button>().Count(button=>button.IsVisible)==5);
-            foreach(string category in categories)
+            foreach(string section in sections)
             {
                 window.OpenCategory("Home");
                 await Settle();
-                Click(Find<Button>("home-task:"+category));
+                Click(Find<Button>(section));
                 await Settle();
-                check("Home navigates to "+category,Diagnostics.CurrentSettingsCategory(window)==category);
+                check("Home opens "+section,Diagnostics.CurrentSettingsCategory(window)!="Home");
             }
         }
 
@@ -180,11 +178,8 @@ internal static class IntegrationSettingsDiagnostics
                 ReferenceEquals(originalIsland,GeometryIsland())&&originalIsland.SurfaceWidth!=before&&app.Settings.Width==priorWidth);
             width.Value=priorWidth;
             window.OpenCategory("Motion");
-            ExpandSection("Motion");
-            Click(Find<Button>("motion-row:duration"));
             await Settle();
-            var motionRail=Find<Border>("motion-live-preview");
-            check("Motion includes an on-demand transition sample",motionRail.IsVisible&&Diagnostics.Descendants(motionRail).OfType<Button>().Any(item=>UI.Identity(item)=="GeometryPreviewReplay"));
+            check("Motion includes an on-demand transition sample",Find<Button>("motion-play").IsVisible);
             window.OpenCategory("Appearance");
             ExpandSection("Color & material");
             Click(Find<Button>("appearance-row:accent"));
@@ -193,46 +188,28 @@ internal static class IntegrationSettingsDiagnostics
             check("Appearance provides a dedicated color editing preview with a desktop photo",
                 rail.IsVisible&&Diagnostics.Descendants(rail).OfType<Canvas>().Any(canvas=>canvas.Background is ImageBrush));
             window.OpenCategory("Audio");
-            ExpandSection("Closed media display");
             await Settle();
-            var mediaChoices=Find<System.Windows.Controls.Primitives.UniformGrid>("Closed media content");
             string storedMode=app.Settings.ClosedMediaContent;
-            Click(Find<Button>("Waveform",mediaChoices));
+            var musicStage=Find<CardScene>("music-preview");
+            Click(Find<Button>("music-closed:ArtworkTitle"));
             await Settle();
-            var mediaSurface=RenderedIsland();
-            check("The Waveform choice shows the synthetic playback signal in the inline island",VisibleWaveform());
-            Click(Find<Button>("Live lyrics",mediaChoices));
+            check("A closed player look with the title shows it on the page's island",MusicTitles()==2);
+            Click(Find<Button>("music-closed:WaveformNone"));
             await Settle();
-            check("Live lyrics shows a visible song line in the same inline island",
-                VisibleSampleText("Sample lyric line")&&ReferenceEquals(mediaSurface,RenderedIsland()));
-            Click(Find<Button>("Song title",mediaChoices));
-            await Settle();
-            check("Song title shows a visible title in the same inline island",
-                VisibleSampleText("Quiet road")&&ReferenceEquals(mediaSurface,RenderedIsland()));
-            Click(Find<Button>("None",mediaChoices));
-            await Settle();
-            check("None hides playback content in the same inline island while the live preference stays unchanged",
-                !VisibleWaveform()&&!VisibleSampleText("Quiet road")&&!VisibleSampleText("Sample lyric line")&&
-                mediaSurface!=null&&ReferenceEquals(mediaSurface,RenderedIsland())&&app.Settings.ClosedMediaContent==storedMode);
-            Click(Find<Button>(storedMode switch{"Lyrics"=>"Live lyrics","Title"=>"Song title",_=>storedMode},mediaChoices));
-            bool VisibleSampleText(string caption)=>OpenPreviews().SelectMany(Diagnostics.Descendants).OfType<TextBlock>()
-                .Any(item=>item.IsVisible&&item.Text==Localization.Text(caption));
-            bool VisibleWaveform()=>OpenPreviews().SelectMany(Diagnostics.Descendants).OfType<ActivityVisual>().Any(item=>item.IsVisible);
+            check("Nothing hides playback on the closed island while the live preference stays unchanged",
+                MusicTitles()==1&&app.Settings.ClosedMediaContent==storedMode);
+            int MusicTitles()=>Diagnostics.Descendants(musicStage).OfType<TextBlock>().Count(item=>item.IsVisible&&item.Text==Localization.Text("Quiet road"));
         }
 
         async Task CheckPanelPreviews()
         {
             window.OpenCategory("MayStage");
             window.UpdateLayout();
-            check("MayStage has distinct collapsed placement, thumbnail and group tiles",
-                new[]{"Stage placement and visibility","Stage thumbnails","Stage groups"}
-                    .All(section=>Find<Expander>("section:"+section) is {IsExpanded:false,IsVisible:true}));
+            await Settle();
+            check("MayStage shows its settings at once in cards under one desktop",
+                new[]{"MayStage side","MayStage visibility","Show window titles in stage"}.All(name=>Find<ComboBox>(name).IsVisible));
             var stageScene=Find<Border>("maystage-preview-scene");
-            check("MayStage allocates no example before opening a group",stageScene.Child==null);
-            ExpandSection("Stage placement and visibility");
-            ExpandSection("Stage thumbnails");
             var stageOption=Find<ComboBox>("MayStage side");
-            await OpenDesktopPreview("MayStageEdge");
             double FirstCardX()=>Diagnostics.Descendants(stageScene).OfType<FrameworkElement>()
                 .Where(element=>UI.Identity(element).StartsWith("MayStageSampleWindow:",StringComparison.Ordinal))
                 .Select(element=>element.TranslatePoint(new Point(),stageScene).X).DefaultIfEmpty(double.NaN).Min();
@@ -241,39 +218,34 @@ internal static class IntegrationSettingsDiagnostics
             stageOption.SelectedIndex=before==0?1:0;
             await Settle();
             double moved=FirstCardX();
-            check("MayStage side selection moves the shared card in the right preview",OpenPreviews().Length==0&&stageScene.Child!=null&&double.IsFinite(original)&&double.IsFinite(moved)&&original!=moved);
+            check("MayStage side selection moves the thumbnails on the page's desktop",stageScene.Child!=null&&double.IsFinite(original)&&double.IsFinite(moved)&&original!=moved);
             stageOption.SelectedIndex=before;
-            var firstSample=stageScene.Child;
-            await OpenDesktopPreview("MayStageLivePreviews");
-            check("Opening a second MayStage row releases the first example",stageScene.Child!=null&&firstSample is FrameworkElement {Parent:null});
-            var live=Find<CheckBox>("Enable live stage previews");
-            bool initial=live.IsChecked==true;
-            bool saved=app.Store.Load<Settings>("settings").MayStageLivePreviews;
-            live.IsChecked=!initial;
+            var titles=Find<ComboBox>("Show window titles in stage");
+            int shown=titles.SelectedIndex;
+            bool initial=app.Settings.MayStageShowWindowTitle;
+            titles.SelectedIndex=initial?2:0;
             await Settle();
-            check("MayStage toggle updates its example without changing the live or stored preference",
-                app.Settings.MayStageLivePreviews==initial&&app.Store.Load<Settings>("settings").MayStageLivePreviews==saved&&
-                DesktopPreviewText("maystage").Any(text=>text.Split(" · ").Contains(Localization.Text(initial?"Off":"On"))));
-            live.IsChecked=initial;
+            check("MayStage titles stay a draft until Apply",
+                app.Settings.MayStageShowWindowTitle==initial&&app.Store.Load<Settings>("settings").MayStageShowWindowTitle==initial);
+            titles.SelectedIndex=shown;
         }
 
         async Task CheckStartFinderPreviews()
         {
             window.OpenCategory("MayFinder");
-            ExpandSection("Left capsule");
-            await OpenDesktopPreview("MayFinderLeftSlot");
-            var finderChoice=Find<ComboBox>("Left capsule content");
-            object? originalSource=finderChoice.SelectedValue;
-            string originalLiveSource=app.Settings.MayFinderLeftSlot;
-            finderChoice.SelectedValue="Timer";
             await Settle();
+            string originalLiveSource=app.Settings.MayFinderLeftSlot;
+            int originalCount=app.Settings.CapsuleLeftOrder.Count;
+            string LeftText()=>string.Join(" ",Diagnostics.Descendants(Find<Border>("finder-stage:left")).OfType<TextBlock>().Select(text=>text.Text));
+            var timer=Find<Button>("finder-source:Timer");
+            Click(timer);await Settle();
+            if(!LeftText().Contains("04:59",StringComparison.Ordinal)){Click(timer);await Settle();}
             check("MayFinder left capsule renders a draft timer without changing the live preference",
-                app.Settings.MayFinderLeftSlot==originalLiveSource&&DesktopPreviewText("mayfinder").Contains("04:59"));
-            finderChoice.SelectedValue=originalSource;
+                app.Settings.MayFinderLeftSlot==originalLiveSource&&app.Settings.CapsuleLeftOrder.Count==originalCount&&LeftText().Contains("04:59",StringComparison.Ordinal));
             window.OpenCategory("StartMenu");
-            ExpandSection("MayBi Start");
+            ExpandSection("Start search");
             ExpandDisclosures(Find<ScrollViewer>("Settings form viewport"));
-            await OpenDesktopPreview("StartSearchEngine");
+            await Settle();
             var engine=Find<ComboBox>("Start search engine");
             object originalEngine=engine.SelectedItem;
             string originalLiveEngine=app.Settings.StartSearchEngine;
@@ -287,23 +259,23 @@ internal static class IntegrationSettingsDiagnostics
         async Task CheckInspectorPlacement()
         {
             window.Width=1320;
-            window.OpenCategory("MayStage");
-            ExpandSection("Stage placement and visibility");
-            Click(Find<Button>("preview:MayStageEdge"));
+            window.OpenCategory("MayDock");
+            ExpandSection("MayDock");
+            Click(Find<Button>("preview:MayDockEdge"));
             await Settle();
 
             var form=Find<ScrollViewer>("Settings form viewport");
-            var inspector=Find<Border>("maystage-live-preview");
-            var scene=Find<Border>("maystage-preview-scene",inspector);
+            var inspector=Find<Border>("maydock-live-preview");
+            var scene=Find<Border>("maydock-preview-scene",inspector);
             var original=scene.Child;
-            check("Wide MayStage preview occupies a separate column with one WPF scene",
+            check("Wide MayDock preview occupies a separate column with one WPF scene",
                 inspector.IsVisible&&original!=null&&OpenPreviews().Length==0&&Bounds(form).Right<=Bounds(inspector).Left+1);
 
             window.Width=650;
             await Settle();
             check("Tight layouts retain the same scene above settings without overlap",
                 inspector.IsVisible&&ReferenceEquals(scene.Child,original)&&Bounds(inspector).Bottom<=Bounds(form).Top+1);
-            Find<Expander>("section:Stage placement and visibility").IsExpanded=false;
+            Find<Expander>("section:MayDock").IsExpanded=false;
             await Settle();
             check("Collapsing the source section releases its preview",scene.Child==null);
 

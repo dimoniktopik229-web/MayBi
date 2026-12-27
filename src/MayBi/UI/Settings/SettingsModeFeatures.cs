@@ -5,11 +5,6 @@ using System.Windows.Controls;
 namespace MayBi;
 public sealed partial class SettingsWindow
 {
-    private void ModeFeaturesSettings()
-    {
-        page.Children.Add(Section("Profiles and local rules",ToolSettingsHost(
-            MayBiTools.ModeFeatureEntries.Where(e=>e.Id is "tools-profiles" or "tools-rules").ToArray())));
-    }
     // Feature-specific settings live beside their primary controls. Avoid
     // creating tool pages (and their live subscriptions) until explicitly opened.
     private Expander LazyToolSettings(string route)
@@ -52,6 +47,11 @@ public sealed partial class SettingsWindow
             var tool=app.Tools.Page(route,next,settingsPresentation:true,draft:Draft,stage:Save);
             System.Windows.Automation.AutomationProperties.SetAutomationId(tool,"settings-tool-page:"+route);
             CompactSettingRows(tool);
+            // Loose notes of a tool page read as quiet help under the rows, starting where row names start.
+            if(tool is StackPanel notes)
+                foreach(var note in notes.Children.OfType<TextBlock>().Where(text=>text.FontWeight<=FontWeights.Normal&&text.FontSize<=13.5))
+                {note.FontSize=12;note.Foreground=SettingsTheme.Quiet;}
+            InsetLooseNotes(tool);
             var previewSection=new Border{Tag=route,Child=tool};
             host.Content=previewSection;
             previewSection.Loaded+=(_,_)=>
@@ -61,6 +61,8 @@ public sealed partial class SettingsWindow
                 if(UsesDesktopPreviewRail(current)&&sectionDefaultPreview.TryGetValue(route,out var select))select();
             };
             MayFinderAppearance.Apply(host);
+            // Switches keep the settings window's own on and off colors, like every other row (template v3).
+            if(!Accessibility.HighContrast)foreach(string key in new[]{"CheckedFill","CheckedText","SwitchKnob","TrackFill"}){host.Resources.Remove(key);tool.Resources.Remove(key);}
         }
         chooser.SelectionChanged+=(_,_)=>{if(chooser.SelectedIndex>=0){route=entries[chooser.SelectedIndex].Id;Render();}};
         root.Unloaded+=(_,_)=>context?.Close();Render();return root;

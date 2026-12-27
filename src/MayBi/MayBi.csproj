@@ -47,9 +47,11 @@
     <Resource Include="Assets\SettingsGeneral\*.jpg" />
     <Resource Include="Assets\SettingsCards\*.jpg" />
     <Resource Include="Assets\Start\*.png" />
+    <Resource Include="Assets\Art\*.jpg" />
     <Resource Include="Assets\Fonts\Manrope-Medium.ttf" />
     <Resource Include="Assets\Fonts\Manrope-SemiBold.ttf" />
     <Resource Include="Assets\Fonts\Manrope-Bold.ttf" />
+    <Resource Include="Assets\Fonts\Inter-Regular.ttf" />
     <Resource Include="Assets\Fonts\MayBiClock-Thin.ttf" />
     <Resource Include="Assets\Fonts\Inter-Medium.ttf" />
     <Resource Include="Assets\Fonts\Inter-SemiBold.ttf" />

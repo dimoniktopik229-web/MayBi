@@ -62,7 +62,7 @@ internal static class PremiumDiagnostics
                     bool sectionsVisible=sections.Length>0&&sections.Any(section=>section.ActualWidth>0)&&sections.Select(section=>section.Tag).Distinct().Count()==sections.Length;
                     FrameworkElement[] specialized=category switch
                     {
-                        "Weather"=>Diagnostics.LogicalDescendants(form).OfType<WeatherView>().Cast<FrameworkElement>().Distinct().ToArray(),
+                        "Weather"=>Diagnostics.LogicalDescendants(form).OfType<TextBox>().Where(box=>UI.Identity(box)=="Weather city search").Cast<FrameworkElement>().Distinct().ToArray(),
                         "AI"=>Diagnostics.LogicalDescendants(form).OfType<AssistantProviderSettings>().Cast<FrameworkElement>().Distinct().ToArray(),
                         _=>Array.Empty<FrameworkElement>()
                     };

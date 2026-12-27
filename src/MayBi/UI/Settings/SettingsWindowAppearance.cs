@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -31,7 +32,10 @@ public sealed partial class SettingsWindow
         };
         var reset=GeneralAction("Reset this category","Reset preferences",()=>
         {
-            Draft.SettingsMaterial=FactoryDefaults.Create().SettingsMaterial;
+            var factory=FactoryDefaults.Create();
+            Draft.SettingsMaterial=factory.SettingsMaterial;Draft.SettingsContentScale=factory.SettingsContentScale;
+            Draft.SettingsWindowTransparency=factory.SettingsWindowTransparency;Draft.SettingsWheelZoom=factory.SettingsWheelZoom;
+            Draft.SettingsRowDensity=factory.SettingsRowDensity;
             Save();Navigate(current);
         });
         var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal)
@@ -39,8 +43,110 @@ public sealed partial class SettingsWindow
             ["material"]=new(choice,()=>Localization.Text(SettingsBackdrop.Requested(Draft))),
             [AppearanceReset.Id]=new(reset)
         };
+        // The pinned preview above already shows this window; the dials follow it, as in the mockup.
+        AddArcDials(page,("Content scale",Math.Round(Draft.SettingsContentScale*100),65,150,v=>{if(Math.Round(Draft.SettingsContentScale*100)!=Math.Round(v))Draft.SettingsContentScale=v/100;}," %",5),
+            ("Window transparency",Draft.SettingsWindowTransparency,0,40,v=>Draft.SettingsWindowTransparency=(int)v," %",5));
+        var dials=SettingTree(page).OfType<ArcDial>().ToArray();
+        chipDial=dials.LastOrDefault();
+        foreach(var each in dials)
+        {
+            each.MouseEnter+=(_,_)=>{chipDial=each;NameWindowChip();};
+            each.ValueChanged+=(_,_)=>{chipDial=each;NameWindowChip();};
+        }
+        choice.MouseEnter+=(_,_)=>{chipDial=null;appearancePreviewName.Text=Localization.Text("Settings window");appearancePreviewValue.Text=Localization.Text(SettingsBackdrop.Requested(Draft));};
+        // Ctrl + wheel and the footer buttons move this dial too.
+        contentScaleDial=SettingTree(page).OfType<ArcDial>().FirstOrDefault();
+        if(contentScaleDial is {} dial)dial.Unloaded+=(_,_)=>{if(ReferenceEquals(contentScaleDial,dial))contentScaleDial=null;};
+        // The mockup's two rows under the dials.
+        var density=new ComboBox{ItemsSource=new[]{Localization.Text("Spacious"),Localization.Text("Normal¦density"),Localization.Text("Compact")},
+            SelectedIndex=Array.IndexOf(RowDensities,Draft.SettingsRowDensity),Style=SettingsChoiceMenu.SegmentsStyle};
+        UI.LocalizedName(density,"Row density");
+        // The page is rebuilt to show the new spacing, so this choice has no preview on hover.
+        density.SelectionChanged+=(_,_)=>
+        {
+            if(density.SelectedIndex<0)return;
+            Draft.SettingsRowDensity=RowDensities[density.SelectedIndex];Save();
+            Dispatcher.BeginInvoke(()=>Navigate(current));
+        };
+        page.Children.Add(WindowRow("Row density",density));
+        var wheel=Check("Zoom with Ctrl and mouse wheel",Draft.SettingsWheelZoom,v=>Draft.SettingsWheelZoom=v);
+        wheel.Content=null;
+        page.Children.Add(WindowRow("Zoom with Ctrl and mouse wheel",wheel));
         BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
+        var size=page.Children.OfType<FrameworkElement>().ToArray();
+        var action=GeneralAction("Preview native Settings window","Open¦window",OpenSettingsMaterialPreview);
+        AutomationProperties.SetAutomationId(action,"settings-material-native-preview");
+        Outlined(action);
+        var behavior=PageCard(null,CardRow("Preview native Settings window","Try the draft material in a separate native window. Apply changes saves it; Discard changes restores the current material.",action));
+        page.Children.Add(behavior);
+        ArrangeWindowTabs(size,behavior);
     }
+
+    private ArcDial? contentScaleDial,chipDial;
+
+    private void NameWindowChip()
+    {
+        if(chipDial is not {} dial)return;
+        appearancePreviewName.Text=Localization.Text(dial.Label);
+        appearancePreviewValue.Text=$"{dial.Value:0} %";
+    }
+    private int windowTab;
+
+    // Mockup 5: "Size and view" and "Behavior" above the preview.
+    private void ArrangeWindowTabs(FrameworkElement[] size,FrameworkElement behavior)
+    {
+        var strip=new SettingsTabStrip();
+        string[] labels=["Size and view","Behavior"];
+        for(int i=0;i<labels.Length;i++){int tab=i;strip.Add(labels[i],"window-tab-"+i,()=>selectDockTab?.Invoke(tab));}
+        pageTabsHost.Content=strip;
+        selectDockTab=selected=>
+        {
+            windowTab=selected;
+            ShowWindowTab(selected,size,behavior);
+            strip.Select(selected);
+        };
+        // Search can expand the material section while Behavior is selected.
+        foreach(var frame in size.OfType<Border>())
+            if(frame.Child is Expander disclosure)disclosure.Expanded+=(_,_)=>{if(windowTab!=0)selectDockTab?.Invoke(0);};
+        selectDockTab(windowTab);
+    }
+
+    internal static void ShowWindowTab(int selected,FrameworkElement[] size,FrameworkElement behavior)
+    {
+        foreach(var element in size)
+        {
+            // Behavior hides the material section, so its detached editor closes with it.
+            if(selected!=0&&element is Border{Child:Expander{IsExpanded:true} disclosure})disclosure.IsExpanded=false;
+            element.Visibility=selected==0?Visibility.Visible:Visibility.Collapsed;
+        }
+        behavior.Visibility=selected==1?Visibility.Visible:Visibility.Collapsed;
+    }
+
+    private static readonly string[] RowDensities=["Spacious","Normal","Compact"];
+
+    private FrameworkElement WindowRow(string label,FrameworkElement control)
+        =>RowFrame(RowLayout(RowHeading(RowBadge(label),RowTitle(label),SettingDescription(label)),control));
+
+    // Added to the height and vertical padding of the one-line setting rows.
+    private double RowDensity=>Draft.SettingsRowDensity switch{"Spacious"=>9,"Compact"=>-9,_=>0};
+
+    // The saved transparency applies to the whole window, as a layered window's alpha.
+    private bool windowLayered;
+    private void ApplyWindowTransparency()
+    {
+        var handle=new WindowInteropHelper(this).Handle;
+        if(handle==IntPtr.Zero)return;
+        int percent=Accessibility.HighContrast?0:app.Settings.SettingsWindowTransparency;
+        if(percent==0&&!windowLayered)return;
+        const int ExtendedStyle=-20,Layered=0x80000;
+        int style=GetWindowLong(handle,ExtendedStyle);
+        windowLayered=percent>0;
+        SetWindowLong(handle,ExtendedStyle,windowLayered?style|Layered:style&~Layered);
+        if(windowLayered)SetLayeredWindowAttributes(handle,0,(byte)Math.Round(255*(100-percent)/100d),2);
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetWindowLongW")] private static extern int GetWindowLong(IntPtr window,int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SetWindowLongW")] private static extern int SetWindowLong(IntPtr window,int index,int value);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr window,int key,byte alpha,int flags);
 
     private void OpenSettingsMaterialPreview()
     {
@@ -96,8 +202,9 @@ public sealed partial class SettingsWindow
         }
         var content=new Border
         {
-            Child=readingBody,Resources=SettingsTheme.ChromeResources(source),Background=Accessibility.HighContrast?SystemColors.WindowBrush:
-                SettingsWindowPaint(light,material!="Solid",native),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:
+            Child=readingBody,Opacity=inline&&!Accessibility.HighContrast?1-source.SettingsWindowTransparency/100d:1,
+            Resources=SettingsTheme.ChromeResources(source),Background=Accessibility.HighContrast?SystemColors.WindowBrush:
+                SettingsWindowPaint(light,material!="Solid"),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:
                 UI.Brush(light?"#C6C2BD":"#514B47"),BorderThickness=new(1),CornerRadius=new(10)
         };
         AutomationProperties.SetAutomationId(content,"settings-material-preview-components");

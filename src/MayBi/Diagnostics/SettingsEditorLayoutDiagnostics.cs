@@ -54,10 +54,12 @@ internal static class SettingsEditorLayoutDiagnostics
                 window.Width=width;window.Height=760;
                 preferred.SetValue(window,width==660?260d:1060d);
                 refresh();await Settle(window);
-                var pairs=Diagnostics.Descendants(editor).OfType<SettingsEditorRowPair>().Where(pair=>pair.IsVisible).ToArray();
-                bool wide=width>660;
-                check($"Settings editor uses {(wide?"two compatible columns":"one column")} at {width:0}px",
-                    pairs.Length>0&&pairs.All(pair=>Grid.GetRow(pair.Children[1])==(wide?0:1)));
+                // The mockups keep one setting per row at every width.
+                var rows=Diagnostics.Descendants(editor).OfType<ComboBox>()
+                    .Where(box=>box.IsVisible&&UI.Identity(box) is "Dock icon style" or "Dock icon color")
+                    .Select(box=>box.TranslatePoint(new Point(),editor).Y).ToArray();
+                check($"Settings editor keeps one setting per row at {width:0}px",
+                    rows.Length==2&&Math.Abs(rows[0]-rows[1])>20);
                 var overflows=Diagnostics.Descendants(viewport).OfType<Control>()
                     .Where(item=>item.IsVisible&&item.ActualWidth>0&&item is CheckBox or ComboBox or Slider or TextBox)
                     .Where(item=>

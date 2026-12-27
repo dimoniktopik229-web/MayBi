@@ -69,7 +69,7 @@ internal static class SettingsStyleAuditDiagnostics
             if (category.Id == "Home")
             {
                 var homeTiles = Visible<Button>(page)
-                    .Where(tile => UI.Identity(tile).StartsWith("home-task:", StringComparison.Ordinal)).ToArray();
+                    .Where(tile => UI.Identity(tile).StartsWith("home-section:", StringComparison.Ordinal)).ToArray();
                 coverage.Tiles += homeTiles.Length;
                 foreach (var tile in homeTiles)
                 {
@@ -139,7 +139,6 @@ internal static class SettingsStyleAuditDiagnostics
     private static async Task CheckWeatherPreview(SettingsWindow window,string directory,Action<string,bool> check)
     {
         window.OpenCategory("Weather");await Settle(window);
-        Visible<Expander>(window).Single(item=>UI.Identity(item)=="section:Weather").IsExpanded=true;await Settle(window);
         const BindingFlags hidden=BindingFlags.Instance|BindingFlags.NonPublic;
         var draft=(Settings)typeof(SettingsWindow).GetProperty("Draft",hidden)!.GetValue(window)!;
         var app=(App)typeof(SettingsWindow).GetField("app",hidden)!.GetValue(window)!;
@@ -148,7 +147,7 @@ internal static class SettingsStyleAuditDiagnostics
         bool Shows(string unit)=>Diagnostics.Descendants(preview).OfType<TextBlock>().Any(text=>text.Text.Contains(unit,StringComparison.Ordinal));
         try
         {
-            foreach(var (units,suffix) in new[]{("Celsius","°C"),("Fahrenheit","°F")})
+            foreach(var (units,suffix) in new[]{("Celsius","22°"),("Fahrenheit","72°")})
             {
                 var button=Visible<Button>(window).Single(item=>AutomationProperties.GetAutomationId(item)=="WeatherUnits:"+units);
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Settle(window);
@@ -191,10 +190,7 @@ internal static class SettingsStyleAuditDiagnostics
         check("Dock pinned items has its own editor, semantic action and native preview",add.Content is Panel&&DockPreview());
         StartVisualDiagnostics.Save(window,Path.Combine(directory,"settings-dock-pinned.png"));
         window.OpenCategory("Performance");await Settle(window);
-        var rendering=Visible<Expander>(window).Single(item=>UI.Identity(item)=="section:Advanced rendering");
-        rendering.IsExpanded=true;await Settle(window);
-        check("Advanced rendering opens its comparison preview",Diagnostics.Descendants((Border)PreviewBody.GetValue(window)!)
-            .OfType<FrameworkElement>().Any(element=>AutomationProperties.GetAutomationId(element)=="illustrated-scene:render"));
+        check("Performance keeps its rendering choice on the first tab",Visible<ComboBox>(window).Any(element=>AutomationProperties.GetAutomationId(element)=="illustrated-control:render"));
     }
 
     private static async Task InspectControls(SettingsWindow window, DependencyObject root, CategoryCoverage result)

@@ -54,6 +54,7 @@ public sealed partial class Settings
     public int SmartRamPercent {get;set;}=90;
     public int SmartHungSeconds {get;set;}=15;
     public int SmartWarningCooldownMinutes {get;set;}=15;
+    public bool SmartWarningsFollowQuiet {get;set;}=true;
     internal void NormalizeActivityTools()
     {
         if(!CapsuleForm.Shapes.Contains(CapsuleShape))CapsuleShape="Island";

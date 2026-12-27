@@ -452,12 +452,12 @@ internal sealed partial class MayBiTools
     }
     private void DesktopChoosePhoneFile(string path)
     {ClearPhonePackage();DesktopCancelTransfer();desktopPhonePath=path;desktopPhoneStatus=Localization.Text("Ready to share");}
-    private void DesktopStartTransfer()
+    private void DesktopStartTransfer(int? minutes=null)
     {
         if(desktopTransfer is { IsActive: false })DesktopCancelTransfer();
         if(desktopTransfer!=null||!File.Exists(desktopPhonePath))return;
         if(App.DiagnosticMode){desktopPhoneStatus=Localization.Text("Network sharing requires an explicit live user action.");return;}
-        try{desktopPhoneCompletionReported=false;desktopTransfer=new(desktopPhonePath,TimeSpan.FromMinutes(App.Settings.PhoneTransferExpiryMinutes));desktopTransfer.Changed+=DesktopTransferChanged;desktopPhoneStatus=Localization.Text("Waiting for your phone");DesktopTransferChanged();}
+        try{desktopPhoneCompletionReported=false;desktopTransfer=new(desktopPhonePath,TimeSpan.FromMinutes(minutes??App.Settings.PhoneTransferExpiryMinutes));desktopTransfer.Changed+=DesktopTransferChanged;desktopPhoneStatus=Localization.Text("Waiting for your phone");DesktopTransferChanged();}
         catch(Exception ex){App.Store.Log(ex);desktopPhoneStatus=Localization.Text("File sharing unavailable")+" · "+ex.Message;}
     }
     private void DesktopTransferChanged()

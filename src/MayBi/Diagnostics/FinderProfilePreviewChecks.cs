@@ -62,10 +62,10 @@ internal static class FinderProfilePreviewChecks
             var window=new SettingsWindow(app){Width=1330,Height=900};
             try
             {
-                window.Show();window.OpenCategory("MayFinder");
-                var left=await Select(window,"Left capsule","MayFinderLeftSlot","MayFinderSampleLeftCapsule");
-                check("Finder profile "+profile+" settings opens the real left-cap capsule preview",left?.Child is SurfaceBorder);
-                if(left?.Child is SurfaceBorder sampleLeft)
+                window.Show();window.OpenCategory("MayFinder");await Task.Delay(200);window.UpdateLayout();
+                var left=Part(window,"left");
+                check("Finder profile "+profile+" settings opens the real left-cap capsule preview",left is SurfaceBorder);
+                if(left is SurfaceBorder sampleLeft)
                 {
                     var sampleText=Diagnostics.Descendants(sampleLeft).OfType<TextBlock>().Single().Text;
                     var liveText=Diagnostics.Descendants(runtimeLeft).OfType<TextBlock>().Single().Text;
@@ -83,9 +83,9 @@ internal static class FinderProfilePreviewChecks
                     ProfilePreviewDiagnostics.SavePair(runtimePath,settingsPath,prefix+"-comparison.png");
                 }
 
-                var right=await Select(window,"Capsule sizes","MayFinderRightCapsuleWidth","MayFinderSampleRightCapsule");
-                check("Finder profile "+profile+" settings opens the operational right-cap visual",right?.Child is SurfaceBorder);
-                if(right?.Child is SurfaceBorder sampleRight)
+                var right=Part(window,"right");
+                check("Finder profile "+profile+" settings opens the operational right-cap visual",right is SurfaceBorder);
+                if(right is SurfaceBorder sampleRight)
                 {
                     CheckSize(sampleRight,runtimeRight,"right");
                     string[] ButtonKeys(DependencyObject visual)=>Diagnostics.Descendants(visual).OfType<Button>().Select(UI.Identity).ToArray();
@@ -93,7 +93,6 @@ internal static class FinderProfilePreviewChecks
                     StartVisualDiagnostics.Save(sampleRight,prefix+"-preview-right.png",2);
                     ProfilePreviewDiagnostics.SavePair(prefix+"-runtime-right.png",prefix+"-preview-right.png",prefix+"-right-pair.png");
                 }
-                await Select(window,"Edge monitoring",compact?"MayFinderEdgeCpuEnabled":"MayFinderEdgeNetworkEnabled",null);
                 var previewIds=Diagnostics.Descendants(window).OfType<Button>().Select(AutomationProperties.GetAutomationId)
                     .Where(id=>id.StartsWith("MayFinderSampleEdgePin:",StringComparison.Ordinal)).Select(id=>id["MayFinderSampleEdgePin:".Length..]).ToArray();
                 var runtimeIds=Diagnostics.Descendants(rail).Concat(rail.FloatingWindows.SelectMany(Diagnostics.Descendants))
@@ -126,15 +125,6 @@ internal static class FinderProfilePreviewChecks
         }
     }
 
-    private static async Task<PreviewSampleHost?> Select(SettingsWindow window,string section,string key,string? sampleId)
-    {
-        var group=Diagnostics.Descendants(window).OfType<Expander>().FirstOrDefault(item=>UI.Identity(item)=="section:"+section);
-        if(group!=null){group.IsExpanded=true;window.UpdateLayout();}
-        var button=Diagnostics.Descendants(window).OfType<Button>().FirstOrDefault(item=>AutomationProperties.GetAutomationId(item)=="preview:"+key);
-        if(button==null)return null;
-        button.BringIntoView();button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Task.Delay(130);window.UpdateLayout();
-        return sampleId==null?null:Diagnostics.Descendants(window).OfType<PreviewSampleHost>()
-            .FirstOrDefault(item=>AutomationProperties.GetAutomationId(item)==sampleId);
-    }
+    private static Border? Part(SettingsWindow window,string side)=>Diagnostics.Descendants(window).OfType<Border>()
+        .FirstOrDefault(item=>AutomationProperties.GetAutomationId(item)=="finder-stage:"+side);
 }

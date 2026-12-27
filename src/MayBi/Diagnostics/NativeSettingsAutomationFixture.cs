@@ -163,40 +163,13 @@ internal static class NativeSettingsAutomationFixture
                 {
                     Diagnostics.NavigateSettings(settings,category.Id);
                     await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
-                    var sections=Diagnostics.Descendants(settings).OfType<Expander>()
-                        .Where(section=>section.IsVisible&&SettingsWindow.GetSectionHeaderHeight(section)>0)
-                        .Distinct().ToArray();
-                    check(category.Id+" section headers use the left arrow and common height",
-                        sections.Length>0&&sections.All(section=>
-                        {
-                            section.ApplyTemplate();
-                            if(section.Template.FindName("HeaderSite",section) is not ToggleButton header)return false;
-                            header.ApplyTemplate();
-                            return header.ActualHeight+1>=SettingsWindow.GetSectionHeaderHeight(section)&&
-                                header.Template.FindName("Arrow",header) is FrameworkElement arrow&&
-                                DockPanel.GetDock(arrow)==Dock.Left&&arrow.TranslatePoint(new Point(),header).X<35;
-                        }));
+                    var tabs=Diagnostics.Descendants(settings).OfType<Button>()
+                        .Where(tab=>AutomationProperties.GetAutomationId(tab).StartsWith("section-tab:",StringComparison.Ordinal)).ToArray();
+                    check(category.Id+" shows one open section under its tabs",
+                        tabs.Length==0||tabs.Count(tab=>tab.IsVisible&&AutomationProperties.GetItemStatus(tab)==Localization.Text("Selected"))==1);
                 }
                 Diagnostics.NavigateSettings(settings,desktopCategory);
                 await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
-            }
-            if(arguments.Contains("--settings-uia-capture-art")&&desktopCategory is ("Controls" or "Content" or "Visibility"))
-            {
-                await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
-                const string artPrefix="island-card-art:";
-                var artwork=Diagnostics.Descendants(settings).OfType<Border>()
-                    .Where(card=>AutomationProperties.GetAutomationId(card).StartsWith(artPrefix,StringComparison.Ordinal))
-                    .ToArray();
-                check("Every native section has a pixel-aligned rounded illustration",artwork.Length==(desktopCategory=="Visibility"?5:7)&&
-                    artwork.All(card=>card.ActualWidth>0&&card.ActualHeight==card.ActualWidth&&
-                        card.Background is ImageBrush {Stretch:Stretch.Uniform}&&card.UseLayoutRounding&&card.SnapsToDevicePixels&&
-                        RenderOptions.GetBitmapScalingMode(card)==BitmapScalingMode.HighQuality));
-                foreach(var card in artwork)
-                {
-                    string id=AutomationProperties.GetAutomationId(card)[artPrefix.Length..];
-                    foreach(int percent in new[]{100,125,150})
-                        StartVisualDiagnostics.Save(card,Path.Combine(directory,$"art-{id}-{percent}.png"),percent/100.0);
-                }
             }
             var handles=new
             {

@@ -53,6 +53,14 @@ internal static class GlassTransparency
     {
         var s=settings??App.Current?.Settings;string palette=s?.GlassPalette??"Neutral";
         if(palette=="Original"||color.A==0)return color;
+        if(palette=="Wallpaper")
+        {
+            // The owner chose the coloured look of mockup mk65-glass (plan, glass-wall, 26.12): the glass takes the
+            // wallpaper's own colour, light and clear like frosted glass, and not only its hue on a dark pane.
+            var wall=WallpaperTint.Current;double share=Math.Clamp(s?.GlassTintStrength??.65,0,1)*.8;
+            byte Lift(byte c,byte w)=>(byte)Math.Clamp(Math.Round(c+(w-c)*share),0,255);
+            return Color.FromArgb(color.A,Lift(color.R,wall.R),Lift(color.G,wall.G),Lift(color.B,wall.B));
+        }
         double gray=.2126*color.R+.7152*color.G+.0722*color.B;
         Color tint=palette=="Warm"?Color.FromRgb(150,138,119):Colors.Gray;
         if(palette=="Custom")ValidTint(s?.GlassTintColor,out tint);

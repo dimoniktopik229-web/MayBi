@@ -18,13 +18,22 @@ internal static class DockMaterial
     // A controlled dark tint preserves white labels and utility icons even on
     // bright wallpaper. The real shared HostBackdrop still supplies blur.
     private static readonly Dictionary<int,Brush> surfaces=new();
-    internal static Brush ForOpacity(int opacity,Settings? draft=null)
+    internal static Brush ForOpacity(int opacity,Settings? draft=null,string material="Glass")
     {
         string style=draft==null?MayFinderAppearance.EffectiveStyle:MayFinderAppearance.ResolveStyle(draft.MayFinderStyle,ThemeInk.SystemLight);
         bool simplify=draft==null?Motion.SimplifyEffects:MonitoringPolicy.SimplifyEffects(draft);
-        if(style!="Glass"||simplify||Accessibility.HighContrast)
-            return draft==null?MayFinderAppearance.Surface:GlassTransparency.Apply(SurfaceMaterial.Resolve(draft.MayFinderStyle,Accessibility.HighContrast),draft);
+        if(simplify||Accessibility.HighContrast)
+            return draft==null?MayFinderAppearance.Surface:MayFinderAppearance.For(draft).Surface;
         opacity=Math.Clamp(opacity,65,100);
+        if(material is "Acrylic" or "Solid")
+        {
+            bool acrylic=material=="Acrylic";
+            var color=style=="Light"?(acrylic?Color.FromRgb(225,231,238):Colors.White)
+                :acrylic?Color.FromRgb(62,67,74):Color.FromRgb(26,28,30);
+            var fill=new SolidColorBrush(color){Opacity=opacity/100d};fill.Freeze();
+            return acrylic?GlassTransparency.Apply(fill,draft):fill;
+        }
+        if(style!="Glass")return draft==null?MayFinderAppearance.Surface:MayFinderAppearance.For(draft).Surface;
         if(surfaces.TryGetValue(opacity,out var found))return GlassTransparency.Apply(found,draft);
         byte first=(byte)Math.Round(255*opacity/100d);
         // Keep the lower graphite stop open to the material. At maximum
@@ -37,8 +46,9 @@ internal static class DockMaterial
         &&!(draft==null?Motion.SimplifyEffects:MonitoringPolicy.SimplifyEffects(draft));
     // Light glass of the mockup dk-look: a white sheen over the blurred wallpaper. The opacity slider puts
     // graphite behind it: a breath at the usual 86 %, solid at 100 %.
-    internal static Brush Rail(int opacity,Settings? draft=null)
+    internal static Brush Rail(int opacity,Settings? draft=null,string material="Glass")
     {
+        if(material is "Acrylic" or "Solid")return ForOpacity(opacity,draft,material);
         if(!Glass(draft))return ForOpacity(opacity,draft);
         opacity=Math.Clamp(opacity,65,100);
         if(!rails.TryGetValue(opacity,out var found))
@@ -232,12 +242,12 @@ internal sealed partial class MayDockWindow:DockSurface
     {
         var s=SurfaceSettings;
         rail.Stroke=DockMaterial.RailOutline();
-        if(liquid?.Active==true)
+        if(s.MayDockMaterial=="Glass"&&liquid?.Active==true)
         {
             var tint=DockMaterial.Rail(s.MayDockOpacity).Clone();tint.Opacity=LiquidGlass.Tint;tint.Freeze();
             rail.Fill=tint;
         }
-        else rail.Fill=DockMaterial.Rail(s.MayDockOpacity);
+        else rail.Fill=DockMaterial.Rail(s.MayDockOpacity,material:s.MayDockMaterial);
     }
     internal void Configure()
     {
@@ -246,6 +256,8 @@ internal sealed partial class MayDockWindow:DockSurface
         line.VerticalAlignment=horizontal?(s.MayDockEdge=="Top"?VerticalAlignment.Top:VerticalAlignment.Bottom):VerticalAlignment.Center;
         line.HorizontalAlignment=horizontal?HorizontalAlignment.Center:(s.MayDockEdge=="Left"?HorizontalAlignment.Left:HorizontalAlignment.Right);
         scroll.HorizontalScrollBarVisibility=horizontal?ScrollBarVisibility.Hidden:ScrollBarVisibility.Disabled;scroll.VerticalScrollBarVisibility=horizontal?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
+        MayFinderGlass.Blur(this,s.MayDockMaterial switch{"Solid"=>0,"Acrylic"=>1,_=>DockMaterial.BackdropBlur});
+        if(liquid!=null)liquid.Visibility=s.MayDockMaterial=="Glass"?Visibility.Visible:Visibility.Collapsed;
         PaintRail();liquid?.Refresh();
         if(!s.MayDockHoverPreviews&&!manualPreview)ClosePreview();
         if(!RebuildIfNeeded())
@@ -272,7 +284,7 @@ internal sealed partial class MayDockWindow:DockSurface
     private bool RebuildIfNeeded()
     {
         var s=SurfaceSettings;
-        string style=DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockShowNames}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{app.Settings.MayDockSharedAppIcons}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}";
+        string style=DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockLabelMode}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{s.MayDockIconColor}/{DockIconVisual.TintAccent(app.Settings)}/{app.Settings.MayDockSharedAppIcons}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}";
         string key=string.Join("|",entries.Select(e=>e.Id+"#"+e.Shortcut.Name+"#"+e.Shortcut.Target+"#"+e.Shortcut.AppId+"#"+e.Pinned))+"/"+string.Join("|",s.MayDockItemOrder)+"/"+string.Join("|",s.MayDockHiddenUtilities)+$"/{app.Settings.MayDockLibraryEnabled}/{s.MayDockSeparateRunning}/"+DockAppGroupPolicy.Signature(app.Settings)+"/"+style;
         if(key==layoutKey)return false;
         bool reset=style!=layoutStyleKey;layoutKey=key;layoutStyleKey=style;
@@ -309,7 +321,7 @@ internal sealed partial class MayDockWindow:DockSurface
             {
                 if(ReferenceEquals(previewTile,tile))ClosePreview();
                 if(ReferenceEquals(hovered,tile)){hovered=null;previewDelay.Stop();}
-                tiles[entry.Id]=tile=new DockTile(this,entry,iconSize*(entry.Pinned?s.MayDockPinnedSizePercent:s.MayDockRunningSizePercent)/100d,s.MayDockShowNames);
+                tiles[entry.Id]=tile=new DockTile(this,entry,iconSize*(entry.Pinned?s.MayDockPinnedSizePercent:s.MayDockRunningSizePercent)/100d);
             }
             items[ItemId(entry)]=tile.Root;tile.Update(entry,active);
         }
@@ -513,7 +525,7 @@ internal sealed partial class MayDockWindow:DockSurface
     {
         bool rounded=SurfaceSettings.MayDockIconStyle!="Original";double size=UtilitySize(SurfaceSettings);
         var button=CreateButton(ItemName(id,caption),size+5,size+6);
-        var icon=DockIconVisual.Create(size,rounded,glyph,MayFinderAppearance.Ink);bool tiled=DockIconVisual.Tiled(rounded,DockAppearancePolicy.Get(SurfaceSettings,id));
+        string shape=SurfaceSettings.MayDockIconStyle;var icon=DockIconVisual.Create(size,shape,glyph,MayFinderAppearance.Ink);bool tiled=DockIconVisual.Tiled(rounded,DockAppearancePolicy.Get(SurfaceSettings,id));
         DockIconVisual.SetUtility(icon,id,size,tiled);
         button.Tag=id;
         idleArtwork[button]=icon;var iconHost=new Grid{Width=size,Height=size};iconHost.Children.Add(icon);button.Content=iconHost;DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);bool suppressed=false;
@@ -521,17 +533,30 @@ internal sealed partial class MayDockWindow:DockSurface
         WireDrag(button,id,icon,()=>suppressed=true,()=>suppressed=false);
         button.PreviewMouseRightButtonUp+=(_,e)=>{UtilityMenu(button,id,caption,clicked);e.Handled=true;};
         bool artworkReady=false,artworkPending=false;
-        button.Loaded+=async(_,_)=>{if(artworkReady||artworkPending)return;artworkPending=true;try{if(DockPersonalization.Icon(SurfaceSettings,id) is {} custom&&await DockFiles.Icon(custom,256) is {} image&&button.IsLoaded){DockIconVisual.SetImage(icon,image,size,rounded,tile:tiled);DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);DockIconVisual.SetIdle(icon,iconsIdle,0);artworkReady=true;}}catch{}finally{artworkPending=false;}};
+        button.Loaded+=async(_,_)=>{if(artworkReady||artworkPending)return;artworkPending=true;try{if(DockPersonalization.Icon(SurfaceSettings,id) is {} custom&&await DockFiles.Icon(custom,256) is {} image&&button.IsLoaded){DockIconVisual.SetImage(icon,image,size,shape,false,SurfaceSettings.MayDockIconColor,DockIconVisual.TintAccent(app.Settings),tile:tiled);DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);DockIconVisual.SetIdle(icon,iconsIdle,0);artworkReady=true;}}catch{}finally{artworkPending=false;}};
         return button;
     }
     private static string GroupSignature(MayDockAppGroup group)=>group.Name+"#"+group.Kind+"#"+string.Join(";",group.Items.Select(a=>DockPinPolicy.Identity(a)+"#"+a.Name));
+    internal static TextBlock DockLabel(Button button,string caption,double width,double fontSize,string mode,bool previewHover=false)
+    {
+        var label=UI.Text(caption,fontSize,MayFinderAppearance.Ink);
+        label.Width=width;label.TextAlignment=TextAlignment.Center;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;
+        if(mode=="Hover"&&!previewHover)
+        {
+            // Reserve the same slot while hidden so hovering never shifts neighbouring tiles.
+            label.Visibility=Visibility.Hidden;
+            button.MouseEnter+=(_,_)=>label.Visibility=Visibility.Visible;
+            button.MouseLeave+=(_,_)=>label.Visibility=Visibility.Hidden;
+        }
+        return label;
+    }
     private FrameworkElement GroupTile(MayDockAppGroup group)
     {
         double size=iconSize*SurfaceSettings.MayDockPinnedSizePercent/100d;
         string id=DockAppGroupPolicy.Identity(group),caption=DockPersonalization.Name(SurfaceSettings,id,group.Name);
         var button=CreateButton(caption,DockTileAir.Width(SurfaceSettings,size),DockTileAir.Height(SurfaceSettings,size));button.Tag=GroupSignature(group);
-        var frame=DockAppGroupArtwork.Create(app,group,size,SurfaceSettings);var groupHost=new Grid{Width=size,Height=size};groupHost.Children.Add(frame);idleArtwork[button]=frame;DockAppearancePolicy.ApplyArtwork(frame,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);
-        button.Content=DockTileAir.Group(SurfaceSettings,groupHost,size,caption);bool suppressed=false;
+        var frame=DockAppGroupArtwork.Create(app,group,size,SurfaceSettings);DockIconVisual.ApplyShape(frame,size,SurfaceSettings.MayDockIconStyle);var groupHost=new Grid{Width=size,Height=size};groupHost.Children.Add(frame);idleArtwork[button]=frame;DockAppearancePolicy.ApplyArtwork(frame,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);
+        button.Content=DockTileAir.Group(SurfaceSettings,groupHost,size,caption,button);bool suppressed=false;
         button.Click+=(_,_)=>{if(!suppressed){if(group.Kind==MayDockAppGroupKind.Folder)OpenFolderCard(button,id);else coordinator.OpenAppGroup(this,id);}suppressed=false;};
         button.PreviewMouseRightButtonUp+=(_,e)=>{GroupMenu(button,group);e.Handled=true;};
         SetAppGroupTooltip(button,group,caption);
@@ -1095,16 +1120,17 @@ internal sealed partial class MayDockWindow:DockSurface
         internal (string? Count,int Windows,bool Halo,bool TopBadge) IndicatorPresentation=>(edgeCount?.Text,Entry.Windows.Length,halo?.Visibility==Visibility.Visible,CountBadge.Visibility==Visibility.Visible);
         internal Button Root {get;}
         internal DockEntry Entry {get;private set;}
-        internal DockTile(MayDockWindow owner,DockEntry entry,double size,bool names)
-            :this(owner,owner.app.Settings,owner.SurfaceSettings,entry,size,names,null) { }
+        internal DockTile(MayDockWindow owner,DockEntry entry,double size)
+            :this(owner,owner.app.Settings,owner.SurfaceSettings,entry,size,false,null) { }
 
-        internal DockTile(Settings draft,IMayDockSurfaceSettings settings,DockEntry sample,double size,string caption)
-            :this(null,draft,settings,sample,size,settings.MayDockShowNames,caption) { }
+        internal DockTile(Settings draft,IMayDockSurfaceSettings settings,DockEntry sample,double size,string caption,bool previewHover=false)
+            :this(null,draft,settings,sample,size,previewHover,caption) { }
 
-        private DockTile(MayDockWindow? owner,Settings themeSettings,IMayDockSurfaceSettings settings,DockEntry entry,double size,bool names,string? sampleCaption)
+        private DockTile(MayDockWindow? owner,Settings themeSettings,IMayDockSurfaceSettings settings,DockEntry entry,double size,bool previewHover,string? sampleCaption)
         {
             this.owner=owner;this.themeSettings=themeSettings;this.settings=settings;this.sampleCaption=sampleCaption;Entry=entry;
             bool horizontal=DockPlacement.Horizontal(settings.MayDockEdge);
+            bool names=settings.MayDockLabelMode!="Never";
             double width=DockTileAir.Width(settings,size),height=DockTileAir.Height(settings,size);
             string indicatorStyle=settings.MayDockIndicatorStyle;
             if(indicatorStyle=="Count")
@@ -1119,8 +1145,8 @@ internal sealed partial class MayDockWindow:DockSurface
             var lifted=new Grid{RenderTransform=hop};
             iconHost.Children.Add(lifted);
             lifted.Children.Add(attention);Panel.SetZIndex(attention,2);
-            bool rounded=settings.MayDockIconStyle!="Original";
-            var frame=DockIconVisual.Create(size,rounded,entry.Shortcut.Target.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||entry.Shortcut.AppId!=null?"nav-launch":"folder",MayFinderAppearance.Ink);
+            string shape=settings.MayDockIconStyle;bool rounded=shape!="Original";
+            var frame=DockIconVisual.Create(size,shape,entry.Shortcut.Target.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||entry.Shortcut.AppId!=null?"nav-launch":"folder",MayFinderAppearance.Ink);
             Artwork=frame;lifted.Children.Add(frame);if(owner!=null)owner.idleArtwork[Root]=frame;var appearance=DockAppearancePolicy.Get(settings,id);DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);
             if(indicatorStyle=="Halo")
             {
@@ -1137,8 +1163,8 @@ internal sealed partial class MayDockWindow:DockSurface
                 edgeCount=UI.Text("",9,MayFinderAppearance.Ink);edgeCount.FontWeight=FontWeights.SemiBold;edgeCount.HorizontalAlignment=HorizontalAlignment.Center;edgeCount.VerticalAlignment=VerticalAlignment.Center;
                 indicator.Child=edgeCount;indicator.Background=MayFinderAppearance.Surface;indicator.BorderThickness=new(.8);
             }
-            TextBlock? name=null;
-            if(names){name=UI.Text(caption,9,MayFinderAppearance.Ink);name.TextAlignment=TextAlignment.Center;name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.Width=size;name.Height=DockTileAir.NameHeight;}
+            var name=names?DockLabel(Root,caption,size,9,settings.MayDockLabelMode,previewHover):null;
+            if(name!=null)name.Height=DockTileAir.NameHeight;
             var band=DockTileAir.Band(settings,size,indicator);
             if(horizontal)
             {
@@ -1173,7 +1199,7 @@ internal sealed partial class MayDockWindow:DockSurface
                 if(source!=null&&Root.IsLoaded)
                 {
                     bool shared=owner.app.Settings.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(entry.Shortcut,customArtwork,appearance);
-                    DockIconVisual.SetImage(frame,source,size,rounded,shared,DockIconVisual.Tiled(rounded,appearance),DockTileLook.Kind(entry.Shortcut));DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);DockIconVisual.SetIdle(frame,owner.iconsIdle,0);artworkReady=true;
+                    DockIconVisual.SetImage(frame,source,size,shape,shared,settings.MayDockIconColor,DockIconVisual.TintAccent(owner.app.Settings),tile:DockIconVisual.Tiled(rounded,appearance),kind:DockTileLook.Kind(entry.Shortcut));DockAppearancePolicy.ApplyArtwork(frame,appearance,horizontal);DockIconVisual.SetIdle(frame,owner.iconsIdle,0);artworkReady=true;
                 }
             }catch{}finally{artworkPending=false;}};
         }
@@ -1277,10 +1303,10 @@ internal static class DockTileAir
         _=>s.MayDockIndicatorThickness
     };
     internal static (double Inner,double Outer) Room(IMayDockSurfaceSettings s)
-        =>(s.MayDockIconSize/2d+Inner(s.MayDockIconSize),s.MayDockIconSize/2d+Outer(s)+(Horizontal(s)&&s.MayDockShowNames?NameHeight:0));
+        =>(s.MayDockIconSize/2d+Inner(s.MayDockIconSize),s.MayDockIconSize/2d+Outer(s)+(Horizontal(s)&&s.MayDockLabelMode!="Never"?NameHeight:0));
     private static double Depth(IMayDockSurfaceSettings s){var room=Room(s);return room.Inner+room.Outer;}
     internal static double Width(IMayDockSurfaceSettings s,double size)=>Horizontal(s)?size+4:Depth(s);
-    internal static double Height(IMayDockSurfaceSettings s,double size)=>Horizontal(s)?Depth(s):size+4+(s.MayDockShowNames?NameHeight:0);
+    internal static double Height(IMayDockSurfaceSettings s,double size)=>Horizontal(s)?Depth(s):size+4+(s.MayDockLabelMode!="Never"?NameHeight:0);
     // A smaller tile keeps its centre on the common line, so it gets half the difference on both sides.
     internal static Thickness Margin(IMayDockSurfaceSettings s,double size,bool outside)
     {
@@ -1295,14 +1321,13 @@ internal static class DockTileAir
         mark.Margin=s.MayDockEdge switch{"Top"=>new(0,0,0,near),"Left"=>new(0,0,near,0),"Right"=>new(near,0,0,0),_=>new(0,near,0,0)};
         band.Children.Add(mark);return band;
     }
-    internal static StackPanel Group(IMayDockSurfaceSettings s,FrameworkElement icon,double size,string caption)
+    internal static StackPanel Group(IMayDockSurfaceSettings s,FrameworkElement icon,double size,string caption,Button button,bool previewHover=false)
     {
         var stack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         icon.Margin=Margin(s,size,true);stack.Children.Add(icon);
-        if(s.MayDockShowNames)
+        if(s.MayDockLabelMode!="Never")
         {
-            var label=UI.Text(caption,9,MayFinderAppearance.Ink);label.Width=size;label.Height=NameHeight;
-            label.TextAlignment=TextAlignment.Center;label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;
+            var label=MayDockWindow.DockLabel(button,caption,size,9,s.MayDockLabelMode,previewHover);label.Height=NameHeight;
             if(s.MayDockEdge=="Top")stack.Children.Insert(0,label);else stack.Children.Add(label);
         }
         return stack;

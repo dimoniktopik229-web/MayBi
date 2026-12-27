@@ -24,9 +24,9 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,visual,at,1);
     }
 
-    internal static void DrawStageOn(Canvas canvas,Settings shared,IMayDockSurfaceSettings surface,double scale=.75)
+    internal static void DrawStageOn(Canvas canvas,Settings shared,IMayDockSurfaceSettings surface,double scale=1)
     {
-        DrawStage(canvas,"MayStageEnabled",shared,surface,drawDesktop:false,previewScale:scale,sampleWindow:false);
+        DrawStage(canvas,StagePageKey,shared,surface,drawDesktop:false,previewScale:scale);
         foreach(var child in canvas.Children.OfType<FrameworkElement>())
             if(AutomationProperties.GetAutomationId(child)=="MayStageSettingsCards")
                 AutomationProperties.SetAutomationId(child,CardPartPrefix+"MayStage");
@@ -46,7 +46,7 @@ internal static partial class PanelSettingPreviewScene
         if(!s.StartMenuEnabled)return;
         var size=CornerStartVisual.MaximumViewport;
         double width=StartPreviewWidth(s,size,true);
-        double zoom=Math.Min(1,Math.Min(canvas.Height*.78/size.Height,canvas.Width*.55/width));
+        double zoom=Math.Min(1,Math.Min(canvas.Height*.94/size.Height,canvas.Width*.7/width));
         var at=CornerStartLayout.Position(new Rect(0,0,canvas.Width,canvas.Height),zoom,width,size.Height,s.StartMenuCorner);
         var drop=StartDrop(s,size,1,0,false);
         AutomationProperties.SetAutomationId(drop,CardPartPrefix+"StartPet");
@@ -129,44 +129,6 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,card,new((canvas.Width-size.Width)/2,top),1);
     }
 
-    // Notifications: where an alert really lands — a banner under the island, a Windows toast in the corner, or both.
-    internal static void DrawNotificationsOn(Canvas canvas,Settings s,Rect island)
-    {
-        var white=System.Windows.Media.Brushes.White;var quiet=UI.Brush("#B8FFFFFF");
-        var glass=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xD0,0x12,0x14,0x18));
-        bool notch=s.NotificationDelivery is "Notch" or "Both",windows=s.NotificationDelivery is "Windows" or "Both";
-        bool hushed=NotificationPolicy.Quiet(s,DateTimeOffset.Now);
-        FrameworkElement Alert(string icon,string title,string text,double width,double radius)
-        {
-            var glyph=Icons.Create(icon,18,UI.Brush("#9FD3FF"));((FrameworkElement)glyph).Margin=new(0,0,10,0);((FrameworkElement)glyph).VerticalAlignment=VerticalAlignment.Top;
-            var heading=UI.Text(Localization.Text(title),12,white);heading.FontWeight=FontWeights.SemiBold;
-            var line=UI.Text(Localization.Text(text),11,quiet);line.TextTrimming=TextTrimming.CharacterEllipsis;line.TextWrapping=TextWrapping.NoWrap;
-            return new Border{Width=width,Background=glass,BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1),CornerRadius=new(radius),Padding=new(12,10,12,11),
-                Opacity=hushed?.45:1,Child=new DockPanel{Children={glyph,new StackPanel{Children={heading,line}}}}};
-        }
-        if(notch)
-        {
-            var banner=Alert("timer","Timer","The timer has finished.",Math.Max(260,island.Width+60),Math.Clamp(s.Radius,10,22));
-            var size=Measure(banner,new Size(canvas.Width,canvas.Height));
-            AutomationProperties.SetAutomationId(banner,CardPartPrefix+"Notifications");
-            PlaceFinderVisual(canvas,banner,new((canvas.Width-size.Width)/2,(island.IsEmpty?30:island.Bottom)+10),1);
-        }
-        if(windows)
-        {
-            var toast=Alert("bell","MayBi","Download ready",300,8);
-            var size=Measure(toast,new Size(canvas.Width,canvas.Height));
-            AutomationProperties.SetAutomationId(toast,CardPartPrefix+"Notifications");
-            PlaceFinderVisual(canvas,toast,new(canvas.Width-size.Width-18,canvas.Height-size.Height-70),1);
-        }
-        if(hushed||s.NotificationDelivery=="Off")
-        {
-            var chip=new Border{Background=glass,CornerRadius=new(12),Padding=new(10,5,12,6),BorderBrush=UI.Brush("#33FFFFFF"),BorderThickness=new(1),
-                Child=UI.Text(Localization.Text(hushed?"Quiet hours":"Notifications are off"),11,white)};
-            var size=Measure(chip,new Size(canvas.Width,canvas.Height));
-            PlaceFinderVisual(canvas,chip,new(canvas.Width-size.Width-18,(island.IsEmpty?30:island.Top)+4),1);
-        }
-    }
-
     // Windows integration: the original taskbar while it is kept, and whose volume indicator the keys raise.
     internal static void DrawWindowsOn(Canvas canvas,Settings s,Rect island)
     {
@@ -244,23 +206,6 @@ internal static partial class PanelSettingPreviewScene
         System.Windows.Media.Color.FromRgb(0x6F,0x9C,0xA8),System.Windows.Media.Color.FromRgb(0x2B,0x3B,0x4A),45);
 
     private static double BelowIsland(Rect island)=>(island.IsEmpty?30:island.Bottom)+12;
-
-    // Smart warnings: the alerts as they arrive under the island; a reason that is off stays dim.
-    internal static void DrawWarningsOn(Canvas canvas,Settings s,Rect island)
-    {
-        var rule=SmartWarningOptions.Read(s);
-        var list=new StackPanel{Width=330,Margin=new(14,12,14,6)};
-        foreach(var line in new[]
-        {
-            CardLine("warning-triangle",Localization.Text("Low disk space"),Localization.Format("Free: {0} GB. Threshold: {1} GB.",7,rule.DiskThreshold),rule.Disks,"#FFC56B"),
-            CardLine("settings-ram",Localization.Text("Memory almost full"),Localization.Format("Memory usage: {0}%. Threshold: {1}%.",91,rule.RamThreshold),rule.Ram,"#FF8A80"),
-            CardLine("timer",Localization.Text("App not responding"),Localization.Format("Sample window: no response for {0} s. Threshold: {1} s.",20,rule.HungSeconds),rule.Hungs,"#9FD3FF")
-        })
-        {((FrameworkElement)line).Margin=new(0,0,0,8);list.Children.Add(line);}
-        var card=CardGlass(list,Math.Clamp(s.Radius,10,22));
-        var size=Measure(card,new Size(canvas.Width,canvas.Height));
-        PlaceCard(canvas,card,new((canvas.Width-size.Width)/2,BelowIsland(island)),"SmartWarnings");
-    }
 
     // Clipboard: the history panel with a text, a color and an image clip.
     internal static void DrawClipboardOn(Canvas canvas,Settings s,Rect island)

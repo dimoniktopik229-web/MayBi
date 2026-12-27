@@ -29,7 +29,10 @@ internal static class CornerStartVisual
     private static Brush Freeze(Brush brush){brush.Freeze();return brush;}
     private static bool Glass(MayFinderAppearance.Palette palette,Settings? settings)=>palette.Style=="Glass"&&!Accessibility.HighContrast&&!MonitoringPolicy.SimplifyEffects(settings??App.Current?.Settings??new Settings());
     internal static Brush Line(MayFinderAppearance.Palette palette,Settings? settings=null)=>Glass(palette,settings)?GlassTransparency.Apply(graphiteLine,settings):palette.Line;
-    internal static Brush Surface(MayFinderAppearance.Palette palette,Settings? settings=null)=>Glass(palette,settings)?GlassTransparency.Apply(graphite,settings):palette.Surface;
+    // The plain look of "Start appearance": no desktop and no glass behind the menu.
+    private static readonly Brush solidDark=Freeze(new SolidColorBrush(UI.Brush("#17191C").Color)),solidLight=Freeze(new SolidColorBrush(UI.Brush("#F1F4F7").Color));
+    internal static Brush Surface(MayFinderAppearance.Palette palette,Settings? settings=null)=>
+        (settings??App.Current?.Settings) is {StartBackgroundSolid:true}&&!Accessibility.HighContrast?palette.Light?solidLight:solidDark:Glass(palette,settings)?GlassTransparency.Apply(graphite,settings):palette.Surface;
     internal static void PhoneSurface(SurfaceBorder surface,MayFinderAppearance.Palette palette,Settings? settings=null)
     {
         // The paired phone has the same graphite paint and single inset edge as

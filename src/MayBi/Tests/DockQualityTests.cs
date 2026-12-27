@@ -43,13 +43,25 @@ internal static class DockQualityTests
             Assert(LibraryBatchAlignment.TryArrange(selected,obstacles,350,220,true,out var layout)&&layout.Count==2&&layout["a"].Y==layout["b"].Y&&!layout.Values.Any(r=>obstacles.Any(o=>MayDockLibraryCustomization.Overlap(r,o))),"Batch alignment overlapped a reserved item or ignored its row.");
             Assert(!LibraryBatchAlignment.TryArrange(selected,[new(0,0,350,220)],350,220,false,out var unavailable)&&unavailable.Count==0,"No-space batch alignment mutated a partial result.");
         });
-        test("Dock image rendering keeps authored artwork at full size without clipping or a forced outline",()=>
+        test("Dock masks survive image loading and idle rendering",()=>
         {
             const int n=32;var bytes=new byte[n*n*4];for(int i=0;i<bytes.Length;i+=4){bytes[i]=40;bytes[i+1]=95;bytes[i+2]=175;bytes[i+3]=255;}
             var source=BitmapSource.Create(n,n,96,96,PixelFormats.Bgra32,null,bytes,n*4);source.Freeze();
-            var frame=DockIconVisual.Create(76,true,"folder",Brushes.White);DockIconVisual.SetImage(frame,source,76,true);
-            Assert(frame.BorderThickness==new Thickness(0)&&ReferenceEquals(frame.Background,Brushes.Transparent),"Opaque artwork received an imposed border or background.");
-            Assert(frame.Child is Image image&&image.Clip==null&&image.Width==76&&image.Height==76,"Rounded mode cropped or shrank the application artwork.");
+            foreach(string shape in new[]{"Rounded","Circle","Square","Original"})
+            {
+                var frame=DockIconVisual.Create(48,shape,"folder",Brushes.White);
+                DockIconVisual.SetImage(frame,source,48,shape);
+                Assert(frame.BorderThickness==new Thickness(0)&&ReferenceEquals(frame.Background,Brushes.Transparent),"Opaque artwork received an imposed border or background.");
+                Assert(frame.Child is Image {Clip:null,Width:48,Height:48},"Dock artwork was cropped or shrunk inside its frame.");
+                DockIconVisual.SetIdle(frame,true,0);
+                Assert(shape switch
+                {
+                    "Circle"=>frame.Clip is EllipseGeometry {RadiusX:24,RadiusY:24},
+                    "Square"=>frame.Clip is RectangleGeometry {RadiusX:0,RadiusY:0},
+                    "Rounded"=>frame.Clip is RectangleGeometry {RadiusX:>0},
+                    _=>frame.Clip==null
+                },"Unexpected dock mask for "+shape);
+            }
         });
         test("Shared app artwork rounds opaque squares, pads transparent art and retains its original color at both sizes",()=>
         {

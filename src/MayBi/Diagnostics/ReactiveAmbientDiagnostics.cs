@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 namespace MayBi;
@@ -97,19 +98,15 @@ internal static class ReactiveAmbientDiagnostics
         {
             typeof(SettingsWindow).GetMethod("Navigate",flags)!.Invoke(window,new object[]{"Ambience"});await Task.Delay(100);
             var choices=Diagnostics.LogicalDescendants(window).OfType<ComboBox>().ToArray();
-            check("Ambience exposes ambient scope, colors, response and movement",new[]{"scope","source","response","motion"}.All(id=>choices.Any(c=>UI.Identity(c)=="illustrated-control:"+id)));
-            var scope=choices.Single(c=>UI.Identity(c)=="illustrated-control:scope");
-            var coverage=Diagnostics.LogicalDescendants(window).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Ambient coverage");
-            coverage.IsExpanded=true;scope.SelectedIndex=2;
+            check("Ambience exposes ambient scope, colors, response and movement",new[]{"Light coverage","React to music"}.All(id=>choices.Any(c=>UI.Identity(c)==id))
+                &&new[]{"Light color source","Light movement"}.All(id=>Diagnostics.Descendants(window).OfType<UniformGrid>().Any(grid=>UI.Identity(grid)==id&&grid.IsVisible)));
+            var scope=choices.Single(c=>UI.Identity(c)=="Light coverage");
+            scope.SelectedIndex=2;
             window.UpdateLayout();await Task.Delay(100);Capture(window,"settings-ambient");
-            check("Widget choices stay available within the collapsible scope group",Diagnostics.LogicalDescendants(window).OfType<CheckBox>().Count(c=>UI.Identity(c).StartsWith("ambience-widget-toggle:",StringComparison.Ordinal)&&c.IsVisible)==21);
-            var music=Diagnostics.LogicalDescendants(window).OfType<Expander>().Single(e=>UI.Identity(e)=="section:Ambient music");
-            music.IsExpanded=true;
-            var response=Diagnostics.LogicalDescendants(window).OfType<Button>().Single(b=>UI.Identity(b)=="ambience-row:response");
-            response.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await Task.Delay(100);Capture(window,"settings-audio-response");
-            var sample=Diagnostics.Descendants(window).OfType<AmbiencePreviewScene>().Single();
-            check("Ambient has a contextual visible illustration that respects reduced motion",sample.IsVisible&&sample.SurfaceCount>0&&sample.Selection=="response"&&!sample.IsRunning);
+            check("Widget choices appear with the selected-tabs coverage",Diagnostics.LogicalDescendants(window).OfType<Button>().Count(c=>AutomationProperties.GetAutomationId(c).StartsWith("ambience-widget-toggle:",StringComparison.Ordinal)&&c.IsVisible)==21);
+            var sample=Diagnostics.Descendants(window).OfType<CardScene>().Single(scene=>AutomationProperties.GetAutomationId(scene)=="ambience-stage");
+            var light=Diagnostics.Descendants(sample).OfType<IslandSurface>().Single();
+            check("The ambience preview is the real island lit from inside, still with reduced motion",sample.IsVisible&&light.AmbientVisible&&!light.AmbientAnimating);
         }
         finally{window.Close();}
         File.WriteAllText(Path.Combine(directory,"sampling.txt"),$"3 visible ambient consumers: {multipleReads} shared meter reads in {elapsed.Elapsed.TotalSeconds:0.000} seconds. Counts reflect dispatched callbacks, not guaranteed wall-clock presentation or GPU frames. Synthetic audio envelope, no real microphone or provider connection. Raster exports at 1x/1.5x/2x do not replace physical mixed-DPI monitor testing.");

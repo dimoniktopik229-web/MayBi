@@ -9,6 +9,7 @@ internal sealed partial class AssistantProviderSettings
     private TextBlock? voiceSetupSummary;
     private void BuildVoiceWorkspace(StackPanel host)
     {
+        if(embeddedLook){BuildVoiceCards(host);return;}
         voiceSetupSummary=UI.Text(Localization.Text(""),13,UI.Muted);voiceSetupSummary.Margin=new(0,0,0,16);host.Children.Add(voiceSetupSummary);
         host.Children.Add(MicrophoneSettings());
         var navigation=new WrapPanel{Margin=new(0,0,0,20)};host.Children.Add(navigation);

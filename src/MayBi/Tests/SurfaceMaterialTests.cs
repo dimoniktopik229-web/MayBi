@@ -17,6 +17,16 @@ internal static class SurfaceMaterialTests
             Assert(!MayFinderCompositionDiagnostics.CanRunVisibleFixture(new[]{"--allow-visible-composition-fixture"}),"A visible fixture was enabled outside isolation.");
             Assert(MayFinderCompositionDiagnostics.CanRunVisibleFixture(new[]{"--isolated-diagnostics","--allow-visible-composition-fixture"}),"Explicit isolated fixture consent was not accepted.");
         });
+        test("Glass by the wallpaper takes the wallpaper colour, keeps its alpha and does not stay a dark pane",()=>
+        {
+            var s=new Settings();s.Normalize();s.GlassPalette="Wallpaper";s.GlassTintStrength=1;
+            var dark=Color.FromArgb(180,20,22,26);var toned=GlassTransparency.Tone(dark,s);var wall=WallpaperTint.Current;
+            Assert(toned.A==dark.A,"The wallpaper glass changed the transparency.");
+            static double Gap(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B);
+            Assert(Gap(toned,wall)<Gap(dark,wall)*.3,"The wallpaper glass stayed close to the dark pane instead of the wallpaper colour.");
+            s.GlassTintStrength=0;
+            Assert(GlassTransparency.Tone(dark,s)==dark,"With no tint strength the wallpaper glass still changed the colour.");
+        });
         test("The cover behind the player stays dark enough for white text and keeps an even colour",()=>
         {
             foreach(byte level in new byte[]{0,90,255})

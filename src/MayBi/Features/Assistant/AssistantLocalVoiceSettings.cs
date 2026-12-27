@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 namespace MayBi;
 internal sealed partial class AssistantProviderSettings
 {
@@ -38,13 +39,44 @@ internal sealed partial class AssistantProviderSettings
             var content=new StackPanel();content.Children.Add(UI.Heading(Localization.Text(titles[i]),15));var caption=UI.Text(Localization.Text(captions[i]),12,UI.Muted);caption.Margin=new(0,5,0,0);content.Children.Add(caption);
             var button=UI.Button(titles[i],()=>mode.SelectedIndex=index);button.SetBinding(IsEnabledProperty,new System.Windows.Data.Binding("IsEnabled"){Source=mode});button.Content=content;button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Padding=new(16);button.MinHeight=84;button.Margin=new(0,0,i%2==0?10:0,10);button.Tag=new CornerRadius(10);choiceButtons.Add(button);Grid.SetRow(button,i/2);Grid.SetColumn(button,i%2);choices.Children.Add(button);
         }
-UI.LocalizedName(choices,"Voice processing location");p.Children.Add(choices);
+UI.LocalizedName(choices,"Voice processing location");
+        TextBlock? sourceHint=null;
+        if(embeddedLook)
+        {
+            // Inside settings: one v3 row, the four sources in a single segmented track under the name.
+            foreach(var heading in p.Children.OfType<TextBlock>().ToArray())p.Children.Remove(heading);
+            choices.Children.Clear();
+            var track=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
+            string[] shortTitles={"Internet","This PC","External server","My model files"};
+            for(int i=0;i<choiceButtons.Count;i++)
+            {
+                var chip=choiceButtons[i];
+                var label=UI.Caption(shortTitles[i],12.5,SettingsTheme.Quiet);label.TextAlignment=TextAlignment.Center;chip.Content=label;
+                chip.Padding=new(13,5,13,6);chip.MinHeight=30;chip.Margin=new(0,1,2,1);chip.Tag=new CornerRadius(8);chip.BorderThickness=new(0);
+                chip.HorizontalContentAlignment=HorizontalAlignment.Center;Grid.SetRow(chip,0);Grid.SetColumn(chip,0);
+                track.Children.Add(chip);
+            }
+            UI.LocalizedName(track,"Voice processing location");
+            var trackFrame=new Border{Child=track,CornerRadius=new(11),Padding=new(3,2,1,2),BorderThickness=new(1),Margin=new(46,8,0,4)};
+            trackFrame.SetResourceReference(Border.BackgroundProperty,"SettingsChoiceSurface");trackFrame.SetResourceReference(Border.BorderBrushProperty,"SettingsChoiceBorder");
+            var row=new Grid{Margin=new(2,14,0,10)};
+            row.ColumnDefinitions.Add(new(){Width=new GridLength(46)});row.ColumnDefinitions.Add(new());
+            row.RowDefinitions.Add(new(){Height=GridLength.Auto});row.RowDefinitions.Add(new(){Height=GridLength.Auto});
+            var tile=SettingsRowIcons.SectionBadge("Voice processing location",Icons.Create("mic",16,Brushes.White));tile.VerticalAlignment=VerticalAlignment.Center;
+            var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            var name=UI.Caption("Where to process voice",14,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;names.Children.Add(name);
+            sourceHint=UI.Caption("",12,SettingsTheme.Quiet);sourceHint.Margin=new(0,3,0,0);sourceHint.TextWrapping=TextWrapping.Wrap;names.Children.Add(sourceHint);sourceHint.Visibility=Visibility.Collapsed;
+            Grid.SetColumn(names,1);Grid.SetRow(trackFrame,1);Grid.SetColumnSpan(trackFrame,2);
+            row.Children.Add(tile);row.Children.Add(names);row.Children.Add(trackFrame);
+            p.Children.Add(row);
+        }
+        else p.Children.Add(choices);
         var realtimeHelp=new StackPanel();realtimeHelp.Children.Add(UI.Heading(Localization.Text("Online voice"),17));Label(realtimeHelp,"Voice provider",voiceProvider);
         realtimeHelp.Children.Add(UI.Text(Localization.Text("Uses the realtime model and voice saved for this provider. API usage may be billed by your provider."),12,UI.Muted));
         realtimeHelp.Children.Add(AssistantWindow.Pill("Configure provider",()=>{SelectSetupSection("Chat");connectionEditor.IsExpanded=true;}));p.Children.Add(realtimeHelp);
         var automatic=AutomaticSpeechSettings(mode);p.Children.Add(automatic);var own=OwnSpeechSettings(mode);p.Children.Add(own);
         var local=new StackPanel();
-        void SpeechMode(){for(int i=0;i<choiceButtons.Count;i++){bool selected=i==mode.SelectedIndex;choiceButtons[i].SetResourceReference(Control.BackgroundProperty,selected?"SelectionFill":"ControlFill");if(choiceButtons[i].Content is StackPanel card && card.Children[0] is TextBlock heading)heading.Text=Localization.Text(titles[i])+(selected?" · "+Localization.Text("Selected"):"");System.Windows.Automation.AutomationProperties.SetHelpText(choiceButtons[i],selected?"Selected voice source":"Choose this voice source");}own.Visibility=mode.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;local.Visibility=mode.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;automatic.Visibility=mode.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;realtimeHelp.Visibility=mode.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;}
+        void SpeechMode(){for(int i=0;i<choiceButtons.Count;i++){bool selected=i==mode.SelectedIndex;choiceButtons[i].SetResourceReference(Control.BackgroundProperty,selected?"SelectionFill":"ControlFill");if(choiceButtons[i].Content is TextBlock chipLabel){chipLabel.Foreground=selected?SettingsTheme.Bone:SettingsTheme.Quiet;choiceButtons[i].SetResourceReference(Control.BackgroundProperty,selected?"SettingsChoiceSelected":"SettingsChoiceSurface");if(selected&&sourceHint!=null)sourceHint.Text=Localization.Text(captions[i]);}else if(choiceButtons[i].Content is StackPanel card && card.Children[0] is TextBlock heading)heading.Text=Localization.Text(titles[i])+(selected?" · "+Localization.Text("Selected"):"");System.Windows.Automation.AutomationProperties.SetHelpText(choiceButtons[i],selected?"Selected voice source":"Choose this voice source");}own.Visibility=mode.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;local.Visibility=mode.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;automatic.Visibility=mode.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;realtimeHelp.Visibility=mode.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;}
         mode.SelectionChanged+=(_,_)=>SpeechMode();SpeechMode();
         var tier=new ComboBox{ItemsSource=new[]{"Light · CPU","Balanced · CPU / GPU","Quality · about 8 GB VRAM"},SelectedItem=options.Tier,ItemTemplate=Localization.OptionTemplate};Label(local,"Hardware template",tier);
         var info=UI.Text(Localization.Text("Templates are starting points, not hardware guarantees. Speech services run separately and use additional RAM/VRAM. A local chat model shares that budget."),11,UI.Muted);local.Children.Add(info);
@@ -77,7 +109,7 @@ UI.LocalizedName(choices,"Voice processing location");p.Children.Add(choices);
             string modelId=asrModel.Text.Trim();
             setupHelp.Text=asrProtocol.SelectedItem as string=="WhisperCpp"
                 ?Localization.Text("Install whisper.cpp and download the matching multilingual model. Run whisper-server with that model on port 8080. Choosing a model here does not change the model loaded by whisper.cpp. For the exportable Python option, change ASR server type to OpenAI-compatible and URL to http://127.0.0.1:8178/v1/.")
-                :Localization.Text("Save the ASR server template below. In your Python environment, run:\npython -m pip install faster-whisper fastapi python-multipart uvicorn\npython naby-local-asr.py --model ")+modelId+Localization.Text(" --device cpu --compute-type int8\nThe model downloads on first use. A compatible CUDA setup can use --device cuda --compute-type int8_float16. Restart the server when changing its model.");
+                :Localization.Text("Save the ASR server template below. In your Python environment, run:\npython -m pip install faster-whisper fastapi python-multipart uvicorn\npython maybi-local-asr.py --model ")+modelId+Localization.Text(" --device cpu --compute-type int8\nThe model downloads on first use. A compatible CUDA setup can use --device cuda --compute-type int8_float16. Restart the server when changing its model.");
             if(tts.SelectedIndex!=0)setupHelp.Text+=Localization.Text("\nStart your TTS server separately. It must provide /audio/speech with WAV output; a standalone model file or Piper executable is not a server.");
         }
         asrModel.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,new TextChangedEventHandler((_,_)=>SetupHelp()));asrProtocol.SelectionChanged+=(_,_)=>SetupHelp();tts.SelectionChanged+=(_,_)=>SetupHelp();SetupHelp();
@@ -114,19 +146,48 @@ UI.LocalizedName(choices,"Voice processing location");p.Children.Add(choices);
                 ai.Options.LocalVoice=next;if(!SaveConfiguration("Voice setup")){speechStatus.Text=status.Text;return;}speechStatus.Text=Localization.Text("Voice setup saved. Open Voice mode and choose Start conversation.");
             }
             catch(Exception ex){speechStatus.Text=ex.Message;}
-        },true);p.Children.Add(saveVoice);void SaveVisibility()=>saveVoice.Visibility=mode.SelectedIndex==1?Visibility.Collapsed:Visibility.Visible;mode.SelectionChanged+=(_,_)=>SaveVisibility();SaveVisibility();
-        speechStatus.Margin=new(0,8,0,10);p.Children.Add(speechStatus);
+        },true);p.Children.Add(saveVoice);
+        // Inside settings the button shows only when there is something to save: the online choice has no fields of its own.
+        void SaveVisibility()
+        {
+            var saved=ai.Options.LocalVoice;
+            saveVoice.Visibility=mode.SelectedIndex==1||embeddedLook&&mode.SelectedIndex==0&&!saved.Enabled?Visibility.Collapsed:Visibility.Visible;
+        }
+        mode.SelectionChanged+=(_,_)=>SaveVisibility();saveVoice.Click+=(_,_)=>SaveVisibility();SaveVisibility();
+        speechStatus.Margin=new(0,8,0,10);p.Children.Add(speechStatus);if(embeddedLook)QuietWhenEmpty(speechStatus);
         var streaming=new CheckBox{Content=Localization.Text("Stream replies for faster speech"),IsChecked=options.StreamReplies,Margin=new(0,6,0,8)};
         streaming.ToolTip=Localization.Text("Uses streamed text when your chat endpoint supports it. Saving ends the current voice session.");
         var tuning=new StackPanel();tuning.Children.Add(streaming);tuning.Children.Add(AssistantWindow.Pill("Save streaming",()=>{try{ai.SaveVoiceStreaming(streaming.IsChecked==true);Feedback("Streaming replies saved · "+(streaming.IsChecked==true?"On":"Off")+".");}catch(Exception ex){speechStatus.Text=ex.Message;}}));
+        if(embeddedLook){voiceSetup=VoiceCard(p,realtimeHelp,tuning);return voiceSetup;}
         p.Children.Add(new Expander{Header=Localization.Text("Streaming preference"),Content=tuning,Margin=new(0,12,0,8)});
         voiceSetup=p;return p;
+    }
+    // The same controls as above, laid out as the rows of the settings card.
+    private FrameworkElement VoiceCard(StackPanel body,StackPanel online,StackPanel tuning)
+    {
+        body.Children.Remove(online);
+        foreach(var label in online.Children.OfType<FrameworkElement>().ToArray())if(ReferenceEquals(label,voiceProvider))online.Children.Remove(label);
+        voiceProvider.Margin=new(0);voiceProvider.Width=240;voiceProvider.MinHeight=36;
+        tuning.Visibility=Visibility.Collapsed;tuning.Margin=new(SettingsWindow.RowTextInset,0,0,8);
+        return SettingsWindow.PageCard("Voice",
+            new StackPanel{Children={body}},
+            Row("Voice provider","For voice over the internet. May be paid.","background","speaker",voiceProvider,Action("Set up¦assistant",()=>{SelectSetupSection("Chat");connectionEditor.IsExpanded=true;})),
+            Row("Voice models","Download or remove them on this PC.","indigo","drive",Action("Open¦assistant",()=>openVoicePage?.Invoke("Models"))),
+            new StackPanel{Children={Row("Streaming","How soon the answer starts.","preview","activity",Action("Set up¦assistant",()=>tuning.Visibility=tuning.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible)),tuning}},
+            Row("Test the sound","Says a short phrase.","magnify","play",Action("Listen",()=>{openVoicePage?.Invoke("Audio");playSpeechSample?.Invoke();})));
+    }
+    // A status line with nothing to say takes no room.
+    private static void QuietWhenEmpty(TextBlock text)
+    {
+        var style=new Style(typeof(TextBlock),text.Style);
+        var empty=new Trigger{Property=TextBlock.TextProperty,Value=""};empty.Setters.Add(new Setter(VisibilityProperty,Visibility.Collapsed));
+        style.Triggers.Add(empty);text.Style=style;
     }
     private void SaveLocalServer()
     {
         try
         {
-            var dialog=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Save optional local ASR server template"),FileName="naby-local-asr.py",Filter="Python file (*.py)|*.py",AddExtension=true,DefaultExt=".py"};
+            var dialog=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Save optional local ASR server template"),FileName="maybi-local-asr.py",Filter="Python file (*.py)|*.py",AddExtension=true,DefaultExt=".py"};
             if(dialog.ShowDialog(Window.GetWindow(this))!=true)return;
             using var stream=typeof(App).Assembly.GetManifestResourceStream("MayBi.LocalAsrServer")??throw new IOException("The setup template is unavailable.");using var reader=new StreamReader(stream);File.WriteAllText(dialog.FileName,reader.ReadToEnd());
             speechStatus.Text=Localization.Text("Template saved. Follow the commands above using the filename you saved. It binds to 127.0.0.1 only; models download on first use.");

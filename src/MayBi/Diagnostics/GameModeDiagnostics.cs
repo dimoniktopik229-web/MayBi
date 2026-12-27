@@ -35,7 +35,7 @@ internal static class GameModeDiagnostics
         var preview=typeof(SettingsWindow).GetMethod("ShowIllustratedPreview",BindingFlags.Instance|BindingFlags.NonPublic)!;
         async Task Shoot(string row,string name)
         {
-            window.OpenCategory("Performance");await Task.Delay(200);window.UpdateLayout();
+            window.OpenCategory("Performance");window.ShowPerformanceTab(1);await Task.Delay(200);window.UpdateLayout();
             preview.Invoke(window,new object[]{row});await Task.Delay(400);window.UpdateLayout();
             Save(window,Path.Combine(directory,name));
         }

@@ -477,7 +477,7 @@ internal sealed class CursorTrailEngine
     // ---- Pictures for preset tiles ----------------------------------------------------------------
 
     // The preset drawn along one quick S-shaped stroke that ends in a click, as a small picture.
-    internal static BitmapSource Snapshot(CursorTrailLook look,int width,int height,double pixelScale=2)
+    internal static BitmapSource Snapshot(CursorTrailLook look,int width,int height,double pixelScale=2,bool clicks=true)
     {
         var engine=new CursorTrailEngine(look,5);
         double duration=Math.Min(.45,Math.Max(.18,look.Life*.85)),frames=Math.Ceiling(duration*120);
@@ -487,7 +487,7 @@ internal sealed class CursorTrailEngine
             now=frame/120.0;double s=frame/frames;
             double x=width*.12+width*.7*s,y=height*.5+Math.Sin(s*Math.PI*2)*height*.24;
             engine.Move(new Point(x,y),now,1);
-            if(frame==(int)(frames*.7))engine.Click(new Point(x,y),now,1,false);
+            if(clicks && frame==(int)(frames*.7))engine.Click(new Point(x,y),now,1,false);
             engine.Step(now);
         }
         var visual=new DrawingVisual();

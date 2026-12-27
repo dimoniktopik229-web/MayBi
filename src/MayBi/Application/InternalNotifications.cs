@@ -77,6 +77,8 @@ internal sealed partial class InternalNotifications
     internal event Action? Changed;
     private void Publish(){SaveHistory();try{Changed?.Invoke();}catch{/* Never notify about notification-delivery failures. */}}
     internal static bool Enabled(Settings s,string kind)=>kind switch{"test" or "gif" or "smart-warning" or "event-complete" or "rights"=>true,"external"=>s.ExternalNotifications,"timer"=>s.NotifyTimer,"focus"=>s.NotifyFocus,"event"=>s.NotifyEvents,"downloads"=>s.NotifyDownloads,"updates"=>s.NotifyUpdates,"game"=>s.GameBoostIslandNotice,"weather"=>s.WeatherRainWarning,_=>s.NotifyFailures};
+    internal static bool SpeaksInQuietHours(Settings settings,string kind)=>
+        kind=="external"&&settings.ExternalNotificationQuietHours||kind=="smart-warning"&&!settings.SmartWarningsFollowQuiet;
     internal static (bool Notch,bool Windows) Route(string mode,bool hidden)=>mode switch{"Windows"=>(false,true),"Both"=>(!hidden,true),"Off"=>(false,false),_=>(!hidden,hidden)};
     internal void Post(Settings settings,InternalNotice notice,bool hidden,Action<InternalNotice> windows,DateTimeOffset now,bool insideOnly=false)
     {
@@ -84,8 +86,7 @@ internal sealed partial class InternalNotifications
         if(!plain&&!Enabled(settings,notice.Kind))return;
         if(notice.Kind=="external"&&RecordExternalRepeat(settings,notice,now))return;
         // A test the person asked for always shows, even in quiet hours.
-        bool quietAllowed=notice.Kind=="test" || notice.Kind=="external" && settings.ExternalNotificationQuietHours;
-        if(NotificationPolicy.Quiet(settings,now) && !quietAllowed){if(notice.Kind!="preview"){Record(notice,now,false);Publish();}return;}
+        if(NotificationPolicy.Quiet(settings,now) && notice.Kind!="test" && !SpeaksInQuietHours(settings,notice.Kind)){if(notice.Kind!="preview"){Record(notice,now,false);Publish();}return;}
         // Watcher iterations can deliver up to 128 arrivals. Bound each payload before
         // either delivery route, so every original remains accessible after dismissal.
         if(notice.Kind=="downloads" && notice.Files is {Length:>40} arrivals)
@@ -96,7 +97,7 @@ internal sealed partial class InternalNotifications
         }
         var route=insideOnly?(Notch:true,Windows:false):Route(settings.NotificationDelivery,hidden);
         // Mirrored alerts already appeared in Windows: never send them back, and pop up only on request.
-        if(notice.Kind=="external")route=(route.Notch && settings.ExternalNotificationPopup && !hidden,false);
+        if(notice.Kind=="external")route=(route.Notch && NoticeLook.PopsUp(settings,notice) && !hidden,false);
         if(notice.Kind=="test")route=(!hidden,hidden);
         // A kind sent nowhere only waits in the list.
         if(!plain&&NoticeLook.Place(settings,notice)==NoticeLook.Nowhere)route=(false,false);
@@ -121,7 +122,7 @@ internal sealed partial class InternalNotifications
         if(queue.Count>0)
         {
             string kind=queue[0].Notice.Kind;
-            if(NotificationPolicy.Quiet(settings,now)&&kind!="preview"&&!(kind=="external"&&settings.ExternalNotificationQuietHours))Clear();
+            if(NotificationPolicy.Quiet(settings,now)&&kind!="preview"&&!SpeaksInQuietHours(settings,kind))Clear();
             else Tick(now,busy(),settings.NotificationSeconds);
         }
         ReleaseDueNotifications(settings,now);

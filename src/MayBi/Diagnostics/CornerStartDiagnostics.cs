@@ -181,14 +181,14 @@ internal static class CornerStartDiagnostics
             {
                 settings.Show();settings.OpenCategory("StartMenu");await Task.Delay(100);settings.UpdateLayout();
                 var startTile=Diagnostics.Descendants(settings).OfType<Expander>()
-                    .SingleOrDefault(tile=>UI.Identity(tile)=="section:MayBi Start");
+                    .SingleOrDefault(tile=>UI.Identity(tile)=="section:Start position");
                 if(startTile!=null)startTile.IsExpanded=true;
                 await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
                 check("Corner Start corner picker visible in its opened settings tile",
-                    startTile is {IsExpanded:true}&&Diagnostics.Descendants(settings).OfType<ComboBox>()
+                    startTile is {IsExpanded:true}&&Diagnostics.Descendants(settings).OfType<System.Windows.Controls.Primitives.UniformGrid>()
                         .Any(c=>UI.Identity(c)=="MayBi Start corner"&&c.IsVisible));
                 settings.OpenCategory("Launch");await Task.Delay(80);settings.UpdateLayout();
-                check("Corner Start preferences are separate from shortcuts",!Diagnostics.Descendants(settings).OfType<ComboBox>().Any(c=>UI.Identity(c)=="MayBi Start corner"));
+                check("Corner Start preferences are separate from shortcuts",!Diagnostics.Descendants(settings).OfType<System.Windows.Controls.Primitives.UniformGrid>().Any(c=>UI.Identity(c)=="MayBi Start corner"));
                 var handle=new System.Windows.Interop.WindowInteropHelper(settings).Handle;
                 bool accessible=await Task.Run(()=>{for(int attempt=0;attempt<8;attempt++){var root=System.Windows.Automation.AutomationElement.FromHandle(handle);if(root.Current.Name.Length==0)return false;}return true;}).WaitAsync(TimeSpan.FromSeconds(8));
                 check("Settings accessibility root survives repeated native requests",accessible);

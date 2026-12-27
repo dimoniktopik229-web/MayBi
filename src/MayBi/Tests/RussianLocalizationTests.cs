@@ -10,6 +10,8 @@ internal static class RussianLocalizationTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
+        // A merge once took an older catalog whole and half of the interface turned English with every check green.
+        test("Russian catalog keeps its translations",()=>Assert(Localization.Russian.Count>=13850,"Russian captions were lost: "+Localization.Russian.Count));
         test("Russian catalog covers base captions and preserves format arguments",()=>
         {
             foreach(string key in LocalizationCatalog.English.Keys)

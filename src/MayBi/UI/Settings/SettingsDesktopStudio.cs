@@ -10,7 +10,7 @@ using System.Windows.Media;
 namespace MayBi;
 
 // Full-screen desktop preview: the person's desktop fills the window, the island and the dock can be
-// dragged into place, and a glass settings panel (movable, resizable) floats on the left. Before/after
+// dragged into place, and a movable, resizable settings panel floats on the left. Before/after
 // splits the screen between the applied settings and the draft.
 public sealed partial class SettingsWindow
 {
@@ -79,8 +79,14 @@ public sealed partial class SettingsWindow
             PanelSettingPreviewScene.DrawStartOn(layer,s);
         };
         Decorate(draftScene);Decorate(appliedScene);
-        // A notification row opens with its alert at the true size on this screen.
-        if(current=="Notifications"&&illustratedPreviewId is {} noticeRow&&NotificationNotice(noticeRow,out _) is {} notice)draftScene.Notice=notice;
+        // The alert of the open tab stands at its true size on this screen.
+        if(current is "Notifications" or "SmartWarnings")
+        {
+            string kind=NoticeStageKind;var (notice,_)=NoticeSample(kind);bool external=notice.Kind=="external";
+            var route=InternalNotifications.Route(Draft.NotificationDelivery,false);
+            draftScene.Notice=new(external?notice.Source!.ToUpperInvariant():NotificationCenterText.Kind(notice).ToUpper(Localization.DisplayCulture),notice.Title,
+                external&&!Draft.ExternalNotificationText?Localization.Text("New notification"):notice.Detail,route.Notch&&NoticePlaceOf(Draft,kind)!=NoticeLook.Nowhere,route.Windows&&!external,Source:external?notice.Source:null);
+        }
         studioPanelBounds??=LoadStudioPanel();
         var undo=new System.Collections.Generic.List<StudioSnapshot>();
         var redo=new System.Collections.Generic.List<StudioSnapshot>();
@@ -91,9 +97,10 @@ public sealed partial class SettingsWindow
         var window=new Window
         {
             Owner=this,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
-            Background=Brushes.Black,Title=Localization.Text("Desktop preview"),
+            Title=Localization.Text("Desktop preview"),
             Left=Left,Top=Top,Width=Math.Max(640,ActualWidth),Height=Math.Max(400,ActualHeight)
         };
+        SettingsDialogChrome.Configure(window);
         AutomationProperties.SetAutomationId(window,"desktop-studio");
         var root=new Grid();
         var scenes=new Grid{Children={appliedScene,draftScene}};
@@ -112,32 +119,32 @@ public sealed partial class SettingsWindow
         var panelBody=new StackPanel{Margin=new(14,0,14,12)};
         var tabs=new WrapPanel{Margin=new(14,4,14,6)};
         var toggles=new WrapPanel{Margin=new(14,0,14,8)};
-        var bodyScroll=UI.Scroll(panelBody);
+        var bodyScroll=UI.Scroll(new StackPanel{Children={tabs,toggles,panelBody}});
         bodyScroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
         var grab=new Thumb{Height=22,Cursor=Cursors.SizeAll,Template=GrabTemplate()};
         AutomationProperties.SetName(grab,Localization.Text("Move the panel"));
         var corner=new Thumb{Width=20,Height=20,Cursor=Cursors.SizeNWSE,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,
             Template=CornerTemplate()};
         AutomationProperties.SetName(corner,Localization.Text("Resize the panel"));
-        var title=UI.Caption("Desktop preview",10.5,SettingsTheme.Quiet);
-        title.FontFamily=SettingsTheme.Display;title.FontWeight=FontWeights.Bold;title.Margin=new(14,0,14,6);
-        var done=UI.CaptionButton("Done",()=>window.Close());
-        var apply=UI.CaptionButton("Apply changes",()=>{CommitSettings();Repaint();},true);
-        foreach(var button in new[]{done,apply}){button.MinHeight=38;button.Margin=new(0,0,8,0);button.Tag=new CornerRadius(12);}
-        var history=new WrapPanel{Margin=new(14,6,14,0)};
-        var footer=new StackPanel{Children={history,new UniformGrid{Columns=2,Margin=new(14,8,6,14),Children={done,apply}}}};
+        var title=SettingsDialogChrome.Title(window.Title);
+        title.Margin=new(16,0,16,8);
+        var done=SettingsDialogChrome.ActionButton("Done",window.Close);
+        var apply=SettingsDialogChrome.ActionButton("Apply changes",()=>{CommitSettings();Repaint();},true);
+        var history=new WrapPanel{Margin=new(4,0,0,0)};
+        var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Children={done,apply}};
+        var footer=SettingsDialogChrome.Footer(new StackPanel{Children={history,actions}});
         var layout=new DockPanel{LastChildFill=true};
-        DockPanel.SetDock(grab,Dock.Top);DockPanel.SetDock(title,Dock.Top);DockPanel.SetDock(tabs,Dock.Top);DockPanel.SetDock(toggles,Dock.Top);DockPanel.SetDock(footer,Dock.Bottom);
-        layout.Children.Add(grab);layout.Children.Add(title);layout.Children.Add(tabs);layout.Children.Add(toggles);layout.Children.Add(footer);layout.Children.Add(bodyScroll);
+        DockPanel.SetDock(grab,Dock.Top);DockPanel.SetDock(title,Dock.Top);DockPanel.SetDock(footer,Dock.Bottom);
+        layout.Children.Add(grab);layout.Children.Add(title);layout.Children.Add(footer);layout.Children.Add(bodyScroll);
         var panel=new Border
         {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=UI.Brush("#24FFFFFF"),
-            Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush("#D9141518"),
-            Child=new Grid{Children={layout,corner}},Width=360,
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=30,ShadowDepth=8,Direction=270,Opacity=.45,Color=Colors.Black}
+            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,
+            Background=SettingsTheme.FloatingSurface,
+            Child=new Grid{Children={layout,corner}},Width=360
         };
+        if(!Accessibility.HighContrast&&!Motion.SimplifyEffects&&SettingsTheme.Void is SolidColorBrush shadow)
+            panel.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=30,ShadowDepth=8,Direction=270,Opacity=.45,Color=shadow.Color};
         AutomationProperties.SetAutomationId(panel,"desktop-studio-panel");
-        ThemeInk.SetTone(panel,Tone.Dark);
         overlay.Children.Add(panel);
         Canvas.SetLeft(panel,studioPanelBounds?.X??16);Canvas.SetTop(panel,studioPanelBounds?.Y??16);
         if(studioPanelBounds is {} remembered){panel.Width=remembered.Width;panel.Height=remembered.Height;}
@@ -260,12 +267,12 @@ public sealed partial class SettingsWindow
         FrameworkElement Row(string title,string help,FrameworkElement editor)
         {
             var stack=new StackPanel();
-            var heading=UI.Caption(title,13,SettingsTheme.Bone);heading.FontWeight=FontWeights.SemiBold;
+            var heading=UI.Caption(title,13,SettingsTheme.Bone);heading.FontWeight=FontWeights.Bold;
             stack.Children.Add(heading);
             if(help.Length>0){var note=UI.Caption(help,11.5,SettingsTheme.Quiet);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(0,2,0,0);stack.Children.Add(note);}
             editor.Margin=new(0,8,0,0);stack.Children.Add(editor);
             return new Border{Child=stack,Padding=new(12,10,12,12),Margin=new(0,0,0,8),CornerRadius=new(14),
-                Background=UI.Brush("#0DFFFFFF"),BorderBrush=UI.Brush("#14FFFFFF"),BorderThickness=new(1)};
+                Background=SettingsTheme.Card,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1)};
         }
         FrameworkElement Slider(double value,double min,double max,string unit,Action<double> stage)=>
             IllustratedSlider(value,min,max,unit,v=>{changing();stage(v);repaint();},1,null,adaptive:true);
@@ -333,7 +340,8 @@ public sealed partial class SettingsWindow
     private static Button StudioPill(string caption,bool selected,Action click)
     {
         var button=UI.CaptionButton(caption,click);
-        button.Tag=new CornerRadius(12);
+        button.Tag=new CornerRadius(10);
+        button.BorderThickness=new(1);
         button.MinHeight=32;button.Padding=new(12,5,12,6);button.Margin=new(0,0,6,6);
         PaintStudioPill(button,selected);
         return button;
@@ -341,18 +349,19 @@ public sealed partial class SettingsWindow
 
     private static void PaintStudioPill(Button button,bool selected)
     {
-        button.Background=selected?SettingsTheme.Bone:UI.Brush("#12FFFFFF");
-        button.Foreground=selected?UI.Brush("#121316"):SettingsTheme.Bone;
-        button.BorderBrush=selected?SettingsTheme.Bone:UI.Brush("#1FFFFFFF");
+        button.Background=selected?SettingsTheme.SelectionSurface:SettingsTheme.Card;
+        button.Foreground=selected&&Accessibility.HighContrast?SettingsTheme.NeutralAccentInk:SettingsTheme.Bone;
+        button.BorderBrush=selected?SettingsTheme.NeutralAccent:SettingsTheme.Line;
+        button.FontWeight=selected?FontWeights.SemiBold:FontWeights.Normal;
         if(button.Content is TextBlock text)text.Foreground=button.Foreground;
         AutomationProperties.SetItemStatus(button,selected?Localization.Text("Selected"):"");
     }
 
     private static Border StudioTag(string caption)
     {
-        var text=UI.Caption(caption,10,Brushes.White);text.FontFamily=SettingsTheme.Display;text.FontWeight=FontWeights.Bold;
-        return new Border{Child=text,Padding=new(10,5,10,5),CornerRadius=new(12),VerticalAlignment=VerticalAlignment.Top,
-            Background=UI.Brush("#73000000"),BorderBrush=UI.Brush("#2EFFFFFF"),BorderThickness=new(1),Visibility=Visibility.Collapsed,IsHitTestVisible=false};
+        var text=UI.Caption(caption,12,SettingsTheme.Bone);text.FontFamily=SettingsTheme.Display;text.FontWeight=FontWeights.Bold;
+        return new Border{Child=text,Padding=new(10,5,10,5),CornerRadius=new(10),VerticalAlignment=VerticalAlignment.Top,
+            Background=SettingsTheme.FloatingSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),Visibility=Visibility.Collapsed,IsHitTestVisible=false};
     }
 
     private static ControlTemplate DividerTemplate()
@@ -360,13 +369,13 @@ public sealed partial class SettingsWindow
         var root=new FrameworkElementFactory(typeof(Grid));
         root.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
         var line=new FrameworkElementFactory(typeof(Border));
-        line.SetValue(WidthProperty,2.0);line.SetValue(Border.BackgroundProperty,Brushes.White);
+        line.SetValue(WidthProperty,2.0);line.SetValue(Border.BackgroundProperty,SettingsTheme.NeutralAccent);
         line.SetValue(HorizontalAlignmentProperty,HorizontalAlignment.Center);
         var knob=new FrameworkElementFactory(typeof(Border));
-        knob.SetValue(WidthProperty,32.0);knob.SetValue(HeightProperty,32.0);knob.SetValue(Border.CornerRadiusProperty,new CornerRadius(16));
-        knob.SetValue(Border.BackgroundProperty,Brushes.White);knob.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
+        knob.SetValue(WidthProperty,32.0);knob.SetValue(HeightProperty,32.0);knob.SetValue(Border.CornerRadiusProperty,new CornerRadius(10));
+        knob.SetValue(Border.BackgroundProperty,SettingsTheme.NeutralAccent);knob.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
         var arrows=new FrameworkElementFactory(typeof(TextBlock));
-        arrows.SetValue(TextBlock.TextProperty,"⇆");arrows.SetValue(TextBlock.ForegroundProperty,Brushes.Black);arrows.SetValue(TextBlock.FontSizeProperty,15.0);
+        arrows.SetValue(TextBlock.TextProperty,"⇆");arrows.SetValue(TextBlock.ForegroundProperty,SettingsTheme.NeutralAccentInk);arrows.SetValue(TextBlock.FontSizeProperty,15.0);
         arrows.SetValue(HorizontalAlignmentProperty,HorizontalAlignment.Center);arrows.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
         knob.AppendChild(arrows);
         root.AppendChild(line);root.AppendChild(knob);
@@ -379,7 +388,7 @@ public sealed partial class SettingsWindow
         root.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
         var bar=new FrameworkElementFactory(typeof(Border));
         bar.SetValue(WidthProperty,44.0);bar.SetValue(HeightProperty,4.0);bar.SetValue(Border.CornerRadiusProperty,new CornerRadius(2));
-        bar.SetValue(Border.BackgroundProperty,UI.Brush("#47FFFFFF"));
+        bar.SetValue(Border.BackgroundProperty,SettingsTheme.Quiet);
         bar.SetValue(HorizontalAlignmentProperty,HorizontalAlignment.Center);bar.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
         root.AppendChild(bar);
         return new ControlTemplate(typeof(Thumb)){VisualTree=root};
@@ -391,7 +400,7 @@ public sealed partial class SettingsWindow
         root.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
         var mark=new FrameworkElementFactory(typeof(System.Windows.Shapes.Path));
         mark.SetValue(System.Windows.Shapes.Path.DataProperty,Geometry.Parse("M 15,5 L 5,15 M 15,10 L 10,15"));
-        mark.SetValue(System.Windows.Shapes.Shape.StrokeProperty,UI.Brush("#66FFFFFF"));
+        mark.SetValue(System.Windows.Shapes.Shape.StrokeProperty,SettingsTheme.Quiet);
         mark.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty,1.5);
         root.AppendChild(mark);
         return new ControlTemplate(typeof(Thumb)){VisualTree=root};

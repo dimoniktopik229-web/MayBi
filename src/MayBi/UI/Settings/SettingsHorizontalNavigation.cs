@@ -26,7 +26,8 @@ public sealed partial class SettingsWindow
     private FrameworkElement catalogueArrow = null!;
     private Border settingsNavigationBar = null!,settingsNavigationOverlay = null!;
     private ScrollViewer catalogueViewport = null!;
-    private static double NavigationInset(double width) => Math.Clamp(width*.03,16,43);
+    private static double NavigationInset(double width) => Math.Clamp(width*.0195,16,32);
+    private const double SidebarWidth=272;
     private bool IsCatalogueOpen => catalogueViewport.IsVisible;
 
     private Border BuildSettingsNavigation()
@@ -57,8 +58,8 @@ public sealed partial class SettingsWindow
     private static readonly (string Key,string Label,string[] Pages)[] SidebarGroups=
     [
         ("Island","Island and capsules",["Layout","Visibility","Controls",IslandPetCategory,"ActivityCapsules"]),
-        ("WindowsLook","Panels and windows",["StartMenu","MayDock","MayStage","MayFinder",StartMenuAppearanceCategory,StartPetCategory,"Launch"]),
-        ("Design","Appearance",["Appearance","Colors","Ambience","FrameGlow","Motion",SettingsWindowAppearanceCategory]),
+        ("WindowsLook","Panels and windows",["StartMenu",StartMenuAppearanceCategory,StartPetCategory,"Launch","MayDock","MayStage","MayFinder"]),
+        ("Design","Appearance",["Appearance","Colors","Motion","Ambience","FrameGlow",SettingsWindowAppearanceCategory]),
         ("Desktop","Desktop",["Wallpapers","Sandbox","Effects","Cursors"]),
         ("Tools","Widgets & tools",["Content","WidgetBuilder","Weather","System","Clipboard","CaptureTools","DesktopTools","OrganizationTools"]),
         ("Sound","Sound and notifications",["Audio","Sounds","Notifications","SmartWarnings"]),
@@ -83,7 +84,47 @@ public sealed partial class SettingsWindow
         return label+" "+Localization.Text(label)+(key==label?"":" "+Localization.Text(key));
     }
     internal static string[] SidebarDestinations()=>SidebarTop.Concat(SidebarGroups.SelectMany(g=>g.Pages)).ToArray();
+    internal static string SidebarPlace(string id)=>id=="Colors"?"Appearance":id;
     private readonly System.Collections.Generic.Dictionary<string,string> sidebarGroupOf=new(StringComparer.Ordinal);
+
+    private readonly Border sidebarSearchHost=new(){Margin=new(0,0,0,8)};
+    private readonly TextBlock breadcrumb=UI.Caption("",13,SettingsTheme.Quiet);
+    private readonly Border categoryBadge=new(){Margin=new(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
+
+    // The mockups keep a page's tabs above its preview, so they live in the pinned header.
+    private readonly ContentControl pageTabsHost=new(){IsTabStop=false};
+
+    // The open page's name stands out from the path that leads to it.
+    private void ShowBreadcrumb(string path)
+    {
+        breadcrumb.Inlines.Clear();
+        breadcrumb.FontWeight=FontWeights.Medium;
+        int at=path.LastIndexOf('›');
+        if(at<0){breadcrumb.Text=path;return;}
+        breadcrumb.Inlines.Add(new System.Windows.Documents.Run(path[..at].TrimEnd()+"   "));
+        breadcrumb.Inlines.Add(new System.Windows.Documents.Run("›   "){FontWeight=FontWeights.Normal});
+        breadcrumb.Inlines.Add(new System.Windows.Documents.Run(path[(at+1)..].Trim()){FontWeight=FontWeights.SemiBold,Foreground=SettingsTheme.Bone});
+    }
+
+    private void ShowPagePlace(string id)
+    {
+        pageTabsHost.Content=null;
+        PaintBackArrow();
+        // The mockups keep the open page's group unfolded, with its sibling pages and their pictures.
+        if(!SidebarFiltering)
+        {
+            foreach(var key in sidebarGroups.Keys)collapsedGroups.Add(key);
+            if(sidebarGroupOf.TryGetValue(id,out var open))collapsedGroups.Remove(open);
+            RefreshNavigationGroups();
+        }
+        var group=SidebarGroups.FirstOrDefault(candidate=>candidate.Pages.Contains(id));
+        string place=CategoryTitle(SidebarPlace(id));
+        string path=id=="Home"?Localization.Text("Overview and quick access"):group.Key==null?place:Localization.Text(SidebarLabelKey(group.Label))+"  ›  "+place;
+        ShowBreadcrumb(path);
+        var art=id=="Home"?CatalogPicture("group-home"):CatalogPicture("tile-"+SidebarPlace(id))??CatalogPicture(group.Key==null?"page-"+id:"group-"+SidebarGroupPicture(group.Key));
+        categoryBadge.Child=art==null?null:CatalogImage(art,40,40);
+        categoryBadge.Visibility=art==null?Visibility.Collapsed:Visibility.Visible;
+    }
 
     private void BuildNavigation(StackPanel navigation)
     {
@@ -91,7 +132,9 @@ public sealed partial class SettingsWindow
         settingsNavigation.Children.Clear();
         catalogueButton.Visibility=Visibility.Collapsed;
         sidebarPanel=navigation;
-        navigation.Children.Add(SidebarFilterField());
+        // One search, as in the mockups; the old section filter stays for keyboard code but is not shown.
+        navigation.Children.Add(sidebarSearchHost);
+        var filterField=SidebarFilterField();filterField.Visibility=Visibility.Collapsed;navigation.Children.Add(filterField);
         navigation.Children.Add(SidebarEmptyNote());
         foreach(var id in SidebarTop)
         {
@@ -100,7 +143,6 @@ public sealed partial class SettingsWindow
             navigation.Children.Add(button);
             RegisterSidebarRow(id,button,null);
         }
-        navigation.Children.Add(SidebarDivider());
         foreach(var (key,label,pages) in SidebarGroups)
         {
             var group=SidebarGroupBlock(key,SidebarLabelKey(label));
@@ -109,6 +151,8 @@ public sealed partial class SettingsWindow
             {
                 sidebarGroupOf[id]=key;
                 var button=CreateCategoryButton(Category(id));
+                // A tab of another place keeps its button for links, but no row of its own.
+                if(SidebarPlace(id)!=id)continue;
                 // Pages hang from their group's guide line, so the tree reads at a glance.
                 group.Rows.Children.Add(button);
                 RegisterSidebarRow(id,button,key);
@@ -138,9 +182,11 @@ public sealed partial class SettingsWindow
 
     private FrameworkElement SidebarNavigation(StackPanel navigation)
     {
-        navigation.Margin=new(10,10,8,12);
+        navigation.Margin=new(8,10,8,12);
         var viewport=new ScrollViewer{Content=navigation,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,CanContentScroll=false};
         UI.LocalizedName(viewport,"Settings navigation");
+        // The thin scroll grip floats over the list's right margin, so long page names keep the room the mockup gives them.
+        viewport.Loaded+=(_,_)=>{viewport.ApplyTemplate();if(viewport.Template?.FindName("PART_ScrollContentPresenter",viewport) is FrameworkElement list)Grid.SetColumnSpan(list,2);};
         navigation.PreviewKeyDown+=(_,e)=>
         {
             if(e.Key is not (Key.Up or Key.Down or Key.Home or Key.End))return;
@@ -151,19 +197,7 @@ public sealed partial class SettingsWindow
             int next=e.Key==Key.Home?0:e.Key==Key.End?buttons.Length-1:Math.Clamp(at+(e.Key==Key.Up?-1:1),0,buttons.Length-1);
             buttons[next].Focus();e.Handled=true;
         };
-        // Detail level lives at the foot of the sidebar: one switch between the essentials and every setting.
-        var layout=new Grid();layout.RowDefinitions.Add(new());layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
-        layout.Children.Add(viewport);
-        if(showAllSwitch!=null)
-        {
-            var caption=UI.Caption("Show all settings",12,SettingsTheme.Bone);
-            caption.SetResourceReference(TextBlock.ForegroundProperty,"ControlText");
-            showAllSwitch.Content=caption;showAllSwitch.VerticalAlignment=VerticalAlignment.Center;
-            showAllSwitch.ToolTip=Localization.Text("Off: only the essentials of each page. On: every section and its help text.");
-            var foot=new Border{Child=showAllSwitch,Padding=new(18,10,12,12),BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0)};
-            Grid.SetRow(foot,1);layout.Children.Add(foot);
-        }
-        settingsNavigationBar=new Border{Child=layout,Background=SettingsTheme.Void,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,0,1,0)};
+        settingsNavigationBar=new Border{Child=viewport,Background=SettingsTheme.Void,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,0,1,0)};
         UI.LocalizedName(settingsNavigationBar,"Settings sidebar");
         return settingsNavigationBar;
     }
@@ -243,7 +277,7 @@ public sealed partial class SettingsWindow
     private Button CreateCategoryButton(SettingsCategory category,string? shortTitle=null)
     {
         string title=shortTitle??(category.Id=="MayStage"?"MayStage":category.Title);
-        string caption=category.Id is "StartMenu" or "AI"?title:Localization.Text(title);
+        string caption=category.Id=="AI"?title:Localization.Text(title);
         var button=UI.CaptionButton(title,()=>NavigateFromSettingsNavigation(category.Id));
         UI.Named(button,caption);
         AutomationProperties.SetHelpText(button,Localization.Text(category.Description));

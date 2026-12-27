@@ -98,9 +98,10 @@ internal sealed partial class AssistantProviderSettings
             if(candidate.Model.Length==0)throw new InvalidOperationException("Choose a chat model before testing. Realtime voice has separate settings.");
             request=providerRequest=new();request.CancelAfter(TimeSpan.FromSeconds(45));SetProviderBusy(true);ConnectionResult("Checking API access and the selected chat model…");
             candidate.Tools=false;candidate.Vision=false;candidate.ImageOutput=false;
-            using var api=new AssistantTransport();var reply=await api.Complete(candidate,DraftKey(candidate),new[]{new AssistantMessage("user","Reply with OK only. This is a connection check.")},Array.Empty<AssistantTool>(),request.Token);
+            var clock=System.Diagnostics.Stopwatch.StartNew();using var api=new AssistantTransport();var reply=await api.Complete(candidate,DraftKey(candidate),new[]{new AssistantMessage("user","Reply with OK only. This is a connection check.")},Array.Empty<AssistantTool>(),request.Token);
             if(request!=providerRequest || Selected?.Id!=candidate.Id || url.Text.Trim()!=candidate.BaseUrl)return;
             if(string.IsNullOrWhiteSpace(reply.Text))throw new InvalidOperationException("The API responded but returned no text. Select a text/chat model.");
+            if(savedConnection)lastAnswer=(candidate.Id,clock.Elapsed.TotalSeconds);
             if(savedConnection)ai.RecordConnectionCheck(candidate,true,candidate.Name+" · "+candidate.Model+" returned a chat response.");
             ConnectionResult("Connected · "+candidate.Model+" returned a chat response. "+(savedConnection?"Saved connection checked.":"These are draft settings. Save the provider, then check its saved connection.")+" Voice and tools were not tested.",success:true);app.Inform(Localization.Text("May Ai connected"),candidate.Name+Localization.Text(" · Chat model responded successfully."));
         }

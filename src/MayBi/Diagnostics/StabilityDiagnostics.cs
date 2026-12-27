@@ -18,13 +18,13 @@ internal static class StabilityDiagnostics
             // Reproduce another preference save replacing the list while this editor stays mounted.
             app.ChangeSettings();await Task.Delay(60);
             var section=Diagnostics.LogicalDescendants(window).OfType<Border>().Single(b=>b.Tag as string=="Enabled widgets & order");
-            var items=app.Settings.Widgets;var before=items.Select(w=>(w.Id,w.Enabled)).ToArray();var moving=items[^1];var target=items[0];
-            var grip=Diagnostics.Descendants(section).OfType<Button>().Single(b=>AutomationProperties.GetName(b)=="Drag to reorder "+target.Id);
-            grip.BringIntoView();window.UpdateLayout();var card=(Border)((DockPanel)grip.Parent).Parent;
-            var data=new DataObject("MayBi.Order.widgets",moving);
+            var items=app.Settings.Widgets;var before=items.Select(w=>(w.Id,w.Enabled)).ToArray();var moving=items[^1];
+            var grip=Diagnostics.Descendants(section).OfType<Button>().First(b=>b.Content as string=="⠿");
+            grip.BringIntoView();window.UpdateLayout();var card=(Border)((StackPanel)((DockPanel)grip.Parent).Parent).Parent;
+            var data=new DataObject("MayBi.Order.widgets",IslandPanelPresentation.PageFor(moving.Id));
             var point=card.TranslatePoint(new Point(2,2),(UIElement)PresentationSource.FromVisual(card).RootVisual);
             var drop=(DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{data,DragDropKeyStates.None,DragDropEffects.Move,card,point},null)!;
-            int expected=drop.GetPosition(card).Y>card.ActualHeight/2?1:0;drop.RoutedEvent=DragDrop.DropEvent;card.RaiseEvent(drop);await Task.Delay(500);
+            int expected=0;drop.RoutedEvent=DragDrop.DropEvent;card.RaiseEvent(drop);await Task.Delay(500);
             var saved=app.Store.Load<Settings>("settings");
             check("Stability drag after preference save updates live and persisted order",drop.Handled && app.Settings.Widgets[expected].Id==moving.Id && saved.Widgets.Select(w=>w.Id).SequenceEqual(app.Settings.Widgets.Select(w=>w.Id)));
             check("Stability reorder preserves all switches and other relative order",saved.Widgets.All(w=>before.Single(b=>b.Id==w.Id).Enabled==w.Enabled) && saved.Widgets.Where(w=>w.Id!=moving.Id).Select(w=>w.Id).SequenceEqual(before.Where(w=>w.Id!=moving.Id).Select(w=>w.Id)));

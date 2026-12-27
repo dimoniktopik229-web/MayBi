@@ -58,7 +58,7 @@ internal static class MayFinderAppearance
  private static bool SharedSurface(Brush? brush)=>GlassTransparency.Is(brush,SurfaceMaterial.Glass)||GlassTransparency.Is(brush,SurfaceMaterial.GlassLens)||ReferenceEquals(brush,SurfaceMaterial.Dark)||ReferenceEquals(brush,SurfaceMaterial.Light);
  private static bool SharedTile(Brush? brush)=>GlassTransparency.Is(brush,SurfaceMaterial.GlassTile)||brush is SolidColorBrush solid&&solid.Color.ToString() is "#FFEDF1F4" or "#FF15191D" or "#FFE4E4EC" or "#FF30323E";
  private static bool IsThemeInk(Color color)=>color.ToString() is "#FF202331" or "#FFFFFFFF" or "#FFF2F3F5";
- private static bool Neutral(Brush? brush)=>brush is SolidColorBrush solid && solid.Color.A>0 && solid.Color.R<85 && solid.Color.G<85 && solid.Color.B<95 && Math.Abs(solid.Color.R-solid.Color.G)<18;
+ private static bool Neutral(Brush? brush)=>brush is SolidColorBrush solid && !SettingsTheme.Owns(solid) && solid.Color.A>0 && solid.Color.R<85 && solid.Color.G<85 && solid.Color.B<95 && Math.Abs(solid.Color.R-solid.Color.G)<18;
  internal static void Apply(FrameworkElement root)
  {
   // A dropdown overlays existing content. Keep its separate opaque surface even
@@ -76,10 +76,10 @@ internal static class MayFinderAppearance
  {
   if(!seen.Add(root) || (bool)root.GetValue(PreserveProperty))return;
   if(root.Tag is string marker && marker=="MayFinderPreserve")return;
-  if(root is TextBlock text){var color=(text.Foreground as SolidColorBrush)?.Color;var ui=(UI.Muted as SolidColorBrush)?.Color;text.Foreground=color==ui || color?.ToString() is "#FFADB0C0" or "#FF626575" or "#FF858C96" or "#FFE2EDF4" or "#FFE6E6E6"?Muted:Ink;}
+  if(root is TextBlock text){var color=(text.Foreground as SolidColorBrush)?.Color;var ui=(UI.Muted as SolidColorBrush)?.Color;text.Foreground=color==(SettingsTheme.Quiet as SolidColorBrush)?.Color?SettingsTheme.Quiet:color==ui || color?.ToString() is "#FFADB0C0" or "#FF626575" or "#FF858C96" or "#FFE2EDF4" or "#FFE6E6E6"?Muted:Ink;}
   if(root is Control control){control.Foreground=Ink;if(SharedSurface(control.Background))control.Background=Surface;else if(SharedTile(control.Background)||Neutral(control.Background))control.Background=Tile;}
   if(root is System.Windows.Shapes.Path icon){if(icon.Fill is SolidColorBrush fill && (IsThemeInk(fill.Color)||fill.Color.R>180 && fill.Color.G>180 && fill.Color.B>180))icon.Fill=Ink;if(icon.Stroke is SolidColorBrush stroke && (IsThemeInk(stroke.Color)||stroke.Color.R>180 && stroke.Color.G>180 && stroke.Color.B>180))icon.Stroke=Ink;}
-  if(root is Border border){if(border.Tag is string surfaceTag && surfaceTag=="MayFinderSurface")border.Background=border is SurfaceBorder {Capsule:true}?Capsule:Surface;else if(SharedSurface(border.Background))border.Background=Surface;else if(SharedTile(border.Background)||Neutral(border.Background))border.Background=Tile;if(border.BorderThickness!=new Thickness(0))border.BorderBrush=Line;}
+  if(root is Border border){if(border.Tag is string surfaceTag && surfaceTag=="MayFinderSurface")border.Background=border is SurfaceBorder {Capsule:true}?Capsule:Surface;else if(SharedSurface(border.Background))border.Background=Surface;else if(SharedTile(border.Background)||Neutral(border.Background))border.Background=Tile;if(border.BorderThickness!=new Thickness(0)&&(border.BorderBrush==null||!SettingsTheme.Owns(border.BorderBrush)))border.BorderBrush=Line;}
   for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)if(VisualTreeHelper.GetChild(root,i) is FrameworkElement child)ApplyCore(child,seen);
   foreach(var logical in LogicalTreeHelper.GetChildren(root))if(logical is FrameworkElement element)ApplyCore(element,seen);
  }

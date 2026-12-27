@@ -11,18 +11,19 @@ public sealed partial class SettingsWindow
 
     private static SettingsSearchItem ShortcutSetting(string id)=>id switch
     {
-        "Visibility"=>new("Hide or show the island","Controls","Hide or show the island","Visibility hotkey key",""),
-        "Tuck"=>new("Manual tuck shortcut","Controls","Manual tuck shortcut","Tuck hotkey key",""),
+        "Visibility"=>new("Hide or show the island","Visibility","Hide or show the island","Visibility hotkey key",""),
+        "Tuck"=>new("Manual tuck shortcut","Visibility","Manual tuck shortcut","Tuck hotkey key",""),
         "WindowsTaskbar"=>WindowsIntegrationTarget("windowsTaskbarKey") with {Title=WindowsTaskbarSection},
         "Library"=>new("Library shortcut","MayDock","Application library","Library shortcut key",""),
-        "FocusDim"=>new("Focus dimming shortcut","Content","Focus sessions","Focus dimming shortcut key",""),
-        "Recording"=>new("Recording shortcut","CaptureTools","Screen recording","Recording frame rate",""),
+        "FocusDim"=>new("Focus dimming shortcut","Content","Focus dimming","Focus dimming shortcut key",""),
+        "Recording"=>new("Recording shortcut","CaptureTools","Screen recording","Recording shortcut key",""),
         _=>new("Open dock shortcut","Controls","Global hotkey","Hotkey key","")
     };
 
-    private FrameworkElement ShortcutPreview(string action)
+    private FrameworkElement ShortcutPreview(string action,bool problemsOnly=false)
     {
-        var key=UI.Text("",14,SettingsTheme.Bone);key.FontFamily=SettingsTheme.Mono;
+        // Mockup v3-02: the combination reads as keys.
+        var key=new Border{HorizontalAlignment=HorizontalAlignment.Left,Margin=new(0,0,0,4)};
         var status=UI.Text("",11,SettingsTheme.Quiet);Accessibility.Live(status);
         var jump=UI.CaptionButton("Go to conflicting shortcut",()=>
         {
@@ -30,12 +31,20 @@ public sealed partial class SettingsWindow
         });
         jump.HorizontalAlignment=HorizontalAlignment.Left;jump.Margin=new(0,5,0,0);
         var content=new StackPanel();content.Children.Add(key);content.Children.Add(status);content.Children.Add(jump);
-        var card=new Border{Child=content,Background=SettingsTheme.Void,BorderBrush=SettingsTheme.Line,BorderThickness=new(1),CornerRadius=new(8),Padding=new(10),Margin=new(0,5,0,7)};
+        var card=new Border{Child=content,Padding=new(RowTextInset,6,0,4),Margin=new(0,5,0,7)};
         void Update(bool draft)
         {
             var binding=HotkeyPolicy.Bindings(Draft).First(item=>item.Id==action);
-            key.Text=binding.Modifiers+" + "+binding.Key;
+            key.Child=KeyCaps((binding.Modifiers+"+"+binding.Key).Split('+'));
             string? conflict=HotkeyPolicy.ConflictTarget(Draft,action);
+            if(problemsOnly)
+            {
+                // The page already shows the keys; this line speaks up only when they do not work.
+                key.Visibility=Visibility.Collapsed;
+                bool refused=!app.DiagnosticMode&&!draft&&binding.Enabled&&(action=="Tuck"&&!app.TuckHotkeyStatus.StartsWith("Tuck / return",StringComparison.Ordinal)||
+                    action=="Visibility"&&!app.VisibilityHotkeyStatus.StartsWith("Hide / show ·",StringComparison.Ordinal));
+                card.Visibility=binding.Enabled&&conflict!=null||refused?Visibility.Visible:Visibility.Collapsed;
+            }
             jump.Visibility=conflict==null?Visibility.Collapsed:Visibility.Visible;
             string label;
             if(!binding.Enabled)label=Localization.Text("Shortcut is disabled.");

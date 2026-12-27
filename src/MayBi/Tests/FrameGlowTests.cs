@@ -26,7 +26,7 @@ internal static class FrameGlowTests
                 Assert(preset.Colors.All(text=>FrameGlowPresets.ParseColor(text)!=null),"colors of "+preset.Id);
                 var look=FrameGlowLook.From(new Settings{FrameGlowPreset=preset.Id},accent);
                 Assert(look.Colors.Length>=2&&look.Spread>0,"look of "+preset.Id);
-                var picture=FrameGlowPreview.Snapshot(look,92,46);
+                var picture=FrameGlowPreview.Picture(look,new(180,76),.62,["Edge","Island"],1);
                 var pixels=new byte[picture.PixelWidth*picture.PixelHeight*4];picture.CopyPixels(pixels,picture.PixelWidth*4,0);
                 bool painted=false;for(int i=3;i<pixels.Length;i+=4)if(pixels[i]>0){painted=true;break;}
                 Assert(painted,"snapshot draws "+preset.Id);

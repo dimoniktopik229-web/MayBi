@@ -120,7 +120,7 @@ internal static class ProgressText
         return Localization.Format(words[form],count);
     }
     // Uses the unit of the total, so "41.2 of 65 GB" never mixes units.
-    private static string BytesIn(long value,long total)
+    internal static string BytesIn(long value,long total)
     {
         double scale=1;int unit=0;double t=total;while(t>=1024&&unit<4){t/=1024;scale*=1024;unit++;}
         double v=value/scale;return v.ToString(unit==0||v>=100?"0":"0.#",Localization.DisplayCulture);

@@ -43,6 +43,8 @@ internal sealed class DesktopEffectLayer:FrameworkElement
     }
 
     internal bool IsRunning=>running;
+    // A picture of the effect: drawn once and never moved.
+    internal bool Still {get;init;}
     internal Look Current=>look;
     internal int ParticleCount {get;private set;}
 
@@ -91,7 +93,7 @@ internal sealed class DesktopEffectLayer:FrameworkElement
             using var dc=layer.Visual.RenderOpen();
             if(active&&!fine)Draw(dc,layer.Depth,width,height);
         }
-        if(!active||!Motion.Enabled)return;
+        if(!active||!Motion.Enabled||Still)return;
         if(fine){weather.Start();running=true;}else Start(width,height);
     }
 

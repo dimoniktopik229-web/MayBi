@@ -109,8 +109,8 @@ internal sealed class DesktopSetupChoices(Settings settings)
             option.Unchecked+=StageChoice;
             grid.Children.Add(new Border
             {
-                Margin = new(4), Padding = new(8,6,8,6), Child = option, CornerRadius = new(8),
-                Background = Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(MayFinderAppearance.Light?"#F5F2EF":"#29292D"),
+                Margin = new(4), Padding = new(8,6,8,6), Child = option, CornerRadius = new(14),
+                Background = SettingsTheme.Card,
                 BorderBrush = SettingsTheme.Line, BorderThickness = new(1)
             });
         }
@@ -136,8 +136,8 @@ internal sealed class QuickSetupWindow : StableWindow
     private readonly Settings working;
     private readonly DesktopSetupChoices modules;
     private readonly Dictionary<string,bool> initialWidgets;
-    private readonly StackPanel content = new() { Margin = new(18,11,18,10) };
-    private readonly TextBlock hint = UI.Caption("",11,SettingsTheme.Quiet);
+    private readonly StackPanel content = new() { Margin = new(22,0,22,16) };
+    private readonly TextBlock hint = UI.Caption("",12,SettingsTheme.Quiet);
     private readonly Button back, next;
     private readonly ScrollViewer scroll;
     private Step step;
@@ -161,44 +161,70 @@ internal sealed class QuickSetupWindow : StableWindow
         Width=Math.Min(SystemParameters.WorkArea.Width-30,Math.Clamp(owner.ActualWidth-34,480,1010));
         MaxHeight=Math.Max(260,Math.Min(owner.ActualHeight-30,740));
         SizeToContent=SizeToContent.Height;
-        Background=Accessibility.HighContrast?SystemColors.WindowBrush:UI.Brush(MayFinderAppearance.Light?"#F7F5F2":"#19191C");
+        Background=SettingsTheme.Void;
         Foreground=SettingsTheme.Bone;
         FontFamily=SettingsTheme.Body;
         Resources.MergedDictionaries.Add(SettingsTheme.ChromeResources());
-        SettingsTheme.UseNeutralControls(Resources);
         Resources[typeof(CheckBox)]=FindResource("SettingsSwitch");
+        Resources["SettingsRowHover"]=SettingsTheme.CardRaised;
+        Resources["SettingsSwitchLine"]=SettingsTheme.Line;
+        Resources["SettingsSwitchHoverLine"]=SettingsTheme.Bone;
+        Resources["SettingsKnobLine"]=SettingsTheme.LineSoft;
+        if(!Accessibility.HighContrast)
+        {
+            Resources["TrackFill"]=SettingsTheme.SelectionSurface;
+            Resources["SwitchKnob"]=SettingsTheme.Bone;
+        }
 
-        var layout=new DockPanel { Margin=new(1) };
-        var close=Icons.Button("x",Localization.Text("Close"),Close,false,30);
-        close.Content=Icons.Create("x",16,SettingsTheme.Bone);
+        var layout=new DockPanel();
+        var close=Icons.Button("x",Localization.Text("Close"),Close,false,34);
+        close.Content=Icons.Create("x",16,SettingsTheme.Quiet);
+        close.Tag=new CornerRadius(10);
+        close.Margin=new(0);
+        close.Background=SettingsTheme.Void;
         AutomationProperties.SetAutomationId(close,"quick-setup-close");
         DockPanel.SetDock(close,Dock.Right);
-        var title=UI.Caption("Quick setup",20);
+        var mark=new Border
+        {
+            Width=30,Height=30,CornerRadius=new(10),Margin=new(0,0,12,0),
+            Background=SettingsTheme.NeutralAccent,Child=Icons.Create("mixer",17,SettingsTheme.NeutralAccentInk)
+        };
+        DockPanel.SetDock(mark,Dock.Left);
+        var title=UI.Caption("Quick setup",23,SettingsTheme.Bone);
         title.FontFamily=SettingsTheme.Display;
         title.FontWeight=FontWeights.Bold;
         AutomationProperties.SetHeadingLevel(title,AutomationHeadingLevel.Level1);
-        var header=new DockPanel { Margin=new(18,13,18,6), Children={close,title} };
+        var header=new DockPanel { Margin=new(22,16,16,10), Children={close,mark,title} };
         DockPanel.SetDock(header,Dock.Top);
         layout.Children.Add(header);
 
-        var cancel=UI.CaptionButton("Cancel",Close);
-        back=UI.CaptionButton("Back",()=>Go(step switch
+        var cancel=ActionButton("Cancel",Close);
+        back=ActionButton("Back",()=>Go(step switch
         {
             Step.Panels=>Step.Scenario, Step.Review=>Step.Panels, _=>Step.Modules
         }));
         AutomationProperties.SetAutomationId(back,"quick-setup-back");
-        next=UI.CaptionButton("Add to draft",Advance,true);
-        next.SetResourceReference(ForegroundProperty,"AccentText");
+        next=ActionButton("Add to draft",Advance,true);
         next.IsDefault=true;
         AutomationProperties.SetAutomationId(next,"quick-setup-next");
         var actions=new WrapPanel { HorizontalAlignment=HorizontalAlignment.Right,Children={back,cancel,next} };
-        var footer=new DockPanel { Margin=new(14,8,14,11) };
-        DockPanel.SetDock(actions,Dock.Right);
-        footer.Children.Add(actions);
-        hint.VerticalAlignment=VerticalAlignment.Center;
-        hint.Margin=new(4,0,5,0);
-        footer.Children.Add(hint);
-        var footerFrame=new Border { BorderBrush=SettingsTheme.Line,BorderThickness=new(0,1,0,0),Child=footer };
+        var dot=new Border { Width=6,Height=6,CornerRadius=new(3),Background=SettingsTheme.NeutralAccent,Margin=new(0,0,8,0) };
+        var note=new DockPanel { VerticalAlignment=VerticalAlignment.Center,Children={dot,hint} };
+        var footer=new DockPanel { Margin=new(22,10,22,10) };
+        if(Width<700*Accessibility.TextScale)
+        {
+            DockPanel.SetDock(note,Dock.Top);
+            note.Margin=new(0,0,0,6);
+            footer.Children.Add(note);
+            footer.Children.Add(actions);
+        }
+        else
+        {
+            DockPanel.SetDock(actions,Dock.Right);
+            footer.Children.Add(actions);
+            footer.Children.Add(note);
+        }
+        var footerFrame=new Border { BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(0,1,0,0),Child=footer };
         DockPanel.SetDock(footerFrame,Dock.Bottom);
         layout.Children.Add(footerFrame);
         scroll=UI.Scroll(content);
@@ -213,6 +239,21 @@ internal sealed class QuickSetupWindow : StableWindow
             DialogResult=false;
         };
         Go(Step.Modules);
+    }
+
+    private static Button ActionButton(string text,Action action,bool primary=false)
+    {
+        var button=UI.CaptionButton(text,action,primary);
+        button.Tag=new CornerRadius(10);
+        button.MinHeight=36;
+        button.MinWidth=primary?124:76;
+        button.Margin=new(6,2,0,2);
+        button.Padding=new(16,7,16,7);
+        button.FontWeight=FontWeights.SemiBold;
+        button.Background=primary?SettingsTheme.NeutralAccent:SettingsTheme.Void;
+        button.Foreground=primary?SettingsTheme.NeutralAccentInk:SettingsTheme.Bone;
+        if(Accessibility.HighContrast&&!primary)button.BorderThickness=new(1);
+        return button;
     }
 
     internal static BitmapImage LoadArt(string asset)
@@ -237,25 +278,13 @@ internal sealed class QuickSetupWindow : StableWindow
     {
         step=destination;
         content.Children.Clear();
-        string heading=step switch
-        {
-            Step.Modules=>"Desktop modules",Step.Windows=>"Windows integration",
-            Step.Scenario=>"Choose a scenario",Step.Panels=>"Choose what to keep in the island",_=>"Review your setup"
-        };
+        var label=StepHeader();
         if(step==Step.Modules)
         {
-            var description=UI.Caption("Choose the modules you want and open a preview to see them in use.",12,SettingsTheme.Quiet);
-            description.Margin=new(0,0,0,9);
+            var description=UI.Caption("Choose the modules you want and open a preview to see them in use.",13,SettingsTheme.Quiet);
+            description.Margin=new(0,0,0,12);
             content.Children.Add(description);
         }
-        var label=UI.Caption(heading,18,SettingsTheme.Bone);
-        label.FontWeight=FontWeights.Bold;
-        label.Focusable=true;
-        KeyboardNavigation.SetIsTabStop(label,false);
-        AutomationProperties.SetHeadingLevel(label,AutomationHeadingLevel.Level2);
-        AutomationProperties.SetAutomationId(label,"quick-setup-step:"+step.ToString().ToLowerInvariant());
-        label.Margin=new(0,0,0,7);
-        content.Children.Add(label);
         switch(step)
         {
             case Step.Modules:
@@ -283,9 +312,52 @@ internal sealed class QuickSetupWindow : StableWindow
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>{if(IsVisible)label.Focus();});
     }
 
+    private TextBlock StepHeader()
+    {
+        // The scenario link branches from Modules and skips Windows integration.
+        Step[] path=step is Step.Modules or Step.Windows
+            ? [Step.Modules,Step.Windows]
+            : [Step.Modules,Step.Scenario,Step.Panels,Step.Review];
+        var steps=new WrapPanel();
+        var current=UI.Caption("",14,SettingsTheme.Bone);
+        current.FontWeight=FontWeights.Bold;
+        current.Focusable=true;
+        KeyboardNavigation.SetIsTabStop(current,false);
+        AutomationProperties.SetHeadingLevel(current,AutomationHeadingLevel.Level2);
+        AutomationProperties.SetAutomationId(current,"quick-setup-step:"+step.ToString().ToLowerInvariant());
+        foreach(var item in path)
+        {
+            bool active=item==step;
+            string name=item switch
+            {
+                Step.Modules=>"Desktop modules",Step.Windows=>"Windows integration",
+                Step.Scenario=>"Choose a scenario",Step.Panels=>"Choose what to keep in the island",_=>"Review your setup"
+            };
+            var label=active?current:UI.Caption("",14,SettingsTheme.Quiet);
+            label.Text=Localization.Text(name);
+            var tab=new Grid { Margin=new(0,0,24,0) };
+            label.Margin=new(0,4,0,10);
+            tab.Children.Add(label);
+            if(active)tab.Children.Add(new Border
+            {
+                Height=3,VerticalAlignment=VerticalAlignment.Bottom,CornerRadius=new(1.5),Background=SettingsTheme.NeutralAccent
+            });
+            steps.Children.Add(tab);
+        }
+        content.Children.Add(new Border
+        {
+            Child=steps,BorderThickness=new(0,0,0,1),BorderBrush=SettingsTheme.LineSoft,Margin=new(0,0,0,14)
+        });
+        return current;
+    }
+
     private Button Link(string title,string id,Step destination)
     {
-        var button=UI.CaptionButton(title,()=>Go(destination));
+        var button=ActionButton(title,()=>Go(destination));
+        button.Margin=new(0,4,0,0);
+        button.Background=SettingsTheme.Card;
+        button.BorderBrush=SettingsTheme.Line;
+        button.BorderThickness=new(1);
         AutomationProperties.SetAutomationId(button,id);
         return button;
     }
@@ -408,7 +480,7 @@ internal sealed class QuickSetupWindow : StableWindow
 
     private void WindowsOptions()
     {
-        var intro=UI.Caption("Choose which Windows actions MayBi should handle. Compare each option before applying it.",12,SettingsTheme.Quiet);
+        var intro=UI.Caption("Choose which Windows actions MayBi should handle. Compare each option before applying it.",13,SettingsTheme.Quiet);
         intro.Margin=new(0,0,0,12);content.Children.Add(intro);
         var options=new List<(SetupOption Option,Func<bool> IsEnabled,Action<bool> Change)>
         {

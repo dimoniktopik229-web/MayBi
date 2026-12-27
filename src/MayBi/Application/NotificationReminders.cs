@@ -81,12 +81,12 @@ internal sealed partial class InternalNotifications
         entry.Read=false;
         var notice=entry.Notice;
         if(!Enabled(settings,notice.Kind)||!Route(settings.NotificationDelivery,false).Notch||ReminderQuiet(settings,notice.Kind,now)||
-            notice.Kind=="external"&&(!settings.ExternalNotificationPopup||!ExternalNotificationPolicy.Allowed(settings,SourceName(notice))))return;
+            notice.Kind=="external"&&(!NoticeLook.PopsUp(settings,notice)||!ExternalNotificationPolicy.Allowed(settings,SourceName(notice))))return;
         Enqueue(notice,entry,now);
     }
 
     private static bool ReminderQuiet(Settings settings,string kind,DateTimeOffset now)
-        =>NotificationPolicy.Quiet(settings,now)&&kind!="test"&&!(kind=="external"&&settings.ExternalNotificationQuietHours);
+        =>NotificationPolicy.Quiet(settings,now)&&kind!="test"&&!SpeaksInQuietHours(settings,kind);
 
     private bool RecordExternalRepeat(Settings settings,InternalNotice notice,DateTimeOffset now)
     {

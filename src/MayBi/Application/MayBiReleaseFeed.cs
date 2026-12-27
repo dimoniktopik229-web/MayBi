@@ -29,6 +29,8 @@ internal sealed class MayBiReleaseFeed : IDisposable
         Status=Enabled?"MayBi release notifications are enabled.":"MayBi release repository is not configured in this build.";
     }
     internal bool Enabled=>identity!=null;
+    // Whether the person asked for trial releases too.
+    internal Func<bool> Trial {get;set;}=()=>false;
     internal MayBiReleaseIdentity? Identity=>identity;
     internal bool Busy=>active!=0;
     internal MayBiRelease? Available {get;private set;}
@@ -55,13 +57,15 @@ internal sealed class MayBiReleaseFeed : IDisposable
         {
             Status="Checking MayBi releases…";
             Changed?.Invoke();
-            using var response=await http.GetAsync(identity.Endpoint,HttpCompletionOption.ResponseHeadersRead,lifetime.Token);
+            bool trial=Trial();
+            using var response=await http.GetAsync(trial?identity.HistoryEndpoint:identity.Endpoint,HttpCompletionOption.ResponseHeadersRead,lifetime.Token);
             if(response.StatusCode==HttpStatusCode.NotFound){StampAttempt();Available=null;Status="No published stable MayBi release is available yet.";return;}
             response.EnsureSuccessStatusCode();
             using var stream=await response.Content.ReadAsStreamAsync(lifetime.Token);
             using var bytes=new MemoryStream();byte[] buffer=new byte[8192];int count;
-            while((count=await stream.ReadAsync(buffer,lifetime.Token))>0){if(bytes.Length+count>1024*1024)throw new InvalidDataException("Release metadata is too large.");bytes.Write(buffer,0,count);}
-            Available=identity.Parse(System.Text.Encoding.UTF8.GetString(bytes.ToArray()),installed);
+            while((count=await stream.ReadAsync(buffer,lifetime.Token))>0){if(bytes.Length+count>(trial?2:1)*1024*1024)throw new InvalidDataException("Release metadata is too large.");bytes.Write(buffer,0,count);}
+            string json=System.Text.Encoding.UTF8.GetString(bytes.ToArray());
+            Available=trial?identity.ParseNewest(json,installed):identity.Parse(json,installed);
             StampAttempt();
             checkedRelease=true;
             Status=Available==null?"You have the latest stable MayBi version.":"A new MayBi version is available.";
@@ -98,7 +102,7 @@ internal sealed class MayBiReleaseFeed : IDisposable
             using var stream=await response.Content.ReadAsStreamAsync(lifetime.Token);
             using var bytes=new MemoryStream();byte[] buffer=new byte[8192];int count;
             while((count=await stream.ReadAsync(buffer,lifetime.Token))>0){if(bytes.Length+count>2*1024*1024)return;bytes.Write(buffer,0,count);}
-            History=identity.ParseHistory(System.Text.Encoding.UTF8.GetString(bytes.ToArray()));
+            History=identity.ParseHistory(System.Text.Encoding.UTF8.GetString(bytes.ToArray()),Trial());
             Changed?.Invoke();
         }
         catch(Exception){}

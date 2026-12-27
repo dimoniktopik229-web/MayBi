@@ -32,9 +32,9 @@ public sealed partial class Settings
         ManualContrastOpacity=double.IsFinite(ManualContrastOpacity)?Math.Clamp(ManualContrastOpacity,.2,1):.75;
         if(!ValidPetBodyColor(PetBodyColor))PetBodyColor="#23262D";
         if(PetEditorMood is not ("Calm" or "Happy")&&!(PetCharacter=="Spark"&&PetEditorMood=="Curious"))PetEditorMood="Calm";
-        ModeProfiles=(ModeProfiles??new()).Where(p=>p!=null&&ModeProfile.Ids.Contains(p.Id)).DistinctBy(p=>p.Id).Take(3).ToList();
+        ModeProfiles=(ModeProfiles??new()).Where(p=>p!=null&&ModeProfile.Ids.Contains(p.Id)).DistinctBy(p=>p.Id).Take(ModeProfile.Ids.Length).ToList();
         foreach(var p in ModeProfile.Defaults())if(!ModeProfiles.Any(x=>x.Id==p.Id))ModeProfiles.Add(p);
-        foreach(var p in ModeProfiles){p.Values??=new();p.Values.Normalize();}
+        foreach(var p in ModeProfiles){p.Values??=new();p.Values.Normalize();p.Refresh();}
         PreviousModeSnapshot?.Normalize();
         if(!ModeProfile.Ids.Contains(ActiveModeProfile))ActiveModeProfile="";
         LocalModeRules=(LocalModeRules??new()).Where(r=>r!=null).Take(20).ToList();
@@ -62,14 +62,25 @@ public sealed class ModeSnapshot
         if(ReduceMotion==s.ReduceMotion&&Quiet==s.ModeQuietNotifications&&HideFullscreen==s.HideFullscreen&&ClockSeconds==s.ClockSeconds&&AmbientMotion==s.AmbientMotion&&Performance==s.Performance)return;
         s.PreviousModeSnapshot=Capture(s);Apply(s);
     }
+    internal bool Same(ModeSnapshot other)=>ReduceMotion==other.ReduceMotion&&Quiet==other.Quiet&&HideFullscreen==other.HideFullscreen&&ClockSeconds==other.ClockSeconds&&AmbientMotion==other.AmbientMotion&&Performance==other.Performance;
     internal void Normalize(){if(AmbientMotion is not ("Still" or "Breathe" or "Drift"))AmbientMotion="Drift";if(Performance is not ("Auto" or "Hemat" or "Maksimal"))Performance="Auto";}
 }
 public sealed class ModeProfile
 {
     public string Id {get;set;}="Work";
     public ModeSnapshot Values {get;set;}=new();
-    internal static readonly string[] Ids=["Work","Game","Rest"];
-    internal static List<ModeProfile> Defaults()=>new(){new(){Id="Work",Values=new(){AmbientMotion="Still",Quiet=false}},new(){Id="Game",Values=new(){AmbientMotion="Still",Quiet=true,ReduceMotion=true,Performance="Hemat"}},new(){Id="Rest",Values=new(){AmbientMotion="Breathe",Quiet=true,ReduceMotion=false}}};
+    // Which set of starting values this profile was saved with; 0 is the first one.
+    public int Revision {get;set;}
+    internal static readonly string[] Ids=["Normal","Work","Game","Rest"];
+    internal static List<ModeProfile> Defaults()=>new(){new(){Id="Normal",Revision=1},new(){Id="Work",Revision=1,Values=new(){AmbientMotion="Still",Quiet=true,ClockSeconds=true}},new(){Id="Game",Revision=1,Values=new(){AmbientMotion="Still",Quiet=true,ReduceMotion=true,Performance="Hemat"}},new(){Id="Rest",Revision=1,Values=new(){Performance="Maksimal"}}};
+    // «Работа» and «Отдых» got new starting values (mockup mk35-34-bit). A profile still holding the old ones follows; an edited one stays.
+    internal void Refresh()
+    {
+        if(Revision>=1)return;
+        Revision=1;
+        ModeSnapshot? old=Id switch{"Work"=>new(){AmbientMotion="Still"},"Rest"=>new(){AmbientMotion="Breathe",Quiet=true},_=>null};
+        if(old!=null&&Values.Same(old))Values=Defaults().Single(profile=>profile.Id==Id).Values;
+    }
 }
 public sealed class LocalAudioApp
 {

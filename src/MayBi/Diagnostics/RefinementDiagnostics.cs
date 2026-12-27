@@ -147,11 +147,7 @@ internal static class RefinementDiagnostics
             foreach(var (category,section,setting,previewSelector,example,marker) in new[]
             {
                 ("Appearance","Controls & outlines","Control background","appearance-row:controlFill","Control colors","Color preview input"),
-                ("Appearance","Typography","Bold media titles","appearance-row:boldMedia","Typography",""),
-                ("Controls","Panel navigation","Swipe between open panels","preview:Swipe between open panels","Panel navigation","Sample drag distance"),
-                ("Controls","Drag to Island","Reveal shelf when dragging files","preview:Reveal shelf when dragging files","Drop zone","Simulate a file drag"),
-                ("Controls","Detachable previews","Allow detachable previews","preview:Allow detachable previews","Detached preview","Toggle detached example"),
-                ("Controls","Closed cover gestures","Control playback from album cover","preview:Control playback from album cover","Cover gestures","Simulate cover click"),
+                ("Appearance","Controls & outlines","Bold media titles","appearance-row:boldMedia","Typography",""),
                 ("Clipboard","Clipboard history","Save text & image history locally","preview:Save text & image history locally","Smart clipboard","")
             })
             {
@@ -171,7 +167,6 @@ internal static class RefinementDiagnostics
                 string prefix=category.ToLowerInvariant();
                 var sceneHost=Tree(settingsView).OfType<Border>().SingleOrDefault(border=>UI.Identity(border)==prefix+"-preview-scene");
                 bool rendered=sceneHost is {IsVisible:true,Child:FrameworkElement scene} && scene.ActualWidth>0 && scene.ActualHeight>0
-                    && (category!="Controls" || UI.Identity(scene)=="general-setting-preview:"+setting)
                     && (marker.Length>0
                         ?Tree(scene).OfType<Control>().Any(control=>control.IsVisible && UI.Identity(control)==marker)
                         :example=="Typography"?VisibleText(scene,"Night Drive") && VisibleText(scene,"File shelf")

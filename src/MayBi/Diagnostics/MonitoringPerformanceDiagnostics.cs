@@ -18,7 +18,9 @@ internal static class MonitoringPerformanceDiagnostics
         var window=new SettingsWindow(app){Width=1000,Height=750};window.Show();
         try
         {
-            window.OpenCategory("MayFinder");await Task.Delay(150);window.UpdateLayout();
+            window.OpenCategory("MayFinder");await Task.Delay(150);
+            Diagnostics.ExpandSettingsAncestors(Diagnostics.LogicalDescendants(window).OfType<ComboBox>().Single(c=>AutomationProperties.GetAutomationId(c)=="Global interval"));
+            await Task.Delay(60);window.UpdateLayout();
             var controls=Diagnostics.Descendants(window).OfType<ComboBox>().ToArray();
             check("Monitoring has a global interval and five independent override controls",new[]{"Global interval","CPU interval","RAM interval","GPU interval","Network interval","Disk interval"}.All(name=>controls.Any(c=>AutomationProperties.GetAutomationId(c)==name||AutomationProperties.GetName(c)==Localization.Text(name))));
             StartVisualDiagnostics.Save(window,Path.Combine(directory,"settings-monitoring.png"));

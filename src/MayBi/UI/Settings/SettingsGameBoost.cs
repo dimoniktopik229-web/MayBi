@@ -46,9 +46,9 @@ public sealed partial class SettingsWindow
     private void AddGameBoostEditors(Dictionary<string,FrameworkElement> editors)
     {
         editors["boost"]=GeneralSwitch(Draft.GameBoostEnabled,value=>Draft.GameBoostEnabled=value);
-        editors["boostScope"]=IllustratedChoice(new[]{("Any","Any recognised game"),("Mine","Only my games")},Draft.GameBoostScope,value=>Draft.GameBoostScope=value);
+        editors["boostScope"]=IllustratedChoice(new[]{("Any","For all¦games"),("Mine","Only mine¦games")},Draft.GameBoostScope,value=>Draft.GameBoostScope=value);
         editors["boostGames"]=GameListEditor(()=>Draft.GameBoostGames,"Add game","Remove game","game-boost-add-game");
-        editors["boostNever"]=GameListEditor(()=>Draft.GameBoostNever,"Add app","Remove app","game-boost-add-never");
+        editors["boostNever"]=GameListEditor(()=>Draft.GameBoostNever,"Add program¦boost","Remove app","game-boost-add-never");
         editors["boostNotice"]=GeneralSwitch(Draft.GameBoostIslandNotice,value=>Draft.GameBoostIslandNotice=value);
         editors["boostGameMode"]=GeneralSwitch(Draft.GameBoostWindowsGameMode,value=>Draft.GameBoostWindowsGameMode=value);
         editors["boostRecording"]=GeneralSwitch(Draft.GameBoostNoBackgroundRecording,value=>Draft.GameBoostNoBackgroundRecording=value);
@@ -62,25 +62,24 @@ public sealed partial class SettingsWindow
         editors["boostIndexing"]=GeneralSwitch(Draft.GameBoostPauseIndexing,value=>Draft.GameBoostPauseIndexing=value);
         editors["boostUpdates"]=GeneralSwitch(Draft.GameBoostPauseUpdates,value=>Draft.GameBoostPauseUpdates=value);
         editors["boostStandby"]=GeneralSwitch(Draft.GameBoostTrimStandby,value=>Draft.GameBoostTrimStandby=value);
-        var apps=new TextBox{Text=string.Join(", ",Draft.GameBoostApps),MinWidth=180,MaxWidth=260,MaxLength=600,VerticalContentAlignment=VerticalAlignment.Center};
-        AutomationProperties.SetName(apps,Localization.Text("Apps to close, separated by commas"));
-        apps.ToolTip=Localization.Text("Apps to close, separated by commas, for example Discord, Steam");
-        apps.LostFocus+=(_,_)=>
-        {
-            var list=GameBoostPolicy.Parse(apps.Text).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if(list.SequenceEqual(Draft.GameBoostApps,StringComparer.OrdinalIgnoreCase))return;
-            Draft.GameBoostApps=list;Draft.GameBoostCloseApps=list.Count>0;Save();
-        };
+        var list=GameListEditor(()=>Draft.GameBoostApps,"Add program¦boost","Remove app","game-boost-add-close");
         var appsSwitch=GeneralSwitch(Draft.GameBoostCloseApps,value=>Draft.GameBoostCloseApps=value);
-        appsSwitch.Margin=new(10,0,0,0);
-        editors["boostApps"]=new StackPanel{Orientation=Orientation.Horizontal,Children={apps,appsSwitch}};
+        appsSwitch.HorizontalAlignment=HorizontalAlignment.Left;appsSwitch.Margin=new(0,0,0,8);
+        editors["boostApps"]=new StackPanel{Children={appsSwitch,list}};
     }
+
+    // The list keeps process names; people know the programs by their own.
+    private static string ProgramName(string process)=>process.ToLowerInvariant() switch
+    {
+        "chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","opera"=>"Opera","brave"=>"Brave","vivaldi"=>"Vivaldi","browser"=>"Yandex",
+        "vlc"=>"VLC","mpc-hc64"=>"MPC-HC","potplayermini64"=>"PotPlayer",_=>process
+    };
 
     // Chips for each listed app and an Add button with the apps open right now or a file picker.
     // Used for "My games" and for "Never start for".
     private FrameworkElement GameListEditor(Func<List<string>> items,string addLabel,string removeLabel,string automationId)
     {
-        var host=new WrapPanel{MaxWidth=300,HorizontalAlignment=HorizontalAlignment.Right};
+        var host=new WrapPanel();
         void Rebuild()
         {
             host.Children.Clear();
@@ -91,13 +90,13 @@ public sealed partial class SettingsWindow
                 remove.Content=Icons.Create("x",10,SettingsTheme.Quiet);
                 remove.Padding=new(4,0,2,0);remove.BorderThickness=new(0);remove.Background=Brushes.Transparent;remove.MinHeight=0;
                 AutomationProperties.SetName(remove,Localization.Text(removeLabel)+": "+name);
-                var chip=new Border{CornerRadius=new(12),Padding=new(10,3,4,4),Margin=new(0,0,6,6),Background=SettingsTheme.IconSurface,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),
-                    Child=new StackPanel{Orientation=Orientation.Horizontal,Children={UI.Caption(name,12,SettingsTheme.Bone),remove}}};
+                var chip=new Border{CornerRadius=new(12),Padding=new(10,3,4,4),Margin=new(0,0,6,6),Background=Brushes.Transparent,BorderBrush=SettingsTheme.Line,BorderThickness=new(.7),
+                    Child=new StackPanel{Orientation=Orientation.Horizontal,Children={UI.Caption(ProgramName(name),12,SettingsTheme.Bone),remove}},VerticalAlignment=VerticalAlignment.Center};
                 host.Children.Add(chip);
             }
             var add=UI.CaptionButton(addLabel,()=>{});
             add.Content=new StackPanel{Orientation=Orientation.Horizontal,Children={Icons.Create("plus",12,SettingsTheme.Bone),new TextBlock{Text=Localization.Text(addLabel),Margin=new(6,0,0,0),FontSize=12,Foreground=SettingsTheme.Bone}}};
-            add.Padding=new(10,4,12,5);add.Tag=new CornerRadius(12);add.Margin=new(0,0,6,6);
+            Pill(add,false);add.Padding=new(10,4,12,5);add.MinHeight=28;add.Margin=new(0,0,6,6);add.VerticalAlignment=VerticalAlignment.Center;
             add.Click+=(_,_)=>
             {
                 var menu=new ContextMenu{PlacementTarget=add,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};

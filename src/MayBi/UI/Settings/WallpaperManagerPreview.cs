@@ -17,7 +17,9 @@ public sealed partial class SettingsWindow
 {
     private sealed class WallpaperManagerPreview
     {
-        private const double FrameRadius = 10;
+        private readonly double frameRadius;
+        // The lock screen page fills the width like every other preview; the picture is cropped to fit.
+        internal bool Wide { get; init; }
         private static readonly Brush Glass = UI.Brush("#CA171F2B");
         private static readonly Brush GlassLine = UI.Brush("#49F2F7FF");
         private static readonly FontFamily ShellFont = new("Segoe UI Variable, Segoe UI");
@@ -27,6 +29,9 @@ public sealed partial class SettingsWindow
         private readonly Viewbox desktopShell;
         private readonly Image wallpaper;
         private readonly Grid locked = new();
+        // MayBi's own lock screen draws its clock itself; the Windows-like one steps aside.
+        private readonly Viewbox own = new() { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private string ownKey = "";
         private readonly StackPanel clock;
         private readonly StackPanel widgets;
         private readonly Grid signIn;
@@ -45,8 +50,9 @@ public sealed partial class SettingsWindow
         internal double HeightLimit { get; set; } = 300;
 
         internal WallpaperManagerPreview(Image image, Border shade, TextBlock empty,
-            Func<WallpaperMonitor, CancellationToken, Task<DesktopPreviewLayer[]>>? desktopFixture = null)
+            Func<WallpaperMonitor, CancellationToken, Task<DesktopPreviewLayer[]>>? desktopFixture = null, double frameRadius = 10)
         {
+            this.frameRadius = frameRadius;
             wallpaper = image;
             this.desktopFixture = desktopFixture;
             AutomationProperties.SetAutomationId(screen, "wallpaper-preview:surface");
@@ -68,9 +74,10 @@ public sealed partial class SettingsWindow
             screen.Children.Add(shell);
             screen.Children.Add(new Border
             {
-                BorderBrush = GlassLine, BorderThickness = new(1), CornerRadius = new(FrameRadius), IsHitTestVisible = false
+                BorderBrush = GlassLine, BorderThickness = new(1), CornerRadius = new(frameRadius), IsHitTestVisible = false
             });
             chrome.Children.Add(locked);
+            screen.Children.Insert(screen.Children.IndexOf(shell), own);
 
             lockTime.FontWeight = FontWeights.SemiBold;
             lockTime.Effect = TextShadow();
@@ -109,8 +116,8 @@ public sealed partial class SettingsWindow
         internal void Arrange()
         {
             if (View.ActualWidth <= 0) return;
-            double width = Math.Min(View.ActualWidth, HeightLimit * ratio);
-            double height = width / ratio;
+            double width = Wide ? View.ActualWidth : Math.Min(View.ActualWidth, HeightLimit * ratio);
+            double height = Wide ? HeightLimit : width / ratio;
             if (centeredDisplayWidth > 0)
                 centerScale.ScaleX = centerScale.ScaleY = width / centeredDisplayWidth;
             if (Math.Abs(screen.Width - width) < .01 && Math.Abs(screen.Height - height) < .01) return;
@@ -123,8 +130,18 @@ public sealed partial class SettingsWindow
             clock.Margin = new(0, chrome.Height * .13, 0, 0);
             screen.Width = width;
             screen.Height = height;
-            screen.Clip = new RectangleGeometry(new Rect(0, 0, width, height), FrameRadius, FrameRadius);
+            screen.Clip = new RectangleGeometry(new Rect(0, 0, width, height), frameRadius, frameRadius);
             View.Height = height;
+            FitOwnClock();
+        }
+
+        // The face is laid out in the preview's own shape, so nothing on it is cut off.
+        private void FitOwnClock()
+        {
+            if (own.Child is not FrameworkElement face || !(screen.Width > 0 && screen.Height > 0)) return;
+            double shape = screen.Width / screen.Height, design = LiveLockFace.UnitWidth / LiveLockFace.UnitHeight;
+            face.Width = shape > design ? LiveLockFace.UnitHeight * shape : LiveLockFace.UnitWidth;
+            face.Height = shape > design ? LiveLockFace.UnitHeight : LiveLockFace.UnitWidth / shape;
         }
 
         internal void Update(bool lockScreen, bool showChrome, string name, string type, WallpaperMonitor? monitor = null,
@@ -164,9 +181,26 @@ public sealed partial class SettingsWindow
             clock.Visibility = VisibilityFor(showLockClock && !showSignIn);
             widgets.Visibility = VisibilityFor(showLockWidgets && !showSignIn);
             signIn.Visibility = VisibilityFor(showSignIn);
+            ShowOwnClock(lockScreen && showChrome && showLockClock && !showSignIn && desktopSettings is { WallpaperLiveLockEnabled: true } ? desktopSettings : null);
             desiredDesktop = showChrome && !lockScreen ? monitor : null;
             RefreshDesktop();
             Arrange();
+        }
+
+        private void ShowOwnClock(Settings? settings)
+        {
+            own.Visibility = VisibilityFor(settings != null);
+            locked.Visibility = VisibilityFor(settings == null);
+            if (settings == null) return;
+            var now = DateTime.Now;
+            string key = string.Join("|", settings.WallpaperLiveLockClock, settings.WallpaperLiveLockDate, settings.WallpaperLiveLockWeather,
+                settings.WallpaperLiveLockMusic, settings.WallpaperLiveLockEvent, settings.WallpaperLiveLockHint, now.ToString("g"), Localization.DisplayCulture.Name);
+            if (key == ownKey) return;
+            ownKey = key;
+            var face = new LiveLockFace(PreferenceReset.CloneOf(settings), true) { IsHitTestVisible = false };
+            face.Update(LockSample(now));
+            own.Child = new Grid { Children = { face } };
+            FitOwnClock();
         }
 
         private void RefreshDesktop()

@@ -310,6 +310,9 @@ internal sealed class CustomWidgetBuilderPreview : ContentControl
         return button;
     }
 
+    // The number the preview card shows for a block.
+    internal static string SampleText(Settings settings, string id) => SampleValue(settings, id, false);
+
     private static string SampleValue(Settings settings, string id, bool alternate) => id switch
     {
         "clock" => SampleTime.ToString(settings.Clock24Hour ? "HH:mm" : "h:mm tt", Localization.DisplayCulture),
