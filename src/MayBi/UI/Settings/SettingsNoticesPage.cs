@@ -203,9 +203,14 @@ public sealed partial class SettingsWindow
         void Draw()
         {
             string place=NoticePlaceOf(s,kind);if(place==NoticeLook.Nowhere&&(Warning(kind)||kind=="rain"&&!s.WeatherRainWarning))place=NoticeLook.Island;if(place==drawn)return;drawn=place;
-            frame.Child=place==NoticeLook.Nowhere
-                ?MusicPicture(116,narrow?.62:.46,()=>{var made=ClosedWeatherIsland(s,false,app.Assistant.Options.Enabled,app.Assistant.Options.IslandCharacter);return (made.Island,made.Size);})
-                :MusicPicture(116,narrow?.94:.82,()=>{var sample=PreferenceReset.CloneOf(s);sample.ExternalNotificationText=true;var made=NoticeInPlace(sample,kind,place,0);return (made.Island,made.Size);});
+            // "Nowhere" keeps its example too, faded under a small note, so every tile shows what it is about (owner, 26.12).
+            bool nowhere=place==NoticeLook.Nowhere;
+            var picture=MusicPicture(116,narrow?.94:.82,()=>{var sample=PreferenceReset.CloneOf(s);sample.ExternalNotificationText=true;var made=NoticeInPlace(sample,kind,nowhere?NoticeLook.Island:place,0);return (made.Island,made.Size);});
+            if(!nowhere){frame.Child=picture;return;}
+            picture.Opacity=.42;
+            var note=CardScene.Chip(Localization.Text("Only in the list of notifications¦notices"));
+            note.HorizontalAlignment=HorizontalAlignment.Center;note.VerticalAlignment=VerticalAlignment.Bottom;note.Margin=new(0,0,0,10);note.LayoutTransform=new ScaleTransform(.85,.85);
+            frame.Child=new Grid{Children={picture,note}};
         }
         Draw();
         var name=UI.Text(Localization.Text(title),13,SettingsTheme.Bone);name.FontWeight=FontWeights.SemiBold;name.VerticalAlignment=VerticalAlignment.Center;
