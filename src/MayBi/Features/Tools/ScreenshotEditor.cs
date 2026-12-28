@@ -56,7 +56,14 @@ internal static class ScreenshotImage
             graphics.InterpolationMode=Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
             // Without mirrored edges the filter darkens the border of the picture.
             edges.SetWrapMode(Drawing.Drawing2D.WrapMode.TileFlipXY);
-            graphics.DrawImage(source,new Drawing.Rectangle(0,0,small.Width,small.Height),area.X,area.Y,area.Width,area.Height,Drawing.GraphicsUnit.Pixel,edges);
+            // A view of the area over the same memory: the filter then cannot reach the pixels around it.
+            var shared=source.LockBits(area,Drawing.Imaging.ImageLockMode.ReadOnly,source.PixelFormat);
+            try
+            {
+                using var view=new Drawing.Bitmap(area.Width,area.Height,shared.Stride,source.PixelFormat,shared.Scan0);
+                graphics.DrawImage(view,new Drawing.Rectangle(0,0,small.Width,small.Height),0,0,view.Width,view.Height,Drawing.GraphicsUnit.Pixel,edges);
+            }
+            finally{source.UnlockBits(shared);}
         }
         var data=small.LockBits(new(0,0,small.Width,small.Height),Drawing.Imaging.ImageLockMode.ReadOnly,small.PixelFormat);
         try{var image=BitmapSource.Create(small.Width,small.Height,96,96,PixelFormats.Bgr32,null,data.Scan0,data.Stride*small.Height,data.Stride);image.Freeze();return image;}
