@@ -199,12 +199,17 @@ internal sealed partial class MayFinderWindow
         MayFinderStrip.TurnTray(stripFaces,trayView!=null);
         if(wider)ArrangeStrip(false);
     }
+    internal void MarkFind(bool open)
+    {
+        if((stripLeft?.Chip(MayFinderLayout.Find)??stripRight?.Chip(MayFinderLayout.Find)) is not {} chip)return;
+        chip.Open=open;MayFinderStrip.TurnFind(chip,open,(stripLeft?.Chip(MayFinderLayout.Find)!=null?stripLeft:stripRight!).Ink);
+    }
     private void MarkStrip()
     {
         stripFaces.Unread.Visibility=app.Notifications.Unread>0&&page!="notifications"?Visibility.Visible:Visibility.Collapsed;
         MayFinderStrip.TurnTray(stripFaces,trayView!=null);
         foreach(var strip in new[]{stripLeft,stripRight})if(strip!=null)foreach(var chip in strip.Chips)
-            chip.Open=page.Length>0&&chip.Id switch{"Network"=>page=="widget-network","Language"=>page=="language","Tray"=>page=="tray","Control"=>Family(page)=="control","Notifications"=>page=="notifications",MayFinderLayout.App=>page=="window",_=>false};
+            chip.Open=page.Length>0&&chip.Id switch{"Network"=>page=="widget-network","Language"=>page=="language","Tray"=>page=="tray","Control"=>Family(page)=="control","Notifications"=>page=="notifications",MayFinderLayout.App=>page=="window",_=>false}||chip.Id==MayFinderLayout.Find&&app.Find?.IsOpen==true;
         if(app.Settings.MayFinderLayout==MayFinderLayout.Wings)ArrangeStrip(true);
     }
     // The program in front, read again only when another window comes to the front.

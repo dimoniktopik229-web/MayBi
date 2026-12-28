@@ -522,6 +522,12 @@ internal sealed partial class MayDockWindow:DockSurface
     private string ItemName(string id,string fallback)=>DockPersonalization.Name(SurfaceSettings,id,Localization.Text(fallback));
     // On tiles the MayBi buttons are as large as the apps; plain artwork stays a little smaller.
     internal static double UtilitySize(IMayDockSurfaceSettings s)=>s.MayDockIconSize*(s.MayDockIconStyle=="Original"?.82:1)*s.MayDockUtilitySizePercent/100d;
+    internal void MarkFind(bool open)
+    {
+        const string id=DockLayoutPolicy.Search;
+        if(DockPersonalization.Icon(SurfaceSettings,id)!=null||!utilityItems.TryGetValue(id,out var button)||!idleArtwork.TryGetValue(button,out var icon))return;
+        DockIconVisual.SetUtility(icon,open?DockUtilityArtwork.OpenSearch:id,UtilitySize(SurfaceSettings),DockIconVisual.Tiled(SurfaceSettings.MayDockIconStyle!="Original",DockAppearancePolicy.Get(SurfaceSettings,id)));
+    }
     private FrameworkElement Utility(string id,string glyph,string caption,Action clicked)
     {
         bool rounded=SurfaceSettings.MayDockIconStyle!="Original";double size=UtilitySize(SurfaceSettings);

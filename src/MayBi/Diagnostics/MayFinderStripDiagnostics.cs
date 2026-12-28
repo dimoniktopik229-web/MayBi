@@ -33,6 +33,7 @@ internal static class MayFinderStripDiagnostics
                     foreach(int clear in new[]{60,100})
                     {
                         MayFinderLayout.Edit(s).Transparency=clear;finder.DiagnosticBehind=behind;await Apply();Scene(name,behind,clear);
+                        if(name=="light"&&clear==100)check(layout+": every item keeps the ink of the strip",new[]{finder.StripLeft!,finder.StripRight!}.All(side=>side.Chips.All(chip=>Diagnostics.Descendants(chip).OfType<TextBlock>().Where(t=>t.IsVisible).All(t=>ReferenceEquals(t.Foreground,side.Ink.Main)||ReferenceEquals(t.Foreground,side.Ink.Quiet)))));
                         if(name=="light"&&clear==100)check(layout+": the ink turns dark on a bright wallpaper",finder.StripLeft!.Ink.Dark&&finder.StripRight!.Ink.Dark);
                     }
                 MayFinderLayout.Edit(s).Transparency=0;finder.DiagnosticBehind=null;await Apply();
@@ -87,7 +88,7 @@ internal static class MayFinderStripDiagnostics
                 check("The settings page offers "+layout,tile!=null);tile?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));await Settle(500);
                 bool strip=layout!=MayFinderLayout.Capsules;var names=Diagnostics.Descendants(settings).OfType<FrameworkElement>().Select(System.Windows.Automation.AutomationProperties.GetAutomationId).ToHashSet();
                 check("The rows of the page follow "+layout,names.Contains("finder-item:Network")==strip&&names.Contains("finder-right-width")!=strip&&names.Contains("Join the plates into a line")==(layout==MayFinderLayout.Plates));
-                for(int step=0;step<3;step++)
+                for(int step=0;step<6;step++)
                 {
                     if(Diagnostics.Descendants(settings).OfType<ScrollViewer>().OrderByDescending(v=>v.ScrollableHeight).FirstOrDefault() is {} scroll){scroll.ScrollToVerticalOffset(step*scroll.ViewportHeight*.85);await Settle(200);}
                     Save((FrameworkElement)settings.Content,Path.Combine(folder,$"settings-{layout}-{step}.png"));
@@ -143,7 +144,9 @@ internal static class MayFinderStripDiagnostics
             foreach(var window in new[]{finder.TrafficWindow,finder.ToolsWindow,(Window)island,finder.FlyoutWindow,finder.NotificationWindow})
             {
                 if(window is not {IsVisible:true})continue;var at=Physical(window);at.Offset(-screen.Left,-screen.Top);
-                dc.PushClip(new RectangleGeometry(at));dc.DrawRectangle(new VisualBrush(window){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new(0,0,window.ActualWidth,window.ActualHeight),Stretch=Stretch.Fill},null,at);dc.Pop();
+                // Drawn once into a picture of its own: a brush over a living window keeps the colors and places of an earlier picture.
+                var picture=new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth*2),(int)Math.Ceiling(window.ActualHeight*2),192,192,PixelFormats.Pbgra32);picture.Render(window);
+                dc.DrawImage(picture,new Rect(at.X,at.Y,picture.PixelWidth/2d*at.Width/window.ActualWidth,picture.PixelHeight/2d*at.Height/window.ActualHeight));
             }
         }
         var bitmap=new RenderTargetBitmap(screen.Width,(int)height,96,96,PixelFormats.Pbgra32);bitmap.Render(drawing);Write(bitmap,path);

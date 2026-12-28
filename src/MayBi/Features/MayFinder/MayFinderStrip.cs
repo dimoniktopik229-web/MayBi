@@ -225,6 +225,10 @@ internal sealed class MayFinderStrip
         // The press is for the button alone: the program item under it would open its panel.
         button.Click+=(_,e)=>{e.Handled=true;faces.Pressed?.Invoke(id);};return button;
     }
+    internal static void TurnFind(StripChip chip,bool open,StripInk ink)
+    {
+        if(((Grid)chip.Content).Children[1] is Path glass)glass.Stroke=open?StartCards.AccentInk(MayFinderAppearance.Live):ink.Main;
+    }
     internal static void TurnTray(Faces faces,bool open){if(faces.Tray!=null)faces.Tray.Data=Geometry.Parse(open?UpLine:DownLine);}
     private FrameworkElement StartIcon(Settings settings)
     {
