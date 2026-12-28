@@ -91,6 +91,13 @@ internal static class FrameGlowTests
                 int jump=0;for(int y=8;y<rows;y++)jump=Math.Max(jump,Math.Abs(Alpha(400,y)-Alpha(400,y-1)));
                 Assert(jump<24,form+": no hard line, jump "+jump);
             }
+            var standing=new FrameGlowScene();
+            standing.Build(FrameGlowShape.Build(monitor,true,1,960,1,[island]),new Rect(0,0,1920,160),1,FrameGlowLook.From(new Settings(),accent),18);
+            standing.Animate(1,null,true);int painted=standing.Paints;
+            standing.Animate(2,null,true);standing.Animate(3,null,true);
+            Assert(standing.Paints==painted,"a glow that does not move is not computed again, "+(standing.Paints-painted));
+            standing.SetColors([Colors.Red,Colors.Lime,Colors.Blue]);standing.Animate(4,null,true);
+            Assert(standing.Paints>painted,"new colors are painted");
             var half=new FrameGlowScene();var calm=FrameGlowLook.From(new Settings(),accent);
             half.Build(FrameGlowShape.Build(monitor,true,.4,960,1,[]),new Rect(0,0,1920,160),1,calm,18,FrameGlowShape.Band(monitor,.4,960,1,Rect.Empty,[]));
             half.Animate(5,null,false);
