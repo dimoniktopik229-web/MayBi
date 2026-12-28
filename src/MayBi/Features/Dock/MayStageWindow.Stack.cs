@@ -77,15 +77,8 @@ internal sealed partial class MayStageWindow
     {
         if(IsHungAppWindow(window)||!Native.GetWindowRect(window,out var outer))return null;
         if(DwmGetWindowAttribute(window,9,out Native.Rect frame,Marshal.SizeOf<Native.Rect>())!=0)frame=outer;
-        BitmapSource image=ScreenshotImage.CaptureWindow(window);
-        int left=Math.Clamp(frame.Left-outer.Left,0,image.PixelWidth-1),top=Math.Clamp(frame.Top-outer.Top,0,image.PixelHeight-1);
-        int width=Math.Min(frame.Right-frame.Left,image.PixelWidth-left),height=Math.Min(frame.Bottom-frame.Top,image.PixelHeight-top);
-        if(width<1||height<1)return null;
-        if(width!=image.PixelWidth||height!=image.PixelHeight)image=new CroppedBitmap(image,new(left,top,width,height));
-        double scale=Math.Min(1,size/Math.Max(width,height));if(scale<1)image=new TransformedBitmap(image,new ScaleTransform(scale,scale));
-        // Own only the small picture: the views above keep the whole capture alive.
-        var pixels=new FormatConvertedBitmap(image,PixelFormats.Bgr32,null,0);int stride=pixels.PixelWidth*4;var buffer=new byte[stride*pixels.PixelHeight];pixels.CopyPixels(buffer,stride,0);
-        var copy=BitmapSource.Create(pixels.PixelWidth,pixels.PixelHeight,96,96,PixelFormats.Bgr32,null,buffer,stride);copy.Freeze();return copy;
+        using var full=ScreenshotImage.PrintWindowBitmap(window);
+        return ScreenshotImage.Shrink(full,new(frame.Left-outer.Left,frame.Top-outer.Top,frame.Right-frame.Left,frame.Bottom-frame.Top),size);
     }
     [DllImport("user32.dll")]private static extern bool IsHungAppWindow(IntPtr window);
     [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out Native.Rect value,int size);
