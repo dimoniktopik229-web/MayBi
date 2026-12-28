@@ -232,6 +232,8 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--start-perf-only")){await StartPerformanceDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-design-only")){await StartVisualDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--start-expedition-only")){await StartExpeditionDiagnostics.Run(app,overlay,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--island-spark-walk-only")){await IslandSparkWalkDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--pet-animation-preview-only")){await PetAnimationPreviewDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--power-drop-only")){await PowerCountdownDiagnostics.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-accessibility-stress")){await StartAccessibilityStress.Run(app,directory,Check);return;}

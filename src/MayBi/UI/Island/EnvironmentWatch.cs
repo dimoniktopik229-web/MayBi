@@ -19,6 +19,7 @@ public sealed partial class OverlayWindow
     private VisibilityCoordinator? environmentVisibility;
     private bool gameSuppressed;
     private bool fullscreenMasked;
+    private readonly PetWindowReactionTracker petWindowReactions = new();
     internal bool GameSuppressed=>gameSuppressed;
     internal void SetGameVisualPause(bool paused)
     {if(paused){StopLiveRendering();liveTick.Stop();}else ConfigureLiveActivity();}
@@ -65,6 +66,8 @@ public sealed partial class OverlayWindow
             }
         }
         if(!gameSuppressed)CheckEnvironment();
+        if (!app.DiagnosticMode && !DiagnosticRun && petWindowReactions.Observe(snapshot, screen.DeviceName) is PetCue cue)
+            app.PetEvent(cue);
     }
     private void ConfigureEnvironmentWatch()=>environmentVisibility?.Request();
     private void EnvironmentEvent(IntPtr hook,uint eventType,IntPtr hwnd,int idObject,int idChild,uint thread,uint time)

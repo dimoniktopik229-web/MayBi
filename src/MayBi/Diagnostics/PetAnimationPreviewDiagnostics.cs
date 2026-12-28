@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
@@ -14,6 +15,9 @@ internal static class PetAnimationPreviewDiagnostics
     internal static async Task Run(App app,OverlayWindow island,string directory,Action<string,bool> check)
     {
         island.Hide();var due=app.PowerTimer.Due;var action=app.PowerTimer.Action;long session=app.PowerTimer.Reactions.Id;
+        app.Settings.SelectPetCharacter("Spark");
+        CheckNamedTimerCues(app,check);
+        CheckLocalCountdownCues(app,check);
         string settings=System.Text.Json.JsonSerializer.Serialize(app.Settings);app.Settings.ReduceMotion=false;Motion.Configure(app.Settings);
         if(Environment.GetCommandLineArgs().Contains("--pet-preview-accessibility")){app.Settings.AccessibilityTextScale=1.5;app.Settings.AccessibilityHighContrast=true;Accessibility.Configure(app.Settings);}
         var settingsWindow=new SettingsWindow(app);settingsWindow.Show();settingsWindow.OpenCategory("Appearance");await Task.Delay(100);
@@ -24,7 +28,7 @@ internal static class PetAnimationPreviewDiagnostics
         var window=new PetAnimationPreviewWindow(app.Settings){Owner=settingsWindow,ShowInTaskbar=false};var view=window.Preview;
         try
         {
-            window.Show();await Task.Delay(150);
+            window.Show();await Task.Delay(150);view.SelectCharacter("Spark");
             int listIndex=0;foreach(var combo in Diagnostics.Descendants(window).OfType<ComboBox>().ToArray())
             {
                 combo.BringIntoView();combo.IsDropDownOpen=true;await Task.Delay(100);
@@ -50,7 +54,17 @@ internal static class PetAnimationPreviewDiagnostics
                 foreach(int seconds in new[]{30,10,5}){view.Phase(seconds);view.Seek(.52);await Task.Delay(50);check($"Native preview {pack}/{seconds} selects real renderer phase",view.PreviewPet.CountdownPack==pack&&view.PreviewPet.CountdownMood==PowerCountdownState.Mood(seconds));StartVisualDiagnostics.Save(window,Path.Combine(directory,$"preview-{pack}-{seconds}.png"));}
             }
             foreach(var mode in Enum.GetValues<TimerAppearance>()){view.SelectAppearance(mode);view.Appearance();await Task.Delay(110);StartVisualDiagnostics.Save(window,Path.Combine(directory,$"appearance-{mode}-opening.png"));await Task.Delay(850);check("Native appearance finishes: "+mode,view.OvalVisible);view.CancelPreview();await Task.Delay(420);check("Native appearance cancels: "+mode,!view.OvalVisible);}
-            foreach(var cue in Enum.GetValues<PetCue>()){int prior=view.PreviewPet.EventReactions;view.Cue(cue);view.Seek(.52);await Task.Delay(50);check("Native event preview plays "+cue,view.PreviewPet.EventReactions==prior+1&&view.PreviewPet.LastCue==cue);StartVisualDiagnostics.Save(window,Path.Combine(directory,$"cue-{cue}.png"));}
+            foreach(var cue in Enum.GetValues<PetCue>())
+            {
+                int prior=view.PreviewPet.EventReactions;view.Cue(cue);view.Seek(.52);await Task.Delay(50);
+                check("Native event preview plays "+cue,view.PreviewPet.EventReactions==prior+1&&view.PreviewPet.LastCue==cue);
+                var frame=Path.Combine(directory,$"cue-{cue}.png");
+                StartVisualDiagnostics.Save(window,frame);
+                if(PetReactionPolicy.SparkOnly(cue))SaveNativeCrt(window,view.NativePet,frame,Path.Combine(directory,$"spark-crt-{cue}.png"));
+            }
+            view.SelectCharacter("Orb");int otherReactions=view.PreviewPet.EventReactions;view.Cue(PetCue.WindowFocus);
+            check("The native Spark-only preview leaves other characters alone",view.PreviewPet.EventReactions==otherReactions);
+            view.SelectCharacter("Spark");
             foreach(var pack in Enum.GetValues<PowerReactionPack>()){view.SelectPack(pack);view.CancelPreview();await Task.Delay(200);StartVisualDiagnostics.Save(window,Path.Combine(directory,$"cancel-{pack}.png"));check("Pack cancellation returns calm expression: "+pack,view.PreviewPet.CountdownMood==null);}
             int before=view.PreviewPet.CountdownScenes;view.Rare();await Task.Delay(350);check("Rare scene preview uses real pet animation",view.PreviewPet.CountdownScenes==before+1);StartVisualDiagnostics.Save(window,Path.Combine(directory,"preview-rare.png"));
             var fingerprints=new System.Collections.Generic.HashSet<string>();
@@ -95,5 +109,63 @@ internal static class PetAnimationPreviewDiagnostics
             view.Dispose();window.Close();settingsWindow.Close();app.Settings.ReduceMotion=System.Text.Json.JsonSerializer.Deserialize<Settings>(settings)!.ReduceMotion;Motion.Configure(app.Settings);
         }
         check("Preview lifecycle leaves production timer untouched after closing",app.PowerTimer.Due==due&&app.PowerTimer.Reactions.Id==session);
+    }
+
+    private static void SaveNativeCrt(Window window,FrameworkElement pet,string frame,string path)
+    {
+        var bounds=pet.TransformToAncestor(window).TransformBounds(new Rect(pet.RenderSize));
+        var source=new BitmapImage();source.BeginInit();source.CacheOption=BitmapCacheOption.OnLoad;source.UriSource=new Uri(frame);source.EndInit();
+        int x=Math.Max(0,(int)Math.Floor(bounds.X)),y=Math.Max(0,(int)Math.Floor(bounds.Y));
+        int width=Math.Min(source.PixelWidth-x,(int)Math.Ceiling(bounds.Width)),height=Math.Min(source.PixelHeight-y,(int)Math.Ceiling(bounds.Height));
+        if(width<=0||height<=0)throw new InvalidOperationException("The compact CRT is outside the animation preview.");
+        var crop=new CroppedBitmap(source,new Int32Rect(x,y,width,height));
+        var drawing=new DrawingVisual();RenderOptions.SetBitmapScalingMode(drawing,BitmapScalingMode.NearestNeighbor);
+        using(var dc=drawing.RenderOpen())dc.DrawImage(crop,new Rect(0,0,width*4,height*4));
+        var result=new RenderTargetBitmap(width*4,height*4,96,96,PixelFormats.Pbgra32);result.Render(drawing);
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(result));
+        using var output=File.Create(path);encoder.Save(output);
+    }
+
+    private static void CheckNamedTimerCues(App app,Action<string,bool> check)
+    {
+        var cues=new System.Collections.Generic.List<PetCue>();
+        app.PetReaction+=cues.Add;
+        try
+        {
+            bool started=app.TryStartNamedTimer("Synthetic timer",60,false);
+            var clock=app.Session.NamedTimers.Single();
+            app.ToggleNamedTimer(clock.Id);app.ToggleNamedTimer(clock.Id);app.CancelNamedTimer(clock.Id);
+            app.TryStartNamedTimer("Synthetic completion",60,false);
+            app.Session.NamedTimers.Single().Clock.Start(1,DateTimeOffset.UtcNow.AddSeconds(-2));
+            app.CheckCountdowns();app.CheckCountdowns();
+            check("Real named timer actions dispatch Spark's lifecycle cues exactly once",started &&
+                cues.Where(cue=>cue!=PetCue.Notification).SequenceEqual(new[]{PetCue.TimerStart,PetCue.TimerPause,PetCue.TimerResume,PetCue.TimerCancel,PetCue.TimerStart,PetCue.TimerFinished}));
+        }
+        finally { app.PetReaction-=cues.Add;app.Notifications.Clear(); }
+    }
+
+    private static void CheckLocalCountdownCues(App app,Action<string,bool> check)
+    {
+        var cues=new System.Collections.Generic.List<PetCue>();
+        app.PetReaction+=cues.Add;
+        try
+        {
+            foreach(var clock in new[]{app.Session.Timer,app.Session.Focus})
+            {
+                var now=DateTimeOffset.UtcNow;
+                app.ChangePetCountdown(clock,()=>clock.Start(60,now));
+                app.ChangePetCountdown(clock,()=>clock.Pause(now));
+                app.ChangePetCountdown(clock,()=>clock.Resume(now));
+                app.ChangePetCountdown(clock,clock.Reset);
+                app.ChangePetCountdown(clock,clock.Reset);
+            }
+            PetCue[] expected=[PetCue.TimerStart,PetCue.TimerPause,PetCue.TimerResume,PetCue.TimerCancel];
+            check("The standard timer and focus dispatch start, pause, resume and cancel once",cues.SequenceEqual(expected.Concat(expected)));
+            app.Settings.SelectPetCharacter("Orb");cues.Clear();
+            app.TryStartNamedTimer("Synthetic timer without Spark",60,false);
+            app.CancelNamedTimer(app.Session.NamedTimers.Single().Id);
+            check("New standalone timer animations belong only to Spark",cues.Count==0);
+        }
+        finally { app.Settings.SelectPetCharacter("Spark");app.PetReaction-=cues.Add; }
     }
 }

@@ -97,18 +97,19 @@ public sealed partial class App
         Dispatcher.VerifyAccess();
         if(!NamedTimerSchedule.TryStart(Session,name,seconds,DateTimeOffset.UtcNow,playSound,out _))return false;
         SaveSession();
+        SparkTimerEvent(PetCue.TimerStart);
         return true;
     }
 
     internal void ToggleNamedTimer(Guid id)
     {
-        if(NamedTimerSchedule.TryToggle(Session,id,DateTimeOffset.UtcNow))SaveSession();
+        if(NamedTimerSchedule.TryToggle(Session,id,DateTimeOffset.UtcNow)){SaveSession();SparkTimerEvent(Session.NamedTimers.Find(timer=>timer.Id==id)?.Clock.Running==true?PetCue.TimerResume:PetCue.TimerPause);}
         else CheckCountdowns();
     }
 
     internal void CancelNamedTimer(Guid id)
     {
-        if(NamedTimerSchedule.TryCancel(Session,id,DateTimeOffset.UtcNow))SaveSession();
+        if(NamedTimerSchedule.TryCancel(Session,id,DateTimeOffset.UtcNow)){SaveSession();SparkTimerEvent(PetCue.TimerCancel);}
         else CheckCountdowns();
     }
 
@@ -126,6 +127,7 @@ public sealed partial class App
     {
         var completed=NamedTimerSchedule.Complete(Session,now);
         if(completed.Length==0)return false;
+        SparkTimerEvent(PetCue.TimerFinished);
         bool playSound=false;
         foreach(var timer in completed)
         {

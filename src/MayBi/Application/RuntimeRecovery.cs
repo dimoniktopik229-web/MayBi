@@ -15,6 +15,7 @@ public sealed partial class App
     private bool recoverySubscribed,recoveryQueued,recoveryDisposed,recoveryRefreshing,recoveryRefreshAgain;
     private CancellationTokenSource? recoveryLifetime;
     internal string RecoveryStatus {get;private set;}="Ready";
+    internal bool WindowsSessionLocked => timerLockedSince.HasValue;
 
     private void InitializeRuntimeRecovery()
     {
