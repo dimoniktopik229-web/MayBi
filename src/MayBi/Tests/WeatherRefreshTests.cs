@@ -23,6 +23,7 @@ internal static class WeatherRefreshTests
         var now=new DateTimeOffset(2026,11,14,12,0,0,TimeSpan.Zero);
         test("Weather pictures are kept at display size, not at the size of their files",()=>
         {
+            _=System.Windows.Application.Current; // registers pack: addresses, as the running app does
             foreach(string name in new[]{"sun","overcast","rain","snow","storm","fog"})
             {
                 var art=WeatherArtwork.Artwork(name);
