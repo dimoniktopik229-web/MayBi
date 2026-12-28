@@ -219,7 +219,7 @@ internal sealed class MayFinderStrip
     {
         var plate=new Border{Width=21,Height=22,CornerRadius=new(7),Background=Brushes.Transparent,Margin=new(1,0,1,0),
             Child=new Path{Data=Geometry.Parse(line),Stroke=Ink.Main,StrokeThickness=1.3,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
-        var button=new Button{Template=StripChip.Bare(),Content=plate,Focusable=false,Cursor=System.Windows.Input.Cursors.Hand,ToolTip=Localization.Text(name)};
+        var button=new Button{Template=StripChip.Bare(),Content=plate,Focusable=false,MinWidth=0,MinHeight=0,Margin=new(0),Padding=new(0),VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand,ToolTip=Localization.Text(name)};
         UI.LocalizedName(button,name);AutomationProperties.SetAutomationId(button,"strip-window-"+id);MayFinderAppearance.Preserve(button);
         button.MouseEnter+=(_,_)=>plate.Background=Ink.Hover;button.MouseLeave+=(_,_)=>plate.Background=Brushes.Transparent;
         // The press is for the button alone: the program item under it would open its panel.
