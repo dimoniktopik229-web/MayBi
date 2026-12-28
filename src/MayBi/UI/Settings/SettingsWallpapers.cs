@@ -302,7 +302,7 @@ public sealed partial class SettingsWindow
             if(loadingEditor||Selected() is not {} playing||playing.Kind=="Image")return;
             var on=SelectedMonitors();
             if(!on.Any(m=>s.WallpaperAssignments.Any(a=>a.Monitor==m.Id&&a.EntryId==playing.Id)))return;
-            try{manager.Adjust(playing,on,light,soft,loud,pace);app.ChangeSettings();}
+            try{manager.Adjust(playing,on,light,soft,loud,pace);app.ChangeSettingsSoon();}
             catch(Exception ex){Report(ex);}
         }
         brightness.ValueChanged+=(_,_)=>LiveLook(light:brightness.Value/100);
