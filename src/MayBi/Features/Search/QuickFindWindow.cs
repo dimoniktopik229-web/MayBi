@@ -60,6 +60,10 @@ internal sealed class QuickFindWindow:StableWindow
     internal Geometry Contour=>contour;
     internal TextBox Field=>field;
     internal IEnumerable<FindRow> Shown=>rows.Select(r=>r.Row);
+    internal int Chosen=>selected;
+    // Rows appear and slide under a resting pointer. Only a pointer that really moved may take the mark from the first answer.
+    private Point? pointer;
+    private bool PointerMoved(Point at){bool moved=pointer is {} last&&last!=at;pointer=at;return moved;}
     internal bool HoldsDock(string screen)=>opened&&fromDock&&monitor==screen;
 
     internal QuickFindWindow(App app,bool diagnostic=false)
@@ -90,7 +94,7 @@ internal sealed class QuickFindWindow:StableWindow
     internal void Toggle(StartDockAnchor? anchor){if(opened)Collapse(true);else Open(anchor);}
     internal void Open(StartDockAnchor? anchor,bool activate=true)
     {
-        if(disposed||opened)return;app.StartMenu?.Collapse();app.MayFinder?.HidePanel();
+        if(disposed||opened)return;pointer=null;app.StartMenu?.Collapse();app.MayFinder?.HidePanel();
         bool finder=MayFinderLayout.StartHere(app.Settings);
         var screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==anchor?.Monitor)??Native.ChooseScreen(app.Settings);
         fromDock=!finder;edge=anchor?.Edge??(finder?"Top":app.Settings.MayDockEdge);monitor=screen.DeviceName;icon=anchor?.Icon??Rect.Empty;
@@ -225,7 +229,7 @@ internal sealed class QuickFindWindow:StableWindow
         void Add(FindRow row,string query)
         {
             var (button,plate,key)=row.Kind==FindKind.Action?ActionRow(row,palette):Row(row,query,palette);
-            int index=rows.Count;rows.Add((button,plate,key,row,()=>Start(row)));button.MouseEnter+=(_,_)=>{if(index<rows.Count&&ReferenceEquals(rows[index].Button,button))Select(index);};
+            int index=rows.Count;rows.Add((button,plate,key,row,()=>Start(row)));button.MouseMove+=(_,e)=>{if(PointerMoved(button.PointToScreen(e.GetPosition(button)))&&index<rows.Count&&ReferenceEquals(rows[index].Button,button))Select(index);};
             answers.Children.Add(button);
         }
     }
