@@ -22,7 +22,8 @@ public sealed partial class SettingsWindow
     private void MayFinderSettings()
     {
         var s=Draft;
-        finderHighlight=null;finderStage=null;
+        finderHighlight=null;finderStage=null;finderLeftSwitch=finderRightSwitch=null;
+        if(MayFinderLayout.Strip(s)){StripSettings(s);return;}
         finderLeftSwitch=GestureSwitch("Show left capsule",MayFinderSlotSettings.ActiveSource(s)!="Hidden",on=>
         {
             if(on)MayFinderSlotSettings.Select(s,s.MayFinderLeftSlot!="Hidden"?s.MayFinderLeftSlot:s.CapsuleLeftOrder.FirstOrDefault()??"Network");
@@ -32,14 +33,15 @@ public sealed partial class SettingsWindow
 
         page.Children.Add(TaggedCard("MayFinder appearance",new Border{Child=new StackPanel{Children=
         {
-            PageCard("MayFinder style¦card",CardBlock("How MayFinder looks","The second style comes later.",FinderStyles(s))),
+            PageCard("MayFinder style¦card",CardBlock("How MayFinder looks","The settings below follow the style.",FinderStyles(s))),
             PageCard("Capsules¦card",
                 CardRow("Switch right on the preview","Click a capsule: a dashed one is off.",new Border()),
                 FinderRow(FinderLeft,CardRow("Left capsule¦row","Network speed or what you choose.",finderLeftSwitch)),
                 FinderRow(FinderRight,CardRow("Right capsule¦row","Input language, icons, notifications and quick controls.",finderRightSwitch)),
                 CardBlock("Look¦finder","",StageTiles("MayFinder appearance",new[]{("Glass","Glass¦finder"),("Dark","Black¦finder"),("Light","White¦finder"),("System","Like Windows¦finder")}
                     .Select(look=>(look.Item2,"",(FrameworkElement)PanelSettingPreviewScene.FinderLook(s,look.Item1),
-                        (Func<bool>)(()=>s.MayFinderStyle==look.Item1),(Action)(()=>s.MayFinderStyle=look.Item1))).ToArray())))
+                        (Func<bool>)(()=>s.MayFinderStyle==look.Item1),(Action)(()=>s.MayFinderStyle=look.Item1))).ToArray())),
+                CardRow("Capsule transparency","The panels that open stay glass.",TrackNumber("Capsule transparency","finder-capsule-clear",s.MayFinderCapsuleTransparency,0,100,0," %",value=>s.MayFinderCapsuleTransparency=(int)value,5)))
         }}}));
         page.Children.Add(TaggedCard("Left capsule",PageCard("In the left capsule¦card",
             CardBlock("Choose one or several","Several take turns: scroll over the capsule.",FinderSources(s)))));
@@ -54,15 +56,6 @@ public sealed partial class SettingsWindow
             FinderRow(FinderRight,CardRow("Right capsule width¦row","",TrackNumber("Right capsule width","finder-right-width",s.MayFinderRightCapsuleWidth>0?s.MayFinderRightCapsuleWidth:168,140,400,168," px",
                 value=>s.MayFinderRightCapsuleWidth=value==168?0:value,2))))));
         page.Children.Add(new Border{Tag="Edge monitoring",Child=FinderRare(s)});
-    }
-
-    private UniformGrid FinderStyles(Settings s)
-    {
-        var grid=new UniformGrid{Columns=2};
-        grid.Children.Add(PetTile(PanelSettingPreviewScene.FinderOurs(s),"Ours¦finder","Capsules at the sides of the island",true,()=>{},captionLeft:true));
-        var next=PetTile(PanelSettingPreviewScene.FinderNext(),"Second style¦finder","Still being made",false,()=>{},captionLeft:true);
-        next.IsHitTestVisible=false;next.Focusable=false;grid.Children.Add(next);
-        return grid;
     }
 
     private StackPanel FinderSources(Settings s)
@@ -168,6 +161,7 @@ public sealed partial class SettingsWindow
 
     private void FinderCaption()
     {
+        if(MayFinderLayout.Strip(Draft)){appearancePreviewName.Text=desktopOverviewTitle=Localization.Text(FinderLayouts.First(l=>l.Layout==Draft.MayFinderLayout).Name);appearancePreviewValue.Text="";return;}
         appearancePreviewName.Text=desktopOverviewTitle=Localization.Text(finderHighlight==null?"Click a capsule¦preview":"Highlighted¦preview");
         appearancePreviewValue.Text=finderHighlight==null?"":Localization.Text(finderHighlight==FinderLeft?"left capsule¦preview":"right capsule¦preview");
     }

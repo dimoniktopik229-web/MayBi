@@ -13,11 +13,11 @@ internal static class CornerStartIcon
 {
     internal const string SparkStyle="Spark";
     internal const double SparkSize=56;
-    internal static readonly string[] Styles=[SparkStyle,"Concept10","WindowsBlue","WindowsGray","WindowsGlass"];
+    internal static readonly string[] Styles=[SparkStyle,"Concept10","WindowsBlue","WindowsGray","WindowsGlass","WindowsWhite"];
     internal static string Normalize(string? style)=>style switch
     {
         "Windows"=>"WindowsBlue",
-        SparkStyle or "Concept10" or "WindowsBlue" or "WindowsGray" or "WindowsGlass"=>style,
+        SparkStyle or "Concept10" or "WindowsBlue" or "WindowsGray" or "WindowsGlass" or "WindowsWhite"=>style,
         _=>"Concept10"
     };
     private static BitmapImage? concept10;
@@ -60,13 +60,15 @@ internal static class CornerStartIcon
         }
         else
         {
-            // All three Windows materials share the standard upright four-pane
+            // All the Windows materials share the standard upright four-pane
             // silhouette, with no dependency on an installed symbol font.
             var panes=new Canvas{Width=24,Height=24};
             for(int row=0;row<2;row++)for(int column=0;column<2;column++)
             {
                 var pane=new Rectangle{Width=10,Height=10};
                 if(Accessibility.HighContrast)pane.Fill=ink;
+                // White follows the ink it stands beside, so it turns dark on a light surface.
+                else if(style=="WindowsWhite"){pane.Fill=ink;pane.RadiusX=pane.RadiusY=1.4;}
                 else if(style=="WindowsBlue")pane.Fill=UI.Brush("#0078D4");
                 else if(style=="WindowsGray")pane.Fill=UI.Brush("#AEB6C0");
                 else

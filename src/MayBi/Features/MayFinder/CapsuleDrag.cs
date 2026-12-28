@@ -15,6 +15,8 @@ internal sealed class CapsuleDrag(App app,Window window,string key,Action move)
     // How far the pointer goes before a press becomes a move.
     private const double Threshold=4;
     internal bool Whole;
+    // The strip styles stand where they are; the grip is only for the capsules.
+    internal bool Off;
     internal bool Active=>active;
     internal bool Placed=>app.Settings.CapsulePositions.ContainsKey(key);
     private double Width=>Math.Max(0,work.Width-window.ActualWidth);
@@ -35,13 +37,13 @@ internal sealed class CapsuleDrag(App app,Window window,string key,Action move)
         var point=e.GetPosition(window);
         return Math.Abs(point.X-SurfaceBorder.CapsuleGripX)<=5 && Math.Abs(point.Y-window.ActualHeight/2)<=9;
     }
-    private bool Ready=>app.Settings.CapsuleMove&&!work.IsEmpty&&work.Width>0;
+    private bool Ready=>!Off&&app.Settings.CapsuleMove&&!work.IsEmpty&&work.Width>0;
     private void Press(MouseEventArgs e){start=new(window.Left,window.Top);pointer=Screen(e);}
     // Back to the place beside the island.
     internal void Return(){if(app.Settings.CapsulePositions.Remove(key)&&!app.DiagnosticMode)app.ChangeSettings();}
     internal void Attach()
     {
-        window.QueryCursor+=(_,e)=>{if(active||!Whole&&app.Settings.CapsuleMove&&Grip(e)){e.Cursor=Cursors.SizeAll;e.Handled=true;}};
+        window.QueryCursor+=(_,e)=>{if(active||!Off&&!Whole&&app.Settings.CapsuleMove&&Grip(e)){e.Cursor=Cursors.SizeAll;e.Handled=true;}};
         window.PreviewMouseLeftButtonDown+=(_,e)=>
         {
             pressed=false;if(!Ready)return;

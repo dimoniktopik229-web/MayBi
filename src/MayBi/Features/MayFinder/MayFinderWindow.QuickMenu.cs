@@ -18,13 +18,29 @@ internal sealed partial class MayFinderWindow
                 if(e.Handled||host.Content is not FrameworkElement owner||QuickSettingsMenu.OwnedByControl(e.OriginalSource,host))return;
                 HidePanel();
                 if(quickMenu!=null)quickMenu.IsOpen=false;
-                var menu=BuildCapsuleQuickMenu(app,host==traffic?"left":"right");quickMenu=menu;
+                var menu=Strip?BuildStripQuickMenu(app):BuildCapsuleQuickMenu(app,host==traffic?"left":"right");quickMenu=menu;
                 menu.Closed+=(_,_)=>{if(quickMenu==menu)quickMenu=null;QueueSmartHide();};
                 QuickSettingsMenu.Show(menu,owner);e.Handled=true;
             };
             QuickSettingsMenu.AltClick(host,()=>app.Settings.AltClickSettings,()=>{HidePanel();app.ShowSettings("MayFinder");});
         }
     }
+
+    internal static ContextMenu BuildStripQuickMenu(App app)
+    {
+        var quick=new QuickSettingsMenu(app,"menu-capsule",Localization.Text("On the strip¦card"));
+        foreach(string id in MayFinderLayout.Items)
+        {
+            string item=id;
+            quick.Toggle(Localization.Text(StripItemName(item)),s=>MayFinderLayout.Shows(s,item),(s,v)=>
+                s.MayFinderStripItems=MayFinderLayout.NormalizeItems(v?s.MayFinderStripItems+","+item:string.Join(",",System.Linq.Enumerable.Where(s.MayFinderStripItems.Split(','),other=>other!=item))));
+        }
+        quick.Menu.Items.Add(MayDockMenuLook.Line());
+        quick.Footer();
+        quick.Menu.Items.Add(MayDockMenuLook.Row("menu-gear",Localization.Text("Strip settings…"),()=>app.ShowSettings("MayFinder"),"MenuAccent"));
+        return quick.Menu;
+    }
+    internal static string StripItemName(string id)=>id switch{"App"=>"Program¦stripitem","Network"=>"Network speed¦strip","Language"=>"Language¦stripitem","Tray"=>"Icons¦stripitem","Control"=>"Sound and Wi-Fi¦stripitem",_=>"Notifications"};
 
     internal static ContextMenu BuildCapsuleQuickMenu(App app,string capsule)
     {
