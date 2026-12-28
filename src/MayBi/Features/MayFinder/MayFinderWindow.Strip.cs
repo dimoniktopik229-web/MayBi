@@ -79,7 +79,9 @@ internal sealed partial class MayFinderWindow
             foreach(var chip in chips)
             {
                 chip.Click+=(_,_)=>OpenChip(chip);AttachStripDrag(chip);
-                sources[chip.Id switch{"Network"=>"widget-network","Language"=>"language","Tray"=>"tray","Control"=>"control","Notifications"=>"notifications",MayFinderLayout.App=>"window",MayFinderLayout.Find=>"find",_=>"start"}]=chip;
+                // While one panel is open, pointing at another item opens that one, as in a menu.
+                chip.MouseEnter+=(_,_)=>{if(page.Length>0&&draggedChip==null&&!chip.Open&&stripPages.ContainsKey(chip.Id)&&(sourceHost==traffic||sourceHost==tools))OpenChip(chip);};
+                sources[stripPages.GetValueOrDefault(chip.Id,chip.Id==MayFinderLayout.Find?"find":"start")]=chip;
             }
             strip.Show(chips);
         }
@@ -90,9 +92,10 @@ internal sealed partial class MayFinderWindow
         stripLeft=stripRight=null;stripContent=null;sources.Clear();capsuleAppearance=null;slotBody=null;language=new();traffic.Content=tools.Content=null;
         topReserve.Keep(traffic,false,0,null);ApplyStripClear();
     }
+    private static readonly Dictionary<string,string> stripPages=new(){["Network"]="widget-network",["Language"]="language",["Tray"]="tray",["Control"]="control",["Notifications"]="notifications",[MayFinderLayout.App]="window"};
     private void OpenChip(StripChip chip)
     {
-        string? page=chip.Id switch{"Network"=>"widget-network","Language"=>"language","Tray"=>"tray","Control"=>"control","Notifications"=>"notifications",MayFinderLayout.App=>"window",_=>null};
+        string? page=stripPages.GetValueOrDefault(chip.Id);
         if(page==null){HidePanel();if(chip.Id==MayFinderLayout.Find)app.ToggleFind(StartAnchor(chip.Id));else app.ToggleStartFromDock();return;}
         // The same item closes what it opened.
         if(this.page==page)HidePanel();else ShowPanel(page,chip);
