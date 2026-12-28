@@ -89,6 +89,8 @@ internal sealed partial class MayFinderWindow
         MayFinderStrip New(bool left,StableWindow window,TranslateTransform slide)
         {
             var strip=new MayFinderStrip(left,MayFinderAppearance.Surface,MayFinderAppearance.Line);strip.Surface.RenderTransform=slide;strip.Surface.SetCapsuleLight(app,false);
+            // The paint of the island is the same along its whole width, so the two sides meet without a seam.
+            strip.Surface.Beside=()=>app.Island?.CapsulePaint;
             strip.Shaped+=()=>{if(window.IsLoaded)MayFinderGlass.Shape(window);};
             window.Content=strip.Surface;return strip;
         }
