@@ -20,8 +20,11 @@ internal sealed class BrowserDownloads : IDisposable
     private readonly Dictionary<string,Stamp> stopped=new(StringComparer.OrdinalIgnoreCase);
     private ProgressOperation[] lastOperations=Array.Empty<ProgressOperation>();
     private DateTimeOffset historyAt;
+    private readonly Dictionary<string,(string Mark,Dictionary<string,ChromiumDownloadHistory.Download> Rows)> historyRead=new(StringComparer.OrdinalIgnoreCase);
     private volatile bool dirty=true,active,disposed;
     internal bool Active=>active;
+    // How many times a History file was copied and queried.
+    internal int HistoryCopies {get;private set;}
 
     private sealed record Stamp(long Length,DateTime Written,DateTime Created);
     private sealed class Transfer(string id)
@@ -172,7 +175,17 @@ internal sealed class BrowserDownloads : IDisposable
         {
             if(disposed)return;
             string[] present=paths.Where(p=>IsChromium(p)&&File.Exists(p)).ToArray();if(present.Length==0)break;
-            foreach(var (path,row) in ChromiumDownloadHistory.Read(history,present))
+            // A History file can be hundreds of megabytes: copy it only when it or the wanted paths changed.
+            string mark=ChromiumDownloadHistory.Mark(history)+"|"+string.Join("|",present);
+            if(!historyRead.TryGetValue(history,out var known)||known.Mark!=mark)
+            {
+                HistoryCopies++;
+                var rows=ChromiumDownloadHistory.TryRead(history,present);
+                known=(mark,rows??new());
+                // A failed read is tried again at the next poll.
+                if(rows!=null)historyRead[history]=known;else historyRead.Remove(history);
+            }
+            foreach(var (path,row) in known.Rows)
                 if(!matches.TryGetValue(path,out var old)||!path.Equals(old.CurrentPath,StringComparison.OrdinalIgnoreCase)&&path.Equals(row.CurrentPath,StringComparison.OrdinalIgnoreCase))
                     matches[path]=row;
         }

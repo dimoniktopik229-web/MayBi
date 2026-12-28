@@ -58,7 +58,9 @@ internal static class MayFinderStripDiagnostics
                     check("Plates: an item pulled down leaves the strip",!MayFinderLayout.Shows(s,"Network"));
                     s.MayFinderStripItems=MayFinderLayout.DefaultItems;s.MayFinderStripOrder=MayFinderLayout.DefaultOrder;await Apply();
                 }
-                s.MayFinderStyle="Light";await Apply();Scene("white-look",new(.2,.03),0);s.MayFinderStyle="Dark";await Apply();Scene("black-look",new(.82,.04),0);s.MayFinderStyle="Glass";await Apply();
+                s.MayFinderStyle="Light";await Apply();Scene("white-look",new(.2,.03),0);
+                if(layout!=MayFinderLayout.Wings)check(layout+": every item is as wide as what it shows",new[]{finder.StripLeft!,finder.StripRight!}.All(side=>side.Chips.All(chip=>chip.Absent||Math.Abs(chip.Width-chip.Wanted(true))<.5)));
+                s.MayFinderStyle="Dark";await Apply();Scene("black-look",new(.82,.04),0);s.MayFinderStyle="Glass";await Apply();
             }
             s.MayFinderLayout=MayFinderLayout.Capsules;s.MayFinderCapsuleTransparency=100;finder.DiagnosticBehind=new StripBackdrop(.82,.04);await Apply();
             check("Back to the capsules: both have their own content again",finder.StripLeft==null&&finder.TrafficWindow.Content is SurfaceBorder {Capsule:true}&&finder.ToolsWindow.Content is SurfaceBorder {Capsule:true});

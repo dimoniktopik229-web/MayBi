@@ -534,7 +534,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         if(dragging){catalogRefreshDeferred=true;return;}
         if(!loading&&renderedCatalogRevision!=coordinator.LibraryCatalogRevision)Render();else UpdateSummary(shown.Sum(p=>p.Count));
     }
-    private void InvalidatePageSnapshot()=>pageSnapshotDirty=true;
+    internal void InvalidatePageSnapshot()=>pageSnapshotDirty=true;
     private void FinishCatalogRefresh(){if(renderDeferred){renderDeferred=false;Render();}if(catalogRefreshDeferred){catalogRefreshDeferred=false;RefreshCatalog();}}
     private void UpdateSummary(int count)
     {

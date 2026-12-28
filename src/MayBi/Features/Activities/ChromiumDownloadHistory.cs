@@ -37,7 +37,24 @@ internal static class ChromiumDownloadHistory
         }
     }
 
-    internal static Dictionary<string,Download> Read(string history,IReadOnlyList<string> paths)
+    // Size and write time of History and its log, asked through an open handle: the folder entry can lag
+    // behind while the browser keeps the file open.
+    internal static string Mark(string history)
+    {
+        static string One(string path)
+        {
+            try
+            {
+                using var file=File.OpenHandle(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+                return RandomAccess.GetLength(file)+":"+File.GetLastWriteTimeUtc(file).Ticks;
+            }
+            catch(Exception ex)when(ex is FileNotFoundException or DirectoryNotFoundException){return "-";}
+            catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){return "?"+DateTime.UtcNow.Ticks;}
+        }
+        return One(history)+"/"+One(history+"-wal");
+    }
+    // Null when the file is there but could not be read.
+    internal static Dictionary<string,Download>? TryRead(string history,IReadOnlyList<string> paths)
     {
         var matches=new Dictionary<string,Download>(StringComparer.OrdinalIgnoreCase);
         if(paths.Count==0||!File.Exists(history))return matches;
@@ -48,9 +65,9 @@ internal static class ChromiumDownloadHistory
             string snapshot=Path.Combine(temp,"History");
             Copy(history,snapshot);
             if(File.Exists(history+"-wal"))Copy(history+"-wal",snapshot+"-wal");
-            Query(snapshot,paths,matches);
+            if(!Query(snapshot,paths,matches))return null;
         }
-        catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException){}
+        catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException){return null;}
         finally
         {
             if(temp!=null)try{Directory.Delete(temp,true);}
@@ -66,25 +83,26 @@ internal static class ChromiumDownloadHistory
         input.CopyTo(output);
     }
 
-    private static void Query(string snapshot,IReadOnlyList<string> paths,Dictionary<string,Download> matches)
+    private static bool Query(string snapshot,IReadOnlyList<string> paths,Dictionary<string,Download> matches)
     {
         IntPtr db=IntPtr.Zero,statement=IntPtr.Zero;
         try
         {
             // The writable snapshot lets SQLite build its own WAL index. The original files are opened read-only.
-            if(sqlite3_open_v2(snapshot,out db,2,IntPtr.Zero)!=0)return;
+            if(sqlite3_open_v2(snapshot,out db,2,IntPtr.Zero)!=0)return false;
             string parameters=string.Join(",",paths.Select(_=>"?"));
             string sql="SELECT current_path,target_path,received_bytes,total_bytes,state FROM downloads WHERE "+
                 $"current_path COLLATE NOCASE IN ({parameters}) OR (state<>1 AND target_path COLLATE NOCASE IN ({parameters})) ORDER BY rowid DESC";
-            if(sqlite3_prepare_v2(db,sql,-1,out statement,IntPtr.Zero)!=0)return;
+            if(sqlite3_prepare_v2(db,sql,-1,out statement,IntPtr.Zero)!=0)return false;
             var byPartial=paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var byTarget=paths.ToDictionary(p=>Path.ChangeExtension(p,null),StringComparer.OrdinalIgnoreCase);
             for(int i=0;i<paths.Count;i++)
             {
                 if(sqlite3_bind_text(statement,i+1,paths[i],-1,new IntPtr(-1))!=0||
-                    sqlite3_bind_text(statement,paths.Count+i+1,Path.ChangeExtension(paths[i],null),-1,new IntPtr(-1))!=0)return;
+                    sqlite3_bind_text(statement,paths.Count+i+1,Path.ChangeExtension(paths[i],null),-1,new IntPtr(-1))!=0)return false;
             }
-            while(sqlite3_step(statement)==100)
+            int step;
+            while((step=sqlite3_step(statement))==100)
             {
                 string current=ColumnText(statement,0),target=ColumnText(statement,1);
                 var item=new Download(current,target,sqlite3_column_int64(statement,2),sqlite3_column_int64(statement,3),sqlite3_column_int(statement,4));
@@ -92,6 +110,8 @@ internal static class ChromiumDownloadHistory
                     matches[partial]=item;
                 if(item.State!=1&&byTarget.TryGetValue(target,out partial))matches.TryAdd(partial,item);
             }
+            // 101 = every row was read.
+            return step==101;
         }
         finally
         {
