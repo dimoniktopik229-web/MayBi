@@ -21,6 +21,14 @@ internal static class WeatherRefreshTests
     {
         void Assert(bool pass,string reason="Weather refresh invariant failed"){if(!pass)throw new Exception(reason);}
         var now=new DateTimeOffset(2026,11,14,12,0,0,TimeSpan.Zero);
+        test("Weather pictures are kept at display size, not at the size of their files",()=>
+        {
+            foreach(string name in new[]{"sun","overcast","rain","snow","storm","fog"})
+            {
+                var art=WeatherArtwork.Artwork(name);
+                Assert(art.PixelWidth is >300 and <=640&&art.PixelHeight<=640,name+" "+art.PixelWidth+"x"+art.PixelHeight);
+            }
+        });
         test("Weather waits while the island is hidden by a full screen",()=>
         {
             Assert(App.WeatherPause(WeatherDemand.Background,true)==WeatherDemand.None&&App.WeatherPause(WeatherDemand.Background,false)==WeatherDemand.Background,"Background");
