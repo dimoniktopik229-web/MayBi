@@ -26,7 +26,7 @@ internal static class QuickFindTests
         });
         test("Search beside Start offers what can be done at once by the start of a word",()=>
         {
-            foreach(var (text,id) in new[]{("звук","volume"),("громкости","volume"),("ярк","brightness"),("тёмный","dark"),("темная","dark"),("вайфай","wifi"),("Bluetooth","bluetooth")})Assert(QuickFind.Action(text)==id,text+" gives "+QuickFind.Action(text));
+            foreach(var (text,id) in new[]{("звук","volume"),("громкости","volume"),("ярк","brightness"),("тёмный","dark"),("темная","dark"),("темнее","brightness"),("вайфай","wifi"),("Bluetooth","bluetooth")})Assert(QuickFind.Action(text)==id,text+" gives "+QuickFind.Action(text));
             Assert(QuickFind.Action("з")==null&&QuickFind.Action("отпуск")==null&&QuickFind.Action("")==null,"An action is offered for nothing.");
         });
         test("The search keeps beside Start in the dock until it is moved, and the line stands after the pair",()=>
