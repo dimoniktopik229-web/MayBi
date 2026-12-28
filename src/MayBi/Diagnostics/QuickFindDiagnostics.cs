@@ -55,7 +55,7 @@ internal static class QuickFindDiagnostics
                 check(style+": every answer is shown whole",Whole(find));
                 foreach(var (text,name) in new[]{("звук","volume"),("яркость","brightness"),("блютуз","bluetooth"),("тёмный","dark")})
                 {
-                    find.FixtureType(text);await Task.Delay(450);find.UpdateLayout();if(style=="Glass"||name=="volume")Save((FrameworkElement)find.Content,prefix+name);
+                    find.FixtureType(text);await Task.Delay(450);find.UpdateLayout();check(style+": new words begin at their own first answer ("+name+")",find.Chosen==(name is "volume" or "brightness"?1:0));if(style=="Glass"||name=="volume")Save((FrameworkElement)find.Content,prefix+name);
                     check($"{style}: {text} is answered at once",find.Shown.First().Kind==FindKind.Action);
                 }
                 find.FixtureType("фото",QuickFind.Files);await Task.Delay(450);find.UpdateLayout();if(style=="Glass")Save((FrameworkElement)find.Content,prefix+"files");
