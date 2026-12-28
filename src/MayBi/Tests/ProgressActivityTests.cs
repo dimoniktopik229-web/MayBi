@@ -168,6 +168,34 @@ internal static class ProgressActivityTests
             }
             finally{folder.Delete(true);}
         });
+        test("An unchanged History file is not copied again while a download runs",()=>
+        {
+            var folder=Directory.CreateTempSubdirectory("maybi-progress-test-");
+            try
+            {
+                string history=Path.Combine(folder.FullName,"History"),partial=Path.Combine(folder.FullName,"big.zip.crdownload");
+                string Q(string path)=>"'"+path.Replace("'","''")+"'";
+                int open=OpenTestDatabase(history,out var db);
+                try
+                {
+                    Assert(open==0&&ExecuteTestSql(db,$"""
+                        PRAGMA journal_mode=WAL;
+                        CREATE TABLE downloads(current_path TEXT,target_path TEXT,received_bytes INTEGER,total_bytes INTEGER,state INTEGER);
+                        INSERT INTO downloads VALUES({Q(partial)},'big.zip',10,100,0);
+                        """,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero)==0);
+                    File.WriteAllBytes(partial,new byte[20]);
+                    using var source=new BrowserDownloads(folder.FullName,()=>{},()=>new[]{history},()=>Array.Empty<string>());
+                    var now=DateTimeOffset.UtcNow;
+                    Assert(source.Poll(now).Single() is {Total:100}&&source.HistoryCopies==1);
+                    Assert(source.Poll(now.AddSeconds(2)).Single() is {Total:100}&&source.HistoryCopies==1,"Nothing changed, so nothing is copied.");
+                    // The writer keeps the database open, as a browser does.
+                    Assert(ExecuteTestSql(db,"UPDATE downloads SET total_bytes=200;",IntPtr.Zero,IntPtr.Zero,IntPtr.Zero)==0);
+                    Assert(source.Poll(now.AddSeconds(4)).Single() is {Total:200}&&source.HistoryCopies==2,"A change is read at the next poll.");
+                }
+                finally{CloseTestDatabase(db);}
+            }
+            finally{folder.Delete(true);}
+        });
         test("Firefox downloads.json supplies the real name, size and pause of a partial file",()=>
         {
             var folder=Directory.CreateTempSubdirectory("maybi-progress-test-");

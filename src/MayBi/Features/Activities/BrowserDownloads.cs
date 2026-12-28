@@ -22,6 +22,8 @@ internal sealed class BrowserDownloads : IDisposable
     private DateTimeOffset historyAt;
     private volatile bool dirty=true,active,disposed;
     internal bool Active=>active;
+    // How many times a History file was copied and queried.
+    internal int HistoryCopies {get;private set;}
 
     private sealed record Stamp(long Length,DateTime Written,DateTime Created);
     private sealed class Transfer(string id)
@@ -172,6 +174,7 @@ internal sealed class BrowserDownloads : IDisposable
         {
             if(disposed)return;
             string[] present=paths.Where(p=>IsChromium(p)&&File.Exists(p)).ToArray();if(present.Length==0)break;
+            HistoryCopies++;
             foreach(var (path,row) in ChromiumDownloadHistory.Read(history,present))
                 if(!matches.TryGetValue(path,out var old)||!path.Equals(old.CurrentPath,StringComparison.OrdinalIgnoreCase)&&path.Equals(row.CurrentPath,StringComparison.OrdinalIgnoreCase))
                     matches[path]=row;
