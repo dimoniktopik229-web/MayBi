@@ -411,6 +411,8 @@ public sealed partial class ProductivityService : IDisposable
             path=System.IO.Path.Combine(_cache,Guid.NewGuid().ToString("N")+".png");
             using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(ProtectImage(png.AsSpan()));
             _imageHashes[path]=hash;_encryptedImages.Add(path);
+            // Just encoded and written here: the list does not need to decrypt and decode it to trust it.
+            if(GetImageFile(path) is {} written)_validatedImages[path]=(written.Length,written.LastWriteTimeUtc);
             Clips.Insert(0,new(){Kind="image",ImagePath=path}); TrimClips(); Commit(); return true;
         }
         catch(Exception ex) { if(path!=null)DeleteImage(path); ReportError(ex); return false; }
