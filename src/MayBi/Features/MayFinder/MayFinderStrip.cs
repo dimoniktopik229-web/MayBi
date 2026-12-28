@@ -42,7 +42,7 @@ internal sealed class StripChip:Button
         UI.LocalizedName(this,name);ToolTip=Localization.Text(name);
         MouseEnter+=(_,_)=>Mark();MouseLeave+=(_,_)=>Mark();MayFinderAppearance.Preserve(this);
     }
-    private static ControlTemplate Bare()
+    internal static ControlTemplate Bare()
     {
         var face=new FrameworkElementFactory(typeof(Border));face.SetValue(Border.BackgroundProperty,Brushes.Transparent);
         face.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));return new(typeof(Button)){VisualTree=face};
@@ -188,6 +188,8 @@ internal sealed class MayFinderStrip
         internal readonly ProgramFace Program=new();
         internal readonly Ellipse Unread=new(){Width=6,Height=6,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Visibility=Visibility.Collapsed};
         internal Path? Tray;
+        internal readonly StackPanel Buttons=new(){Orientation=Orientation.Horizontal,Margin=new(4,0,-4,0),Visibility=Visibility.Collapsed};
+        internal Action<string>? Pressed;
     }
     internal StripChip Make(string id,Settings settings,Faces faces)
     {
@@ -198,7 +200,8 @@ internal sealed class MayFinderStrip
             case MayFinderLayout.Find:return new(id,Caption(id),Line(FindLine,Ink.Main),30,Ink.Hover);
             case MayFinderLayout.App:
                 Words(faces.Program.Name,Ink.Main);
-                return new(id,Caption(id),new StackPanel{Orientation=Orientation.Horizontal,Children={faces.Program.Icon,faces.Program.Name}},30,Ink.Hover){Extra=faces.Program.Name};
+                foreach(var (button,name,line) in new[]{("minimize","Minimize window","M0 5H9"),("restore","Restore the size of the window","M.5 1H8.5V9H.5Z"),("close","Close window","M.5 1L8.5 9M8.5 1L.5 9")})faces.Buttons.Children.Add(WindowButton(faces,button,name,line));
+                return new(id,Caption(id),new StackPanel{Orientation=Orientation.Horizontal,Children={faces.Program.Icon,faces.Program.Name,faces.Buttons}},30,Ink.Hover){Extra=faces.Program.Name};
             case "Network":
                 Words(faces.Network.Value,Ink.Main);Words(faces.Network.Unit,Ink.Quiet);
                 var arrow=new Path{Data=Geometry.Parse("M0,0 V9 M-3.5,5.5 L0,9 L3.5,5.5"),Stroke=Ink.Down,StrokeThickness=1.7,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Margin=new(4,0,4,0),VerticalAlignment=VerticalAlignment.Center};
@@ -211,6 +214,16 @@ internal sealed class MayFinderStrip
                 faces.Unread.Fill=ThemePalette.AccentBrush(ThemeSurface.Capsules,settings);
                 return new(id,Caption(id),new Grid{Children={Line(BellLine,Ink.Main),faces.Unread}},30,Ink.Hover);
         }
+    }
+    private Button WindowButton(Faces faces,string id,string name,string line)
+    {
+        var plate=new Border{Width=21,Height=22,CornerRadius=new(7),Background=Brushes.Transparent,Margin=new(1,0,1,0),
+            Child=new Path{Data=Geometry.Parse(line),Stroke=Ink.Main,StrokeThickness=1.3,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        var button=new Button{Template=StripChip.Bare(),Content=plate,Focusable=false,Cursor=System.Windows.Input.Cursors.Hand,ToolTip=Localization.Text(name)};
+        UI.LocalizedName(button,name);AutomationProperties.SetAutomationId(button,"strip-window-"+id);MayFinderAppearance.Preserve(button);
+        button.MouseEnter+=(_,_)=>plate.Background=Ink.Hover;button.MouseLeave+=(_,_)=>plate.Background=Brushes.Transparent;
+        // The press is for the button alone: the program item under it would open its panel.
+        button.Click+=(_,e)=>{e.Handled=true;faces.Pressed?.Invoke(id);};return button;
     }
     internal static void TurnTray(Faces faces,bool open){if(faces.Tray!=null)faces.Tray.Data=Geometry.Parse(open?UpLine:DownLine);}
     private FrameworkElement StartIcon(Settings settings)

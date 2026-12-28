@@ -15,6 +15,9 @@ public sealed partial class Settings
     public string StartPlace {get;set;}="Corner";
     // The magnifier that stands beside the Start icon in the dock and on the MayFinder strip.
     public bool StartSearchBeside {get;set;}=true;
+    // What only that search answers: the texts copied lately and a question to May Ai.
+    public bool StartSearchClips {get;set;}=true;
+    public bool StartSearchAi {get;set;}=true;
     // The icon the white one took the place of.
     public string StartMenuIconBefore {get;set;}="Concept10";
 }

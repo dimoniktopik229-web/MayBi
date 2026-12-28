@@ -16,6 +16,12 @@ public sealed partial class Settings
     public string MayFinderStripOrder {get;set;}=MayBi.MayFinderLayout.DefaultOrder;
     public bool MayFinderWingsGrow {get;set;}=true;
     public bool MayFinderPlatesJoin {get;set;}=true;
+    // A clear MayFinder turns to glass while a maximized window is on its screen.
+    public bool MayFinderSmartClear {get;set;}=true;
+    // Beside the name of a maximized program: minimize, restore, close. Its own title bar keeps the same three, so this is off.
+    public bool MayFinderWindowButtons {get;set;}
+    // On the strip: a double click on an empty place shows the desktop, the wheel turns the virtual desktops.
+    public bool MayFinderGestures {get;set;}=true;
 }
 
 public sealed class MayFinderStripLook

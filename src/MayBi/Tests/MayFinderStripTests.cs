@@ -77,6 +77,6 @@ internal static class MayFinderStripTests
         test("MayFinder strip settings travel with profiles, resets and backups",()=>SettingPathTests.Follow(
             (nameof(Settings.MayFinderLayout),"Wings"),(nameof(Settings.MayFinderCapsuleTransparency),40),(nameof(Settings.MayFinderStrips),new Dictionary<string,MayFinderStripLook>{["Line"]=new(){Transparency=55,Height=34,Hide=true,Reserve=false}}),
             (nameof(Settings.MayFinderStripItems),"App,Tray"),(nameof(Settings.MayFinderStripOrder),"Start,Find,Network|App,Language,Tray,Control,Notifications"),
-            (nameof(Settings.MayFinderWingsGrow),false),(nameof(Settings.MayFinderPlatesJoin),false),(nameof(Settings.StartMenuIconBefore),"WindowsBlue"),(nameof(Settings.StartPlace),"Finder")));
+            (nameof(Settings.MayFinderWingsGrow),false),(nameof(Settings.MayFinderPlatesJoin),false),(nameof(Settings.MayFinderSmartClear),false),(nameof(Settings.MayFinderWindowButtons),true),(nameof(Settings.MayFinderGestures),false),(nameof(Settings.StartMenuIconBefore),"WindowsBlue"),(nameof(Settings.StartPlace),"Finder")));
     }
 }

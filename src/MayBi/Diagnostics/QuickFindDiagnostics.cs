@@ -44,7 +44,7 @@ internal static class QuickFindDiagnostics
             foreach(string style in new[]{"Glass","Dark","Light"})
             {
                 string prefix=style.ToLowerInvariant()+"-";s.MayFinderStyle=style;Accessibility.Configure(s);app.ChangeSettings();
-                find.Fixture(open,apps,files,"фото","звук","тёмный");find.Open(null,false);
+                find.Fixture(open,apps,files,"фото","звук","тёмный");find.FixtureClips(new(){Text="Встреча с дизайнером в 15:00",Timestamp=DateTimeOffset.UtcNow.AddMinutes(-3)},new(){Text="Цвет фона #F2A07C",Timestamp=DateTimeOffset.UtcNow.AddMinutes(-20)});find.Open(null,false);
                 if(style=="Glass"){await Task.Delay(120);Save((FrameworkElement)find.Content,prefix+"growing");}
                 await Task.Delay(900);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"home");
                 check(style+": the empty search offers the open windows",find.Shown.Count(r=>r.Kind==FindKind.Window)==3);
@@ -56,6 +56,13 @@ internal static class QuickFindDiagnostics
                 {
                     find.FixtureType(text);await Task.Delay(450);find.UpdateLayout();if(style=="Glass"||name=="volume")Save((FrameworkElement)find.Content,prefix+name);
                     check($"{style}: {text} is answered at once",find.Shown.First().Kind==FindKind.Action);
+                }
+                if(style=="Glass")
+                {
+                    find.FixtureType("встреча");await Task.Delay(450);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"copied");check("A copied text is found",find.Shown.First().Kind==FindKind.Clip);
+                    find.FixtureType("как снять окно");await Task.Delay(450);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"question");check("A question goes to May Ai first",find.Shown.First().Kind==FindKind.Ask);
+                    find.FixtureAnswer("как снять окно",null);await Task.Delay(300);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"thinking");
+                    find.FixtureAnswer("как снять окно","Нажмите Win + Shift + S и выберите «Окно». Снимок сразу появится в острове, оттуда его можно перетащить в чат или папку.");await Task.Delay(450);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"answer");
                 }
                 find.FixtureType("фото",QuickFind.Files);await Task.Delay(450);find.UpdateLayout();if(style=="Glass")Save((FrameworkElement)find.Content,prefix+"files");
                 check(style+": a filter leaves only its own kind",find.Shown.All(r=>r.Kind==FindKind.File)&&find.Shown.Any());

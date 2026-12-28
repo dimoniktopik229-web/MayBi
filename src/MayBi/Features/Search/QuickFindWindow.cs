@@ -43,6 +43,10 @@ internal sealed class QuickFindWindow:StableWindow
     private IReadOnlyList<DockWindow> windows=[];
     private IReadOnlyList<InstalledApp> installed=[];
     private string[] files=[];
+    private ClipItem[] copied=[];
+    // The question put to May Ai here; its answer takes the place of the found rows until the text changes.
+    private Answer? answer;
+    private sealed record Answer(string Question,string? Text=null,bool Failed=false);
     private int selected=-1,opening;
     private bool opened,disposed,fromDock;
     private string lookBefore="Glass";
@@ -65,7 +69,7 @@ internal sealed class QuickFindWindow:StableWindow
         MayFinderGlass.Attach(this,0,()=>contour,scaleBackdropWithThemeOpacity:false);MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);
         field=new TextBox{MaxLength=200,Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0),FocusVisualStyle=null,VerticalContentAlignment=VerticalAlignment.Center,FontFamily=StartCards.Font,FontSize=15.5,FontWeight=FontWeights.Medium};
         UI.LocalizedName(field,"What to find?¦find");AutomationProperties.SetAutomationId(field,"quick-find-text");
-        field.TextChanged+=(_,_)=>{Render();Ask();};
+        field.TextChanged+=(_,_)=>{answer=null;Render();Ask();};
         body.RenderTransform=growth;root.Children.Add(skin);root.Children.Add(body);Content=root;
         PreviewKeyDown+=Keys;
         Deactivated+=(_,_)=>{if(!diagnostic&&opened)Collapse(false);};
@@ -90,7 +94,7 @@ internal sealed class QuickFindWindow:StableWindow
         fromDock=!finder;edge=anchor?.Edge??(finder?"Top":app.Settings.MayDockEdge);monitor=screen.DeviceName;icon=anchor?.Icon??Rect.Empty;
         var area=screen.WorkingArea;work=new(area.X,area.Y,area.Width,area.Height);scale=Native.Scale(screen);
         frame=StartDockLayout.Place(work,scale,anchor,edge,size:new(PaneWidth,Tallest),lead:finder?68:null);
-        previous=activate?Native.GetForegroundWindow():IntPtr.Zero;opened=true;filter=QuickFind.All;filesFor=filesNote="";files=[];
+        previous=activate?Native.GetForegroundWindow():IntPtr.Zero;opened=true;answer=null;filter=QuickFind.All;filesFor=filesNote="";files=[];
         Width=frame.Window.Width;Height=frame.Window.Height;body.Width=frame.Pane.Width;
         Dress();if(field.Text.Length>0)field.Clear();else Render();
         Left=work.X/scale+frame.Window.X;Top=work.Y/scale+frame.Window.Y;
@@ -173,8 +177,10 @@ internal sealed class QuickFindWindow:StableWindow
         Child=new TextBlock{Text=text,FontSize=11.5,FontWeight=FontWeights.SemiBold,Foreground=palette.Ink,VerticalAlignment=VerticalAlignment.Center}
     };
 
+    private IReadOnlyList<ClipItem> Clips=>!app.Settings.StartSearchClips?[]:diagnostic?copied:app.Productivity.ClipboardEnabled?app.Productivity.Clips:[];
     private void Render()
     {
+        if(answer!=null){ShowAnswer();return;}
         if(body.Child==null)return;var palette=MayFinderAppearance.Live;string text=field.Text.Trim();
         hint.Visibility=field.Text.Length==0?Visibility.Visible:Visibility.Collapsed;clear.Visibility=field.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
         var held=selected>=0&&selected<rows.Count?rows[selected].Row:null;
@@ -188,6 +194,7 @@ internal sealed class QuickFindWindow:StableWindow
                     var forget=new MenuItem{Header=Localization.Text("Clear history")};forget.Click+=(_,_)=>{past.Update(null);Render();};chip.ContextMenu=new(){Items={forget}};chips.Children.Add(chip);}
             }
             var open=QuickFind.Open(windows);if(open.Length>0){Heading("Open now¦find");foreach(var row in open)Add(row,"");}
+            var copied=QuickFind.Copied(Clips);if(copied.Length>0){Heading("You copied¦find");foreach(var row in copied)Add(row,"");}
         }
         else
         {
@@ -197,7 +204,7 @@ internal sealed class QuickFindWindow:StableWindow
                 string chosen=id;var chip=Chip(Localization.Text(id),filter==id,()=>{filter=chosen;Render();field.Focus();},palette);
                 AutomationProperties.SetAutomationId(chip,"quick-find-"+id);AutomationProperties.SetItemStatus(chip,filter==id?Localization.Text("Selected"):"");chips.Children.Add(chip);
             }
-            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,filesFor==text?files:[]);
+            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,filesFor==text?files:[],Clips);
             foreach(var group in groups){Heading(group.Title);foreach(var row in group.Rows)Add(row,text);}
             if(filter==QuickFind.Files&&groups.Length==0&&(!app.Settings.StartSearchEverything||filesNote.Length>0))Note(app.Settings.StartSearchEverything?Localization.Text(filesNote):Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));
             else if(groups.Length==0)Note(Localization.Text("Nothing here. Look in “All”¦find"));
@@ -232,6 +239,8 @@ internal sealed class QuickFindWindow:StableWindow
             FindKind.Window=>StartCards.AppTile(((DockWindow)row.Target!).Shortcut,30,!diagnostic,palette),
             FindKind.App=>StartCards.AppTile((Shortcut)row.Target!,30,!diagnostic,palette),
             FindKind.File=>CornerStartWindow.SearchFileTile((string)row.Target!,30,!diagnostic,palette),
+            FindKind.Clip=>StartCards.Tile("clipboard",StartCards.Gradient("#5FC0A8","#2B8A74"),30),
+            FindKind.Ask=>StartCards.Tile("messages",StartCards.Gradient("#A08BFF","#6A4FD8"),30),
             FindKind.Web=>StartCards.Tile("search",StartCards.Gradient("#4AA3FF","#1F6FD6"),30),
             FindKind.Tool=>StartCards.Tile("grid",StartCards.Gradient("#AE8BFF","#7B55E0"),30),
             _=>StartCards.Tile("settings",StartCards.Gradient("#F79A63","#E0663A"),30)
@@ -305,7 +314,7 @@ internal sealed class QuickFindWindow:StableWindow
     }
     private void Keys(object sender,KeyEventArgs e)
     {
-        if(e.Key==Key.Escape){e.Handled=true;if(field.Text.Length>0&&Keyboard.Modifiers==ModifierKeys.Shift)field.Clear();else Collapse(true);return;}
+        if(e.Key==Key.Escape){e.Handled=true;Collapse(true);return;}
         if(!field.IsKeyboardFocusWithin)return;
         if(e.Key is Key.Down or Key.Up&&Keyboard.Modifiers==ModifierKeys.None&&rows.Count>0){e.Handled=true;Select(e.Key==Key.Down?Math.Min(selected+1,rows.Count-1):Math.Max(selected-1,0));rows[selected].Button.BringIntoView();}
         else if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.Control&&field.Text.Trim().Length>0&&app.Settings.StartSearchWeb){e.Handled=true;Start(new(FindKind.Web,field.Text.Trim(),""));}
@@ -313,8 +322,9 @@ internal sealed class QuickFindWindow:StableWindow
     }
     private void Start(FindRow row)
     {
-        if(row.Kind==FindKind.Action)return;string text=field.Text.Trim();if(text.Length>0)past.Update(text);
-        Collapse(false);if(diagnostic)return;
+        if(row.Kind==FindKind.Action)return;if(row.Kind==FindKind.Ask){past.Update(row.Name);AskMayAi(row.Name);return;}string text=field.Text.Trim();if(text.Length>0)past.Update(text);
+        // A copied text goes back into the window the person came from.
+        var home=previous;Collapse(row.Kind==FindKind.Clip);if(diagnostic)return;
         // Our window lets go of the focus first, then the chosen thing takes it.
         Dispatcher.BeginInvoke(async()=>
         {
@@ -324,6 +334,7 @@ internal sealed class QuickFindWindow:StableWindow
                 {
                     case FindKind.Window:await DockWindowCatalog.SelectAsync((DockWindow)row.Target!,false,default);break;
                     case FindKind.App:ShortcutService.Open((Shortcut)row.Target!);break;
+                    case FindKind.Clip:await Paste((ClipItem)row.Target!,home);break;
                     case FindKind.File:ShortcutService.Open(new(){Name=row.Name,Target=(string)row.Target!});break;
                     case FindKind.Setting:var found=(SettingsSearchItem)row.Target!;app.ShowSettings(found.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(found);break;
                     case FindKind.Tool:if((string)row.Target! is "notifications")app.OpenNotifications();else app.OpenStartFeature((string)row.Target!);break;
@@ -332,6 +343,55 @@ internal sealed class QuickFindWindow:StableWindow
             }
             catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}
         });
+    }
+
+    private async Task Paste(ClipItem clip,IntPtr home)
+    {
+        if(!app.Productivity.TryCopyClip(clip)){app.Notify(Localization.Text("Search"),Localization.Text("Could not copy. The clipboard may be busy; try again."));return;}
+        for(int wait=0;wait<10&&home!=IntPtr.Zero&&Native.GetForegroundWindow()!=home;wait++)await Task.Delay(40);
+        // Nowhere to put it: it stays copied, ready for the person's own Ctrl+V.
+        if(home==IntPtr.Zero||Native.GetForegroundWindow()!=home||DockWindowCatalog.Desktop(home)){app.Notify(Localization.Text("Search"),Localization.Text("Copied."));return;}
+        KeyChord.Press(0x11,0x56);
+    }
+
+    // ---- May Ai
+
+    private async void AskMayAi(string question)
+    {
+        if(diagnostic)return;
+        if(!app.Assistant.Options.Enabled||!app.Assistant.Setup.Chat.Configured){Collapse(false);app.ShowAssistantProviders();return;}
+        answer=new(question);Render();
+        var mine=answer;bool sent=false;string text="";
+        try{sent=await app.Assistant.Send(question);text=sent?app.Assistant.Conversation.Messages.LastOrDefault(m=>m.Role=="assistant"&&!string.IsNullOrWhiteSpace(m.Text))?.Text??"":Localization.Text(app.Assistant.Status);}
+        catch(Exception ex){app.Store.Log(ex);text=ex.Message;}
+        if(disposed||!ReferenceEquals(answer,mine))return;answer=new(question,text,!sent);if(opened)Render();
+    }
+    private void ShowAnswer()
+    {
+        var palette=MayFinderAppearance.Live;var (question,text,failed)=answer!;answers.Children.Clear();rows.Clear();selected=-1;
+        hint.Visibility=Visibility.Collapsed;clear.Visibility=Visibility.Visible;
+        var asked=StartCards.Text(question,13,StartCards.Muted(palette));asked.TextWrapping=TextWrapping.Wrap;asked.Margin=new(6,8,6,8);answers.Children.Add(asked);
+        var name=StartCards.Text(AssistantChatPresentation.AssistantName,13.5,palette.Ink,FontWeights.SemiBold);name.VerticalAlignment=VerticalAlignment.Center;name.Margin=new(8,0,0,0);
+        answers.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Margin=new(4,0,0,0),Children={StartCards.Tile("messages",StartCards.Gradient("#A08BFF","#6A4FD8"),24),name}});
+        if(text==null)
+        {
+            var dots=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(38,12,0,14),Height=8};UI.LocalizedName(dots,"Thinking…");
+            for(int i=0;i<3;i++)
+            {
+                var dot=new System.Windows.Shapes.Ellipse{Width=6,Height=6,Fill=palette.Ink,Opacity=.5,Margin=new(0,0,5,0)};dots.Children.Add(dot);if(!Motion.Enabled)continue;
+                var pulse=new DoubleAnimation(.3,.95,TimeSpan.FromMilliseconds(420)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,BeginTime=TimeSpan.FromMilliseconds(i*160)};StartMotion.Pace(pulse);dot.BeginAnimation(OpacityProperty,pulse);
+            }
+            answers.Children.Add(dots);
+        }
+        else
+        {
+            var words=StartCards.Text(text,14,palette.Ink);words.TextWrapping=TextWrapping.Wrap;words.TextTrimming=TextTrimming.None;words.LineHeight=22;words.Margin=new(36,6,8,12);AutomationProperties.SetLiveSetting(words,AutomationLiveSetting.Polite);answers.Children.Add(words);
+            var line=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(34,0,0,8)};
+            if(!failed)line.Children.Add(Pill("Copy",()=>{try{Clipboard.SetText(text);}catch(System.Runtime.InteropServices.COMException ex){app.Store.Log(ex);}}));
+            line.Children.Add(Pill("Continue in the chat¦find",()=>{Collapse(false);app.ShowAssistant();}));answers.Children.Add(line);
+        }
+        Fit();
+        Button Pill(string caption,Action press){var pill=Chip(Localization.Text(caption),false,press,palette);pill.Height=34;pill.Tag=new CornerRadius(12);pill.Padding=new(14,0,14,0);((TextBlock)pill.Content).MaxWidth=220;return pill;}
     }
 
     // ---- What there is to find
@@ -373,5 +433,7 @@ internal sealed class QuickFindWindow:StableWindow
         if(!diagnostic)throw new InvalidOperationException("Search fixtures require isolated diagnostics.");
         windows=open;installed=apps;files=paths;filesFor=field.Text.Trim();foreach(string text in searched.Reverse())past.Update(text);Render();
     }
+    internal void FixtureClips(params ClipItem[] clips){if(!diagnostic)throw new InvalidOperationException("Search fixtures require isolated diagnostics.");copied=clips;Render();}
+    internal void FixtureAnswer(string question,string? text){if(!diagnostic)throw new InvalidOperationException("Search fixtures require isolated diagnostics.");answer=new(question,text);Render();}
     internal void FixtureType(string text,string kind=QuickFind.All){if(!diagnostic)throw new InvalidOperationException("Search fixtures require isolated diagnostics.");filter=kind;filesFor=text;field.Text=text;Render();}
 }
