@@ -54,6 +54,7 @@
     "MayFinderSmartClear": true,
     "MayFinderWindowButtons": false,
     "MayFinderGestures": true,
+    "MayFinderAllScreens": false,
     "StartMenuIconBefore": "Concept10",
     "StartSearchBeside": true,
     "StartSearchClips": true,

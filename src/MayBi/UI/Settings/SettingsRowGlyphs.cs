@@ -355,6 +355,7 @@ internal static class SettingsRowGlyphs
         ["Windows below the strip"]=("preview","ms1.8 M 3.5 5 H 20.5 V 8 H 3.5 Z M 6 12.5 H 18 V 19.5 H 6 Z"),
         ["Strip transparency"]=("size","ms1.8 M 12 3.5 C 15 7 17.6 10 17.6 13.4 A 5.6 5.6 0 0 1 6.4 13.4 C 6.4 10 9 7 12 3.5 Z"),
         ["Capsule transparency"]=("size","ms1.8 M 12 3.5 C 15 7 17.6 10 17.6 13.4 A 5.6 5.6 0 0 1 6.4 13.4 C 6.4 10 9 7 12 3.5 Z"),
+        ["On which screens¦strip"]=("indicator","ms1.8 M 5 5 H 19 A 2 2 0 0 1 21 7 V 15 A 2 2 0 0 1 19 17 H 5 A 2 2 0 0 1 3 15 V 7 A 2 2 0 0 1 5 5 Z M 9 20.5 H 15 M 12 17 V 20.5"),
         ["Hide until needed¦strip"]=("indigo","ms2.2 M 6 15 L 12 9 L 18 15"),
         ["Strip height"]=("size","ms2.2 M 4 10 V 4 H 10 M 20 14 V 20 H 14 M 4 4 L 10.5 10.5 M 20 20 L 13.5 13.5"),
         ["Left capsule¦row"]=("background","f F1 M14.05 14.75H14.52C17.42 14.75 19.77 17.1 19.77 20C19.77 22.9 17.42 25.25 14.52 25.25H14.05C11.15 25.25 8.8 22.9 8.8 20C8.8 17.1 11.15 14.75 14.05 14.75Z|s1.87@0.55 M25.6 15.57H26.53C28.98 15.57 30.97 17.55 30.97 20H30.97C30.97 22.45 28.98 24.43 26.53 24.43L25.6 24.43C23.15 24.43 21.17 22.45 21.17 20H21.17C21.17 17.55 23.15 15.57 25.6 15.57Z"),

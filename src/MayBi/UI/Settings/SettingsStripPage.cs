@@ -73,7 +73,8 @@ public sealed partial class SettingsWindow
             CardRow("Look¦finder","",StartChoice("MayFinder look",["Glass¦finder","Black¦finder","White¦finder","Like Windows¦finder"],Math.Max(0,Array.IndexOf(styles,s.MayFinderStyle)),index=>s.MayFinderStyle=styles[index])),
             CardRow("Strip transparency","The panels that open stay glass.",TrackNumber("Strip transparency","finder-strip-clear",look.Transparency,0,100,0," %",value=>MayFinderLayout.Edit(s).Transparency=(int)value,5)),
             SmartClearRow(s),
-            CardRow("Hide until needed¦strip","It slides out from the top edge.",GestureSwitch("Hide the strip until needed",look.Hide,on=>MayFinderLayout.Edit(s).Hide=on))
+            CardRow("Hide until needed¦strip","It slides out from the top edge.",GestureSwitch("Hide the strip until needed",look.Hide,on=>MayFinderLayout.Edit(s).Hide=on)),
+            CardRow("On which screens¦strip","",StartChoice("Screens of the strip",["Main¦screens","All¦screens"],s.MayFinderAllScreens?1:0,index=>s.MayFinderAllScreens=index==1))
         };
         if(layout!=MayFinderLayout.Wings)view.Add(CardRow("Strip height","",TrackNumber("Strip height","finder-strip-height",look.Height,MayFinderLayout.LowestHeight,MayFinderLayout.TallestHeight,MayFinderLayout.UsualHeight," px",value=>MayFinderLayout.Edit(s).Height=(int)value)));
         page.Children.Add(TaggedCard("Strip look",PageCard("Look and behavior¦strip",view.ToArray())));

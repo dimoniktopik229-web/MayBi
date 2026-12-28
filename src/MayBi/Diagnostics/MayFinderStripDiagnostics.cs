@@ -58,6 +58,18 @@ internal static class MayFinderStripDiagnostics
                     check("Plates: an item pulled down leaves the strip",!MayFinderLayout.Shows(s,"Network"));
                     s.MayFinderStripItems=MayFinderLayout.DefaultItems;s.MayFinderStripOrder=MayFinderLayout.DefaultOrder;await Apply();
                 }
+                // The other monitors: the same items without an island, and a panel under the item that was pressed there.
+                finder.DiagnosticSecondScreen=s.MayFinderAllScreens=true;await Apply();
+                check(layout+": another monitor gets its own strip with the same items",finder.OtherScreens is [var other]&&other.Left.IsVisible&&other.Right.IsVisible&&
+                    other.LeftSide!.Chips.Select(c=>c.Id).SequenceEqual(finder.StripLeft!.Chips.Select(c=>c.Id))&&other.RightSide!.Chips.Select(c=>c.Id).SequenceEqual(finder.StripRight!.Chips.Select(c=>c.Id)));
+                if(finder.OtherScreens is [var second])
+                {
+                    Second("second-screen");second.Chip("Control")!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));await Settle(450);
+                    check(layout+": its panel opens there, and only its own item is marked",finder.FlyoutWindow.IsVisible&&second.Chip("Control")!.Open&&!finder.StripRight!.Chip("Control")!.Open);Second("second-screen-panel");
+                    second.Chip("Control")!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));await Settle(350);
+                    check(layout+": a second click there closes it",!finder.FlyoutWindow.IsVisible);
+                }
+                finder.DiagnosticSecondScreen=s.MayFinderAllScreens=false;await Apply();check(layout+": back on one monitor, the second strip is gone",finder.OtherScreens.Count==0);
                 // The ideas: glass under a maximized window, its buttons, and the empty place.
                 s.MayFinderWindowButtons=true;MayFinderLayout.Edit(s).Transparency=100;finder.DiagnosticStripCovered=true;app.ChangeSettings();finder.DiagnosticPositionCapsules();finder.DiagnosticEnvironment();await Settle(500);
                 check(layout+": under a maximized window a clear strip is glass again",finder.StripClear()==0);
@@ -105,6 +117,7 @@ internal static class MayFinderStripDiagnostics
             Localization.Configure(s);app.ChangeSettings();if(!visible)island.Hide();
         }
 
+        void Second(string name)=>Draw(finder,island,Path.Combine(folder,$"{s.MayFinderLayout}-{name}.png"),new(.2,.03),finder.OtherScreens[0]);
         async Task Apply(){app.ChangeSettings();finder.DiagnosticPositionCapsules();await Settle(420);}
         async Task Settle(int ms){await Task.Delay(ms);await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);island.UpdateLayout();}
         void Scene(string name,StripBackdrop behind,int clear)=>Draw(finder,island,Path.Combine(folder,$"{s.MayFinderLayout}-{name}{(clear>0?"-"+clear:"")}.png"),behind);
@@ -134,7 +147,7 @@ internal static class MayFinderStripDiagnostics
         return Side(finder.StripLeft!,true)&&Side(finder.StripRight!,false);
     }
     // The windows as they stand on the screen, over a painted wallpaper of the given brightness.
-    private static void Draw(MayFinderWindow finder,OverlayWindow island,string path,StripBackdrop behind)
+    private static void Draw(MayFinderWindow finder,OverlayWindow island,string path,StripBackdrop behind,MayFinderWindow.ScreenStrip? other=null)
     {
         var middle=island.PointToScreen(new Point(island.ActualWidth/2,0));var screen=System.Windows.Forms.Screen.FromPoint(new((int)middle.X,1)).Bounds;
         const double height=460;var drawing=new DrawingVisual();
@@ -143,7 +156,7 @@ internal static class MayFinderStripDiagnostics
             var area=new Rect(0,0,screen.Width,height);
             if(behind.Spread>.1)dc.DrawImage(AssistantLookDiagnostics.Lake(screen.Width,(int)(screen.Width*.5625)),new Rect(0,-260,screen.Width,screen.Width*.5625));
             else dc.DrawRectangle(new LinearGradientBrush(Shade(behind.Light),Shade(behind.Light*.8),90),null,area);
-            foreach(var window in new[]{finder.TrafficWindow,finder.ToolsWindow,(Window)island,finder.FlyoutWindow,finder.NotificationWindow})
+            foreach(var window in other!=null?new Window?[]{other.Left,other.Right,finder.FlyoutWindow}:[finder.TrafficWindow,finder.ToolsWindow,island,finder.FlyoutWindow,finder.NotificationWindow])
             {
                 if(window is not {IsVisible:true})continue;var at=Physical(window);at.Offset(-screen.Left,-screen.Top);
                 // Drawn once into a picture of its own: a brush over a living window keeps the colors and places of an earlier picture.
