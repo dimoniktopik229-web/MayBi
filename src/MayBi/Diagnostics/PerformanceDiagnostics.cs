@@ -4,13 +4,16 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace MayBi;
 
@@ -59,6 +62,7 @@ internal static class PerformanceDiagnostics
                 int[] collections={GC.CollectionCount(0),GC.CollectionCount(1),GC.CollectionCount(2)};long meter=app.Audio.DiagnosticMeterReads,characterTicks=AssistantIdleMotion.DiagnosticEvaluations;var watch=Stopwatch.StartNew();
                 long backdropSync=NativeSurfaceBackdrop.TotalSyncRequests,backdropPosition=NativeSurfaceBackdrop.TotalPositionUpdates;int materialUpdates=island.IslandMaterialUpdates,materialSync=island.IslandMaterialSynchronizations;
                 File.AppendAllText(Path.Combine(directory,"progress.txt"),$"START {run}/{runs} {scenario}\n");
+                using var stalls=new UiStallProbe(island.Dispatcher);
                 while(watch.Elapsed.TotalSeconds<duration)
                 {
                     if(scenario=="settings-slider")
@@ -70,7 +74,7 @@ internal static class PerformanceDiagnostics
                 }
                 watch.Stop();FrameTelemetry.Observe=null;process.Refresh();
                 var intervals=frames.OrderBy(v=>v).ToArray();double? Percentile(double fraction)=>intervals.Length==0?null:intervals[Math.Min(intervals.Length-1,(int)(intervals.Length*fraction))];
-                results.Add(new{scenario,run,characterReference=AssistantOrb.ReferenceTransformsForDiagnostics,characterClockEvaluations=AssistantIdleMotion.DiagnosticEvaluations-characterTicks,backdropReferenceSync=NativeSurfaceBackdrop.ReferenceSyncForDiagnostics,nativeBackdropSyncRequests=NativeSurfaceBackdrop.TotalSyncRequests-backdropSync,nativeBackdropPositionUpdates=NativeSurfaceBackdrop.TotalPositionUpdates-backdropPosition,islandMaterialUpdates=island.IslandMaterialUpdates-materialUpdates,islandMaterialSynchronizations=island.IslandMaterialSynchronizations-materialSync,frameLimit=Motion.FrameLimit,systemCpu=app.Usage.cpu,monitor=screen.DeviceName,refreshHzStart=refreshStart,refreshHzEnd=Native.RefreshRate(screen),dpiScale=Native.Scale(screen),seconds=watch.Elapsed.TotalSeconds,cpuPercent=(process.TotalProcessorTime.TotalMilliseconds-cpu)/watch.Elapsed.TotalMilliseconds/Environment.ProcessorCount*100,privateMiB=process.PrivateMemorySize64/1048576d,privateGrowthMiB=(process.PrivateMemorySize64-privateStart)/1048576d,workingSetMiB=process.WorkingSet64/1048576d,allocatedBytesPerSecond=(GC.GetTotalAllocatedBytes(true)-allocated)/watch.Elapsed.TotalSeconds,gen0=GC.CollectionCount(0)-collections[0],gen1=GC.CollectionCount(1)-collections[1],gen2=GC.CollectionCount(2)-collections[2],handles=process.HandleCount,handleGrowth=process.HandleCount-handles,meterReads=app.Audio.DiagnosticMeterReads-meter,renderCallbacks=frames.Count,p95Ms=Percentile(.95),p99Ms=Percentile(.99),gpuPercent=(double?)null});
+                results.Add(new{scenario,run,characterReference=AssistantOrb.ReferenceTransformsForDiagnostics,characterClockEvaluations=AssistantIdleMotion.DiagnosticEvaluations-characterTicks,backdropReferenceSync=NativeSurfaceBackdrop.ReferenceSyncForDiagnostics,nativeBackdropSyncRequests=NativeSurfaceBackdrop.TotalSyncRequests-backdropSync,nativeBackdropPositionUpdates=NativeSurfaceBackdrop.TotalPositionUpdates-backdropPosition,islandMaterialUpdates=island.IslandMaterialUpdates-materialUpdates,islandMaterialSynchronizations=island.IslandMaterialSynchronizations-materialSync,frameLimit=Motion.FrameLimit,systemCpu=app.Usage.cpu,monitor=screen.DeviceName,refreshHzStart=refreshStart,refreshHzEnd=Native.RefreshRate(screen),dpiScale=Native.Scale(screen),seconds=watch.Elapsed.TotalSeconds,cpuPercent=(process.TotalProcessorTime.TotalMilliseconds-cpu)/watch.Elapsed.TotalMilliseconds/Environment.ProcessorCount*100,privateMiB=process.PrivateMemorySize64/1048576d,privateGrowthMiB=(process.PrivateMemorySize64-privateStart)/1048576d,workingSetMiB=process.WorkingSet64/1048576d,allocatedBytesPerSecond=(GC.GetTotalAllocatedBytes(true)-allocated)/watch.Elapsed.TotalSeconds,gen0=GC.CollectionCount(0)-collections[0],gen1=GC.CollectionCount(1)-collections[1],gen2=GC.CollectionCount(2)-collections[2],handles=process.HandleCount,handleGrowth=process.HandleCount-handles,threads=process.Threads.Count,gdiObjects=GetGuiResources(process.Handle,0),userObjects=GetGuiResources(process.Handle,1),uiWorstWaitMs=stalls.WorstMs,uiWaitsOver100Ms=stalls.Over100,meterReads=app.Audio.DiagnosticMeterReads-meter,renderCallbacks=frames.Count,p95Ms=Percentile(.95),p99Ms=Percentile(.99),gpuPercent=(double?)null});
                 File.WriteAllText(Path.Combine(directory,"performance.json"),JsonSerializer.Serialize(new{version=typeof(App).Assembly.GetName().Version!.ToString(3),cores=Environment.ProcessorCount,renderTier=RenderCapability.Tier>>16,fixture="Deterministic amplitude and metadata; no native audio writes. GPU unavailable. WPF callbacks are not GPU presentation.",results},new JsonSerializerOptions{WriteIndented=true}));
                 File.AppendAllText(Path.Combine(directory,"progress.txt"),$"DONE {run}/{runs} {scenario}\n");
             }
@@ -90,6 +94,35 @@ internal static class PerformanceDiagnostics
             }
         }
         finally{FrameTelemetry.Observe=null;AssistantIdleMotion.SampleForDiagnostics=false;AssistantOrb.ReferenceTransformsForDiagnostics=false;settings?.Close();app.Audio.DiagnosticPeak=null;}
+    }
+    [DllImport("user32.dll")]private static extern int GetGuiResources(IntPtr process,int flags);
+    // How long the interface thread takes to get to a small request: what a person feels as a freeze.
+    private sealed class UiStallProbe:IDisposable
+    {
+        private volatile bool stop;
+        private double worst;
+        private int over;
+        private readonly Thread thread;
+        internal double WorstMs=>Volatile.Read(ref worst);
+        internal int Over100=>Volatile.Read(ref over);
+        internal UiStallProbe(Dispatcher dispatcher)
+        {
+            thread=new Thread(()=>
+            {
+                while(!stop)
+                {
+                    var clock=Stopwatch.StartNew();
+                    var request=dispatcher.InvokeAsync(()=>{},DispatcherPriority.Input);
+                    while(request.Task.Wait(100)==false){if(stop||dispatcher.HasShutdownStarted)return;}
+                    double ms=clock.Elapsed.TotalMilliseconds;
+                    if(ms>worst)Volatile.Write(ref worst,ms);
+                    if(ms>100)Interlocked.Increment(ref over);
+                    Thread.Sleep(50);
+                }
+            }){IsBackground=true};
+            thread.Start();
+        }
+        public void Dispose(){stop=true;thread.Join(1000);}
     }
     private static void Capture(FrameworkElement element,string path)
     {
