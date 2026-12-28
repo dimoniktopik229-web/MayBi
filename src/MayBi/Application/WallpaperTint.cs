@@ -114,12 +114,15 @@ internal static class WallpaperTint
             LiveLockSurface? primary=null;
             foreach(var surface in wallpapers.LiveLockSurfaces())if(surface.Monitor.Primary){primary=surface;break;}
             if(primary?.Entry is not {} entry)return null;
+            string id="maybi|"+entry.Id+"|"+entry.Path;
+            // Already read: a scene's frame is as large as the screen, so it is not copied again every 30 seconds.
+            if(id==key)return (id,null,null);
             BitmapSource? frame=null;
             if(primary.Live is BitmapSource shown&&shown.PixelWidth>0){frame=shown.Clone();frame.Freeze();}
             string? still=entry.Kind=="Image"&&File.Exists(entry.Path)?entry.Path:
                 WallpaperLibraryService.HasCover(entry)&&!WallpaperLibraryService.IsAnimatedCover(entry.PreviewPath)?entry.PreviewPath:null;
             if(frame==null&&still==null)return null;
-            return ("maybi|"+entry.Id+"|"+entry.Path,frame,still);
+            return (id,frame,still);
         }
         catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or IOException){return null;}
     }
