@@ -19,16 +19,17 @@ internal static class QuickFind
     internal static readonly (string Id,string Title,string Words)[] Actions=
     [
         ("volume","Volume","volume sound louder quieter громкость звук громче тише"),
-        ("brightness","Brightness","brightness screen brighter darker яркость экран светлее темнее"),
         ("dark","Dark look¦find","dark black look theme тёмный темный чёрный черный вид тема"),
+        ("brightness","Brightness","brightness screen brighter darker яркость экран светлее темнее"),
         ("bluetooth","Bluetooth","bluetooth headphones блютуз наушники"),
         ("wifi","Wi-Fi","wifi wi-fi network internet вайфай сеть интернет")
     ];
     internal static string? Action(string text)
     {
-        string word=text.Trim().ToLowerInvariant();if(word.Length<2)return null;if(word.Length>4)word=word[..^2];
-        foreach(var (id,_,words) in Actions)if(words.Split(' ').Any(w=>w.StartsWith(word,StringComparison.Ordinal)))return id;
-        return null;
+        string word=text.Trim().ToLowerInvariant();if(word.Length<2)return null;
+        string? Match(string start){foreach(var (id,_,words) in Actions)if(words.Split(' ').Any(w=>w.StartsWith(start,StringComparison.Ordinal)))return id;return null;}
+        // The word as it is wins over its beginning: "darker" is the brightness, "dark" the look.
+        return Match(word)??(word.Length>4?Match(word[..^2]):null);
     }
 
     internal static FindRow[] Open(IReadOnlyList<DockWindow> windows)=>windows.Take(OpenWindows).Select(w=>new FindRow(FindKind.Window,w.Name,w.Title,w)).ToArray();

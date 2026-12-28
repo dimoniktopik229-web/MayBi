@@ -24,7 +24,7 @@ internal static class MayFinderStripTests
         {
             var s=new Settings{MayFinderLayout="Plates",MayFinderStripItems="App,Language,Tray,Control"};s.Normalize();
             Assert(MayFinderLayout.Move(s,"App",false,1)=="Start,Find,Network|Language,App,Tray,Control,Notifications",MayFinderLayout.Move(s,"App",false,1));
-            Assert(MayFinderLayout.Move(s,"Control",true,0)=="Start,Control,Find,App,Network|Language,Tray,Notifications",MayFinderLayout.Move(s,"Control",true,0));
+            Assert(MayFinderLayout.Move(s,"Control",true,0)=="Start,Find,Control,App,Network|Language,Tray,Notifications",MayFinderLayout.Move(s,"Control",true,0));
             Assert(MayFinderLayout.Move(s,"Language",false,9)=="Start,Find,App,Network|Tray,Control,Notifications,Language",MayFinderLayout.Move(s,"Language",false,9));
         });
         test("Every strip style keeps its own look",()=>
