@@ -73,7 +73,9 @@ internal static class MayFinderStripDiagnostics
                     s.MayFinderGestures=false;check(layout+": switched off, the empty place does nothing",!finder.StripDoubleClick(finder.StripLeft.Surface)&&!finder.StripWheel(120));s.MayFinderGestures=true;await Settle(420);
                 }
                 finally{finder.StripKeys=keys;}
-                s.MayFinderStyle="Light";await Apply();Scene("white-look",new(.2,.03),0);s.MayFinderStyle="Dark";await Apply();Scene("black-look",new(.82,.04),0);s.MayFinderStyle="Glass";await Apply();
+                s.MayFinderStyle="Light";await Apply();Scene("white-look",new(.2,.03),0);
+                if(layout!=MayFinderLayout.Wings)check(layout+": every item is as wide as what it shows",new[]{finder.StripLeft!,finder.StripRight!}.All(side=>side.Chips.All(chip=>chip.Absent||Math.Abs(chip.Width-chip.Wanted(true))<.5)));
+                s.MayFinderStyle="Dark";await Apply();Scene("black-look",new(.82,.04),0);s.MayFinderStyle="Glass";await Apply();
             }
             s.MayFinderLayout=MayFinderLayout.Capsules;s.MayFinderCapsuleTransparency=100;finder.DiagnosticBehind=new StripBackdrop(.82,.04);await Apply();
             check("Back to the capsules: both have their own content again",finder.StripLeft==null&&finder.TrafficWindow.Content is SurfaceBorder {Capsule:true}&&finder.ToolsWindow.Content is SurfaceBorder {Capsule:true});

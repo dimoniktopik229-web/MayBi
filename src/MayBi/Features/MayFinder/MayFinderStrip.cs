@@ -49,11 +49,17 @@ internal sealed class StripChip:Button
     }
     internal bool Open {get=>open;set{if(open==value)return;open=value;Mark();}}
     private void Mark()=>Motion.Fade(plate,open||IsMouseOver?1:0,120);
+    // A new name or icon marks only itself for measuring, and an element above it that looks unchanged answers with its old size.
+    private static void Fresh(UIElement element)
+    {
+        element.InvalidateMeasure();
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(element);i++)if(VisualTreeHelper.GetChild(element,i) is UIElement child)Fresh(child);
+    }
     internal double Wanted(bool roomy)
     {
         if(Absent)return 0;
         if(Extra!=null)Extra.Visibility=roomy?Visibility.Visible:Visibility.Collapsed;
-        var body=(FrameworkElement)((Grid)Content).Children[1];body.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
+        var body=(FrameworkElement)((Grid)Content).Children[1];Fresh(body);body.Measure(new(double.PositiveInfinity,double.PositiveInfinity));
         return Math.Ceiling(Math.Max(Least,body.DesiredSize.Width+14));
     }
 }
