@@ -26,6 +26,7 @@ internal sealed record MayFinderEdgeMetrics(double? CpuPercent,double? RamPercen
 internal static class MayFinderEdgePolicy
 {
     internal const double Size=36,NetworkWidth=64,Gap=7,Inset=8,StartExtent=60;
+    internal const double JoinedGap=2,JoinedPadding=4,JoinedRadius=15;
     internal static double FillHeight(double? percent,bool highContrast=false)=>highContrast?0:Size*(MayFinderEdgeMetrics.Percent(percent)??0)/100;
     internal static MayFinderEdgeDemand Configured(Settings settings)=>
         (settings.MayFinderEdgeCpuEnabled?MayFinderEdgeDemand.Cpu:0)|
@@ -45,8 +46,38 @@ internal static class MayFinderEdgePolicy
         bool left=corner.EndsWith("Left",StringComparison.Ordinal),top=corner.StartsWith("Top",StringComparison.Ordinal);
         return new(left?work.Left+Inset:work.Right-Inset-width,top?work.Top+StartExtent+Gap:work.Bottom-StartExtent-Gap-height,width,height);
     }
-    // Disk capacities occupy one row. Overflow is clipped by selecting only
-    // complete pins which fit the selected monitor's work area.
+    // New rail modes keep every metric and drive on the selected single axis.
+    // Keep Layout/Place below unchanged for legacy helper callers.
+    internal static (Rect Bounds,(string Id,Rect Bounds)[] Pins) RailLayout(Rect work,string corner,string[] ids,Func<string,Size> sizeFor,string direction,bool joined=false)
+    {
+        if(work.IsEmpty)return(Rect.Empty,[]);
+        bool horizontal=direction=="Horizontal",left=corner.EndsWith("Left",StringComparison.Ordinal),top=corner.StartsWith("Top",StringComparison.Ordinal);
+        double padding=joined?JoinedPadding:0,gap=joined?JoinedGap:Gap;
+        double xInset=horizontal?StartExtent+Gap:Inset,yInset=horizontal?Inset:StartExtent+Gap;
+        double availableWidth=work.Width-xInset-Inset-padding*2,availableHeight=work.Height-yInset-Inset-padding*2;
+        var selected=new System.Collections.Generic.List<(string Id,Size Size)>();double length=0,cross=0;
+        foreach(string id in ids)
+        {
+            var size=sizeFor(id);
+            if(!double.IsFinite(size.Width)||!double.IsFinite(size.Height)||size.Width<=0||size.Height<=0)continue;
+            double next=length+(selected.Count>0?gap:0)+(horizontal?size.Width:size.Height);
+            if(next>(horizontal?availableWidth:availableHeight))break;
+            if((horizontal?size.Height:size.Width)>(horizontal?availableHeight:availableWidth))continue;
+            selected.Add((id,size));length=next;cross=Math.Max(cross,horizontal?size.Height:size.Width);
+        }
+        if(selected.Count==0)return(Rect.Empty,[]);
+        double width=(horizontal?length:cross)+padding*2,height=(horizontal?cross:length)+padding*2;
+        var bounds=new Rect(left?work.Left+xInset:work.Right-xInset-width,top?work.Top+yInset:work.Bottom-yInset-height,width,height);
+        var pins=new System.Collections.Generic.List<(string Id,Rect Bounds)>();double offset=padding;
+        foreach(var item in selected)
+        {
+            double x=horizontal?(left?offset:width-offset-item.Size.Width):(left?padding:width-padding-item.Size.Width);
+            double y=horizontal?(top?padding:height-padding-item.Size.Height):offset;
+            pins.Add((item.Id,new Rect(new Point(x,y),item.Size)));offset+=(horizontal?item.Size.Width:item.Size.Height)+gap;
+        }
+        return(bounds,pins.ToArray());
+    }
+    // Legacy layout puts disk capacities in one row and clips complete pins.
     internal static (Rect Bounds,(string Id,Rect Bounds)[] Pins) Layout(Rect work,string corner,string[] ids,Func<string,Size>? sizeFor=null)
     {
         if(sizeFor!=null)return SizedLayout(work,corner,ids,sizeFor);

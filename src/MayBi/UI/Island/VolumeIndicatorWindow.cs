@@ -157,7 +157,7 @@ internal sealed class VolumeIndicatorWindow : StableWindow
     internal void Present(string style, double level, bool muted, Rect target, string edge, bool animate)
     {
         bool opening = !IsVisible;
-        indicator.Update(style, level, muted);
+        indicator.Update(style, level, muted, edge);
         if (Width != indicator.Width) Width = indicator.Width;
         if (Height != indicator.Height) Height = indicator.Height;
         if (opening)

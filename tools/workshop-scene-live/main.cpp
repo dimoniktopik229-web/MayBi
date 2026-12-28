@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <CLI11.hpp>
 #include <new>
+#include "JsonNlohmann.hpp"
 import rstd;
 import rstd.cppstd;
 import rstd.log;
@@ -38,13 +39,17 @@ int main(int argc, char** argv) {
         rstd::log::set_logger(logger);
         rstd::log::set_max_level(rstd::log::LevelFilter::Warn);
         std::string scene, assets;
+        bool properties_stdin = false;
         unsigned width = 640, height = 360, fps = 30;
+        double epoch_ms = std::chrono::duration<double,std::milli>(std::chrono::system_clock::now().time_since_epoch()).count();
         CLI::App app { "MayBi separate experimental live scene companion" };
         app.add_option("--scene", scene)->required();
         app.add_option("--assets", assets);
         app.add_option("--width", width)->check(CLI::Range(16u, 8192u));
         app.add_option("--height", height)->check(CLI::Range(16u, 8192u));
         app.add_option("--fps", fps)->check(CLI::Range(1u, 120u));
+        app.add_flag("--properties-stdin", properties_stdin, "Read one bounded author-property JSON object from stdin before starting");
+        app.add_option("--epoch-ms", epoch_ms, "Fixed clock origin for repeatable isolated diagnostics")->check(CLI::Range(0.0, 32503680000000.0));
         int wideCount = 0;
         auto** wide = CommandLineToArgvW(GetCommandLineW(), &wideCount);
         if (!wide) throw std::runtime_error("command line unavailable");
@@ -71,13 +76,34 @@ int main(int argc, char** argv) {
         config.assets_dir = assets;
         config.cache_dir = ""; // no shader/pipeline cache persisted by this host
         config.muted = true;
+        if (properties_stdin) {
+            // This pipe accepts data only. Do not interpret paths, commands, HTML,
+            // or script supplied by a property as host actions.
+            std::string json;
+            for (int c; (c = fgetc(stdin)) != EOF && c != '\n';) {
+                if (json.size() >= 48 * 1024) throw std::runtime_error("scene properties exceed 48 KiB");
+                json.push_back(static_cast<char>(c));
+            }
+            auto parsed = owe::ParseNJson(json);
+            if (parsed.is_err()) throw std::runtime_error("invalid scene property JSON");
+            config.user_properties = parsed.unwrap();
+            if (!config.user_properties.is_object() || config.user_properties.size() > 512)
+                throw std::runtime_error("scene properties must be a bounded object");
+            for (const auto& [key, value] : config.user_properties.items()) {
+                if (key.empty() || key.size() > 256 ||
+                    !(value.is_boolean() || value.is_number() || value.is_string()) ||
+                    (value.is_string() && value.get_ref<const std::string&>().size() > 16384))
+                    throw std::runtime_error("unsupported scene property value");
+            }
+        }
         owe::RenderInitInfo info;
         info.width = static_cast<uint16_t>(width);
         info.height = static_cast<uint16_t>(height);
         info.max_readback_bytes = uint64_t(width) * height * 4;
+        info.borrow_cpu_readback = true;
         owe::OfflineOptions options;
         options.fps_num = fps; options.fps_den = 1;
-        options.epoch_ms = std::chrono::duration<double,std::milli>(std::chrono::system_clock::now().time_since_epoch()).count();
+        options.epoch_ms = epoch_ms;
         owe::OfflineSession session;
         if (!session.init(std::move(config), std::move(info), options)) throw std::runtime_error(session.error());
         if (logger.errors.load()) throw std::runtime_error("renderer reported initialization errors");
@@ -88,15 +114,19 @@ int main(int argc, char** argv) {
         for (uint64_t n = 0;; ++n) {
             if (!session.step(n, dt)) throw std::runtime_error(session.error());
             if (logger.errors.load() || !session.sourceScriptErrors().empty()) throw std::runtime_error("renderer or scene script reported errors");
-            const auto& frame = session.readback();
-            const auto rgba = frame.pixelBytes();
-            if (frame.width != width || frame.height != height || frame.row_pitch < width * 4 || rgba.size() < uint64_t(frame.row_pitch) * height)
-                throw std::runtime_error("unexpected scene frame layout");
-            for (size_t y = 0; y < height; ++y)
-                for (size_t x = 0; x < width; ++x) {
-                    const size_t src = y * frame.row_pitch + x * 4, dst = (y * width + x) * 4;
-                    bgra[dst] = rgba[src+2]; bgra[dst+1] = rgba[src+1]; bgra[dst+2] = rgba[src]; bgra[dst+3] = rgba[src+3];
-                }
+            {
+                const auto& frame = session.readback();
+                const auto rgba = frame.pixelBytes();
+                if (frame.width != width || frame.height != height || frame.row_pitch < width * 4 || rgba.size() < uint64_t(frame.row_pitch) * height)
+                    throw std::runtime_error("unexpected scene frame layout");
+                for (size_t y = 0; y < height; ++y)
+                    for (size_t x = 0; x < width; ++x) {
+                        const size_t src = y * frame.row_pitch + x * 4, dst = (y * width + x) * 4;
+                        bgra[dst] = rgba[src+2]; bgra[dst+1] = rgba[src+1]; bgra[dst+2] = rgba[src]; bgra[dst+3] = rgba[src+3];
+                    }
+            }
+            // Release the mapped frame before the output pipe can block.
+            if (!session.releaseBorrowedPixels()) throw std::runtime_error("could not release borrowed scene frame");
             if (fwrite(bgra.data(), 1, bgra.size(), stdout) != bgra.size()) return 0;
             deadline += period;
             const auto now = std::chrono::steady_clock::now();

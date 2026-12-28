@@ -21,6 +21,8 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
         internal readonly string Id=id;internal readonly MayFinderEdgeDemand Demand=demand;
         internal readonly Button Button=button;internal readonly Grid Wrapper=wrapper;
         internal readonly Border? Fill=fill;internal readonly TextBlock? Upload=upload,Download=download;
+        internal readonly Brush? SurfaceBackground=(button.Content as Border)?.Background,SurfaceBorderBrush=(button.Content as Border)?.BorderBrush;
+        internal readonly Thickness SurfaceBorderThickness=(button.Content as Border)?.BorderThickness??new Thickness();
         internal WidgetVectorMeter? Ring;internal TextBlock? Number;
         internal readonly TranslateTransform Slide=new();internal readonly PinFade Fade=new();internal MayFinderFloatingPin? Host;internal bool Tucked,SuppressClick,PointerNearby,CustomPosition,GameSuppressed,FullscreenMasked;internal Point RestOffset;internal int HideGeneration;
         internal Rect PointerBounds=Rect.Empty;internal MonitoringPinHidePlan HidePlan=new(MonitoringPinHideMode.Fade,new());internal bool PendingRestore;
@@ -61,7 +63,7 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
     private void Rebuild()
     {
         if(disposed)return;configured=fixture.HasValue?fixtureDemand:MayFinderEdgePolicy.Configured(app.Settings);
-        string next=System.Text.Json.JsonSerializer.Serialize(new{MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,app.Settings.GlassOpacity,Palette=GlassTransparency.PaletteKey(app.Settings),app.Settings.MayFinderMonitoringMoveEnabled,Scale=app.Settings.MayFinderMonitoringScaleOverrides.OrderBy(pair=>pair.Key),Move=app.Settings.MayFinderMonitoringMoveOverrides.OrderBy(pair=>pair.Key),Visual=app.Settings.MayFinderMonitoringAppearance.OrderBy(pair=>pair.Key)});
+        string next=System.Text.Json.JsonSerializer.Serialize(new{MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,app.Settings.GlassOpacity,Palette=GlassTransparency.PaletteKey(app.Settings),app.Settings.MayFinderMonitoringMoveEnabled,app.Settings.MayFinderMonitoringDirection,app.Settings.MayFinderMonitoringJoined,Scale=app.Settings.MayFinderMonitoringScaleOverrides.OrderBy(pair=>pair.Key),Move=app.Settings.MayFinderMonitoringMoveOverrides.OrderBy(pair=>pair.Key),Visual=app.Settings.MayFinderMonitoringAppearance.OrderBy(pair=>pair.Key)});
         bool rebuild=appearanceSignature!=next;appearanceSignature=next;MayFinderGlass.Apply(this);Refresh(rebuild);
     }
     private void LibraryVisibilityChanged(){CancelDrag();ClosePinMenu();Refresh();}
@@ -74,7 +76,7 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
         var pixels=fixture?.Work??Work(screen);var work=new Rect(pixels.X/scale,pixels.Y/scale,pixels.Width/scale,pixels.Height/scale);string corner=fixture?.Corner??app.Settings.StartMenuCorner;
         var options=RailOptions(configured,fixture.HasValue?fixtureDrives:MayFinderDrivePins.Selected(app.Settings));
         bool Custom(string id)=>(!fixture.HasValue||fixtureFreePlacement)&&app.Settings.MayFinderMonitoringPositions.TryGetValue(id,out var position)&&MayFinderMonitoringPlacement.Valid(position);
-        var layout=MayFinderEdgePolicy.Layout(work,corner,options.Where(option=>!Custom(option.Id)).Select(option=>option.Id).ToArray(),PinSize);
+        var layout=MayFinderEdgePolicy.RailLayout(work,corner,options.Where(option=>!Custom(option.Id)).Select(option=>option.Id).ToArray(),PinSize,app.Settings.MayFinderMonitoringDirection,app.Settings.MayFinderMonitoringJoined);
         var selected=options.Where(option=>Custom(option.Id)||layout.Pins.Any(pin=>pin.Id==option.Id)).ToArray();
         string next=string.Join("|",selected.Select(option=>option.Id+":"+(Custom(option.Id)?"free":layout.Pins.Single(pin=>pin.Id==option.Id).Bounds.ToString(System.Globalization.CultureInfo.InvariantCulture))));
         if(rebuild||signature!=next){CancelDrag();signature=next;BuildPins(selected,layout.Pins,Custom);}
@@ -117,12 +119,12 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
     private string[] fixtureDrives=["C:"];private MayFinderEdgeDemand fixtureDemand=(MayFinderEdgeDemand)31;private bool fixtureFreePlacement;
     private void BuildPins((string Id,MayFinderEdgeDemand Demand,string Label)[] selected,(string Id,Rect Bounds)[] positions,Func<string,bool> custom)
     {
-        ClosePinMenu();StopPointerObserver();foreach(var pin in pins){VisibilityTransition.Cancel(pin.Slide,TranslateTransform.XProperty);VisibilityTransition.Cancel(pin.Slide,TranslateTransform.YProperty);VisibilityTransition.Cancel(pin.Fade,PinFade.ValueProperty);pin.Fill?.BeginAnimation(HeightProperty,null);pin.Host?.Close();}root.Children.Clear();pins.Clear();
+        ClosePinMenu();StopPointerObserver();foreach(var pin in pins){VisibilityTransition.Cancel(pin.Slide,TranslateTransform.XProperty);VisibilityTransition.Cancel(pin.Slide,TranslateTransform.YProperty);VisibilityTransition.Cancel(pin.Fade,PinFade.ValueProperty);pin.Fill?.BeginAnimation(HeightProperty,null);pin.Host?.Close();}root.Children.Clear();pins.Clear();CreateRailBackdrop();
         foreach(var item in selected)
         {
             bool floating=custom(item.Id);var position=floating?new Rect(new Point(),PinSize(item.Id)):positions.Single(pin=>pin.Id==item.Id).Bounds;
             var pin=CreatePin(item,position);pin.CustomPosition=floating;pin.RestOffset=position.TopLeft;pins.Add(pin);
-            if(floating){pin.Wrapper.ClipToBounds=false;pin.Host=new(pin.Wrapper,()=>PinContour(pin,false));}else root.Children.Add(pin.Wrapper);
+            if(floating){pin.Wrapper.ClipToBounds=false;pin.Host=new(pin.Wrapper,()=>PinContour(pin,false));}else{SetRailSurface(pin,app.Settings.MayFinderMonitoringJoined);root.Children.Add(pin.Wrapper);}
             AttachDrag(pin);AttachPinMenu(pin);pin.Wrapper.MouseEnter+=(_,_)=>Refresh();pin.Wrapper.MouseLeave+=(_,_)=>QueueRefresh();
             pin.Slide.Changed+=(_,_)=>ShapePin(pin);
             pin.Fade.Changed+=(_,_)=>{pin.Wrapper.Opacity=pin.Fade.Value;pin.Host?.FadeBackdrop(pin.Fade.Value);ShapePin(pin);};
@@ -144,6 +146,9 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
     {
         bool numeric=id=="network",move=MayFinderMonitoringPlacement.MoveEnabled(settings,id);double scale=MayFinderMonitoringPlacement.Scale(settings,id),width=numeric?MayFinderEdgePolicy.NetworkWidth:MayFinderEdgePolicy.Size;var size=MayFinderMonitoringPlacement.Size(settings,id);
         var body=new Grid{Width=width,Height=MayFinderEdgePolicy.Size,Clip=new RectangleGeometry(new Rect(0,0,width,MayFinderEdgePolicy.Size),12/scale,12/scale)};Border? fill=null;TextBlock? up=null,down=null,number=null;WidgetVectorMeter? ring=null;var visual=MonitoringWidgetAppearance.Get(settings,id);
+        bool glassFill=visual.Style=="GlassFill";
+        bool glassIcon=visual.Style=="GlassIcon";
+        string meter=glassFill?"Fill":glassIcon?"Icon":visual.Meter;
         if(numeric)
         {
             var rates=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};up=UI.Text("↑ —",9,palette.Ink);down=UI.Text("↓ —",9,palette.Ink);
@@ -154,29 +159,55 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
             fill=new Border{Height=0,VerticalAlignment=VerticalAlignment.Bottom,Background=palette.Light?UI.Brush("#554F9EB0"):UI.Brush("#586CD0E8"),IsHitTestVisible=false};System.Windows.Automation.AutomationProperties.SetAutomationId(fill,"MonitoringFill:"+id);body.Children.Add(fill);
             if(visual.Tint!="Default"&&WidgetPresentation.Tint(visual.Tint) is SolidColorBrush tint)fill.Background=UI.Brush(Color.FromArgb(100,tint.Color.R,tint.Color.G,tint.Color.B).ToString());
             var icon=MetricIcon(id,palette.Ink);body.Children.Add(icon);
-            if(visual.Meter!="Fill")fill.Visibility=Visibility.Collapsed;
-            if(visual.Meter=="Ring"){ring=new WidgetVectorMeter(true){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Width=29,Height=29};body.Children.Add(ring);icon.Visibility=Visibility.Collapsed;}
-            if(visual.Meter=="Numbers"||visual.ShowValue){number=UI.Text("—",visual.Meter=="Numbers"?11:8,visual.Tint=="Default"?palette.Ink:WidgetPresentation.Tint(visual.Tint));number.SetValue(TextBlock.TextWrappingProperty,TextWrapping.NoWrap);number.HorizontalAlignment=HorizontalAlignment.Center;number.VerticalAlignment=visual.Meter is "Ring" or "Numbers"?VerticalAlignment.Center:VerticalAlignment.Bottom;number.Margin=new(0,0,0,3);if(visual.Meter=="Numbers")icon.Visibility=Visibility.Collapsed;else if(visual.Meter=="Fill")icon.Margin=new(0,0,0,10);body.Children.Add(number);}
+            if(Settings.ValidColor(visual.FillColor)&&UI.Brush(visual.FillColor) is SolidColorBrush customFill)
+                fill.Background=UI.Brush(Color.FromArgb(100,customFill.Color.R,customFill.Color.G,customFill.Color.B).ToString());
+            if(glassFill&&fill.Background is SolidColorBrush selectedFill)
+            {
+                var color=selectedFill.Color;
+                var ink=((SolidColorBrush)palette.Ink).Color;
+                var backing=((SolidColorBrush)palette.Tile).Color;
+                byte alpha=175;
+                while(alpha>40&&ThemeInk.Contrast(ink,IslandPalette.Composite(Color.FromArgb(alpha,color.R,color.G,color.B),backing))<4.5)
+                    alpha-=15;
+                var gradient=new LinearGradientBrush(Color.FromArgb(alpha,color.R,color.G,color.B),Color.FromArgb((byte)(alpha*.56),color.R,color.G,color.B),90);
+                gradient.Freeze();
+                fill.Background=gradient;
+            }
+            if(meter!="Fill")fill.Visibility=Visibility.Collapsed;
+            if(meter=="Ring"){ring=new WidgetVectorMeter(true){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Width=29,Height=29};body.Children.Add(ring);icon.Visibility=Visibility.Collapsed;}
+            if(meter=="Numbers"||visual.ShowValue&&!glassIcon){number=UI.Text("—",meter=="Numbers"?11:8,glassFill||visual.Tint=="Default"?palette.Ink:WidgetPresentation.Tint(visual.Tint));number.SetValue(TextBlock.TextWrappingProperty,TextWrapping.NoWrap);number.HorizontalAlignment=HorizontalAlignment.Center;number.VerticalAlignment=meter is "Ring" or "Numbers"?VerticalAlignment.Center:VerticalAlignment.Bottom;number.Margin=new(0,0,0,3);if(meter=="Numbers")icon.Visibility=Visibility.Collapsed;else if(meter=="Fill")icon.Margin=new(0,0,0,10);body.Children.Add(number);}
             if(MayFinderMonitoringPlacement.IsCapacity(id))
             {
                 // Inset the drive letter beyond the rounded 12 DIP corner,
                 // and give it room by moving only the capacity glyph upwards.
-                // The pin and the icon itself keep their existing dimensions.
-                icon.Margin=new(0,0,4,6);
+                // Leave enough room for the drive letter without widening the pin.
+                icon.Width=icon.Height=16;
+                icon.Margin=new(0,0,10,8);
                 var letter=UI.Text(id=="disk"?"C":id[5..6],9,palette.Ink);
-                letter.Margin=new(0,0,6,4);letter.HorizontalAlignment=HorizontalAlignment.Right;letter.VerticalAlignment=VerticalAlignment.Bottom;body.Children.Add(letter);
+                letter.Margin=new(0,0,8,6);letter.HorizontalAlignment=HorizontalAlignment.Right;letter.VerticalAlignment=VerticalAlignment.Bottom;body.Children.Add(letter);
             }
         }
-        var surface=palette.Card(body,12/scale);surface.BorderThickness=new(move?1/scale:0);surface.Padding=new(0);surface.LayoutTransform=new ScaleTransform(scale,scale);
+        var surface=palette.Card(body,12/scale);
+        surface.BorderThickness=new(move?1/scale:0);
+        surface.Padding=new(0);
+        surface.LayoutTransform=new ScaleTransform(scale,scale);
+        if(!move&&(glassFill||glassIcon))
+        {
+            if(palette.Style=="Dark")surface.Background=palette.Tile;
+            var outline=new Border{CornerRadius=new(12/scale),BorderBrush=palette.Line,
+                BorderThickness=new(.8/scale),IsHitTestVisible=false};
+            System.Windows.Automation.AutomationProperties.SetAutomationId(outline,"MonitoringPinOutline");body.Children.Add(outline);
+        }
         if(move)surface.BorderBrush=palette.Ink;
         var button=UI.CaptionButton(label,()=>{});button.Content=surface;button.Width=size.Width;button.Height=size.Height;button.MinWidth=0;button.MinHeight=0;button.Padding=new(0);button.Margin=new(0);
         button.Background=Brushes.Transparent;button.BorderThickness=new(0);button.Template=ButtonTemplate;button.Foreground=palette.Ink;button.Cursor=move?Cursors.SizeAll:Cursors.Hand;
         return(button,fill,up,down,ring,number);
     }
-    internal static FrameworkElement PinPreview(Settings settings,string id,string label,double percent,double upload,double download)
+    internal static FrameworkElement PinPreview(Settings settings,string id,string label,double percent,double upload,double download,bool joined=false)
     {
         var palette=MayFinderAppearance.For(settings);
         var (button,fill,up,down,ring,number)=BuildPinVisual(settings,id,label,palette);
+        if(joined)ClearJoinedPinSurface(button);
         if(up!=null)up.Text="↑ "+MayFinderRateText.Format(upload);
         if(down!=null)down.Text="↓ "+MayFinderRateText.Format(download);
         if(number!=null)number.Text=$"{percent:0}%";
@@ -186,7 +217,7 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
     }
     private Geometry PinContour(Pin pin,bool rail)
     {
-        if(pin.GameSuppressed||pin.Fade.Value<=.000001)return Geometry.Empty;
+        if(pin.GameSuppressed||pin.FullscreenMasked||pin.Fade.Value<=.000001)return Geometry.Empty;
         var origin=rail?new Point():pin.Host?.RestOrigin??new Point();var viewport=rail?PinSize(pin.Id):pin.Host?.PresentationSize??PinSize(pin.Id);
         if(viewport.Width<=0||viewport.Height<=0)viewport=PinSize(pin.Id);
         // MayFinderGlass retains the native region by geometry identity. A
@@ -202,8 +233,13 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
     private void RefreshContour()
     {
         var children=pins.Where(pin=>pin.Host==null).Select(pin=>PinContour(pin,true)).ToArray();
-        if(contour is GeometryGroup retained&&retained.Children.Count==children.Length&&retained.Children.Cast<Geometry>().SequenceEqual(children))return;
-        var group=new GeometryGroup();foreach(var child in children)group.Children.Add(child);group.Freeze();contour=group;MayFinderGlass.Shape(this);
+        var shared=RefreshRailBackdrop();
+        if(!railContourDirty&&retainedPinContours.SequenceEqual(children)&&ReferenceEquals(shared,railBackdropContour))return;
+        railContourDirty=false;
+        retainedPinContours=children;railBackdropContour=shared;
+        var hits=new GeometryGroup{FillRule=FillRule.Nonzero};foreach(var child in children)hits.Children.Add(child);hits.Freeze();pinHitContour=hits;
+        var group=new GeometryGroup{FillRule=FillRule.Nonzero};group.Children.Add(hits);if(!shared.IsEmpty())group.Children.Add(shared);
+        group.Freeze();contour=group;MayFinderGlass.Shape(this);
     }
     private void UpdateVisibility()
     {
@@ -214,7 +250,7 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
         {
             bool enabled=MayFinderMonitoringPlacement.AutoHide(app.Settings,pin.Id),engaged=diagnosticPointerOnly?pin.PointerNearby:diagnostics&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:pin.Wrapper.IsMouseOver||pin.PointerNearby||pinMenu?.IsOpen==true&&menuPinId==pin.Id||MayFinderMonitoringPlacement.MoveEnabled(app.Settings,pin.Id)||dragPin==pin||app.MayFinder?.MonitoringInteractionActive==true;
             Rect rect=PinPixelBounds(pin),display=Rect.Empty;double scale=1;bool covering=false,game=false;
-            pin.FullscreenMasked=false;
+            bool wasMasked=pin.FullscreenMasked;pin.FullscreenMasked=false;
             if(!rect.IsEmpty)
             {
                 var screen=Forms.Screen.FromPoint(new System.Drawing.Point((int)(rect.X+rect.Width/2),(int)(rect.Y+rect.Height/2)));
@@ -223,6 +259,7 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
                 bool here=snapshot.FullscreenManaged&&snapshot.Monitor==screen.DeviceName;
                 engaged|=here&&snapshot.FullscreenRevealed;pin.FullscreenMasked=here&&!snapshot.FullscreenRevealed;
             }
+            if(wasMasked!=pin.FullscreenMasked)ShapePin(pin);
             if(pin.GameSuppressed!=game)
             {
                 pin.GameSuppressed=game;pin.PointerNearby=false;
@@ -238,6 +275,7 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
             pin.PointerBounds=PointerWakeBounds(pin,rect,display,scale);
         }
         UpdatePointerObserver();
+        RefreshContour();
     }
     private Rect PinPixelBounds(Pin pin)
     {
@@ -308,8 +346,8 @@ internal sealed partial class MayFinderEdgeMonitoring:StableWindow,IDisposable
     </ControlTemplate>
     """);
     private IntPtr Message(IntPtr handle,int message,IntPtr wp,IntPtr lp,ref bool handled)
-    {if(message==0x21){handled=true;return new IntPtr(3);}return IntPtr.Zero;}
-    internal bool ContainsScreenPoint(Point point)=>(IsVisible&&MayFinderGlass.Contains(this,PointFromScreen(point)))||pins.Any(pin=>pin.Host?.ContainsScreenPoint(point)==true)||dragGhost?.ContainsScreenPoint(point)==true||pinMenu?.IsOpen==true&&MayFinderWindow.ScreenBounds(pinMenu).Contains(point);
+    {if(message==0x21){handled=true;return new IntPtr(3);}if(message==0x84){long packed=lp.ToInt64();var point=PointFromScreen(new Point((short)(packed&0xffff),(short)((packed>>16)&0xffff)));if(!pinHitContour.FillContains(point,.05,ToleranceType.Absolute)){handled=true;return new IntPtr(-1);}}return IntPtr.Zero;}
+    internal bool ContainsScreenPoint(Point point)=>(IsVisible&&pinHitContour.FillContains(PointFromScreen(point),.05,ToleranceType.Absolute))||pins.Any(pin=>pin.Host?.ContainsScreenPoint(point)==true)||dragGhost?.ContainsScreenPoint(point)==true||pinMenu is {} menu&&WidgetMenuDismissal.Contains(menu,point);
     internal void DiagnosticShow(Rect workPixels,double scale,string corner,string[]? drives=null,MayFinderEdgeDemand demand=(MayFinderEdgeDemand)31,bool freePlacement=false)
     {
         if(!diagnostics||!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics"))throw new InvalidOperationException("Edge monitoring fixtures require isolated diagnostics.");

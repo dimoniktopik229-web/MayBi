@@ -96,24 +96,40 @@ internal sealed partial class MayFinderSystem
         {
             if(!wifiChoices.TryGetValue(id,out var choice))return new(false,"Сеть больше недоступна. Обнови список.");
             if(choice.Network.Ssid.Length==0)return new(false,"Для скрытой сети нужен отдельный профиль с именем сети в Windows.",true);
-            if(EnterpriseWifi((int)choice.Network.SecuritySettings.NetworkAuthenticationType))return new(false,"Для корпоративной сети нужен профиль проверки подлинности Windows.",true);
+            var authentication=choice.Network.SecuritySettings.NetworkAuthenticationType;
+            if(EnterpriseWifi((int)authentication))return new(false,"Для корпоративной сети нужен профиль проверки подлинности Windows.",true);
             cancellation.ThrowIfCancellationRequested();var reconnect=autoConnect?WiFiReconnectionKind.Automatic:WiFiReconnectionKind.Manual;
-            WiFiConnectionResult result;
-            if(string.IsNullOrEmpty(password))
-            {NativeWriteCount++;result=await choice.Adapter.ConnectAsync(choice.Network,reconnect).AsTask(cancellation);}
-            else
+            var result=await RequestWifiConnection(authentication,password,async credential=>
             {
-                var credential=new PasswordCredential{Password=password};
-                try{NativeWriteCount++;result=await choice.Adapter.ConnectAsync(choice.Network,reconnect,credential).AsTask(cancellation);}
-                finally{credential.Password="";password=null;}
-            }
-            bool success=result.ConnectionStatus==WiFiConnectionStatus.Success;
-            if(success)wifiReconnectChoices[id]=autoConnect;
-            return new(success,WifiConnectMessage(result.ConnectionStatus));
+                NativeWriteCount++;
+                var operation=credential==null?choice.Adapter.ConnectAsync(choice.Network,reconnect):choice.Adapter.ConnectAsync(choice.Network,reconnect,credential);
+                return (await operation.AsTask(cancellation)).ConnectionStatus;
+            });
+            if(result.Success)wifiReconnectChoices[id]=autoConnect;
+            return result;
         }
         catch(OperationCanceledException){return new(false,"Подключение отменено. Проверь текущее состояние сети.");}
         catch(Exception error)when(error is COMException or UnauthorizedAccessException){return new(false,"Windows не разрешила подключение к этой сети.");}
         finally{wifiGate.Release();}
+    }
+    internal static async Task<MayFinderOperationResult> RequestWifiConnection(NetworkAuthenticationType authentication,string? password,
+        Func<PasswordCredential?,Task<WiFiConnectionStatus>> connect)
+    {
+        const int invalidArgument=unchecked((int)0x80070057);
+        bool hasPassword=!string.IsNullOrEmpty(password);
+        if(hasPassword&&authentication==NetworkAuthenticationType.Wpa3Sae&&
+            (password!.Length is <8 or >63||password.Any(char.IsControl)))
+            return new(false,Localization.Text("A WPA3-Personal password must contain 8–63 printable characters."));
+
+        try
+        {
+            var status=await connect(hasPassword?new PasswordCredential{Password=password!}:null);
+            return new(status==WiFiConnectionStatus.Success,WifiConnectMessage(status,hasPassword));
+        }
+        catch(Exception error)when(error.HResult==invalidArgument)
+        {
+            return new(false,Localization.Text("Windows rejected the Wi-Fi connection request. Refresh the network list and try again."));
+        }
     }
     internal async Task<MayFinderOperationResult> DisconnectWifi(string id,CancellationToken cancellation=default)
     {
@@ -144,5 +160,14 @@ internal sealed partial class MayFinderSystem
     internal static string WifiBand(int frequencyKhz)=>frequencyKhz is >=2400000 and <2500000?"2,4 ГГц":frequencyKhz is >=4900000 and <5925000?"5 ГГц":frequencyKhz is >=5925000 and <=7125000?"6 ГГц":"";
     private static string WifiProtocol(string phy)=>phy switch{"Ht"=>"802.11n","Vht"=>"802.11ac","He"=>"802.11ax","Eht"=>"802.11be","Ofdm"=>"802.11a","Erp"=>"802.11g","Hrdsss"=>"802.11b",_=>phy is "Unknown" or "Any"?"":phy};
     private static string WifiIpv4(Guid adapter)=>NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(value=>Guid.TryParse(value.Id,out var id)&&id==adapter)?.GetIPProperties().UnicastAddresses.FirstOrDefault(value=>value.Address.AddressFamily==AddressFamily.InterNetwork)?.Address.ToString()??"";
-    private static string WifiConnectMessage(WiFiConnectionStatus status)=>status switch{WiFiConnectionStatus.Success=>"Подключено",WiFiConnectionStatus.InvalidCredential=>"Проверь пароль сети.",WiFiConnectionStatus.NetworkNotAvailable=>"Сеть больше недоступна.",WiFiConnectionStatus.AccessRevoked=>"Windows отозвала разрешение на подключение.",WiFiConnectionStatus.Timeout=>"Сеть не ответила вовремя.",WiFiConnectionStatus.UnsupportedAuthenticationProtocol=>"Windows не поддерживает способ защиты этой сети.",_=>"Не удалось подключиться: "+status};
+    private static string WifiConnectMessage(WiFiConnectionStatus status,bool hasPassword)=>status switch
+    {
+        WiFiConnectionStatus.Success=>"Подключено",
+        WiFiConnectionStatus.InvalidCredential=>Localization.Text(hasPassword?"Check the network password.":"Enter the network password."),
+        WiFiConnectionStatus.NetworkNotAvailable=>"Сеть больше недоступна.",
+        WiFiConnectionStatus.AccessRevoked=>"Windows отозвала разрешение на подключение.",
+        WiFiConnectionStatus.Timeout=>"Сеть не ответила вовремя.",
+        WiFiConnectionStatus.UnsupportedAuthenticationProtocol=>"Windows не поддерживает способ защиты этой сети.",
+        _=>"Не удалось подключиться: "+status
+    };
 }

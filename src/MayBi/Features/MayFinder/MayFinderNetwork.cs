@@ -60,8 +60,11 @@ internal sealed class MayFinderNetwork
         {Status="Счётчики TCP недоступны: "+error.GetType().Name;return [];}
     }
     internal static MayFinderNetworkApp[] Aggregate(IEnumerable<(uint Pid,double? Up,double? Down)> rows,Func<uint,string> name)=>
-        rows.GroupBy(r=>r.Pid).Select(g=>new MayFinderNetworkApp(name(g.Key),(int)g.Key,g.Count(),
+        OrderApps(rows.GroupBy(r=>r.Pid).Select(g=>new MayFinderNetworkApp(name(g.Key),(int)g.Key,g.Count(),
             g.Any(r=>r.Up.HasValue)?g.Sum(r=>r.Up??0):null,g.Any(r=>r.Down.HasValue)?g.Sum(r=>r.Down??0):null,
-            g.Any(r=>!r.Up.HasValue||!r.Down.HasValue))).OrderByDescending(a=>(a.Upload??-1)+(a.Download??-1)).ThenBy(a=>a.Name).ToArray();
+            g.Any(r=>!r.Up.HasValue||!r.Down.HasValue))).ToArray());
+    internal static MayFinderNetworkApp[] OrderApps(IEnumerable<MayFinderNetworkApp> apps)=>apps
+        .OrderByDescending(app=>app.Upload.HasValue||app.Download.HasValue?(app.Upload??0)+(app.Download??0):double.NegativeInfinity)
+        .ThenBy(app=>app.Name,StringComparer.CurrentCultureIgnoreCase).ThenBy(app=>app.Pid).ToArray();
     private static string Name(uint pid){try{using var process=Process.GetProcessById((int)pid);return process.ProcessName;}catch{return "PID "+pid;}}
 }

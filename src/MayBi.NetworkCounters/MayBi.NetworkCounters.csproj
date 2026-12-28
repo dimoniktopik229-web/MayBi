@@ -10,6 +10,5 @@
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterWorker.cs" Link="NetworkCounterWorker.cs" />
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterProtection.cs" Link="NetworkCounterProtection.cs" />
     <Compile Include="../MayBi/Features/MayFinder/NetworkCounterServiceHost.cs" Link="NetworkCounterServiceHost.cs" />
-    <Compile Include="../MayBi/Features/MayFinder/ServiceGuiLauncher.cs" Link="ServiceGuiLauncher.cs" />
   </ItemGroup>
 </Project>

@@ -47,6 +47,7 @@ internal sealed class WeatherService : IDisposable
     private CancellationTokenSource? download;
     private Task<WeatherSnapshot>? pending;
     private string pendingKey="";
+    private WeatherSnapshot? projectedSource,projected;
     private bool updating;
     private DateTimeOffset? nudgeAt;
     internal WeatherSnapshot? Cached {get;private set;}
@@ -60,15 +61,41 @@ internal sealed class WeatherService : IDisposable
     internal event Action? Changed;
     internal WeatherService(Store store,Func<string,CancellationToken,Task<string>>? fetch=null){this.store=store;this.fetch=fetch??FetchText;Cached=store.Load<WeatherSnapshot>("weather");}
     internal static string Key(Settings s)=>s.WeatherLatitude is {} lat && s.WeatherLongitude is {} lon?FormattableString.Invariant($"{lat:F5},{lon:F5}|{s.WeatherUnits}"):"";
-    internal WeatherSnapshot? Saved(Settings s){string key=Key(s);return key.Length>0 && Cached?.Key==key?Cached:null;}
-    internal bool FailedFor(Settings s)=>Failures>0 && pendingKey==Key(s);
-    internal bool UpdatingFor(Settings s)=>updating && pendingKey==Key(s);
+    // Temperature units are a presentation choice. Keep the original cache unchanged so a
+    // switch works offline and repeated Celsius/Fahrenheit switches never accumulate error.
+    private static bool SamePlace(string a,string b)
+    {
+        int split=a.LastIndexOf('|'),other=b.LastIndexOf('|');
+        return split>0 && split==other && a.AsSpan(0,split).SequenceEqual(b.AsSpan(0,other));
+    }
+    internal WeatherSnapshot? Saved(Settings s)
+    {
+        string key=Key(s);return Cached is {} saved && SamePlace(saved.Key,key)?InUnits(saved,key):null;
+    }
+    private WeatherSnapshot InUnits(WeatherSnapshot source,string key)
+    {
+        if(source.Key==key)return source;
+        if(ReferenceEquals(projectedSource,source) && projected?.Key==key)return projected;
+        bool fromFahrenheit=source.Key.EndsWith("|Fahrenheit",StringComparison.Ordinal),toFahrenheit=key.EndsWith("|Fahrenheit",StringComparison.Ordinal);
+        double Unit(double value)=>fromFahrenheit==toFahrenheit?value:toFahrenheit?value*1.8+32:(value-32)/1.8;
+        projectedSource=source;
+        return projected=new WeatherSnapshot
+        {
+            Key=key,Updated=source.Updated,UtcOffsetSeconds=source.UtcOffsetSeconds,
+            Temperature=Unit(source.Temperature),FeelsLike=Unit(source.FeelsLike),High=Unit(source.High),Low=Unit(source.Low),
+            Wind=source.Wind,Humidity=source.Humidity,RainChance=source.RainChance,Code=source.Code,Day=source.Day,Sunrise=source.Sunrise,Sunset=source.Sunset,
+            Hours=source.Hours.Select(h=>new WeatherHour{Time=h.Time,Stamp=h.Stamp,Temperature=Unit(h.Temperature),Code=h.Code,Day=h.Day,RainChance=h.RainChance}).ToList()
+        };
+    }
+    private async Task<WeatherSnapshot> PendingInUnits(Task<WeatherSnapshot> request,string key)=>InUnits(await request,key);
+    internal bool FailedFor(Settings s)=>Failures>0 && SamePlace(pendingKey,Key(s));
+    internal bool UpdatingFor(Settings s)=>updating && SamePlace(pendingKey,Key(s));
     internal void SetVisible(object owner,bool shown){if(shown)visible.Add(owner);else visible.Remove(owner);}
     // Resume from sleep, unlock or a regained network: check again shortly, once, without the failure backoff.
     internal void Nudge(DateTimeOffset now)=>nudgeAt=now+TimeSpan.FromSeconds(10);
     internal WeatherPlan Plan(Settings s,WeatherDemand demand,DateTimeOffset now,bool away=false)
     {
-        bool same=pendingKey==Key(s);
+        bool same=SamePlace(pendingKey,Key(s));
         return new(demand,Saved(s)?.Updated,same?LastAttempt:default,same?Failures:0,updating,away,nudgeAt is {} at && now>=at);
     }
     // Called from the app clock. Downloads only while weather is in use and the saved outlook is due.
@@ -95,17 +122,17 @@ internal sealed class WeatherService : IDisposable
     internal async Task<WeatherSnapshot> Get(Settings s,bool force,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();string key=Key(s);if(key.Length==0)throw new InvalidOperationException("Choose a city first.");
-        if(updating && pendingKey==key && pending!=null)return await pending.WaitAsync(token);
+        if(updating && SamePlace(pendingKey,key) && pending!=null)return await PendingInUnits(pending,key).WaitAsync(token);
         var now=Now();var saved=Saved(s);
         if(!force && saved!=null && !WeatherSchedule.Due(Plan(s,WeatherDemand.Visible,now),now))return saved;
-        if(!force && saved==null && pendingKey==key && WeatherSchedule.Waiting(now,LastAttempt,Failures))throw new HttpRequestException("Weather is unavailable right now.");
+        if(!force && saved==null && SamePlace(pendingKey,key) && WeatherSchedule.Waiting(now,LastAttempt,Failures))throw new HttpRequestException("Weather is unavailable right now.");
         return await Start(s,key).WaitAsync(token);
     }
     private Task<WeatherSnapshot> Start(Settings s,string key)
     {
-        if(updating && pendingKey==key && pending!=null)return pending;
+        if(updating && SamePlace(pendingKey,key) && pending!=null)return PendingInUnits(pending,key);
         if(shutdown.IsCancellationRequested)return Task.FromCanceled<WeatherSnapshot>(new CancellationToken(true));
-        download?.Cancel();if(pendingKey!=key)Failures=0;
+        download?.Cancel();if(!SamePlace(pendingKey,key))Failures=0;
         var cancellation=CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);download=cancellation;
         pendingKey=key;LastAttempt=Now();updating=true;
         pending=Download(s.WeatherLatitude!.Value,s.WeatherLongitude!.Value,s.WeatherUnits,key,cancellation);
@@ -150,6 +177,6 @@ internal sealed class WeatherService : IDisposable
     private static double Number(JsonElement value,string name)=>value.TryGetProperty(name,out var field) && field.ValueKind==JsonValueKind.Number && field.TryGetDouble(out var n) && double.IsFinite(n)?n:0;
     private static double At(JsonElement value,string name,int index)=>value.TryGetProperty(name,out var field) && field.ValueKind==JsonValueKind.Array && index<field.GetArrayLength() && field[index].ValueKind==JsonValueKind.Number && field[index].TryGetDouble(out var n) && double.IsFinite(n)?n:0;
     private static string Text(JsonElement value,string name)=>value.TryGetProperty(name,out var field) && field.ValueKind==JsonValueKind.String?field.GetString()??"":"";
-    internal static string Condition(int code)=>code switch{0=>"Clear skies",1=>"Mostly clear",2=>"Partly cloudy",3=>"Cloudy",45 or 48=>"Foggy",>=51 and <=57=>"Drizzle",>=61 and <=67=>"Rain",>=71 and <=77=>"Snow",>=80 and <=82=>"Rain showers",85 or 86=>"Snow showers",>=95=>"Thunderstorms",_=>"Weather"};
+    internal static string Condition(int code)=>Localization.Text(code switch{0=>"Clear skies",1=>"Mostly clear",2=>"Partly cloudy",3=>"Cloudy",45 or 48=>"Foggy",>=51 and <=57=>"Drizzle",>=61 and <=67=>"Rain",>=71 and <=77=>"Snow",>=80 and <=82=>"Rain showers",85 or 86=>"Snow showers",>=95=>"Thunderstorms",_=>"Weather"});
     public void Dispose(){if(shutdown.IsCancellationRequested)return;shutdown.Cancel();visible.Clear();}
 }

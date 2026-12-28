@@ -7,31 +7,28 @@ using System.Threading;
 
 namespace MayBi;
 
-// This role exists only in the protected NativeAOT executable. It has no UI,
-// user profile or arbitrary IPC commands. Its only GUI launch is the fixed
-// configured client with a verified, non-elevated token of that same user.
+// The protected NativeAOT service enables network counters in session zero.
 internal static class NetworkCounterServiceHost
 {
     internal const string Switch="--service";
     internal const string Name="MayBi";
+    internal const uint RunningControls=0x05; // SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN
     private static readonly ManualResetEventSlim Stop=new(false);
     private static readonly object Gate=new();
     private static readonly ServiceMainCallback MainCallback=ServiceMain;
     private static readonly HandlerCallback ControlCallback=Control;
     private static IntPtr statusHandle;
     private static Status status;
-    private static NetworkCounterConfiguration? configuration;
-    private static ServiceGuiLauncher? gui;
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate void ServiceMainCallback(uint count,IntPtr arguments);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate uint HandlerCallback(uint control,uint type,IntPtr data,IntPtr context);
     [StructLayout(LayoutKind.Sequential)] private struct Entry {internal IntPtr Name,Main;}
     [StructLayout(LayoutKind.Sequential)] private struct Status {internal uint Type,State,Accepted,Win32Exit,SpecificExit,Checkpoint,WaitHint;}
     internal static bool ArgumentsValid(string[] args)=>args.Length==1&&args[0]==Switch;
-    internal static int Run(NetworkCounterConfiguration config)
+    internal static int Run()
     {
         using var identity=WindowsIdentity.GetCurrent();using var process=Process.GetCurrentProcess();
         if(identity.User?.IsWellKnown(WellKnownSidType.LocalSystemSid)!=true||process.SessionId!=0)return 2;
-        configuration=config;IntPtr name=Marshal.StringToHGlobalUni(Name);
+        IntPtr name=Marshal.StringToHGlobalUni(Name);
         try
         {
             var table=new[]{new Entry{Name=name,Main=Marshal.GetFunctionPointerForDelegate(MainCallback)},new Entry()};
@@ -46,12 +43,11 @@ internal static class NetworkCounterServiceHost
         try
         {
             Publish(2,0,5000);
-            if(configuration!=null){gui=new ServiceGuiLauncher(configuration);gui.Start();}
-            if(!Stop.IsSet)Publish(4,0x85,0);
+            if(!Stop.IsSet)Publish(4,RunningControls,0);
             RunLoop(new NetworkCounterNative(),milliseconds=>Stop.Wait(milliseconds),()=>Environment.TickCount64);
         }
         catch{error=1064;}
-        finally{gui?.Dispose();gui=null;Publish(1,0,0,error);}
+        finally{Publish(1,0,0,error);}
     }
     private static uint Control(uint control,uint type,IntPtr data,IntPtr context)
     {
@@ -59,7 +55,6 @@ internal static class NetworkCounterServiceHost
         {
             if(control is 1 or 5){Stop.Set();Publish(3,0,5000);return 0;}
             if(control==4){lock(Gate)SetServiceStatus(statusHandle,ref status);return 0;}
-            if(control==14&&data!=IntPtr.Zero&&Marshal.ReadInt32(data)>=8){gui?.Session(type,unchecked((uint)Marshal.ReadInt32(data,4)));return 0;}
             return 120;
         }
         catch{return 1064;}

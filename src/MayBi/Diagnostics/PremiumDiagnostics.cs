@@ -59,7 +59,21 @@ internal static class PremiumDiagnostics
                         .Where(b=>b.Tag is string&&b.Child is Expander).ToArray();
                     var scenes=Diagnostics.SettingsExamples(settings);
                     Diagnostics.ExpandSettingsExamples(settings,scenes.Select(s=>s.Section).ToArray());
-                    Check(category+" has visible settings content without duplicate preview drawers at width "+width,category=="Weather"?Tree(settings).OfType<WeatherView>().Any(w=>w.IsVisible && w.ActualWidth>0):category=="AI"?Tree(settings).OfType<AssistantProviderSettings>().Any(v=>v.IsVisible && v.ActualWidth>0):sections.Length>0&&sections.Any(section=>section.ActualWidth>0)&&sections.Select(section=>section.Tag).Distinct().Count()==sections.Length);
+                    bool sectionsVisible=sections.Length>0&&sections.Any(section=>section.ActualWidth>0)&&sections.Select(section=>section.Tag).Distinct().Count()==sections.Length;
+                    FrameworkElement[] specialized=category switch
+                    {
+                        "Weather"=>Diagnostics.LogicalDescendants(form).OfType<WeatherView>().Cast<FrameworkElement>().Distinct().ToArray(),
+                        "AI"=>Diagnostics.LogicalDescendants(form).OfType<AssistantProviderSettings>().Cast<FrameworkElement>().Distinct().ToArray(),
+                        _=>Array.Empty<FrameworkElement>()
+                    };
+                    if(category is "Weather" or "AI")
+                    {
+                        if(specialized.Length==1){Diagnostics.ExpandSettingsAncestors(specialized[0]);await Task.Delay(60);settings.UpdateLayout();}
+                        bool visible=specialized.Length==1 && specialized[0].IsVisible && specialized[0].ActualWidth>0 && specialized[0].ActualHeight>0;
+                        Check(category+" has visible settings content without duplicate preview drawers at width "+width+
+                            (visible?"":$" (views={specialized.Length}, visible={(specialized.Length==1 && specialized[0].IsVisible)}, size={(specialized.Length==1?specialized[0].ActualWidth:0):0.#}x{(specialized.Length==1?specialized[0].ActualHeight:0):0.#})"),sectionsVisible && visible);
+                    }
+                    else Check(category+" has visible settings content without duplicate preview drawers at width "+width,sectionsVisible);
                     Check(category+" form controls fit at width "+width,SettingsFit(settings));
                     async Task Reach(Border section)
                     {
@@ -77,15 +91,22 @@ internal static class PremiumDiagnostics
                     if(toggle!=null){bool? originalToggle=toggle.IsChecked;toggle.IsChecked=!originalToggle;toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));await Task.Delay(260);Check(category+" applying a toggle preserves scroll and controls",ReferenceEquals(pageInstance,form.Content) && Math.Abs(form.VerticalOffset-beforeSave)<2);toggle.IsChecked=originalToggle;toggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));await Task.Delay(220);}
                     if(category=="Content")
                     {
-                        var grip=Tree(form).OfType<Button>().First(b=>AutomationProperties.GetName(b).StartsWith("Drag to reorder "));grip.BringIntoView();await Task.Delay(30);
-                        Check("Content reorder grips are keyboard discoverable at width "+width,grip.Focusable && grip.IsTabStop && grip.ToolTip?.ToString()?.Contains("Alt+")==true);
+                        var widgetSection=sections.FirstOrDefault(section=>Equals(section.Tag,"Enabled widgets & order"));
+                        var grip=widgetSection==null?null:Diagnostics.LogicalDescendants(widgetSection).OfType<Button>()
+                            .FirstOrDefault(b=>AutomationProperties.GetName(b).StartsWith(Localization.Text("Drag to reorder "),StringComparison.Ordinal));
+                        if(grip!=null){Diagnostics.ExpandSettingsAncestors(grip);await Task.Delay(60);settings.UpdateLayout();}
+                        Check("Content reorder grips are keyboard discoverable at width "+width,grip!=null && grip.IsVisible && grip.Focusable && grip.IsTabStop && grip.ToolTip?.ToString()?.Contains("Alt+")==true);
                     }
                     if(category=="Launch")
                     {
-                        var draft=Diagnostics.LogicalDescendants(form).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Shortcut name");
-                        Diagnostics.ExpandSettingsAncestors(draft);draft.Text="Fixture draft";draft.Focus();draft.Select(4,3);await Task.Delay(80);double editOffset=form.VerticalOffset;
-                        typeof(SettingsWindow).GetMethod("Save",flags)!.Invoke(settings,null);await Task.Delay(260);
-                        Check("saving preserves shortcut draft, caret and focus at width "+width,draft.Text=="Fixture draft" && draft.SelectionStart==4 && draft.SelectionLength==3 && draft.IsKeyboardFocused && Math.Abs(form.VerticalOffset-editOffset)<2);
+                        var draft=Diagnostics.LogicalDescendants(form).OfType<TextBox>().SingleOrDefault(t=>UI.Identity(t)=="Shortcut name");
+                        if(draft!=null)
+                        {
+                            Diagnostics.ExpandSettingsAncestors(draft);draft.Text="Fixture draft";draft.Focus();draft.Select(4,3);await Task.Delay(80);double editOffset=form.VerticalOffset;
+                            typeof(SettingsWindow).GetMethod("Save",flags)!.Invoke(settings,null);await Task.Delay(260);
+                            Check("saving preserves shortcut draft, caret and focus at width "+width,draft.Text=="Fixture draft" && draft.SelectionStart==4 && draft.SelectionLength==3 && draft.IsKeyboardFocused && Math.Abs(form.VerticalOffset-editOffset)<2);
+                        }
+                        else Check("saving preserves shortcut draft, caret and focus at width "+width,false);
                     }
                     var slider=Tree(form).OfType<Slider>().FirstOrDefault();if(slider!=null){double originalValue=slider.Value,beforeSlider=form.VerticalOffset;slider.Value=Math.Min(slider.Maximum,slider.Value+slider.TickFrequency);await Task.Delay(230);Check(category+" slider updates preserve scroll",Math.Abs(form.VerticalOffset-beforeSlider)<2);slider.Value=originalValue;}
                     if(width==1100)

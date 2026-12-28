@@ -17,6 +17,7 @@ internal sealed class MayDockPreviewWindow:StableWindow,IDisposable
     private const double Gap=12,Inset=2,NavigationHeight=28;
     private readonly MayDockCoordinator coordinator;
     private readonly Action dismissed;
+    private readonly Action<DockWindow> activate;
     private readonly StackPanel root=new();
     private readonly StackPanel tiles=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
     private readonly Border navigation;
@@ -52,9 +53,9 @@ internal sealed class MayDockPreviewWindow:StableWindow,IDisposable
     internal event Action? Entered,Exited;
     private static Brush Material=>Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#F0F4F6"):GlassTransparency.Apply(UI.Brush("#EE20272F"),minimumAlpha:.65);
     private static Brush PreviewMaterial=>Accessibility.HighContrast?SystemColors.WindowBrush:MayFinderAppearance.Light?UI.Brush("#DDE5EA"):GlassTransparency.Apply(UI.Brush("#151B21"),minimumAlpha:.65);
-    internal MayDockPreviewWindow(MayDockCoordinator coordinator,Action dismissed)
+    internal MayDockPreviewWindow(MayDockCoordinator coordinator,Action dismissed,Action<DockWindow>? activate=null)
     {
-        this.coordinator=coordinator;this.dismissed=dismissed;Title="MayDock previews";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
+        this.coordinator=coordinator;this.dismissed=dismissed;this.activate=activate??(window=>coordinator.SelectWindow(window));Title="MayDock previews";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=false;Background=Brushes.Transparent;Topmost=true;ShowActivated=false;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;
         Content=root;MayFinderGlass.Attach(this,5,()=>contour,false);
         previous=Icons.Button("back","Previous page",()=>Page(-1),false,24);next=Icons.Button("chevron-right","Next page",()=>Page(1),false,24);
@@ -158,7 +159,7 @@ internal sealed class MayDockPreviewWindow:StableWindow,IDisposable
         var button=result.Button;var outline=result.Outline;var badge=result.Badge;var preview=result.Preview;
         void Highlight(){bool active=button.IsMouseOver||button.IsKeyboardFocused;var ink=Accessibility.HighContrast?SystemColors.HighlightBrush:MayFinderAppearance.Ink;outline.Background=active?ink:Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.Transparent;badge.BorderBrush=active?ink:MayFinderAppearance.Line;}
         button.MouseEnter+=(_,_)=>Highlight();button.MouseLeave+=(_,_)=>Highlight();button.GotKeyboardFocus+=(_,_)=>Highlight();button.LostKeyboardFocus+=(_,_)=>Highlight();
-        button.Click+=(_,_)=>{var current=visible.FirstOrDefault(c=>ReferenceEquals(c.Button,button));if(current!=null)coordinator.SelectWindow(current.Window);dismissed();};
+        button.Click+=(_,_)=>{var current=visible.FirstOrDefault(c=>ReferenceEquals(c.Button,button));if(current!=null)activate(current.Window);dismissed();};
         button.Loaded+=async(_,_)=>{try{var image=await AppIconCache.GetAsync(window.Shortcut,64);if(image!=null&&button.IsLoaded){icon.Children.Clear();icon.Children.Add(new Image{Source=image,Width=icon.Width,Height=icon.Height});}}catch{}};
         if(coordinator.Headless)
         {

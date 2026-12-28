@@ -13,7 +13,7 @@ public sealed partial class SettingsWindow
     {
         "Visibility"=>new("Hide or show the island","Controls","Hide or show the island","Visibility hotkey key",""),
         "Tuck"=>new("Manual tuck shortcut","Controls","Manual tuck shortcut","Tuck hotkey key",""),
-        "WindowsTaskbar"=>new("Original Windows taskbars","MayDock","Original Windows taskbars","Windows taskbar shortcut key",""),
+        "WindowsTaskbar"=>WindowsIntegrationTarget("windowsTaskbarKey") with {Title=WindowsTaskbarSection},
         _=>new("Open dock shortcut","Controls","Global hotkey","Hotkey key","")
     };
 

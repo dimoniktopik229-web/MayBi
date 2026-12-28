@@ -86,6 +86,7 @@ public sealed partial class SettingsWindow
             ["lifetime"]=IllustratedSlider(s.NotificationSeconds,4,30,"s",value=>s.NotificationSeconds=value),
             ["replay"]=GeneralAction("Island notification example","Play example",ShowNotificationReplay)
         };
+        AppearanceOptions.Decorate((ComboBox)controls["animation"],"notification-transition",s,["Lift","Fade","Soft scale"]);
         var supplements=new Dictionary<string,FrameworkElement>
         {
             ["replay"]=GeneralAction("Show on the island","Show on the island",ShowPreviewOnIsland)

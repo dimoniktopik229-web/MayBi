@@ -31,7 +31,7 @@ internal sealed class IslandSettingDemo : StackPanel
     private readonly ScaleTransform contentZoom=new();
     private readonly ScaleTransform feedback=new(1,1);
     private readonly List<ActivityVisual> waves=new();
-    private readonly Rectangle dimension=new(){Fill=SettingsTheme.Lime,RadiusX=1,RadiusY=1,IsHitTestVisible=false};
+    private readonly Rectangle dimension=new(){Fill=SettingsTheme.NeutralAccent,RadiusX=1,RadiusY=1,IsHitTestVisible=false};
     private readonly Slider timeline=new(){Minimum=0,Maximum=1,IsMoveToPointEnabled=true};
     private readonly TextBlock duration=UI.Text("",11,SettingsTheme.Quiet);
     private readonly TextBlock note=UI.Text("",11,SettingsTheme.Quiet);
@@ -69,7 +69,7 @@ internal sealed class IslandSettingDemo : StackPanel
             "Closed media display"=>View.Closed,
             "Hover preview" or "Motion"=>View.Hover,
             "Hover & swipe"=>View.Closed,
-            _ when key is "Collapsed island color" or "Collapsed island opacity" or "Use same color for both states"=>View.Closed,
+            _ when key is "Island shape" or "Collapsed island color" or "Collapsed island opacity" or "Use same color for both states"=>View.Closed,
             _=>View.Open
         };
 
@@ -166,7 +166,11 @@ internal sealed class IslandSettingDemo : StackPanel
         Refresh(settings,"");
     }
 
-    internal void SetSceneHeightLimit(double limit)=>scene.MaxHeight=limit;
+    // Appearance examples keep authored control sizes and scroll when the rail is
+    // short. Geometry demonstrations still fit the complete measured desktop.
+    internal void SetSceneHeightLimit(double limit)=>scene.MaxHeight=ReadableScene?double.PositiveInfinity:limit;
+
+    private bool ReadableScene=>appearanceTheme||(!layoutMeasure&&!sequenceControls&&!compact);
 
     private bool HitsIsland(Point p)=>surface.Contour.FillContains(new Point(p.X-Canvas.GetLeft(surface),p.Y-Canvas.GetTop(surface)));
 
@@ -185,8 +189,8 @@ internal sealed class IslandSettingDemo : StackPanel
         container.AppendChild(content);
         var template=new ControlTemplate(typeof(RadioButton)){VisualTree=container};
         var selected=new Trigger{Property=ToggleButton.IsCheckedProperty,Value=true};
-        selected.Setters.Add(new Setter(Border.BackgroundProperty,Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.LimeWash,"Selection"));
-        selected.Setters.Add(new Setter(Border.BorderBrushProperty,Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime,"Selection"));
+        selected.Setters.Add(new Setter(Border.BackgroundProperty,Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.SelectionSurface,"Selection"));
+        selected.Setters.Add(new Setter(Border.BorderBrushProperty,Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent,"Selection"));
         template.Triggers.Add(selected);
         var focused=new Trigger{Property=IsKeyboardFocusedProperty,Value=true};
         focused.Setters.Add(new Setter(Border.BorderBrushProperty,Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone,"Selection"));
@@ -344,7 +348,14 @@ internal sealed class IslandSettingDemo : StackPanel
         };
         double logicalWidth=mediaSample?Math.Max(372,draft.Width+34):sequenceControls?
             Math.Max(600,Math.Max(SizeFor(View.Hover).Width,SizeFor(View.Open).Width)+42):appearanceTheme?Math.Max(450,SizeFor(View.Open).Width+48):960;
-        double unit=Math.Min(scene.ActualWidth/logicalWidth,scene.ActualHeight/logicalHeight);
+        double unit=ReadableScene
+            ?Math.Min(1,Math.Max(1,scene.ActualWidth-24)/Math.Max(frame.Width,1))
+            :Math.Min(scene.ActualWidth/logicalWidth,scene.ActualHeight/logicalHeight);
+        if(ReadableScene)
+        {
+            double needed=Math.Max(96,frame.Height*unit+Math.Max(0,draft.Top)*unit+24);
+            if(Math.Abs(scene.Height-needed)>.5)scene.Height=needed;
+        }
         double width=frame.Width*unit,height=frame.Height*unit;
         var bounds=new System.Drawing.Rectangle(0,0,(int)(scene.ActualWidth/unit),(int)(scene.ActualHeight/unit));
         var position=MonitorFollowPolicy.Place(draft,bounds,1,(int)Math.Round(frame.Width),(int)Math.Round(frame.Height),false);
@@ -371,7 +382,7 @@ internal sealed class IslandSettingDemo : StackPanel
         bool horizontal=key is "Closed width" or "Manual panel width" or "Preview width" or "Horizontal position";
         bool vertical=key is "Closed height" or "Manual panel height" or "Preview height" or "Top offset";
         dimension.Visibility=horizontal||vertical?Visibility.Visible:Visibility.Collapsed;
-        dimension.Fill=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
+        dimension.Fill=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
         dimension.Width=horizontal?width:2;
         dimension.Height=vertical?height:2;
         Canvas.SetLeft(dimension,vertical?Math.Min(scene.ActualWidth-2,x+width+3):x);

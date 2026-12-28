@@ -43,7 +43,7 @@ internal static class ContextMenuMaterialDiagnostics
             check("Adjacent submenu placement at "+name,result.Location==expected&&sampleArea.Contains(result)&&!result.IntersectsWith(parent));
         }
         bool screenProof=MayFinderCompositionDiagnostics.CanRunVisibleFixture(Environment.GetCommandLineArgs());
-        string oldStyle=app.Settings.MayFinderStyle;bool oldEco=app.Settings.EcoMode,oldHigh=app.Settings.AccessibilityHighContrast;
+        string oldStyle=app.Settings.MayFinderStyle,oldMenuStyle=app.Settings.ContextMenuStyle;bool oldEco=app.Settings.EcoMode,oldHigh=app.Settings.AccessibilityHighContrast;
         var screen=System.Windows.Forms.Screen.PrimaryScreen??System.Windows.Forms.Screen.AllScreens[0];double scale=Native.Scale(screen);var area=screen.WorkingArea;
         var anchor=new Button{Content="Синтетический элемент · ПКМ",Width=290,Height=38,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Margin=new(35)};
         var grid=new Grid();grid.Children.Add(new Checker());grid.Children.Add(anchor);
@@ -52,19 +52,24 @@ internal static class ContextMenuMaterialDiagnostics
         try
         {
             fixture.Show();await Task.Delay(120);
-            foreach(var variant in new[]{("Glass",false,false),("Dark",false,false),("Light",false,false),("Glass",true,false),("Glass",false,true)})
+            foreach(var variant in new[]{("Glass",false,false,"Classic"),("Dark",false,false,"Classic"),("Light",false,false,"Classic"),
+                ("Glass",true,false,"Classic"),("Glass",false,true,"Glass"),("Dark",false,false,"Glass")})
             {
-                var (style,eco,high)=variant;string name=style+(eco?"-Eco":"")+(high?"-HighContrast":"");
-                app.Settings.MayFinderStyle=style;app.Settings.EcoMode=eco;app.Settings.AccessibilityHighContrast=high;Motion.Configure(app.Settings);Accessibility.Configure(app.Settings);
+                var (style,eco,high,menuStyle)=variant;
+                bool selectedGlass=!high&&menuStyle=="Glass";
+                string name=style+(eco?"-Eco":"")+(high?"-HighContrast":"")+(selectedGlass?"-GlassMenu":"");
+                app.Settings.MayFinderStyle=style;app.Settings.ContextMenuStyle=menuStyle;app.Settings.EcoMode=eco;app.Settings.AccessibilityHighContrast=high;Motion.Configure(app.Settings);Accessibility.Configure(app.Settings);
                 menu=new ContextMenu{PlacementTarget=anchor,Placement=PlacementMode.Bottom,MinWidth=310,Background=MayFinderAppearance.Surface};
                 menu.Items.Add(new MenuItem{Header="Открыть окно"});menu.Items.Add(new MenuItem{Header="Закрепить в MayDock",IsCheckable=true,IsChecked=true});menu.Items.Add(new Separator());menu.Items.Add(new MenuItem{Header="Параметры приложения"});menu.Items.Add(new MenuItem{Header="Недоступное действие",IsEnabled=false});
                 var nested=new MenuItem{Header="Положение на экране"};nested.Items.Add(new MenuItem{Header="Слева",IsCheckable=true,IsChecked=true});nested.Items.Add(new MenuItem{Header="Справа"});menu.Items.Insert(4,nested);
                 anchor.ContextMenu=menu;menu.IsOpen=true;await Task.Delay(220);menu.UpdateLayout();
                 check(name+" context menu receives shared material behavior",ContextMenuMaterial.GetEnabled(menu)&&ContextMenuMaterial.Handle(menu)!=IntPtr.Zero);
-                var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};bool allowed=MayFinderGlass.NativeAllowed(style,true,Motion.SimplifyEffects,conditions,OperatingSystem.IsWindowsVersionAtLeast(10,0,22000));
+                check(name+" respects the chosen right-click style",ContextMenuMaterial.GetGlass(menu)==selectedGlass);
+                string materialStyle=selectedGlass?"Glass":style;
+                var conditions=SettingsBackdrop.ReadConditions() with{HighContrast=Accessibility.HighContrast};bool allowed=MayFinderGlass.NativeAllowed(materialStyle,true,Motion.SimplifyEffects,conditions,OperatingSystem.IsWindowsVersionAtLeast(10,0,22000));
                 check(name+" context menu follows actual native policy",!ContextMenuMaterial.Active(menu)||allowed);
                 check(name+" menu has a dense readable fill",menu.Background is SolidColorBrush fill&&fill.Color.A>=217);
-                if(eco||high||style!="Glass")check(name+" context menu remains opaque with native material disabled",!ContextMenuMaterial.Active(menu)&&menu.Background is SolidColorBrush opaque&&opaque.Color.A==255);
+                if(eco||high||materialStyle!="Glass")check(name+" context menu remains opaque with native material disabled",!ContextMenuMaterial.Active(menu)&&menu.Background is SolidColorBrush opaque&&opaque.Color.A==255);
                 var first=(MenuItem)menu.Items[0];check(name+" normal menu text contrast meets 4.5",Contrast(first.Foreground,menu.Background)>=4.5);
                 check(name+" menu selection contrast meets 4.5",Contrast((Brush)menu.Resources["SelectionText"],(Brush)menu.Resources["SelectionFill"])>=4.5);
                 StartVisualDiagnostics.Save(menu,Path.Combine(directory,"context-menu-"+name+"-over-white.png"),backdrop:Brushes.White);
@@ -115,7 +120,7 @@ internal static class ContextMenuMaterialDiagnostics
         }
         finally
         {
-            if(menu!=null)menu.IsOpen=false;fixture.Close();app.Settings.MayFinderStyle=oldStyle;app.Settings.EcoMode=oldEco;app.Settings.AccessibilityHighContrast=oldHigh;Motion.Configure(app.Settings);Accessibility.Configure(app.Settings);
+            if(menu!=null)menu.IsOpen=false;fixture.Close();app.Settings.MayFinderStyle=oldStyle;app.Settings.ContextMenuStyle=oldMenuStyle;app.Settings.EcoMode=oldEco;app.Settings.AccessibilityHighContrast=oldHigh;Motion.Configure(app.Settings);Accessibility.Configure(app.Settings);
             File.WriteAllText(Path.Combine(directory,"context-menu-material-evidence.json"),JsonSerializer.Serialize(evidence,new JsonSerializerOptions{WriteIndented=true}));
         }
         System.Drawing.Bitmap Capture(string name)

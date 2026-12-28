@@ -4,6 +4,7 @@ namespace MayBi;
 
 public sealed partial class Settings
 {
+    public string ContextMenuStyle {get;set;}="Classic";
     // null deliberately preserves the existing shared MayBi glass/native material.
     // A person opts into the independent island colors in Appearance.
     public bool? CollapsedSameColor {get;set;}
@@ -11,6 +12,7 @@ public sealed partial class Settings
     public double CollapsedOpacity {get;set;}=1;
     internal void NormalizeAppearanceTheme()
     {
+        if(ContextMenuStyle is not ("Classic" or "Glass"))ContextMenuStyle="Classic";
         if(!ValidColor(CollapsedBackground))CollapsedBackground="#000000";
         CollapsedOpacity=double.IsFinite(CollapsedOpacity)?Math.Clamp(CollapsedOpacity,.2,1):1;
     }

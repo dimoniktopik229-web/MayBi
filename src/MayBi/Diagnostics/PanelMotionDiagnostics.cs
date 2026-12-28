@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
@@ -65,18 +64,47 @@ internal static class PanelMotionDiagnostics
             check("Rapid tray, notifications and language reversals settle on the final page",finder.FlyoutWindow.IsVisible&&finder.NotificationWindow?.IsVisible!=true);
             finder.HidePanel();await Task.Delay(190);
 
-            // Exercise an actual queued low-level mouse callback, without physical
-            // input or a real application's tray actions. Disposal must cancel it.
+            // Exercise the same queue as the low-level callback with isolated
+            // coordinates. Disposal must cancel an already queued dismissal.
             int staleCloses=0;var hook=new OutsideClick(finder.ToolsWindow,()=>staleCloses++,isolatedSynthetic:true);
             try
             {
-                var callback=(Native.HookProc)typeof(OutsideClick).GetField("callback",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(hook)!;
-                var pointer=new Native.Point{X=-30000,Y=-30000};IntPtr data=System.Runtime.InteropServices.Marshal.AllocHGlobal(System.Runtime.InteropServices.Marshal.SizeOf<Native.Point>());
-                try{System.Runtime.InteropServices.Marshal.StructureToPtr(pointer,data,false);callback(0,new IntPtr(0x201),data);}
-                finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(data);}
+                MouseDown(hook,new Point(-30000,-30000));
                 hook.Dispose();await Task.Delay(40);check("Disposed outside-click owner cancels its already queued close",staleCloses==0);
             }
             finally{hook.Dispose();}
+
+            int geometryThread=0,closeCount=0;
+            int ownerThread=Environment.CurrentManagedThreadId;
+            var outsidePoint=new Point(-30000,-30000);
+            Point observedPoint=default;
+            using(var deferred=new OutsideClick(island,()=>closeCount++,additionalScreenArea:point=>
+            {
+                geometryThread=Environment.CurrentManagedThreadId;
+                observedPoint=point;
+                return false;
+            },isolatedSynthetic:true))
+            {
+                var press=Task.Run(()=>MouseDown(deferred,outsidePoint));
+                bool returned;
+                try{returned=press.Wait(TimeSpan.FromSeconds(1));}
+                catch(AggregateException){returned=false;}
+                check("The outside-click callback returns while the UI dispatcher is busy",returned&&geometryThread==0&&closeCount==0);
+                await Task.Delay(40);
+                check("Outside geometry and dismissal use the original coordinates on the owner dispatcher",geometryThread==ownerThread&&observedPoint==outsidePoint&&closeCount==1);
+            }
+
+            int pointerWakeCount=0;
+            using(var pointerWatcher=new OutsideClick(finder.ToolsWindow,()=>{},pointerMoved:()=>pointerWakeCount++,isolatedSynthetic:true))
+            {
+                pointerWatcher.InjectForDiagnostic(0x200,default);
+                await Task.Delay(40);
+                check("Pointer moves leave rendering idle while wake is disabled",pointerWakeCount==0);
+                pointerWatcher.SetPointerWakeEnabled(true);
+                for(int i=0;i<20;i++)pointerWatcher.InjectForDiagnostic(0x200,default);
+                await Task.Delay(40);
+                check("A burst of pointer moves coalesces to one rendering wake",pointerWakeCount==1);
+            }
 
             foreach(string id in new[]{"tray","notifications"})
             {
@@ -137,10 +165,7 @@ internal static class PanelMotionDiagnostics
     }
     private static void MouseDown(OutsideClick watcher,Point screenPoint)
     {
-        var callback=(Native.HookProc)typeof(OutsideClick).GetField("callback",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(watcher)!;
         var pointer=new Native.Point{X=(int)Math.Round(screenPoint.X),Y=(int)Math.Round(screenPoint.Y)};
-        IntPtr data=System.Runtime.InteropServices.Marshal.AllocHGlobal(System.Runtime.InteropServices.Marshal.SizeOf<Native.Point>());
-        try{System.Runtime.InteropServices.Marshal.StructureToPtr(pointer,data,false);callback(0,new IntPtr(0x201),data);}
-        finally{System.Runtime.InteropServices.Marshal.FreeHGlobal(data);}
+        watcher.InjectForDiagnostic(0x201,pointer);
     }
 }

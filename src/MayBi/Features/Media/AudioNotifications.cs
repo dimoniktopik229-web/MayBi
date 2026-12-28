@@ -39,11 +39,11 @@ public sealed partial class AudioService
         {
             Interlocked.Exchange(ref deviceRefreshQueued,0);if(disposed)return;
             if(Interlocked.Exchange(ref endpointChangeQueued,0)!=0)EndpointsChanged?.Invoke();
-            mediaSampleGate.Reset();mediaPeaks?.Dispose();mediaPeaks=null;Read();Changed?.Invoke();
+            mediaSampleGate.Reset();mediaPeaks?.Dispose();mediaPeaks=null;Read(refreshNames:true);Changed?.Invoke();
         });}catch(InvalidOperationException){Interlocked.Exchange(ref deviceRefreshQueued,0);}
     }
     internal void Poll()
-    {if(!disposed && Environment.TickCount64>=nextAudioAudit)Read();}
+    {if(!disposed && Environment.TickCount64>=nextAudioAudit)Read(refreshNames:true);}
     private void ReleaseMicrophone()
     {
         microphoneGeneration++;var old=microphoneDevice;microphoneDevice=null;microphoneId="";

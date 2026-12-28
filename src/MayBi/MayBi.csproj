@@ -26,6 +26,7 @@
     <AssemblyMetadata Include="MayBiReleaseRepository" Value="$(MayBiReleaseRepository)" />
     <ProjectReference Include="..\MayBi.WallpaperWeb\MayBi.WallpaperWeb.csproj" />
     <PackageReference Include="System.Management" Version="10.0.0" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
     <PackageReference Include="System.Speech" Version="10.0.13" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="ScreenRecorderLib" Version="7.0.1" GeneratePathProperty="true" ExcludeAssets="all" />
@@ -39,8 +40,10 @@
     <Resource Include="Assets\VisualPreviews\*.png;Assets\VisualPreviews\coast.jpg" />
     <Resource Include="Assets\SettingsIllustrations\*.jpg" />
     <Resource Include="Assets\SettingsHome\*.png" />
+    <Resource Include="Assets\SettingsNavigation\*.png" />
     <Resource Include="Assets\SettingsGeneral\*.jpg" />
     <Resource Include="Assets\SettingsCards\*.jpg" />
+    <Resource Include="Assets\Start\*.png" />
     <Resource Include="Assets\Fonts\Manrope-Medium.ttf" />
     <Resource Include="Assets\Fonts\Manrope-SemiBold.ttf" />
     <Resource Include="Assets\Fonts\Manrope-Bold.ttf" />
@@ -59,6 +62,7 @@
     <EmbeddedResource Include="..\..\licenses\LYRICS-LANGUAGE-LICENSE.txt" LogicalName="MayBi.LYRICS-LANGUAGE-LICENSE.txt" />
     <EmbeddedResource Include="Assets\lyrics-languages.profile.xml.gz" LogicalName="MayBi.LyricsLanguages" />
     <EmbeddedResource Include="Assets\maydock-categories.tsv.gz" LogicalName="MayBi.MayDockCategories" />
+    <EmbeddedResource Include="..\..\licenses\FILES-SHELL-SELECTION-LICENSE.txt" LogicalName="MayBi.FILES-SHELL-SELECTION-LICENSE.txt" />
     <EmbeddedResource Include="..\..\licenses\WINGET-INDEX-LICENSE.txt" LogicalName="MayBi.WINGET-INDEX-LICENSE.txt" />
   </ItemGroup>
   <!-- C++/CLI must be loaded from a physical file. The pinned native source-ready
@@ -89,11 +93,70 @@
     <EmbeddedResource Include="$(NetworkCounterWorkerPayload)" LogicalName="MayBi.NetworkCounterWorker" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../tools/Install-MayBiStartupService.ps1" LogicalName="MayBi.InstallStartupService.ps1" />
+    <EmbeddedResource Include="../../tools/Uninstall-MayBiStartupService.ps1" LogicalName="MayBi.UninstallStartupService.ps1" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(StartupServicePayload)' != ''">
+    <EmbeddedResource Include="$(StartupServicePayload)" LogicalName="MayBi.StartupService" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ExplorerSelectionPayload)' != ''">
+    <EmbeddedResource Include="$(ExplorerSelectionPayload)" LogicalName="MayBi.ExplorerSelection" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ExplorerLauncherPayload)' != ''">
+    <EmbeddedResource Include="$(ExplorerLauncherPayload)" LogicalName="MayBi.ExplorerLauncher" />
+  </ItemGroup>
+  <PropertyGroup>
+    <BundledFFmpegPayload Condition="'$(BundledFFmpegPayload)' == '' and Exists('$(MSBuildProjectDirectory)/../../outputs/dependencies/ffmpeg/$(RuntimeIdentifier)/MayBi.FFmpeg.zip')">$(MSBuildProjectDirectory)/../../outputs/dependencies/ffmpeg/$(RuntimeIdentifier)/MayBi.FFmpeg.zip</BundledFFmpegPayload>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../licenses/FFmpeg-NOTICE.txt" LogicalName="MayBi.FFmpeg-NOTICE.txt" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(BundledFFmpegPayload)' != ''">
+    <EmbeddedResource Include="$(BundledFFmpegPayload)" LogicalName="MayBi.FFmpeg.zip" />
+    <AssemblyMetadata Include="BundledFFmpegPayloadSha256" Value="$(BundledFFmpegPayloadSha256)" />
+  </ItemGroup>
+  <Target Name="ValidateBundledFFmpegPublishPayload" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(BundledFFmpegPayload)' == '' or !Exists('$(BundledFFmpegPayload)')" Text="Offline media export requires a matching pinned FFmpeg payload. Use build.ps1 or provide BundledFFmpegPayload." />
+  </Target>
+  <ItemGroup>
     <Compile Include="..\..\tools\native-tray-capture\NativeTrayCaptureClient.cs" Link="Features\MayFinder\NativeTrayCaptureClient.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(TrayCaptureNativePayload)' != '' and Exists('$(TrayCaptureNativePayload)')">
     <EmbeddedResource Include="$(TrayCaptureNativePayload)" LogicalName="MayBi.TrayCapture.Native.x64" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../tools/native-settings-styler/author-presets.json" LogicalName="MayBi.NativeSettingsStyler.AuthorPresets" />
+    <EmbeddedResource Include="../../tools/steam-explorer/STEAM-GAMES-IN-EXPLORER-LICENSE.txt" LogicalName="MayBi.STEAM-GAMES-IN-EXPLORER-LICENSE.txt" />
+    <EmbeddedResource Include="../../licenses/MACOS-MINIMIZE-ANIMATION-LICENSE.txt" LogicalName="MayBi.MACOS-MINIMIZE-ANIMATION-LICENSE.txt" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(NativeFileOperationPreviewDirectory)' != ''">
+    <EmbeddedResource Include="$(NativeFileOperationPreviewDirectory)/MayBi.FileOperationPreview.exe" LogicalName="MayBi.FileOperationPreview.x64" />
+    <EmbeddedResource Include="$(NativeFileOperationPreviewDirectory)/FILE-OPERATION-STYLER-GPL-3.0.txt" LogicalName="MayBi.FILE-OPERATION-STYLER-GPL-3.0.txt" />
+    <EmbeddedResource Include="$(NativeFileOperationPreviewDirectory)/MayBi.FileOperationPreview-1.5.0-source.zip" LogicalName="MayBi.MayBi.FileOperationPreview-1.5.0-source.zip" />
+  </ItemGroup>
+  <Target Name="ValidateNativeFileOperationPreview" BeforeTargets="PrepareForBuild" Condition="'$(NativeFileOperationPreviewDirectory)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' Or !Exists('$(NativeFileOperationPreviewDirectory)/MayBi.FileOperationPreview.exe') Or !Exists('$(NativeFileOperationPreviewDirectory)/FILE-OPERATION-STYLER-GPL-3.0.txt') Or !Exists('$(NativeFileOperationPreviewDirectory)/MayBi.FileOperationPreview-1.5.0-source.zip')" Text="File Operation Styler preview requires the verified x64 executable, GPL license and corresponding source." />
+  </Target>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(NativeRunDialogPayload)' != ''">
+    <EmbeddedResource Include="$(NativeRunDialogPayload)" LogicalName="MayBi.NativeRunDialog.x64" />
+    <EmbeddedResource Include="../../tools/native-run-dialog/MODERN-RUN-DIALOG-UI-LICENSE.txt" LogicalName="MayBi.NativeRunDialog.ThirdParty" />
+  </ItemGroup>
+  <Target Name="ValidateNativeRunDialogPayload" BeforeTargets="PrepareForBuild" Condition="'$(NativeRunDialogPayload)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' or !Exists('$(NativeRunDialogPayload)')" Text="Native Windows Run styling requires the verified x64 component." />
+  </Target>
+  <ItemGroup Condition="'$(ExplorerStyleNativeDirectory)' != '' and '$(RuntimeIdentifier)' != 'win-arm64'">
+    <EmbeddedResource Include="$(ExplorerStyleNativeDirectory)/MayBi.ExplorerStyle.exe" LogicalName="MayBi.ExplorerStyle.Host.x64" />
+    <EmbeddedResource Include="$(ExplorerStyleNativeDirectory)/lvt_tap_x64.dll" LogicalName="MayBi.ExplorerStyle.Xaml.x64" />
+    <EmbeddedResource Include="../../licenses/LVT-EXPLORER-STYLE-LICENSE.txt" LogicalName="MayBi.ExplorerStyle.ThirdParty" />
+  </ItemGroup>
+  <Target Name="RequireExplorerStylePair" BeforeTargets="PrepareForBuild" Condition="'$(ExplorerStyleNativeDirectory)' != ''">
+    <Error Condition="'$(RuntimeIdentifier)' == 'win-arm64' or !Exists('$(ExplorerStyleNativeDirectory)/MayBi.ExplorerStyle.exe') or !Exists('$(ExplorerStyleNativeDirectory)/lvt_tap_x64.dll')" Text="Explorer styling requires the verified x64 host and its matching XAML diagnostics library." />
+  </Target>
+  <Target Name="ValidateExplorerPublishPayloads" BeforeTargets="PrepareForPublish"
+          Condition="'$(ExplorerLauncherPayload)' != '' Or '$(ExplorerSelectionPayload)' != ''">
+    <Error Condition="'$(ExplorerLauncherPayload)' == '' Or '$(ExplorerSelectionPayload)' == ''"
+           Text="Publish with build.ps1 or provide both matching Explorer launcher and selection helper payloads." />
+  </Target>
   <Target Name="RequireSourceReadyRecorder" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(ScreenRecorderNativePayload)')" Text="Build the source-ready recording component with build.ps1 or tools/screen-recorder-native/Build-Native.ps1 before building MayBi." />
   </Target>

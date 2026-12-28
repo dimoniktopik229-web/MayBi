@@ -16,6 +16,7 @@ public sealed class CustomWidgetDefinition
     public bool AnimateFill { get; set; } = true;
     public string ClickAction { get; set; } = "";
     public bool Compact { get; set; }
+    public string Style { get; set; } = "Standard";
     public bool Enabled { get; set; } = true;
     public bool AutoHide { get; set; } = true;
     public string Presentation { get; set; } = "Fill";
@@ -61,6 +62,7 @@ public sealed partial class Settings
             if(!FunctionIconCatalog.Icons.Any(x=>x.Id==card.HeaderIcon))card.HeaderIcon="";
             if(!CustomWidgetCatalog.Actions.Any(x=>x.Id==card.ClickAction))card.ClickAction="";
             if (!CustomWidgetCatalog.Tints.Contains(card.Tint)) card.Tint = "Neutral";
+            card.Style=WidgetPresentation.CustomStyle(card.Style);
             card.Presentation=WidgetPresentation.Meter(card.Presentation);card.ShowWhen=WidgetPresentation.DesktopMode(card.ShowWhen);
             card.Position ??= new(); card.Position.Monitor ??= "";
             card.Position.X = double.IsFinite(card.Position.X) ? Math.Clamp(card.Position.X, 0, 1) : .85;

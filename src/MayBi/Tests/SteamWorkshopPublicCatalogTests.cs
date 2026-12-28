@@ -8,6 +8,42 @@ internal static class SteamWorkshopPublicCatalogTests
 {
     internal static void Run(Action<string, Action> test)
     {
+        test("Workshop browsing uses the search, page and wallpaper type chosen by the user", () =>
+        {
+            var method = typeof(SteamWorkshopPublicCatalog).GetMethod("BrowseUri", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            if (method == null) throw new InvalidOperationException("Workshop browsing is not implemented.");
+            var uri = (Uri)method.Invoke(null, new object[] { "blue sky", "Scene", 2 })!;
+            string url = uri.AbsoluteUri;
+            if (!url.Contains("appid=431960") || !url.Contains("searchtext=blue%20sky") || !url.Contains("p=2") || !url.Contains("requiredtags%5B%5D=Scene"))
+                throw new InvalidOperationException("Workshop request does not include the selected search, page, and type.");
+        });
+        test("Workshop request uses canonical Steam filters and subscriber sorting", () =>
+        {
+            var options = new SteamWorkshopBrowseOptions("blue sky", "Scene", 2, SteamWorkshopSort.MostSubscribed,
+                "Nature", "3840 x 2160", "Audio responsive");
+            var url = SteamWorkshopPublicCatalog.BrowseRequestUri(options).AbsoluteUri;
+            foreach (var expected in new[] { "browsesort=totaluniquesubscribers", "searchtext=blue%20sky", "p=2",
+                "requiredtags%5B%5D=Scene", "requiredtags%5B%5D=Nature", "requiredtags%5B%5D=3840%20x%202160",
+                "requiredtags%5B%5D=Audio%20responsive" })
+            {
+                if (!url.Contains(expected, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Missing Steam filter: " + expected);
+            }
+        });
+        test("Workshop descriptions remain plain text and omitted counters stay unknown", () =>
+        {
+            byte[] json = Encoding.UTF8.GetBytes("""
+                {"response":{"publishedfiledetails":[{"publishedfileid":"10","result":1,"title":"Title",
+                "consumer_app_id":431960,"visibility":0,"banned":0,"creator":"76561197960287930",
+                "description":"[b]Landscape[/b]\r\n<a href='https://invalid.test'>Details</a>\u202e\u0000",
+                "subscriptions":1024,"favorited":-10,"time_updated":1796247275}]}}
+                """);
+            var item = SteamWorkshopPublicCatalog.ParseDetails(json, new[] { "10" }).Single();
+            if (item.Description != "Landscape\nDetails" || item.CreatorId != "76561197960287930" ||
+                item.Subscriptions != 1024 || item.Favorites != null ||
+                item.UpdatedAt != DateTimeOffset.FromUnixTimeSeconds(1796247275))
+                throw new InvalidOperationException("Unexpected public metadata.");
+        });
         test("Public Workshop catalog accepts only bounded official result links", () =>
         {
             string html = "href=\"https://evil.test/sharedfiles/filedetails/?id=1\" href=\"http://steamcommunity.com/sharedfiles/filedetails/?id=2\" " +

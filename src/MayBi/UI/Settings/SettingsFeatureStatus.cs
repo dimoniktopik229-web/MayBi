@@ -84,17 +84,23 @@ public sealed partial class SettingsWindow
         Row("Weather",()=>WeatherService.Key(app.Settings).Length==0?("Needs a city","Choose your city to see the forecast.","Choose city"):
             app.Weather.Cached?.Key==WeatherService.Key(app.Settings)?("Forecast saved","Open Weather to view the forecast and its update time.","Open weather"):
             ("Needs a forecast","Your city is selected. Open Weather to load its forecast.","Open weather"),()=>Navigate("Weather"));
-        var header=new DockPanel();
-        var glyph=Icons.Create("layers",20,SettingsTheme.Bone);
-        glyph.Margin=new(0,0,12,0);glyph.VerticalAlignment=VerticalAlignment.Center;
-        DockPanel.SetDock(glyph,Dock.Left);header.Children.Add(glyph);
-        var caption=UI.Caption("Feature status",15,SettingsTheme.Bone);
-        caption.FontWeight=FontWeights.SemiBold;header.Children.Add(caption);
+        var header=new Grid{HorizontalAlignment=HorizontalAlignment.Center};
+        header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        header.ColumnDefinitions.Add(new());
+        var illustration=HomeImage(HomeBitmap("status.png"));
+        illustration.Width=68;
+        illustration.Height=62;
+        illustration.Margin=new(0,0,10,0);
+        header.Children.Add(illustration);
+        var labels=HomeTileLabels(Localization.Text("Feature status"),"Review music, chat, voice, timed lyrics and weather.",17);
+        foreach(var label in labels.Children.OfType<TextBlock>())label.TextAlignment=TextAlignment.Center;
+        Grid.SetColumn(labels,1);
+        header.Children.Add(labels);
         var expander=new Expander
         {
-            Header=SettingsSectionHeader(header,SettingsIllustrations.Section("Your setup")),Content=group,
+            Header=header,Content=group,
             IsExpanded=false,Foreground=SettingsTheme.Bone,
-            Template=(ControlTemplate)FindResource("SettingsHomeStatusTemplate")
+            Template=(ControlTemplate)FindResource("SettingsHomeFeatureStatusTemplate")
         };
         SizeSettingsSection(expander);
         UI.LocalizedName(expander,"Feature status");

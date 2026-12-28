@@ -119,6 +119,7 @@ public sealed partial class OverlayWindow
     private PowerCountdownDrop? powerCountdown;
     private StartPowerTimer? observedPowerTimer;
     private DateTimeOffset? diagnosticCountdownNow;
+    private DateTimeOffset? petLastPowerDue;
     internal Rect PowerCountdownAnchor {get;private set;}=Rect.Empty;
     private void InitializePowerCountdown(StartPowerTimer? fixture=null)
     {
@@ -133,7 +134,8 @@ public sealed partial class OverlayWindow
         RefreshActivitiesVisibility();
         if(observedPowerTimer==null)return;
         var now=diagnosticCountdownNow??DateTimeOffset.UtcNow;
-        if(observedPowerTimer.Due is not DateTimeOffset due||due<=now){diagnosticCountdownNow=null;closedAssistant.ReactToCountdown(null,0);powerCountdown?.Dismiss();return;}
+        if(observedPowerTimer.Due is not DateTimeOffset due||due<=now){diagnosticCountdownNow=null;closedAssistant.ReactToCountdown(null,0,petLastPowerDue is {} previousDue&&previousDue<=now);petLastPowerDue=null;powerCountdown?.Dismiss();return;}
+        petLastPowerDue=due;
         if(!IsVisible||userHidden||TuckRequested||expanded||peeking||!positionContextReady){closedAssistant.StopCountdownGesture();powerCountdown?.Dismiss(true);return;}
         var bounds=surface.Contour.Bounds;if(bounds.IsEmpty||!surface.IsLoaded)return;
         var point=surface.PointToScreen(bounds.TopLeft);var island=new Rect(point.X,point.Y,bounds.Width*positionScale,bounds.Height*positionScale);

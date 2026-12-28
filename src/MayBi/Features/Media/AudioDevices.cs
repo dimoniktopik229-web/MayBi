@@ -16,6 +16,31 @@ public sealed partial class AudioService
     public bool MicrophoneAvailable { get; private set; }
     public bool MicrophoneMuted { get; private set; }
     public string MicrophoneName { get; private set; }="No microphone";
+    private AudioEndpointNameReader? endpointNames;
+
+    private void RefreshEndpointNames(bool force=false)
+    {
+        endpointNames??=new(dispatcher,ReadEndpointName,ApplyEndpointNames);
+        endpointNames.Refresh(DefaultOutputId,microphoneId,force);
+    }
+
+    private static string ReadEndpointName(string id)
+    {
+        // The worker owns and releases its Core Audio objects. Only endpoint IDs and values cross threads.
+        using var devices=new MMDeviceEnumerator();
+        using var device=devices.GetDevice(id);
+        return device.FriendlyName;
+    }
+
+    private void ApplyEndpointNames(AudioEndpointNameReader.Result output,AudioEndpointNameReader.Result microphone)
+    {
+        bool changed=false;
+        if(output.Name is { } outputName && outputName!=Device){Device=outputName;changed=true;}
+        if(microphone.Name is { } microphoneName && microphoneName!=MicrophoneName){MicrophoneName=microphoneName;changed=true;}
+        if(output.Error is { } outputError){AudioError(outputError);changed=true;}
+        if(microphone.Error is { } microphoneError){AudioError(microphoneError,AudioOperation.ReadMicrophone);changed=true;}
+        if(changed)Changed?.Invoke();
+    }
 
     public IReadOnlyList<AudioOutput> Outputs()
     {
@@ -64,8 +89,13 @@ public sealed partial class AudioService
             MMDevice? current=MicrophoneEndpoint();
             try
             {
-                if(microphoneDevice==null || microphoneDevice.ID!=current.ID){ReleaseMicrophone();microphoneDevice=current;microphoneId=current.ID;current=null;microphoneDevice.AudioEndpointVolume.OnVolumeNotification+=MicrophoneChanged;}
-                MicrophoneName=microphoneDevice.FriendlyName;MicrophoneMuted=microphoneDevice.AudioEndpointVolume.Mute;MicrophoneAvailable=true;
+                if(microphoneDevice==null || microphoneDevice.ID!=current.ID)
+                {
+                    ReleaseMicrophone();microphoneDevice=current;microphoneId=current.ID;current=null;
+                    MicrophoneName=Localization.Text("Microphone");
+                    microphoneDevice.AudioEndpointVolume.OnVolumeNotification+=MicrophoneChanged;
+                }
+                MicrophoneMuted=microphoneDevice.AudioEndpointVolume.Mute;MicrophoneAvailable=true;
             }
             finally{current?.Dispose();}
         }
@@ -82,9 +112,9 @@ public sealed partial class AudioService
         {
             // Endpoint volume only: this never opens a recording stream.
             using(var device=MicrophoneEndpoint())device.AudioEndpointVolume.Mute=!device.AudioEndpointVolume.Mute;
-            LastError=null;ReadMicrophone();Changed?.Invoke();return MicrophoneAvailable;
+            LastError=null;ReadMicrophone();RefreshEndpointNames();Changed?.Invoke();return MicrophoneAvailable;
         }
-        catch(Exception ex){ReadMicrophone();AudioError(ex,AudioOperation.ToggleMicrophoneMute);return false;}
+        catch(Exception ex){ReadMicrophone();RefreshEndpointNames();AudioError(ex,AudioOperation.ToggleMicrophoneMute);return false;}
     }
 }
 

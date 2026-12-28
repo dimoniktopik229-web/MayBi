@@ -26,7 +26,7 @@ internal static class NetworkCounterServiceTests
     }
     internal static void Run(Action<string,bool> test)
     {
-        test("Network service GUI launch only permits the configured non-elevated user outside session zero",ServiceGuiLauncher.Eligible(1,"S-1-5-21-123","S-1-5-21-123",false)&&!ServiceGuiLauncher.Eligible(0,"a","a",false)&&!ServiceGuiLauncher.Eligible(1,"a","b",false)&&!ServiceGuiLauncher.Eligible(1,"a","a",true)&&!ServiceGuiLauncher.Eligible(1,"","",false));
+        test("Network service subscribes only to SCM stop and shutdown controls",NetworkCounterServiceHost.RunningControls==0x05);
         int repairs=0;bool repaired=NetworkCounterServiceClient.TryHandle(new[]{NetworkCounterServiceClient.RepairSwitch},out int repairExit,()=>new(true,true),()=>{repairs++;return System.Threading.Tasks.Task.FromResult(new NetworkCounterSetupResult(true,"synthetic"));});
         test("Network service explicit repair refreshes an existing service through the validated setup request",repaired&&repairExit==0&&repairs==1);
         int inspections=0,requests=0;

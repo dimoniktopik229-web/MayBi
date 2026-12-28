@@ -109,6 +109,47 @@ internal static class WeatherRefreshTests
             }
             finally{try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}}
         });
+        test("Weather changes units instantly from the saved forecast without a download or mutating its original units",()=>
+        {
+            string root=Path.Combine(Path.GetTempPath(),"maybi-weather-units-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                int calls=0;var clock=new DateTimeOffset(2026,11,14,1,15,0,TimeSpan.Zero);
+                var s=new Settings{WeatherLatitude=-6.2,WeatherLongitude=106.8};
+                using var service=new WeatherService(new Store(root),(url,token)=>{calls++;return Task.FromResult(Forecast(25200,"2026-11-14T08:15",new DateTime(2026,11,14,0,0,0)));}){Now=()=>clock};
+                var original=service.Get(s,false,default).Result;
+                s.WeatherUnits="Fahrenheit";
+                var fahrenheit=service.Saved(s);
+                Assert(fahrenheit!=null,"A unit change must retain the saved forecast immediately, even without a network connection");
+                bool Near(double a,double b)=>Math.Abs(a-b)<.00001;
+                Assert(fahrenheit!.Key==WeatherService.Key(s) && Near(fahrenheit.Temperature,87.44) && Near(fahrenheit.FeelsLike,96.26) && Near(fahrenheit.High,87.8) && Near(fahrenheit.Low,75.2),"All current temperatures convert from Celsius to Fahrenheit");
+                Assert(Near(fahrenheit.Hours[0].Temperature,84.2) && fahrenheit.Hours[0].Stamp=="2026-11-14T09:00" && fahrenheit.Updated==clock && fahrenheit.UtcOffsetSeconds==25200,"Forecast temperatures convert while timestamps retain their original meaning");
+                Assert(fahrenheit.Wind==1.7 && fahrenheit.Humidity==61 && fahrenheit.RainChance==40 && fahrenheit.Code==3 && fahrenheit.Day,"Non-temperature observations keep their units and values");
+                Assert(ReferenceEquals(service.Saved(s),fahrenheit) && ReferenceEquals(service.Get(s,false,default).Result,fahrenheit) && calls==1,"Repeated reads and reopened views reuse the converted snapshot without another download");
+                Assert(Near(original.Temperature,30.8) && Near(original.Hours[0].Temperature,29),"Unit projection must not modify the persisted source snapshot");
+                using var restarted=new WeatherService(new Store(root),(url,token)=>throw new Exception("Unit changes must work offline")){Now=()=>clock};
+                Assert(Near(restarted.Saved(s)!.Temperature,87.44),"A saved Celsius forecast can be displayed as Fahrenheit after restart without a download");
+                s.WeatherUnits="Celsius";Assert(ReferenceEquals(service.Saved(s),original),"Returning to Celsius has no accumulated conversion error");
+                s.WeatherLatitude=40.7;Assert(service.Saved(s)==null,"A different city never borrows the old city's forecast");
+            }
+            finally{try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        });
+        test("Weather shares an in-flight city download when the temperature unit changes",()=>
+        {
+            string root=Path.Combine(Path.GetTempPath(),"maybi-weather-pending-units-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                int calls=0;var gate=new TaskCompletionSource<string>();
+                var s=new Settings{WeatherLatitude=-6.2,WeatherLongitude=106.8};
+                using var service=new WeatherService(new Store(root),(url,token)=>{calls++;token.Register(()=>gate.TrySetCanceled(token));return gate.Task;});
+                var celsius=service.Get(s,false,default);s.WeatherUnits="Fahrenheit";
+                var fahrenheit=service.Get(s,false,default);
+                Assert(calls==1 && service.UpdatingFor(s) && !celsius.IsCanceled,"Changing units shares the same city request without cancellation");
+                gate.SetResult(Forecast(25200,"2026-11-14T08:15",new DateTime(2026,11,14,0,0,0)));
+                Assert(Math.Abs(celsius.Result.Temperature-30.8)<.00001 && Math.Abs(fahrenheit.Result.Temperature-87.44)<.00001 && fahrenheit.Result.Key==WeatherService.Key(s),"Every caller receives its requested units from one city response");
+            }
+            finally{try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        });
         test("Weather is in use only where Feature usage shows it",()=>
         {
             var s=new Settings{WeatherLatitude=1,WeatherLongitude=2,HoverFollowsWidgets=false};s.Normalize();

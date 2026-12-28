@@ -116,7 +116,11 @@ internal sealed class CustomWidgetWindow : StableWindow
             configuredPosition = position;
             placed = false;
         }
-        string next = card.Name + "|" + card.Tint + "|" + card.Width + "|" + string.Join("|", card.Blocks)+$"|{card.HeaderIcon}|{card.MetricFill}|{card.AnimateFill}|{card.ClickAction}|{card.Compact}|{card.Presentation}|{card.ShowWhen}|{card.ShowLabels}";
+        string next = card.Name + "|" + card.Tint + "|" + card.Width + "|" + string.Join("|", card.Blocks)+$"|{card.HeaderIcon}|{card.MetricFill}|{card.AnimateFill}|{card.ClickAction}|{card.Compact}|{card.Style}|{card.Presentation}|{card.ShowWhen}|{card.ShowLabels}";
+        // Compact tiles preserve their palette subtree. Rebuild that subtree
+        // when the effective system/app appearance changes, even if its data did not.
+        if(WidgetPresentation.CustomStyle(card.Style)!="Standard")
+            next+=$"|{MayFinderAppearance.EffectiveStyle}|{Accessibility.HighContrast}|{Motion.SimplifyEffects}|{app.Settings.GlassOpacity}|{GlassTransparency.PaletteKey(app.Settings)}";
         if (next != signature)
         {
             signature = next; Width = card.Width; Build(); placed = false;
@@ -138,6 +142,7 @@ internal sealed class CustomWidgetWindow : StableWindow
     }
     private void Build()
     {
+        if (surface.ContextMenu is {} previous) previous.IsOpen=false;
         view = new CustomWidgetCard(card, MayFinderAppearance.Live,
             close: () => { card.Enabled = false; app.ChangeSettings(); },
             open: () => app.OpenStartFeature(card.ClickAction),
@@ -153,13 +158,48 @@ internal sealed class CustomWidgetWindow : StableWindow
             });
         surface.Child = view.Body;
         var menu=new ContextMenu{Background=MayFinderAppearance.Surface,Foreground=MayFinderAppearance.Ink};
-        void choices(string caption,string[] ids,string current,Action<string> change)
-        {var parent=new MenuItem{Header=Localization.Text(caption)};foreach(var id in ids){var selected=id;var item=new MenuItem{Header=Localization.Text(WidgetPresentation.ChoiceCaption(id)),IsCheckable=true,IsChecked=id==current};item.Click+=(_,_)=>{change(selected);app.ChangeSettings();};parent.Items.Add(item);}menu.Items.Add(parent);}
-        choices("Widget size",WidgetPresentation.Sizes,card.Width<=180?"Mini":card.Width>=300?"Wide":"Standard",id=>{card.Width=WidgetPresentation.DesktopWidth(id);card.Compact=id=="Mini";});
-        choices("Meter style",WidgetPresentation.Meters,card.MetricFill?card.Presentation:"Numbers",id=>{card.Presentation=id;card.MetricFill=id!="Numbers";});
-        choices("Widget visibility",WidgetPresentation.DesktopModes,card.ShowWhen,id=>card.ShowWhen=id);
-        var labels=new MenuItem{Header=Localization.Text("Show widget labels"),IsCheckable=true,IsChecked=card.ShowLabels};labels.Click+=(_,_)=>{card.ShowLabels=labels.IsChecked;app.ChangeSettings();};menu.Items.Add(labels);
-        var colors=new MenuItem{Header=Localization.Text("Widget tint")};foreach(var tint in CustomWidgetCatalog.Tints){var choice=new MenuItem{Header=Localization.Text(tint),IsCheckable=true,IsChecked=card.Tint==tint};choice.Click+=(_,_)=>{card.Tint=tint;app.ChangeSettings();};colors.Items.Add(choice);}menu.Items.Add(colors);surface.ContextMenu=menu;
+        UI.LocalizedName(menu,"Custom widget");
+        void choices(string caption,string glyph,string[] ids,string current,Action<string> change,Func<string,string>? display=null)
+        {
+            string Caption(string id)=>(display??WidgetPresentation.ChoiceCaption)(id);
+            var parent=new MenuItem{Header=WidgetMenuVisuals.Header(caption,Localization.Text(Caption(current))),Icon=Icons.Create(glyph,14,MayFinderAppearance.Ink)};
+            UI.LocalizedName(parent,caption);
+            var examples=new List<(MenuItem Item,string Id,string Label,string? Detail)>();
+            foreach(var id in ids)
+            {
+                var selected=id;string label=Caption(id);
+                string? detail=caption=="Widget size"?Localization.Format("{0} DIP",WidgetPresentation.DesktopWidth(id)):null;
+                var item=new MenuItem
+                {
+                    Header=WidgetMenuVisuals.Header(label,detail),
+                    Icon=WidgetMenuVisuals.Icon(caption,id),Tag=WidgetMenuVisuals.IllustratedTag,IsCheckable=true,IsChecked=id==current
+                };
+                UI.LocalizedName(item,label);examples.Add((item,id,label,detail));
+                item.Click+=(_,_)=>{change(selected);app.ChangeSettings();};parent.Items.Add(item);
+            }
+            bool previewsReady=false;
+            parent.SubmenuOpened+=(_,_)=>
+            {
+                if(previewsReady)return;previewsReady=true;
+                foreach(var example in examples)
+                    example.Item.Header=WidgetMenuVisuals.Header(example.Label,example.Detail,WidgetMenuVisuals.CustomPreview(app.Settings,card,caption,example.Id));
+            };
+            menu.Items.Add(parent);
+        }
+        choices("Widget style","widget-builder",WidgetPresentation.CustomStyles,card.Style,id=>card.Style=id,WidgetPresentation.CustomStyleCaption);
+        choices("Widget size","screen",WidgetPresentation.Sizes,card.Width<=180?"Mini":card.Width>=300?"Wide":"Standard",id=>{card.Width=WidgetPresentation.DesktopWidth(id);card.Compact=id=="Mini";});
+        choices("Meter style","widget-meter",WidgetPresentation.Meters,card.MetricFill?card.Presentation:"Numbers",id=>{card.Presentation=id;card.MetricFill=id!="Numbers";});
+        choices("Widget visibility","eye",WidgetPresentation.DesktopModes,card.ShowWhen,id=>card.ShowWhen=id);
+        var labels=new MenuItem
+        {
+            Header=WidgetMenuVisuals.Header("Show widget labels",Localization.Text(card.ShowLabels?"On":"Off")),
+            Icon=WidgetMenuVisuals.Icon("Show widget labels",card.ShowLabels?"On":"Off"),Tag=WidgetMenuVisuals.IllustratedTag,IsCheckable=true,IsChecked=card.ShowLabels
+        };
+        UI.LocalizedName(labels,"Show widget labels");
+        labels.Click+=(_,_)=>{card.ShowLabels=labels.IsChecked;app.ChangeSettings();};menu.Items.Add(labels);
+        choices("Widget tint","widget-tint",CustomWidgetCatalog.Tints,card.Tint,id=>card.Tint=id,id=>id);
+        WidgetMenuDismissal.Attach(app,surface,menu);
+        surface.ContextMenu=menu;
     }
     internal void UpdateValues()
     {

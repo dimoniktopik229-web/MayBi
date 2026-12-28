@@ -42,9 +42,8 @@ internal sealed class DockMonitorSession
     internal IMayDockSurfaceSettings Settings=>Target.Settings;
     internal MayDockWindow? Dock;
     internal MayStageWindow? Stage;
-    internal RecentFilesEdgeAddon? RecentAddon;
     internal readonly DockProjection Projection=new();
     internal readonly DockRevealState DockReveal=new(),StageReveal=new();
     internal DockMonitorSession(DockMonitorTarget target)=>Target=target;
-    internal void Dispose(){Dock?.DisposeSurface();Stage?.DisposeSurface();RecentAddon?.Close();Dock=null;Stage=null;RecentAddon=null;}
+    internal void Dispose(){Dock?.DisposeSurface();Stage?.DisposeSurface();Dock=null;Stage=null;}
 }

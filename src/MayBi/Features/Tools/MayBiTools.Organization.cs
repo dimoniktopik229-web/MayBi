@@ -80,7 +80,12 @@ internal sealed partial class MayBiTools
     }
     private void OrganizationOpen(string path,bool folder)
     {
-        try{if(!File.Exists(path))return;if(folder){var info=new System.Diagnostics.ProcessStartInfo("explorer.exe"){UseShellExecute=false};info.ArgumentList.Add("/select,"+path);System.Diagnostics.Process.Start(info);}else ShortcutService.Open(new(){Target=path});}
+        try
+        {
+            if (!File.Exists(path)) return;
+            if (!folder) ShortcutService.Open(new() { Target = path });
+            else if (!ExplorerLaunch.TryRevealConfiguredItem(path)) throw new IOException(Localization.Text("Could not show file"));
+        }
         catch(Exception ex){App.Store.Log(ex);App.Notify(Localization.Text("Could not open file"),Localization.Text("The file may have moved or become unavailable."));}
     }
     private FrameworkElement LocalHistoryPage(ToolPageNavigation? navigation)

@@ -105,7 +105,11 @@ public sealed partial class OverlayWindow
                 fileActions.Children.Add(UI.CaptionButton("Extract ZIP…",()=>ExtractDownloadZip(paths[0])));
             fileActions.Children.Add(UI.CaptionButton("Show in folder",()=>
             {
-                try{if(!File.Exists(paths[0]))return;var info=new System.Diagnostics.ProcessStartInfo("explorer.exe"){UseShellExecute=false};info.ArgumentList.Add("/select,");info.ArgumentList.Add(paths[0]);System.Diagnostics.Process.Start(info);}
+                try
+                {
+                    if (DiagnosticRun || !File.Exists(paths[0])) return;
+                    if (!ExplorerLaunch.TryRevealConfiguredItem(paths[0])) throw new IOException(Localization.Text("Could not show file"));
+                }
                 catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not show file"),ex.Message);}
             }));
             fileActions.Children.Add(UI.CaptionButton("Add to shelf",()=>{try{app.Productivity.AddFiles(paths.Where(File.Exists));}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not stage files"),ex.Message);}}));

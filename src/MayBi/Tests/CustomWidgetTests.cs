@@ -9,7 +9,24 @@ internal static class CustomWidgetTests
 {
     internal static void Run(Action<string, Action> test)
     {
+        CompactWidgetStyleTests.Run(test);
         static void Assert(bool value) { if (!value) throw new Exception("Custom widget invariant failed."); }
+        test("Desktop widget starters create independent valid draft definitions",()=>
+        {
+            var before=new Settings();string unchanged=JsonSerializer.Serialize(before);
+            var first=SettingsWindow.CreateDesktopStarter("system");var second=SettingsWindow.CreateDesktopStarter("system");
+            Assert(first.Id==second.Id&&first.Blocks.SequenceEqual(new[]{"cpu","ram","gpu"})&&first.Enabled&&first.ShowWhen=="Always");
+            first.Blocks.Clear();Assert(second.Blocks.Count==3&&JsonSerializer.Serialize(before)==unchanged);
+            before.CustomIslandWidgets.Add(new(){Blocks=["cpu","ram","gpu"]});
+            Assert(SettingsWindow.FindDesktopStarter(before,"system")==null);
+            before.CustomIslandWidgets.Add(first);
+            Assert(SettingsWindow.FindDesktopStarter(before,"system")==first);
+            foreach(string id in new[]{"day","focus","network","power"})
+            {
+                var widget=SettingsWindow.CreateDesktopStarter(id);
+                Assert(widget.Id!=first.Id&&widget.Blocks.Count>0&&widget.Blocks.All(block=>CustomWidgetCatalog.Blocks.Any(option=>option.Id==block)));
+            }
+        });
         test("Temporary floating notes expire only on schedule and distinguish hide from delete",()=>
         {
             var now=DateTimeOffset.UtcNow;var note=new FloatingNoteData{ExpiresAt=now.AddMinutes(1),Text="Synthetic"};
@@ -124,11 +141,28 @@ internal static class CustomWidgetTests
             Assert(AppearancePackPolicy.Restore(s)&&s.GlassOpacity==.77&&s.MayFinderStyle=="Dark");
             var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!;restored.Normalize();Assert(restored.AppearancePacks.Single().Name=="Personal"&&restored.GlassOpacity==.77);
         });
-        test("Recent file addon independent screen edge uses an inward popup and retains the dock edge",()=>
+        test("Recent files migrate legacy edge and end positions to the dock lip while preserving chosen corners",()=>
         {
-            var work=new System.Windows.Rect(0,0,1920,1080);var s=new Settings{MayDockEdge="Bottom",MayDockRecentAddonEdge="Top"};s.Normalize();
-            Assert(s.MayDockEdge=="Bottom"&&s.MayDockRecentAddonEdge=="Top"&&RecentFilesEdgeAddon.Bounds(work,"Top",1).Top==8);
-            Assert(RecentFilesEdgeAddon.Placement("Top")==System.Windows.Controls.Primitives.PlacementMode.Bottom&&RecentFilesEdgeAddon.Placement("Left")==System.Windows.Controls.Primitives.PlacementMode.Right&&RecentFilesEdgeAddon.Placement("Right")==System.Windows.Controls.Primitives.PlacementMode.Left);
+            var s=JsonSerializer.Deserialize<Settings>("""
+                {
+                  "MayDockEdge": "Bottom",
+                  "MayDockRecentAddonEdge": "Top",
+                  "MayDockRecentDockSide": "End",
+                  "MayDockRecentFilesEnabled": true,
+                  "MayDockRecentFileIcons": false,
+                  "MayDockDisplayProfiles": [
+                    { "MonitorId": "fixture-left", "MayDockEdge": "Left", "MayDockRecentDockSide": "Corner", "MayDockRecentFilesEnabled": true },
+                    { "MonitorId": "fixture-right", "MayDockEdge": "Right", "MayDockRecentAddonEdge": "Bottom", "MayDockRecentDockSide": "Start", "MayDockRecentFileIcons": false }
+                  ]
+                }
+                """)!;
+            s.Normalize();
+            Assert(s.MayDockEdge=="Bottom"&&s.MayDockRecentDockSide=="Center"&&s.MayDockRecentFilesEnabled&&!s.MayDockRecentFileIcons);
+            var left=s.MayDockDisplayProfiles.Single(p=>p.MonitorId=="fixture-left");
+            var right=s.MayDockDisplayProfiles.Single(p=>p.MonitorId=="fixture-right");
+            Assert(left.MayDockEdge=="Left"&&left.MayDockRecentDockSide=="Corner"&&left.MayDockRecentFilesEnabled);
+            Assert(right.MayDockEdge=="Right"&&right.MayDockRecentDockSide=="Center"&&!right.MayDockRecentFilesEnabled&&!right.MayDockRecentFileIcons);
+            Assert(!JsonSerializer.Serialize(s).Contains("MayDockRecentAddonEdge",StringComparison.Ordinal));
         });
     }
 }

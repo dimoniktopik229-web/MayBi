@@ -33,6 +33,17 @@ internal static class AssistantCoreTests
     private static Task Send(AssistantConversation chat,string text="Hello",Func<AssistantCall,CancellationToken,Task<string>>? action=null,CancellationToken token=default)=>chat.Send(Provider,null,"Fixture",text,null,new[]{Tool},action??((_,_)=>Task.FromResult("ok")),token);
     internal static void Run(Action<string,Action> test)
     {
+        test("Chat name and reply reaction respect language, completion, visibility and reduced motion",()=>
+        {
+            var presentation=typeof(AssistantCoreTests).Assembly.GetType("MayBi.AssistantChatPresentation")??throw new Exception("Chat presentation is missing");
+            var language=presentation.GetMethod("Language",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+            var name=presentation.GetMethod("Name",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+            var reply=presentation.GetMethod("ReactToReply",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+            string Language(string configured,string windows)=>(string)language.Invoke(null,new object[]{configured,windows})!;
+            string Name(string value)=>(string)name.Invoke(null,new object[]{value})!;
+            bool Reply(bool success,bool voice,bool sameTurn,bool visible,bool reduced)=>(bool)reply.Invoke(null,new object[]{success,voice,sameTurn,visible,reduced})!;
+            Assert(Language("en","uk-UA")=="uk" && Language("en","en-US")=="en" && Language("ru","uk-UA")=="ru" && Language("es","uk-UA")=="es" && Language("id","uk-UA")=="id" && Name("en")=="MayBi" && Name("ru")=="Мейби" && Name("uk")=="Мейбі" && Reply(true,false,true,true,false) && !Reply(false,false,true,true,false) && !Reply(true,true,true,true,false) && !Reply(true,false,false,true,false) && !Reply(true,false,true,false,false) && !Reply(true,false,true,true,true));
+        });
         test("Assistant complete tool turn preserves protocol metadata, IDs and fresh screen",()=>Task.Run(async()=>
         {
             int turns=0,actions=0;var metadata=new[]{Json("{\"encrypted_content\":\"opaque-fixture\"}")};

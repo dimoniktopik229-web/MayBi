@@ -23,6 +23,7 @@ public sealed partial class SettingsWindow
         ["Bold media titles"]="Uses heavier text for song titles, including the closed island.",
         ["Bold panel and tool headings"]="Uses heavier text for section titles without changing song titles.",
         ["Compact panel with tabs"]="Shows one category at a time. Turn off to show the widget layout.",
+        ["Show Status tab"]="Shows Status in the compact open panel. Clock and battery keep their own switches; the closed clock, hover pages and classic cards are unchanged.",
         ["Preview on hover"]="Rest your pointer on the island to browse without opening a panel.",
         ["Two-stage reveal"]="Shows a small preview first, then more detail after a short delay.",
         ["Live activity · audio, progress & focus breathing"]="Animates measured audio levels and running sessions. Stops rendering while hidden.",

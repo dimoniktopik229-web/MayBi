@@ -16,7 +16,7 @@ internal static partial class SettingEffectPreview
     private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;
     private static Brush Muted=>Accessibility.HighContrast?Ink:SettingsTheme.Quiet;
     private static Brush Line=>Accessibility.HighContrast?Ink:SettingsTheme.Line;
-    private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
+    private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
     private static Brush Card=>Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.FloatingSurface;
 
     internal static bool Supports(FrameworkElement control)=>control is ToggleButton or ComboBox or ListBox or PasswordBox or ColorPicker ||
@@ -98,31 +98,36 @@ internal static partial class SettingEffectPreview
         _=>false
     };
 
-    private static FrameworkElement? Render(string section,string key,FrameworkElement source,Settings s)=>section switch
+    internal static bool HasScene(string section,string key,FrameworkElement source)=>
+        HasIslandDemo(section,key)||Scene(section,key,source)!=null;
+
+    private static FrameworkElement? Render(string section,string key,FrameworkElement source,Settings s)=>Scene(section,key,source)?.Invoke(s);
+
+    private static Func<Settings,FrameworkElement>? Scene(string section,string key,FrameworkElement source)=>section switch
         {
-            "Settings material"=>Material(source),
-            "Ambient light"=>Ambient(key,s),
-            "Clock"=>Clock(key,s),
-            "Typography"=>Typography(key,s),
-            "Controls & outlines"=>ControlColors(key,s),
-            "Lyrics"=>Lyrics(key,s),
-            "Media sources"=>MediaSource(key,s),
-            "Live feedback" or "Notch gestures"=>AudioFeedback(key,s,source),
-            "Refresh frequency"=>MonitoringTimeline(key,source,s),
-            "Monitor details"=>MonitorDetails(key,source),
-            "Display"=>DisplayPlacement(key,source,s),
-            "Monitoring placement"=>MonitoringPlacement(key,s),
-            "Completion sound"=>Completion(key,s),
-            "Language & accessibility"=>Reading(key,s,source),
-            "Animation performance"=>Cadence(s),
-            "Advanced rendering"=>Rendering(s),
-            "Theme"=>Theme(key,s),
-            "Hover & swipe" when key=="Swipe distance"=>Swipe(s),
-            _ when key.Contains("hotkey",StringComparison.OrdinalIgnoreCase)=>KeySample(key,s,source),
-            "Automatic tucking" or "Hide or show the island" or "Manual tuck shortcut"=>Tucking(key,s),
-            "Waveform source" or "Visualizer"=>Signal(s),
-            "Focus sessions" when source is Slider length=>Countdown(key,length),
-            _ when source is ColorPicker color=>ColorSample(key,color),
+            "Settings material"=>_=>Material(source),
+            "Ambient light"=>s=>Ambient(key,s),
+            "Clock"=>s=>Clock(key,s),
+            "Typography"=>s=>Typography(key,s),
+            "Controls & outlines"=>s=>ControlColors(key,s),
+            "Lyrics"=>s=>Lyrics(key,s),
+            "Media sources"=>s=>MediaSource(key,s),
+            "Live feedback" or "Notch gestures"=>s=>AudioFeedback(key,s,source),
+            "Refresh frequency"=>s=>MonitoringTimeline(key,source,s),
+            "Monitor details"=>_=>MonitorDetails(key,source),
+            "Display"=>s=>DisplayPlacement(key,source,s),
+            "Monitoring placement"=>s=>MonitoringPlacement(key,s),
+            "Completion sound"=>s=>Completion(key,s),
+            "Language & accessibility"=>s=>Reading(key,s,source),
+            "Animation performance"=>Cadence,
+            "Advanced rendering"=>Rendering,
+            "Theme"=>s=>Theme(key,s),
+            "Hover & swipe" when key=="Swipe distance"=>Swipe,
+            _ when key.Contains("hotkey",StringComparison.OrdinalIgnoreCase)=>s=>KeySample(key,s,source),
+            "Automatic tucking" or "Hide or show the island" or "Manual tuck shortcut"=>s=>Tucking(key,s),
+            "Waveform source" or "Visualizer"=>s=>Signal(s),
+            "Focus sessions" when source is Slider length=>_=>Countdown(key,length),
+            _ when source is ColorPicker color=>_=>ColorSample(key,color),
             _=>null
         };
 

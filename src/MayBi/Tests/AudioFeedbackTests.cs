@@ -52,6 +52,16 @@ internal static class AudioFeedbackTests
         Rect tiny=VolumeIndicatorPlacement.Place(new Rect(100,100,300,30),new Rect(0,0,40,20),new Size(209,36),"Top",2);
         check("Volume placement safely contains a HUD larger than the display",tiny==new Rect(0,0,40,20));
         check("Volume styles have stable IDs and a safe fallback",VolumeIndicatorVisual.Styles.Count==5&&VolumeIndicatorVisual.NormalizeStyle("glass")=="Glass"&&VolumeIndicatorVisual.NormalizeStyle("unknown")=="Seam");
+        foreach(string edge in new[]{"Top","Bottom","Left","Right"})
+        {
+            var shell=VolumeIndicatorVisual.ShellFor("Seam",edge);
+            Size seam=VolumeIndicatorVisual.SizeFor("Seam");
+            check($"Volume seam attaches its flat corners to the {edge} island edge",
+                shell.FillContains(new Point(1,1))==(edge is "Top" or "Left")&&
+                shell.FillContains(new Point(seam.Width-1,1))==(edge is "Top" or "Right")&&
+                shell.FillContains(new Point(1,seam.Height-1))==(edge is "Bottom" or "Left")&&
+                shell.FillContains(new Point(seam.Width-1,seam.Height-1))==(edge is "Bottom" or "Right"));
+        }
     }
 
     private static void VolumeKeys(Action<string,bool> check)

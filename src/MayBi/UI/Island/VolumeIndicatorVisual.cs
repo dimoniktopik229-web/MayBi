@@ -53,6 +53,7 @@ internal sealed class VolumeIndicatorVisual : FrameworkElement
     private static readonly RectangleGeometry[] WaveShapes = CreateWaveShapes();
 
     private string _style = "Seam";
+    private string _dockEdge = "Top";
     private double _level;
     private bool _muted;
     private VolumeIndicatorPalette? _palette;
@@ -116,12 +117,14 @@ internal sealed class VolumeIndicatorVisual : FrameworkElement
         _ => new Size(149, 30)
     };
 
-    internal void Update(string style, double level, bool muted)
+    internal void Update(string style, double level, bool muted, string edge = "Top")
     {
         string normalized = NormalizeStyle(style);
+        string attachedEdge = edge is "Bottom" or "Left" or "Right" ? edge : "Top";
         double clamped = double.IsFinite(level) ? Math.Clamp(level, 0, 1) : 0;
-        bool changed = _style != normalized || _level != clamped || _muted != muted;
+        bool changed = _style != normalized || _level != clamped || _muted != muted || _dockEdge != attachedEdge;
         _style = normalized;
+        _dockEdge = attachedEdge;
         _level = clamped;
         _muted = muted;
         Size size = SizeFor(normalized);
@@ -143,7 +146,7 @@ internal sealed class VolumeIndicatorVisual : FrameworkElement
         Brush background = highContrast ? SystemColors.WindowBrush : _surface;
         double value = _muted ? 0 : _level;
         Size size = SizeFor(_style);
-        Geometry shell = ShellShapes[_style];
+        Geometry shell = ShellFor(_style, _dockEdge);
         dc.DrawGeometry(background, null, shell);
 
         switch (_style)
@@ -300,7 +303,21 @@ internal sealed class VolumeIndicatorVisual : FrameworkElement
             shape.Freeze();
             shapes.Add(style, shape);
         }
+        Size seamSize = SizeFor("Seam");
+        foreach (string edge in new[] { "Bottom", "Left", "Right" })
+        {
+            Geometry shape = Shell(new Rect(.5, .5, seamSize.Width - 1, seamSize.Height - 1), "Seam", edge);
+            shape.Freeze();
+            shapes.Add("Seam:" + edge, shape);
+        }
         return shapes;
+    }
+
+    internal static Geometry ShellFor(string style, string edge)
+    {
+        string normalized = NormalizeStyle(style);
+        return ShellShapes[normalized == "Seam" && (edge is "Bottom" or "Left" or "Right")
+            ? "Seam:" + edge : normalized];
     }
 
     private static RectangleGeometry[] CreateWaveShapes()
@@ -333,7 +350,7 @@ internal sealed class VolumeIndicatorVisual : FrameworkElement
         dc.DrawGeometry(null, pen, arc);
     }
 
-    private static Geometry Shell(Rect bounds, string style)
+    private static Geometry Shell(Rect bounds, string style, string edge = "Top")
     {
         if (style == "Ring") return new EllipseGeometry(bounds);
         if (style != "Seam")
@@ -341,19 +358,30 @@ internal sealed class VolumeIndicatorVisual : FrameworkElement
             double radius = style switch { "Glass" => 18, "Wave" => 13, _ => 15 };
             return new RectangleGeometry(bounds, radius, radius);
         }
-        // Flat top attaches to the island; only the lower two corners are rounded.
+        // Keep the attaching edge flat without rotating the speaker or percentage.
         const double r = 12;
+        double topLeft = edge is "Bottom" or "Right" ? r : 0;
+        double topRight = edge is "Bottom" or "Left" ? r : 0;
+        double bottomRight = edge is "Top" or "Left" ? r : 0;
+        double bottomLeft = edge is "Top" or "Right" ? r : 0;
         var shape = new StreamGeometry();
         using (StreamGeometryContext g = shape.Open())
         {
-            g.BeginFigure(bounds.TopLeft, true, true);
-            g.LineTo(bounds.TopRight, true, false);
-            g.LineTo(new Point(bounds.Right, bounds.Bottom - r), true, false);
-            g.ArcTo(new Point(bounds.Right - r, bounds.Bottom), new Size(r, r), 0, false,
-                SweepDirection.Clockwise, true, false);
-            g.LineTo(new Point(bounds.Left + r, bounds.Bottom), true, false);
-            g.ArcTo(new Point(bounds.Left, bounds.Bottom - r), new Size(r, r), 0, false,
-                SweepDirection.Clockwise, true, false);
+            g.BeginFigure(new Point(bounds.Left + topLeft, bounds.Top), true, true);
+            g.LineTo(new Point(bounds.Right - topRight, bounds.Top), true, false);
+            Corner(new Point(bounds.Right, bounds.Top + topRight), topRight);
+            g.LineTo(new Point(bounds.Right, bounds.Bottom - bottomRight), true, false);
+            Corner(new Point(bounds.Right - bottomRight, bounds.Bottom), bottomRight);
+            g.LineTo(new Point(bounds.Left + bottomLeft, bounds.Bottom), true, false);
+            Corner(new Point(bounds.Left, bounds.Bottom - bottomLeft), bottomLeft);
+            g.LineTo(new Point(bounds.Left, bounds.Top + topLeft), true, false);
+            Corner(new Point(bounds.Left + topLeft, bounds.Top), topLeft);
+
+            void Corner(Point end, double radius)
+            {
+                if (radius > 0)
+                    g.ArcTo(end, new Size(radius, radius), 0, false, SweepDirection.Clockwise, true, false);
+            }
         }
         return shape;
     }

@@ -47,6 +47,41 @@ try {
     [IO.Directory]::Delete($link,$false);$link=$null
     Remove-NabyPlannedData (New-NabyRemovalPlan (,$appRoot))
 
+    $movedProfile=Join-Path $fixture 'MovedProfile'
+    $integration=Join-Path $movedProfile 'ExplorerIntegration'
+    New-Item -ItemType Directory -Path $integration -Force | Out-Null
+    $link=$appRoot
+    New-Item -ItemType Junction -Path $link -Target $movedProfile | Out-Null
+    $preserved=Join-Path $movedProfile 'settings.json'
+    $actualLauncher=Join-Path $integration 'MayBi.ExplorerLauncher.exe'
+    'preserved preferences' | Set-Content -LiteralPath $preserved
+    'launcher fixture' | Set-Content -LiteralPath $actualLauncher
+    if ((Get-NabyExplorerLauncher $local) -ne (Join-Path $appRoot 'ExplorerIntegration/MayBi.ExplorerLauncher.exe')) {
+        throw 'The dedicated launcher was not recognized through the moved profile.'
+    }
+    $actualSelection=Join-Path $integration 'MayBi.ExplorerSelection.exe'
+    $unrelated=Join-Path $integration 'unrelated.txt'
+    'selection fixture' | Set-Content -LiteralPath $actualSelection
+    'preserve unrelated' | Set-Content -LiteralPath $unrelated
+    Remove-NabyExplorerLauncher $local
+    if ((Test-Path -LiteralPath $actualSelection) -or !(Test-Path -LiteralPath $unrelated)) { throw 'Companion cleanup must preserve unrelated files.' }
+    Remove-Item -LiteralPath $unrelated
+    if ((Test-Path -LiteralPath $actualLauncher) -or !(Test-Path -LiteralPath $preserved)) {
+        throw 'Launcher cleanup must preserve the moved user profile.'
+    }
+    $foreignLauncher=Join-Path $outside 'MayBi.ExplorerLauncher.exe'
+    'outside launcher' | Set-Content -LiteralPath $foreignLauncher
+    [IO.Directory]::Delete($integration,$false)
+    $integrationLink=Join-Path $appRoot 'ExplorerIntegration'
+    New-Item -ItemType Junction -Path $integrationLink -Target $outside | Out-Null
+    try {
+        if (Get-NabyExplorerLauncher $local) { throw 'A linked integration folder must not supply the launcher.' }
+        Remove-NabyExplorerLauncher $local
+        if (!(Test-Path -LiteralPath $foreignLauncher)) { throw 'Launcher cleanup reached outside the integration folder.' }
+    } finally { [IO.Directory]::Delete($integrationLink,$false) }
+    [IO.Directory]::Delete($link,$false);$link=$null
+    'PASS launcher cleanup recognizes a moved profile, preserves settings and refuses a linked launcher folder'
+
     $migration=Join-Path $local ('MayBi.migration-'+[Guid]::NewGuid().ToString('N'))
     $speech=Join-Path $temp ('MayBi-speech-'+[Guid]::NewGuid().ToString('N'))
     $other=Join-Path $temp 'MayBi-unrelated-folder'
@@ -64,6 +99,16 @@ try {
     [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Uninstall-MayBi.ps1'),[ref]$tokens,[ref]$parseErrors) | Out-Null
     if($parseErrors.Count){throw 'Uninstaller syntax is invalid'}
     'PASS complete uninstaller parses without running Registry or credential cleanup'
+    $uninstaller=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Uninstall-MayBi.ps1') -Raw
+    $installer=Get-Content -LiteralPath (Join-Path $workspace 'src/MayBi/Application/Installer.cs') -Raw
+    $licenseSection=[regex]::Match($installer,'foreach\(var name in new\[\]\{("LICENSE"[^}]+)\}\)').Groups[1].Value
+    if(-not $licenseSection){throw 'Installer license manifest was not found'}
+    foreach($match in [regex]::Matches($licenseSection,'"([^"]+)"')) {
+        if(-not $uninstaller.Contains(("'"+$match.Groups[1].Value+"'"))){throw ('Uninstaller omits shipped license: '+$match.Groups[1].Value)}
+    }
+    'PASS every shipped license is included in uninstall cleanup'
+    if(-not $uninstaller.Contains('$removeAll = [bool]$RemoveData') -or -not $installer.Contains(' -Quiet -KeepData')){throw 'Uninstall must preserve personal data unless removal was explicitly requested'}
+    'PASS default and registered quiet uninstall preserve personal data'
 } finally {
     # Every cleanup target is under the checked absolute fixture directory.
     if($link -and (Test-Path -LiteralPath $link)){[IO.Directory]::Delete($link,$false)}

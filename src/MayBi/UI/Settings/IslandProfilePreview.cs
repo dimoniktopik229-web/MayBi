@@ -59,7 +59,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
     internal FrameworkElement Closed(double width,double height,double expandedWidth,bool notch,Func<double,double,bool,ActivityVisual> newWave)
     {
         const double padding=14;
-        bool visibleClock=Enabled("clock"),media=HasSampleMedia&&settings.ClosedMediaContent!="None";
+        bool visibleClock=settings.Widgets.Any(widget=>widget.Id=="clock"&&widget.Enabled),media=HasSampleMedia&&settings.ClosedMediaContent!="None";
         var container=new Grid{Width=width,Height=height,IsHitTestVisible=false};
         Scope(container,true);
         double contentWidth=ClosedClockLayout.ContentWidth(width,expandedWidth,notch);
@@ -73,7 +73,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         {
             double size=IslandPanelPresentation.CharacterSize(height);
             header.ColumnDefinitions.Add(new(){Width=new(size+9)});
-            var orb=new AssistantOrb{PreviewSettings=settings,Character=settings.PetCharacter,PreviewMode=true,Width=size,Height=size,TrackPointerLocally=false,ReduceMotion=true};
+            var orb=new AssistantOrb{PreviewSettings=settings,Character=settings.PetCharacter,PreviewMode=true,Width=size,Height=size,TrackPointerLocally=false,ReduceMotion=true,SparkHeadMagnification=AssistantOrb.IslandHeadMagnification};
             var character=IslandPanelPresentation.ClosedCharacter(orb,noCommand);
             character.Width=character.Height=character.MinHeight=size;
             character.Focusable=false;
@@ -136,8 +136,10 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         return container;
     }
 
+    private string? AvailablePanelPage(string? selected)=>selected!=null&&PanelPages.Contains(selected)?selected:PanelPages.FirstOrDefault();
+
     internal double PanelWidth(string? selected,double available,bool auto)=>
-        auto?AdaptiveIslandLayout.Width(AdaptiveIslandLayout.BodyWidth(!settings.CompactLayout?"classic":selected??"media","",
+        auto?AdaptiveIslandLayout.Width(AdaptiveIslandLayout.BodyWidth(!settings.CompactLayout?"classic":AvailablePanelPage(selected)??"media","",
             widgets.Count(widget=>IslandPanelPresentation.PageFor(widget.Id)=="focus")),settings.PanelPadding,settings.PanelScale,available):
             AdaptiveIslandLayout.FitWidth(settings.PanelWidth,available);
 
@@ -154,6 +156,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
         settingsButton.IsHitTestVisible=false;
         if(settings.CompactLayout)
         {
+            selected=AvailablePanelPage(selected);
             var launcher=AssistantOrb.Launcher("AI companion",noCommand,new AssistantOrb{PreviewSettings=settings,Character=settings.PetCharacter,PreviewMode=true,Width=26,Height=26,ReduceMotion=true});
             launcher.Width=28;
             launcher.MinHeight=28;
@@ -197,7 +200,7 @@ internal sealed class IslandProfilePreview(Settings settings,bool sampleActivity
                 IslandPanelPresentation.SizeClassicCard(card,widget.Id,bodyWidth);
                 if(widget.Id==selectedWidget)
                 {
-                    card.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
+                    card.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
                     SelectedClassicCard=card;
                 }
                 cards.Children.Add(card);

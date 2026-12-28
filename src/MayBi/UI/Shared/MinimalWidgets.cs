@@ -130,12 +130,19 @@ internal sealed class ViewportThumbnails
     internal void Refresh()
     {
         if(!viewport.IsLoaded || !viewport.IsVisible || viewport.ViewportHeight<=0)return;
-        var visible=new Rect(0,-viewport.ViewportHeight*.5,Math.Max(1,viewport.ActualWidth),viewport.ViewportHeight*2);
+        var visible=new Rect(0,0,Math.Max(1,viewport.ActualWidth),Math.Min(viewport.ActualHeight,viewport.ViewportHeight));
+        for(DependencyObject? current=VisualTreeHelper.GetParent(viewport);current!=null;current=VisualTreeHelper.GetParent(current))
+        {
+            if(current is not ScrollContentPresenter clip)continue;
+            visible.Intersect(clip.TransformToVisual(viewport).TransformBounds(new Rect(clip.RenderSize)));
+            if(visible.IsEmpty)break;
+        }
+        if(!visible.IsEmpty)visible.Inflate(0,Math.Min(144,visible.Height*.35));
         foreach(var entry in entries)
         {
             Rect bounds;
             try{bounds=entry.Tile.TransformToAncestor(viewport).TransformBounds(new Rect(entry.Tile.RenderSize));}catch(InvalidOperationException){continue;}
-            bool active=entry.Tile.IsVisible&&bounds.Height>0 && visible.IntersectsWith(bounds);
+            bool active=entry.Tile.IsVisible&&bounds.Height>0&&!visible.IsEmpty&&visible.IntersectsWith(bounds);
             int pixels=(int)Math.Clamp(Math.Ceiling(Math.Max(48,entry.Tile.ActualWidth)*VisualTreeHelper.GetDpi(viewport).DpiScaleX/32)*32,64,768);
             if(active==entry.Active && (!active || entry.Pixels==pixels))continue;
             entry.Active=active;entry.Pixels=pixels;int epoch=++entry.Epoch;

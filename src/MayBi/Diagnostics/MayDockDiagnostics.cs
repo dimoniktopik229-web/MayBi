@@ -14,6 +14,8 @@ namespace MayBi;
 
 internal static class MayDockDiagnostics
 {
+    internal static Window? StageInputPrompt {get;private set;}
+
     internal static async Task Run(App app,string directory,Action<string,bool> check)
     {
         if(!app.DiagnosticMode||!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics"))throw new InvalidOperationException("Dock fixtures require isolated diagnostics.");
@@ -137,17 +139,28 @@ internal static class MayDockDiagnostics
                 // A genuine click in an isolated synthetic window gives this
                 // process normal foreground permission (never attach input or
                 // force a real user's foreground window).
-                var ready=new TaskCompletionSource<bool>();
+                var ready=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var consent=new Button{Content="Нажми для теста переключения окон",Padding=new Thickness(20),FontSize=15};
+                System.Windows.Automation.AutomationProperties.SetAutomationId(consent,"MayBiSyntheticStageActivationConsent");
                 var prompt=new Window{Title="MayBi · synthetic activation test",Content=consent,Width=340,Height=115,WindowStartupLocation=WindowStartupLocation.CenterScreen,ShowInTaskbar=true,Topmost=true,ShowActivated=true};
                 consent.Click+=(_,_)=>ready.TrySetResult(true);prompt.Closed+=(_,_)=>ready.TrySetResult(false);
-                prompt.Show();
-                try{if(await ready.Task.WaitAsync(TimeSpan.FromSeconds(55))){sources[1].Activate();await Task.Delay(50);}}
+                bool receivedInput=false;
+                StageInputPrompt=prompt;
+                try
+                {
+                    prompt.Show();receivedInput=await ready.Task.WaitAsync(TimeSpan.FromMinutes(2));
+                    // Transfer focus while the process still owns the window
+                    // that received the actual click.
+                    if(receivedInput){sources[1].Activate();await Task.Delay(50);}
+                }
                 catch(TimeoutException){}
-                finally{if(prompt.IsLoaded)prompt.Close();}
-                actionEvidence.Add($"After input foreground={Native.GetForegroundWindow()}; expected={entries[1].Handle}");
+                finally{StageInputPrompt=null;if(prompt.IsLoaded)prompt.Close();}
+                actionEvidence.Add($"After input foreground={Native.GetForegroundWindow()}; expected={entries[1].Handle}; input={receivedInput}");
             }
-            if(stageClick!=null)
+            bool activationReady=Native.GetForegroundWindow()==entries[1].Handle;
+            check("Stage activation fixture acquires normal foreground permission before testing native window actions",activationReady);
+            if(!activationReady)actionEvidence.Add("BLOCKED: Windows denied foreground before the first Stage click. No activate/minimize/restore sequence was verified; rerun --interactive-stage-test with genuine input in the synthetic prompt.");
+            if(stageClick!=null&&activationReady)
             {
                 async Task<DockWindowActionResult> ClickStage()
                 {
@@ -161,7 +174,7 @@ internal static class MayDockDiagnostics
                 var restoredStage=await ClickStage();actionEvidence.Add($"Restore: {restoredStage}; foreground={Native.GetForegroundWindow()}; iconic={Native.IsIconic(entries[0].Handle)}");
                 check("Third Stage click restores the same minimized source and activates it",restoredStage.Succeeded&&restoredStage.Status==DockWindowActionStatus.Activated&&!Native.IsIconic(entries[0].Handle)&&Native.GetForegroundWindow()==entries[0].Handle);
             }
-            else check("Stage click can address a synthetic source",false);
+            else if(stageClick==null)check("Stage click can address a synthetic source",false);
             File.WriteAllLines(Path.Combine(directory,"stage-window-actions.txt"),actionEvidence);
             s.MayStageHideActive=true;app.ChangeSettings();stage.SetWindows(entries.ToArray(),entries[0].Handle);await Task.Delay(80);
             check("Active Stage window disappears from the full preview list, leaving a separate compact minimize chip",stage.WindowCount==2&&stage.NativeThumbnailCount==2&&stage.DiagnosticCardRoot(entries[0].Handle)==null&&stage.DiagnosticActiveChip(entries[0].Handle)!=null);
@@ -218,24 +231,32 @@ internal static class MayDockDiagnostics
                 library.DiagnosticCategory("Games");check("All category sidebar filters the actual catalogue while preserving personal collection",library.VisibleAppCount==1&&s.MayDockLibraryApps.Count==2);
                 StartVisualDiagnostics.Save(library,Path.Combine(directory,"maydock-all-games.png"));library.DiagnosticCategory(null);
                 check("Sort control is an icon-only button with a localized tooltip",Diagnostics.Descendants(library).OfType<Button>().Any(b=>UI.Identity(b)=="Sort applications"&&b.Content is FrameworkElement&&b.Content is not TextBlock&&b.ToolTip!=null));
-                library.DiagnosticSearch("application 59");check("Library search filters the visible page",library.PageCount==1&&library.VisibleAppCount==1);
-                library.DiagnosticSearch("");check("Clearing search restores the full arrangement",library.PageCount>=2);
+                library.DiagnosticPage(1);
+                library.DiagnosticSearch("application 59");check("Library search finds a result from another page",library.PageCount==1&&library.VisibleAppCount==1);
+                library.DiagnosticSearch("");check("Clearing search restores the previous page and full arrangement",library.PageCount>=2&&library.CurrentPage==1);
+                library.DiagnosticPage(0);
                 await Task.Delay(180);StartVisualDiagnostics.Save(library,Path.Combine(directory,"maydock-library.png"));
                 library.DiagnosticMode(false);await Task.Delay(120);check("Mine shows only two manually curated items",library.PageCount==1&&library.VisibleAppCount==2);
                 StartVisualDiagnostics.Save(library,Path.Combine(directory,"maydock-library-mine.png"));
+                s.MayDockLibrarySearchAllApps=true;app.ChangeSettings();library.DiagnosticSearch("application 59");
+                check("Global search finds catalogue applications from Mine",library.VisibleAppCount==1);
+                StartVisualDiagnostics.Save(library,Path.Combine(directory,"maydock-library-global-search.png"));
+                s.MayDockLibrarySearchAllApps=false;app.ChangeSettings();
+                check("Local search limits Mine to personal applications",library.VisibleAppCount==0);
+                library.DiagnosticSearch("");s.MayDockLibrarySearchAllApps=true;app.ChangeSettings();
                 var gridBoard=library.DiagnosticBoardSize();s.MayDockLibrarySnapToGrid=false;app.ChangeSettings();await Task.Delay(120);var freeBoard=library.DiagnosticBoardSize();
                 var far=library.DiagnosticPlace(MayDockLibraryPolicy.Id(s.MayDockLibraryApps[0]),.89,.79);await Task.Delay(80);
                 check("Free library mode expands to the usable board and places the actual visual far from its default cell",freeBoard.Width>=gridBoard.Width&&freeBoard.Height>=gridBoard.Height&&far.X>freeBoard.Width*.65&&far.Y>freeBoard.Height*.5);
                 StartVisualDiagnostics.Save(library,Path.Combine(directory,"maydock-library-free.png"));
                 s.MayDockLibrarySnapToGrid=true;app.ChangeSettings();await Task.Delay(80);
-                check("Library uses the requested default quarter native blur intensity",Math.Abs(MayFinderGlass.DiagnosticBlur(library)-.25)<.001);
-                s.MayDockLibraryBlur=0;app.ChangeSettings();await Task.Delay(100);check("Zero library blur disables the native backdrop",Math.Abs(MayFinderGlass.DiagnosticBlur(library))<.001&&!MayFinderGlass.BackdropActive(library));
+                check("Library uses the requested default quarter wallpaper-only blur intensity",Math.Abs(library.DiagnosticLibraryMaterial.Radius-22*.25)<.001&&library.DiagnosticLibraryMaterial.WallpaperOnly&&!MayFinderGlass.BackdropActive(library));
+                s.MayDockLibraryBlur=0;app.ChangeSettings();await Task.Delay(100);check("Zero library blur removes the wallpaper effect and keeps native backdrop disabled",Math.Abs(library.DiagnosticLibraryMaterial.Radius)<.001&&!library.DiagnosticLibraryMaterial.WallpaperOnly&&!MayFinderGlass.BackdropActive(library));
                 s.MayDockLibraryBlur=25;app.ChangeSettings();await Task.Delay(100);
                 library.DiagnosticSearch("renamed");check("Mine search sees the personalized display name",library.VisibleAppCount==1);
                 library.DiagnosticMode(true);library.DiagnosticSearch("application 59");check("All search finds applications that are absent from Mine",library.VisibleAppCount==1);
                 library.DiagnosticSearch("");s.GlassOpacity=.2;app.ChangeSettings();await Task.Delay(100);
-                var low=(library.Content as Panel)?.Background as GradientBrush;StartVisualDiagnostics.Save(library,Path.Combine(directory,"library-glass-low.png"));
-                s.GlassOpacity=1;app.ChangeSettings();await Task.Delay(100);var high=(library.Content as Panel)?.Background as GradientBrush;
+                var low=library.DiagnosticLibraryMaterial.Material as GradientBrush;StartVisualDiagnostics.Save(library,Path.Combine(directory,"library-glass-low.png"));
+                s.GlassOpacity=1;app.ChangeSettings();await Task.Delay(100);var high=library.DiagnosticLibraryMaterial.Material as GradientBrush;
                 check("Global glass setting changes the open library's actual material without changing icon opacity",low!=null&&high!=null&&low.GradientStops[0].Color.A<high.GradientStops[0].Color.A&&library.Opacity==1);
                 StartVisualDiagnostics.Save(library,Path.Combine(directory,"library-glass-high.png"));s.GlassOpacity=.65;app.ChangeSettings();
                 library.DiagnosticMode(false);library.DiagnosticSearch("");library.DiagnosticEditing(true);
@@ -297,10 +318,18 @@ internal static class MayDockDiagnostics
             s.MayDockHiddenUtilities=["utility:start","utility:recycle"];s.MayDockCustomNames["utility:library"]="Fixture library";app.ChangeSettings();await Task.Delay(120);
             check("Dock utility controls hide selected items without deleting pinned/running apps",dock.TileCount==6&&!Diagnostics.Descendants(dock).OfType<Button>().Any(b=>UI.Identity(b)=="MayBi Start"||UI.Identity(b)=="Recycle bin"));
             s.MayDockHiddenUtilities=[];s.MayDockCustomNames.Remove("utility:library");app.ChangeSettings();
-            var minimized=entries.ToArray();minimized[1]=minimized[1] with{Minimized=true};manager.SetFixture(minimized);await Task.Delay(100);
-            check("Minimized window remains represented in Stage with a fallback",stage.WindowCount==3&&stage.NativeThumbnailCount==2);
+            sources[1].WindowState=WindowState.Minimized;
+            var minimized=entries.ToArray();
+            minimized[1]=minimized[1] with{Minimized=true};
+            manager.SetFixture(minimized);
+            bool FallbackIsReady()=>stage.WindowCount==3&&stage.NativeThumbnailCount==2&&stage.DiagnosticCardRoot(entries[1].Handle)!=null;
+            long fallbackDeadline=Environment.TickCount64+1500;
+            while(!FallbackIsReady()&&Environment.TickCount64<fallbackDeadline)await Task.Delay(30);
+            File.AppendAllLines(Path.Combine(directory,"stage-window-actions.txt"),[$"Minimized fallback: source iconic={Native.IsIconic(entries[1].Handle)}; windows={stage.WindowCount}; visible cards={stage.VisibleCardCount}; native thumbnails={stage.NativeThumbnailCount}"]);
+            check("Minimized window remains represented in Stage with a fallback",Native.IsIconic(entries[1].Handle)&&FallbackIsReady());
             s.MayStageIncludeMinimized=false;app.ChangeSettings();await Task.Delay(120);
-            check("Stage minimized-window filter removes only its card",stage.WindowCount==2&&stage.NativeThumbnailCount==2);
+            check("Stage minimized-window filter removes only its card",stage.WindowCount==2&&stage.NativeThumbnailCount==2&&stage.DiagnosticCardRoot(entries[1].Handle)==null);
+            sources[1].WindowState=WindowState.Normal;
             s.MayStageIncludeMinimized=true;s.ReduceMotion=true;s.MayStageVisibility="Smart";app.ChangeSettings();manager.SetFixture(entries.ToArray());
             var panel=stage.DesiredPixels;
             var source=entries[0].Handle;
@@ -351,7 +380,9 @@ internal static class MayDockDiagnostics
                 settings.OpenCategory("MayDock");await Task.Delay(170);
                 bool TogglePresent(string id)=>Diagnostics.LogicalDescendants(settings).OfType<CheckBox>().Any(x=>UI.Identity(x)==id);
                 check("MayDock has its own real settings page",TogglePresent("Enable MayDock")&&!TogglePresent("Enable MayStage"));
-                var taskbar=Diagnostics.LogicalDescendants(settings).OfType<CheckBox>().SingleOrDefault(x=>UI.Identity(x)=="Hide Windows taskbars on all monitors");
+                settings.OpenSettingsSearchResult(new("Allow hiding Windows taskbars","WindowsIntegration","Original Windows taskbars","general-control:windowsTaskbars",""));
+                await Task.Delay(170);
+                var taskbar=Diagnostics.Descendants(settings).OfType<CheckBox>().SingleOrDefault(x=>UI.Identity(x)=="general-control:windowsTaskbars");
                 if(taskbar!=null){Diagnostics.ExpandSettingsAncestors(taskbar);await Task.Delay(100);}
                 check("Windows taskbar option is visible and safely disabled in the isolated profile",taskbar is {IsVisible:true,IsChecked:false}&&app.WindowsShell==null);
                 settings.OpenCategory("MayStage");await Task.Delay(170);
@@ -359,8 +390,9 @@ internal static class MayDockDiagnostics
                 var stageToggle=Diagnostics.LogicalDescendants(settings).OfType<CheckBox>().Single(x=>UI.Identity(x)=="Enable MayStage");
                 Diagnostics.ExpandSettingsAncestors(stageToggle);
                 check("The stage placement tile opens to the actual Stage switch",stageToggle.IsVisible);
-                settings.OpenCategory("Appearance");await Task.Delay(150);
-                var slider=Diagnostics.LogicalDescendants(settings).OfType<Slider>().FirstOrDefault(x=>UI.Identity(x)=="Glass opacity");
+                settings.OpenSettingsSearchResult(new("Glass opacity","Appearance","Theme","illustrated-control:glassOpacity",""));
+                await Task.Delay(150);
+                var slider=Diagnostics.Descendants(settings).OfType<Slider>().SingleOrDefault(x=>UI.Identity(x)=="illustrated-control:glassOpacity");
                 if(slider!=null)Diagnostics.ExpandSettingsAncestors(slider);
                 check("Appearance settings expose the shared glass slider",slider!=null&&slider.Minimum==20&&slider.Maximum==100);
                 if(slider!=null)
@@ -390,7 +422,6 @@ internal static class MayDockDiagnostics
         s.MayDockMagnification=75;
         s.MayDockHideAnimationMs=0;
         s.MayDockRecentFilesEnabled=true;
-        s.MayDockRecentAddonEdge="Dock";
         s.ReduceMotion=false;
         s.EcoMode=false;
         s.AnimationMs=240;
@@ -432,13 +463,13 @@ internal static class MayDockDiagnostics
                 check($"{edge} {id} tooltip anchor clears magnified artwork",gap);
             }
             StartVisualDiagnostics.Save(dock,Path.Combine(directory,$"dock-utility-hover-{edge}.png"));
-            foreach(string side in new[]{"Start","End"})
+            foreach(string side in new[]{"Center","Corner"})
             {
                 s.MayDockRecentDockSide=side;
                 app.ChangeSettings();
                 await Task.Delay(100);
                 var buttons=Diagnostics.Descendants(dock).OfType<Button>().Where(item=>item.Tag is string id&&id.StartsWith("utility:",StringComparison.Ordinal)).ToArray();
-                string neighbor=(string)(side=="Start"?buttons.First():buttons.Last()).Tag;
+                string neighbor=(string)(side=="Center"?buttons[buttons.Length/2]:buttons.Last()).Tag;
                 dock.DiagnosticLook(true,neighbor);
                 dock.UpdateLayout();
                 check($"{edge} {side}: recent arrow stays connected and clear of enlarged neighboring icons",
@@ -450,7 +481,7 @@ internal static class MayDockDiagnostics
         if(Environment.GetCommandLineArgs().Contains("--dock-artwork-uia"))
         {
             s.MayDockEdge="Bottom";
-            s.MayDockRecentDockSide="End";
+            s.MayDockRecentDockSide="Center";
             app.ChangeSettings();
             await Task.Delay(150);
             dock.DiagnosticLook(true,"utility:library");

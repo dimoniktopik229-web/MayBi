@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
@@ -47,6 +48,7 @@ internal static class NativeSettingsAutomationFixture
             break;
         }
         bool desktop=desktopCategory!=null;
+        bool volume=arguments.Contains("--settings-uia-volume")&&desktopCategory is "Audio" or "WindowsIntegration";
         bool illustrated=Array.Exists(arguments,arg=>arg is "--settings-uia-illustrated-tall" or "--settings-uia-illustrated-narrow");
         app.Settings.ReduceMotion=Array.Exists(arguments,arg=>arg=="--settings-uia-reduced")||
             !general&&!illustrated&&!appearance&&!ambience&&!motion&&!layout&&!desktop&&!Array.Exists(arguments,arg=>arg=="--settings-uia-motion");
@@ -69,6 +71,8 @@ internal static class NativeSettingsAutomationFixture
             app.Settings.EcoMode=false;
             app.Settings.InterfaceRenderMode="Automatic";
         }
+        if(desktopCategory=="MayDock"&&arguments.Contains("--settings-uia-library-samples"))
+            SeedLibrary(app.Settings,directory);
         app.ChangeSettings();
         var settings=new SettingsWindow(app){Title="MayBi · Synthetic settings",ShowActivated=general||illustrated||appearance||ambience||motion||layout||desktop};
         var anchor=UI.CaptionButton("Open sample menu",()=>{});
@@ -113,6 +117,13 @@ internal static class NativeSettingsAutomationFixture
                 settings.Top=(work.Top+(work.Height-settings.Height*scale)/2)/scale;
             }
             Diagnostics.NavigateSettings(settings,desktopCategory??(motion?"Motion":layout?"Layout":ambience?"Ambience":appearance?"Appearance":illustrated?"Notifications":general?"Application":home?"Home":"MayStage"));
+            if(volume)
+            {
+                settings.OpenSettingsSearchResult(desktopCategory=="Audio"
+                    ? new("Volume indicator style","Audio","Live feedback","Volume indicator style","")
+                    : new("Volume keys","Audio","Live feedback","Use MayBi for standard volume keys",""));
+                await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
+            }
             context.Show();
             if(general||illustrated||appearance||ambience||motion||layout||desktop)settings.Activate();
             if(arguments.Contains("--settings-uia-header-matrix")&&desktopCategory!=null)
@@ -165,6 +176,20 @@ internal static class NativeSettingsAutomationFixture
             check("UI Automation fixture has two synthetic windows",handles.Settings!=0&&handles.ContextMenu!=0);
             File.WriteAllText(Path.Combine(directory,"uia-windows.json"),JsonSerializer.Serialize(handles));
             await WaitForDriver(directory,check);
+            if(volume)
+            {
+                settings.UpdateLayout();
+                var volumeChoices=Diagnostics.Descendants(settings).OfType<StackPanel>().FirstOrDefault(
+                    panel=>AutomationProperties.GetAutomationId(panel)=="volume-indicator-choices");
+                volumeChoices?.BringIntoView();
+                await settings.Dispatcher.InvokeAsync(settings.UpdateLayout,System.Windows.Threading.DispatcherPriority.Loaded);
+                StartVisualDiagnostics.Save(settings,Path.Combine(directory,"volume-settings.png"));
+                File.WriteAllText(Path.Combine(directory,"volume-settings-applied.json"),JsonSerializer.Serialize(new
+                {
+                    app.Settings.VolumeIndicatorStyle, app.Settings.ReplaceSystemVolumeKeys, app.SettingsSaveSucceeded,
+                    Category=Diagnostics.CurrentSettingsCategory(settings)
+                }));
+            }
         }
         finally
         {
@@ -177,6 +202,44 @@ internal static class NativeSettingsAutomationFixture
             if(visual!=null&&PresentationSource.FromVisual(visual) is HwndSource source)
                 File.WriteAllText(Path.Combine(directory,file),source.Handle.ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
+    }
+
+    private static void SeedLibrary(Settings settings,string directory)
+    {
+        (string Id,string Name,string Glyph,string Fill)[] examples=
+        [
+            ("editor","Редактор","file-text","#4F6DA7"),
+            ("documents","Документы","folder","#916024"),
+            ("browser","Браузер","search","#347465"),
+            ("music","Музыка","music","#A04D71"),
+            ("calendar","Календарь","clock","#755899"),
+            ("photos","Картинки","image","#337F8C"),
+            ("notes","Заметки","notes","#84663F"),
+            ("archive","Архив","downloads","#5F6878"),
+            ("tools","Инструменты","nav-settings","#81544E"),
+            ("weather","Погода","weather","#4D659D"),
+        ];
+        settings.MayDockLibraryPersonalInitialized=true;
+        settings.MayDockLibraryMode="Mine";
+        settings.MayDockLibraryCatalog=examples.Select(example=>
+        {
+            var shortcut=new Shortcut
+            {
+                Name=example.Name,Target=Path.Combine(directory,"synthetic-apps",example.Id+".exe")
+            };
+            var icon=new Border
+            {
+                Width=64,Height=64,Background=UI.Brush(example.Fill),CornerRadius=new(14),
+                Child=Icons.Create(example.Glyph,32,Brushes.White)
+            };
+            icon.Measure(new(64,64));
+            icon.Arrange(new(0,0,64,64));
+            var bitmap=new RenderTargetBitmap(64,64,96,96,PixelFormats.Pbgra32);
+            bitmap.Render(icon);
+            settings.MayDockCustomIcons[DockPinPolicy.Identity(shortcut)]=DockPersonalization.SaveIcon(directory,bitmap);
+            return shortcut;
+        }).ToList();
+        settings.MayDockLibraryApps=settings.MayDockLibraryCatalog.Take(8).ToList();
     }
 
     internal static async Task RunLibrary(App app,string directory,Action<string,bool> check)

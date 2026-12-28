@@ -39,6 +39,8 @@ public sealed partial class Settings
     public double Height { get; set; } = 32;
     public double Radius { get; set; } = 16;
     public bool CompactLayout { get; set; } = true;
+    // Independent of Clock/Battery widgets and their closed/hover presentations.
+    public bool StatusTabEnabled { get; set; } = true;
     public bool HoverPeek { get; set; } = true;
     public bool DropReveal { get; set; } = true;
     public bool DetachablePreviews { get; set; } = true;
@@ -120,6 +122,7 @@ public sealed partial class Settings
     public List<string> RecentColors { get; set; }=new();
     public bool AutoCheckUpdates { get; set; }
     public bool AutoStart { get; set; }
+    public string StartupMode { get; set; } = "StartupFolder";
     public int FocusMinutes { get; set; } = 25;
     public int BreakMinutes { get; set; } = 5;
     public List<WidgetSetting> Widgets { get; set; } = Defaults();
@@ -137,6 +140,10 @@ public sealed partial class Settings
     public static List<WidgetSetting> Defaults() => Names.Keys.Where(id=>id!="tools").Select(id => new WidgetSetting { Id=id,Enabled=id is not ("stopwatch" or "voice" or "power") }).ToList();
     public void Normalize()
     {
+        NormalizeLocalMedia();
+        NormalizeNativeRunDialog();
+        NormalizeSteamExplorerSettings();
+        StartupMode=StartupTransition.Normalize(StartupMode);
         // Imported preferences cannot enable the upstream updater in this fork.
         AutoCheckUpdates=false;AutoDownloadUpdates=false;
         if(MayFinderStyle is not ("Glass" or "Dark" or "Light" or "System"))MayFinderStyle="Glass";
@@ -190,7 +197,7 @@ public sealed partial class Settings
         // must not remove an independently enabled hover page.
         foreach(var tool in Tools)tool.Enabled|=Widgets.Any(w=>w.Id==tool.Id && w.Enabled);
         ClipboardTemporaryMinutes=ProductivityService.TemporaryMinutes(ClipboardTemporaryMinutes);
-        NormalizeQuickAccess();NormalizeMediaUx();NormalizePremium();NormalizeFlexible();NormalizeModeFeatures();NormalizeCaptureExpansion();NormalizeOrganizationFeatures();NormalizeCustomWidgets();NormalizeMayDock();NormalizeDockCategories();NormalizeWindowsShell();AppearancePackPolicy.Normalize(this);
+        NormalizeQuickAccess();NormalizeMediaUx();NormalizePremium();NormalizeFlexible();NormalizeModeFeatures();NormalizeCaptureExpansion();NormalizeOrganizationFeatures();NormalizeCustomWidgets();NormalizeMayDock();NormalizeDockGenie();NormalizeDockCategories();NormalizeWindowsShell();AppearancePackPolicy.Normalize(this);
         Shortcuts=(Shortcuts ?? new()).Where(s=>s!=null && !string.IsNullOrWhiteSpace(s.Name) && !string.IsNullOrWhiteSpace(s.Target)).Take(40).ToList();
         Monitor ??= "";
         if(DisplayMode is not ("Primary" or "Selected" or "Follow"))DisplayMode=Monitor.Length>0?"Selected":"Primary";

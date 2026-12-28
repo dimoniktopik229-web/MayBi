@@ -1,0 +1,68 @@
+{
+  "guideCommit": "370c0f54a8fea462178461b0578955d975263997",
+  "themes": [
+    {
+      "id": "Densy",
+      "title": "Densy",
+      "author": "es",
+      "directory": "Densy",
+      "preview": "screenshot.png"
+    },
+    {
+      "id": "ClassicSearchBar",
+      "title": "ClassicSearchBar",
+      "author": "Tails",
+      "directory": "ClassicSearchBar",
+      "preview": "screenshot.png"
+    },
+    {
+      "id": "StoreFrame11",
+      "title": "StoreFrame11",
+      "author": "Nimai-HK",
+      "directory": "StoreFrame11",
+      "preview": "screenshot.png"
+    },
+    {
+      "id": "Blue",
+      "title": "Blue",
+      "author": "FireBlade",
+      "directory": "Blue",
+      "preview": "screenshot.png"
+    },
+    {
+      "id": "Translucent_Settings11",
+      "title": "Translucent Settings11",
+      "author": "Link Vegas",
+      "directory": "Translucent Settings11",
+      "preview": "screenshot.png"
+    },
+    {
+      "id": "WindowGlass",
+      "title": "WindowGlass",
+      "author": "Nathaniel4JC",
+      "directory": "WindowGlass",
+      "preview": "screenshot.png"
+    },
+    {
+      "id": "OLED_variant_ModrinthGreen",
+      "title": "OLED (Modrinth Green)",
+      "author": "WasiXGamer",
+      "directory": "OLED",
+      "preview": "screenshot.png"
+    },
+    {
+      "id": "OLED_variant_SystemAscent",
+      "title": "OLED (System Ascent)",
+      "author": "WasiXGamer",
+      "directory": "OLED",
+      "preview": "screenshot-accent.png"
+    },
+    {
+      "id": "Translucent_Seamless",
+      "title": "Translucent Seamless",
+      "author": "ArvindSaini978",
+      "directory": "Translucent Seamless",
+      "preview": "screenshot.png"
+    }
+  ]
+}

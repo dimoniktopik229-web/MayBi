@@ -9,6 +9,7 @@ public sealed partial class Settings
 {
     public bool MayDockLibraryEnabled {get;set;}=true;
     public bool MayDockLibraryAutoAdd {get;set;}=true;
+    public bool MayDockLibrarySearchAllApps {get;set;}=true;
     public int MayDockLibraryColumns {get;set;}=7;
     public int MayDockLibraryRows {get;set;}=3;
     public int MayDockLibraryIconSize {get;set;}=104;
@@ -220,11 +221,13 @@ internal static class MayDockLibraryPolicy
         }
         s.MayDockLibraryApps.RemoveAt(index);s.MayDockLibraryPositions.RemoveAll(p=>Match.Equals(p.Id,id));s.MayDockLibraryItemSizes.Remove(id);return true;
     }
-    internal static IReadOnlyList<Shortcut> AllApps(Settings s,string query="",string? category=null,bool categoriesReady=true)
+    internal static IReadOnlyList<Shortcut> AllApps(Settings s,string query="",string? category=null,bool categoriesReady=true,bool includePersonal=false)
     {
         query=query.Trim();
         bool Matches(Shortcut item)=>query.Length==0||item.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase)||DockPersonalization.Name(s,Id(item),item.Name).Contains(query,StringComparison.CurrentCultureIgnoreCase);
-        IEnumerable<Shortcut> visible=MayDockLibraryCatalog.GroupApps(s.MayDockLibraryCatalog).Where(g=>Matches(g.Main)||g.Alternatives.Any(Matches)).Select(g=>g.Main);
+        var source=includePersonal?s.MayDockLibraryCatalog.Concat(s.MayDockLibraryApps):s.MayDockLibraryCatalog;
+        IEnumerable<Shortcut> visible=MayDockLibraryCatalog.GroupApps(source).Where(g=>Matches(g.Main)||g.Alternatives.Any(Matches)).Select(g=>g.Main);
+        if(includePersonal)visible=visible.DistinctBy(Id,Match);
         if(category!=null&&categoriesReady)visible=visible.Where(a=>MayDockCategorization.Category(a,s)==category);
         string mode=s.MayDockLibrarySortMode=="Original"&&s.MayDockLibrarySortByCategory?"Category":s.MayDockLibrarySortMode;
         visible=mode switch
@@ -249,8 +252,11 @@ internal static class MayDockLibraryPolicy
         bool Matches(Shortcut item)=>query.Length==0||item.Name.Contains(query,StringComparison.CurrentCultureIgnoreCase)||DockPersonalization.Name(s,Id(item),item.Name).Contains(query,StringComparison.CurrentCultureIgnoreCase);
         // The library window also needs this filtered/sorted snapshot for its
         // category counts. Share it rather than grouping the catalogue twice.
-        IEnumerable<Shortcut> visible=all?allApps??AllApps(s,query,categoriesReady:categoriesReady):s.MayDockLibraryApps.Where(Matches);
-        if(all&&category!=null&&categoriesReady)visible=visible.Where(a=>MayDockCategorization.Category(a,s)==category);
+        bool globalSearch=s.MayDockLibrarySearchAllApps&&query.Length>0;
+        IEnumerable<Shortcut> visible=globalSearch
+            ?AllApps(s,query,categoriesReady:categoriesReady,includePersonal:true)
+            :all?allApps??AllApps(s,query,categoriesReady:categoriesReady):s.MayDockLibraryApps.Where(Matches);
+        if(all&&!globalSearch&&category!=null&&categoriesReady)visible=visible.Where(a=>MayDockCategorization.Category(a,s)==category);
         foreach(var app in visible)
         {
             if(page.Count>=capacity||page.Count>0&&query.Length==0&&breaks.Contains(Id(app))){result.Add(page);page=[];}

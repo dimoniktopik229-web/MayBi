@@ -70,13 +70,20 @@ internal sealed partial class MayDockLibraryWindow
         }));
     }
 
-    private void ConfigureLibraryBackdrop(Forms.Screen target)
+    internal (double Radius,bool WallpaperOnly,Brush Material) DiagnosticLibraryMaterial=>
+        (libraryWallpaperBlur.Radius,ReferenceEquals(libraryWallpaper.Effect,libraryWallpaperBlur)&&root.Effect==null&&libraryScene.Effect==null,root.Background);
+
+    private void ApplyLibraryWallpaperBlur(int percent)
     {
-        root.Background=Material();
-        double radius=Accessibility.HighContrast||MonitoringPolicy.SimplifyEffects(app.Settings)?0:Math.Clamp(app.Settings.MayDockLibraryBlur/100d,0,1)*22;
+        double radius=Accessibility.HighContrast||MonitoringPolicy.SimplifyEffects(app.Settings)?0:Math.Clamp(percent/100d,0,1)*22;
         if(libraryWallpaperBlur.Radius!=radius)libraryWallpaperBlur.Radius=radius;
         var effect=radius>0?libraryWallpaperBlur:null;
         if(!ReferenceEquals(libraryWallpaper.Effect,effect))libraryWallpaper.Effect=effect;
+    }
+
+    private void ConfigureLibraryBackdrop(Forms.Screen target)
+    {
+        ApplyPageAppearance();
         if(coordinator.Fixture)
         {
             if(wallpaperOrigin!="Fixture")SetLibraryWallpaperFallback("Fixture");

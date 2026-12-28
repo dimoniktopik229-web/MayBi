@@ -77,43 +77,54 @@ public sealed partial class SettingsWindow
         var s=MayPanelDisplaySettings("MayDock");
         var dock=new StackPanel();
         dock.Children.Add(UI.Caption("A separate glass dock with your pinned items and running apps.",12,UI.Muted));
+        DockGroup(dock,"Placement and visibility");
         dock.Children.Add(Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v));
-        dock.Children.Add(Check("Show running applications",s.MayDockShowRunning,v=>s.MayDockShowRunning=v));
-        dock.Children.Add(Check("Separate running applications",s.MayDockSeparateRunning,v=>s.MayDockSeparateRunning=v));
-        dock.Children.Add(Check("Click active app to minimize",s.MayDockClickMinimize,v=>s.MayDockClickMinimize=v));
-        dock.Children.Add(Check("Keep clear of Windows taskbar",s.MayDockRespectTaskbar,v=>s.MayDockRespectTaskbar=v));
-        dock.Children.Add(Check("Show names under app icons",s.MayDockShowNames,v=>s.MayDockShowNames=v));
+        if(shared.MayDockIndependentDisplays)
+            dock.Children.Add(Check("Keep clear of Windows taskbar",s.MayDockRespectTaskbar,v=>s.MayDockRespectTaskbar=v));
         if(!shared.MayDockIndependentDisplays)SelectPanelOption(dock,"MayDock screen",PanelMonitorOptions(s.MayDockMonitor),s.MayDockMonitor,v=>s.MayDockMonitor=v);
         SelectPanelOption(dock,"Dock screen edge",DockPlacement.Edges.Select(x=>(x,x)).ToArray(),s.MayDockEdge,v=>s.MayDockEdge=v);
         SelectPanelOption(dock,"Dock visibility",PanelVisibilityModes,s.MayDockVisibility,v=>s.MayDockVisibility=v);
+        DockGroup(dock,"Dock appearance");
+        dock.Children.Add(Check("Show names under app icons",s.MayDockShowNames,v=>s.MayDockShowNames=v));
+        dock.Children.Add(Check("Grayscale icons while idle",s.MayDockIdleMonochrome,v=>s.MayDockIdleMonochrome=v));
+        SelectPanelOption(dock,"Dock icon style",new[]{("Rounded","Rounded app icons"),("Original","Original app icons")},s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
+        dock.Children.Add(Check("Unified Dock and library icons",shared.MayDockSharedAppIcons,v=>shared.MayDockSharedAppIcons=v));
         AddSlider(dock,"Dock icon size",s.MayDockIconSize,28,76,v=>s.MayDockIconSize=(int)v," px",2);
         AddSlider(dock,"Dock icon spacing",s.MayDockSpacing,2,14,v=>s.MayDockSpacing=(int)v," px");
         AddSlider(dock,"Dock opacity",s.MayDockOpacity,65,100,v=>s.MayDockOpacity=(int)v,"%",1);
         AddSlider(dock,"Dock corner radius",s.MayDockCornerRadius,12,36,v=>s.MayDockCornerRadius=(int)v," px",2);
-        dock.Children.Add(Check("Show live window previews on hover",s.MayDockHoverPreviews,v=>s.MayDockHoverPreviews=v));
-        AddSlider(dock,"Window preview delay",s.MayDockPreviewDelayMs,150,1200,v=>s.MayDockPreviewDelayMs=(int)v," ms",50);
-        dock.Children.Add(Check("Open folder stacks",s.MayDockFolderStacks,v=>s.MayDockFolderStacks=v));
-        dock.Children.Add(Check("Open dropped files with applications",s.MayDockFileDropEnabled,v=>s.MayDockFileDropEnabled=v));
-        dock.Children.Add(Check("Magnify icons on hover",s.MayDockMagnify,v=>s.MayDockMagnify=v));
-        AddSlider(dock,"Dock magnification",s.MayDockMagnification,0,100,v=>s.MayDockMagnification=(int)v,"%",5);
-        dock.Children.Add(Check("Grayscale icons while idle",s.MayDockIdleMonochrome,v=>s.MayDockIdleMonochrome=v));
         AddSlider(dock,"Idle icon opacity",s.MayDockIdleOpacity,20,100,v=>s.MayDockIdleOpacity=(int)v,"%",5);
         dock.Children.Add(Check("Show dock rail while idle",s.MayDockIdleRail,v=>s.MayDockIdleRail=v));
+        DockGroup(dock,"Application behavior");
+        dock.Children.Add(Check("Show running applications",s.MayDockShowRunning,v=>s.MayDockShowRunning=v));
+        dock.Children.Add(Check("Separate running applications",s.MayDockSeparateRunning,v=>s.MayDockSeparateRunning=v));
+        dock.Children.Add(Check("Click active app to minimize",s.MayDockClickMinimize,v=>s.MayDockClickMinimize=v));
+        dock.Children.Add(Check("Open folder stacks",s.MayDockFolderStacks,v=>s.MayDockFolderStacks=v));
+        dock.Children.Add(Check("Open dropped files with applications",s.MayDockFileDropEnabled,v=>s.MayDockFileDropEnabled=v));
+        DockGroup(dock,"Pointer and animations");
+        dock.Children.Add(Check("Show live window previews on hover",s.MayDockHoverPreviews,v=>s.MayDockHoverPreviews=v));
+        AddSlider(dock,"Window preview delay",s.MayDockPreviewDelayMs,150,1200,v=>s.MayDockPreviewDelayMs=(int)v," ms",50);
+        dock.Children.Add(Check("Magnify icons on hover",s.MayDockMagnify,v=>s.MayDockMagnify=v));
+        AddSlider(dock,"Dock magnification",s.MayDockMagnification,0,100,v=>s.MayDockMagnification=(int)v,"%",5);
         AddSlider(dock,"Hover animation duration",s.MayDockHoverAnimationMs,60,500,v=>s.MayDockHoverAnimationMs=(int)v," ms",20);
         AddSlider(dock,"Dock hide animation duration",s.MayDockHideAnimationMs,80,650,v=>s.MayDockHideAnimationMs=(int)v," ms",20);
-        SelectPanelOption(dock,"Dock icon style",new[]{("Rounded","Rounded app icons"),("Original","Original app icons")},s.MayDockIconStyle,v=>s.MayDockIconStyle=v);
-        var utilities=new StackPanel{Margin=new(0,5,0,5)};
+        MayDockAdvancedOptions(dock,s);
+        page.Children.Add(Section("MayDock",dock));
+
+        var utilities=new StackPanel();
         foreach(var (id,label) in new[]{("utility:start","MayBi Start"),("utility:library","Application library"),("utility:add","Add item to MayDock"),("utility:recycle","Recycle bin"),("utility:settings","MayDock settings")})
             utilities.Children.Add(Check(label,!s.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase),v=>{if(v)s.MayDockHiddenUtilities.RemoveAll(x=>x.Equals(id,StringComparison.OrdinalIgnoreCase));else if(!s.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase))s.MayDockHiddenUtilities.Add(id);}));
-        dock.Children.Add(Advanced("Utility icons",utilities));
-        dock.Children.Add(UI.Caption("Pinned items",14));dock.Children.Add(UI.Caption("Drag pinned icons directly on MayDock, or use these controls to arrange them.",11,UI.Muted));
-        var pins=new StackPanel{Margin=new(0,6,0,6)};dock.Children.Add(pins);
+        page.Children.Add(Section("Utility icons",utilities));
+
+        var pinEditor=new StackPanel();
+        pinEditor.Children.Add(UI.Caption("Drag pinned icons directly on MayDock, or use these controls to arrange them.",11,SettingsTheme.Quiet));
+        var pins=new StackPanel{Margin=new(0,10,0,2)};pinEditor.Children.Add(pins);
         void RefreshPins()
         {
             var ordered=DockLayoutPolicy.Arrange(s.MayDockItemOrder,s.MayDockPins.Select(DockPinPolicy.Identity));
             pins.Children.Clear();foreach(var shortcut in ordered.Select(id=>s.MayDockPins.First(p=>DockPinPolicy.Identity(p).Equals(id,StringComparison.OrdinalIgnoreCase))).ToArray())
             {
-                var row=new DockPanel{LastChildFill=true,Margin=new(0,0,0,5)};
+                var row=new DockPanel{LastChildFill=true};
                 string id=DockPinPolicy.Identity(shortcut);int i=Array.FindIndex(ordered,x=>x.Equals(id,StringComparison.OrdinalIgnoreCase));
                 void Move(int to)
                 {
@@ -123,56 +134,120 @@ public sealed partial class SettingsWindow
                     if(s.MayDockItemOrder.Count>0)s.MayDockItemOrder=DockLayoutPolicy.Move(s.MayDockItemOrder,ordered,id,slot);
                     s.MayDockPins=newOrder.Select(key=>s.MayDockPins.First(p=>DockPinPolicy.Identity(p).Equals(key,StringComparison.OrdinalIgnoreCase))).ToList();Save();RefreshPins();
                 }
-                var remove=Icons.Button("trash","Remove from MayDock",()=>{s.MayDockPins.Remove(shortcut);Save();RefreshPins();},false,28);DockPanel.SetDock(remove,Dock.Right);row.Children.Add(remove);
-                var down=Icons.Button("chevron","Move later",()=>Move(i+1),false,28);down.IsEnabled=i<s.MayDockPins.Count-1;DockPanel.SetDock(down,Dock.Right);row.Children.Add(down);
-                var up=Icons.Button("chevron","Move earlier",()=>Move(i-1),false,28);up.RenderTransformOrigin=new(.5,.5);up.RenderTransform=new RotateTransform(180);up.IsEnabled=i>0;DockPanel.SetDock(up,Dock.Right);row.Children.Add(up);
-                var icon=new ShortcutIcon(shortcut){Margin=new(0,0,8,0),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(icon,Dock.Left);row.Children.Add(icon);
-                var name=UI.Text(DockPersonalization.Name(s,id,Localization.Text(shortcut.Name)),12);name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.ToolTip=shortcut.Target;name.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(name);pins.Children.Add(row);
+                PinButton("trash","Remove from MayDock",()=>{s.MayDockPins.Remove(shortcut);Save();RefreshPins();});
+                PinButton("widget-down","Move later",()=>Move(i+1),i<ordered.Length-1);
+                PinButton("widget-up","Move earlier",()=>Move(i-1),i>0);
+                var emptyIcon=Icons.Create("link",17,SettingsTheme.Bone);
+                var icon=new ShortcutIcon(shortcut){VerticalAlignment=VerticalAlignment.Center};
+                icon.AvailabilityChanged+=available=>emptyIcon.Visibility=available?Visibility.Collapsed:Visibility.Visible;
+                var badge=new Border{Width=34,Height=34,Background=SettingsTheme.IconSurface,CornerRadius=new(8),Margin=new(0,0,8,0),Child=new Grid{Children={emptyIcon,icon}}};
+                DockPanel.SetDock(badge,Dock.Left);row.Children.Add(badge);
+                var name=UI.Text(DockPersonalization.Name(s,id,Localization.Text(shortcut.Name)),12,SettingsTheme.Bone);
+                name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.ToolTip=shortcut.Target;name.VerticalAlignment=VerticalAlignment.Center;
+                row.Children.Add(name);pins.Children.Add(PinCard(row));
+
+                void PinButton(string glyph,string caption,Action action,bool enabled=true)
+                {
+                    var button=Icons.Button(glyph,caption,action,false,29);
+                    button.Content=Icons.Create(glyph,15,SettingsTheme.Bone);button.Margin=new(3,0,0,0);
+                    button.Padding=new(0);button.Tag=new CornerRadius(7);button.IsEnabled=enabled;
+                    DockPanel.SetDock(button,Dock.Right);row.Children.Add(button);
+                }
             }
-            if(s.MayDockPins.Count==0)pins.Children.Add(UI.Caption("No pinned items yet.",11,UI.Muted));MayFinderAppearance.Apply(pins);
+            if(s.MayDockPins.Count==0)
+            {
+                var empty=UI.Caption("No pinned items yet.",12,SettingsTheme.Quiet);
+                empty.VerticalAlignment=VerticalAlignment.Center;
+                var icon=Icons.Create("settings-pin",18,SettingsTheme.Quiet);icon.Margin=new(2,0,9,0);
+                pins.Children.Add(PinCard(UI.Row(icon,empty)));
+            }
         }
         void Add(Shortcut shortcut)
         {
             if(DockPinPolicy.Valid(shortcut)&&s.MayDockPins.Count<60&&!s.MayDockPins.Any(x=>DockPinPolicy.Identity(x).Equals(DockPinPolicy.Identity(shortcut),StringComparison.OrdinalIgnoreCase))){s.MayDockPins.Add(shortcut);Save();RefreshPins();}
         }
-        var actions=new WrapPanel();
-        actions.Children.Add(UI.CaptionButton("Add installed app",()=>{if(app.DiagnosticMode)return;new AppPicker(this,Add).Show();}));
-        actions.Children.Add(UI.CaptionButton("Add file or application",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Add file or application"),Filter=Localization.Text("All files")+"|*.*"};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileNameWithoutExtension(p.FileName),Target=p.FileName});}));
-        actions.Children.Add(UI.CaptionButton("Add folder",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFolderDialog{Title=Localization.Text("Add folder")};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileName(p.FolderName.TrimEnd('\\','/')),Target=p.FolderName});}));dock.Children.Add(actions);RefreshPins();
-        var groups=new WrapPanel();
-        groups.Children.Add(UI.CaptionButton("New application folder",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.Folder);}));
-        groups.Children.Add(UI.CaptionButton("New launch set",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.LaunchSet);}));
-        groups.Children.Add(UI.CaptionButton("Manage app folders and launch sets",()=>{if(!app.DiagnosticMode)app.DesktopDock?.ManageAppGroups(this);}));
-        dock.Children.Add(groups);dock.Children.Add(UI.Caption("Groups keep their own app lists. Existing dock and Mine icons stay in place.",11,UI.Muted));
-        dock.Children.Add(UI.Caption("MayDock hides during games and uses no global keyboard or mouse hook.",11,UI.Muted));
-        dock.Children.Add(UI.CaptionButton("Saved dock layouts…",()=>{DockSelectedCustomizationUi.Layouts(this,app,s);OpenCategory("MayDock");}));
-        MayDockAdvancedOptions(dock,s);page.Children.Add(Section("MayDock",dock));
+        DockGroup(pinEditor,"Add to MayDock");
+        pinEditor.Children.Add(DockAction("nav-launch","Add installed app",()=>{if(!app.DiagnosticMode)new AppPicker(this,Add).Show();}));
+        pinEditor.Children.Add(DockAction("file-text","Add file or application",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Add file or application"),Filter=Localization.Text("All files")+"|*.*"};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileNameWithoutExtension(p.FileName),Target=p.FileName});}));
+        pinEditor.Children.Add(DockAction("folder","Add folder",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFolderDialog{Title=Localization.Text("Add folder")};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileName(p.FolderName.TrimEnd('\\','/')),Target=p.FolderName});}));
+        RefreshPins();
+        DockGroup(pinEditor,"App groups");
+        pinEditor.Children.Add(DockAction("folder","New application folder",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.Folder);}));
+        pinEditor.Children.Add(DockAction("play","New launch set",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.LaunchSet);}));
+        pinEditor.Children.Add(DockAction("layers","Manage app folders and launch sets",()=>{if(!app.DiagnosticMode)app.DesktopDock?.ManageAppGroups(this);}));
+        DockGroup(pinEditor,"Layout backups");
+        pinEditor.Children.Add(DockAction("dock-rail","Saved dock layouts…",()=>{DockSelectedCustomizationUi.Layouts(this,app,s);OpenCategory("MayDock");}));
+        page.Children.Add(Section("Pinned items",pinEditor));
 
         var library=new StackPanel();
-        library.Children.Add(UI.Caption("An app library with searchable pages and your own icon order. Drag an app to MayDock to pin it.",12,UI.Muted));
+        var introduction=UI.Caption("An app library with searchable pages and your own icon order. Drag an app to MayDock to pin it.",12,SettingsTheme.Quiet);
+        introduction.Margin=new(5,0,5,5);
+        library.Children.Add(introduction);
         library.Children.Add(Check("Enable application library",shared.MayDockLibraryEnabled,v=>shared.MayDockLibraryEnabled=v));
-        library.Children.Add(UI.Caption("All shows installed apps automatically. Mine contains only the apps you add and arrange yourself.",11,UI.Muted));
-        library.Children.Add(Check("Automatically update All catalog",shared.MayDockLibraryAutoRefresh,v=>shared.MayDockLibraryAutoRefresh=v));
-        library.Children.Add(UI.Caption("Personal library layout",14));
+        LibraryGroup("Personal library layout");
         AddSlider(library,"Library columns",shared.MayDockLibraryColumns,3,10,v=>shared.MayDockLibraryColumns=(int)v,"",1);
         AddSlider(library,"Library rows",shared.MayDockLibraryRows,1,6,v=>shared.MayDockLibraryRows=(int)v,"",1);
         AddSlider(library,"Library icon size",shared.MayDockLibraryIconSize,52,140,v=>shared.MayDockLibraryIconSize=(int)v," px",4);
         AddSlider(library,"Horizontal icon spacing",shared.MayDockLibraryHorizontalSpacing,0,200,v=>shared.MayDockLibraryHorizontalSpacing=(int)v," px",2);
         AddSlider(library,"Vertical icon spacing",shared.MayDockLibraryVerticalSpacing,0,200,v=>shared.MayDockLibraryVerticalSpacing=(int)v," px",2);
         library.Children.Add(Check("Snap library icons to grid",shared.MayDockLibrarySnapToGrid,v=>shared.MayDockLibrarySnapToGrid=v));
-        library.Children.Add(UI.Caption("All applications layout",14));
-        library.Children.Add(UI.Caption("All fits as many rows and columns as the available screen space allows, independently of Mine.",11,UI.Muted));
+        LibraryGroup("All applications layout");
+        var catalogContents=UI.Caption("All shows installed apps automatically. Mine contains only the apps you add and arrange yourself.",11,SettingsTheme.Quiet);
+        catalogContents.Margin=new(5,0,5,4);
+        library.Children.Add(catalogContents);
+        var catalogNote=UI.Caption("All fits as many rows and columns as the available screen space allows, independently of Mine.",11,SettingsTheme.Quiet);
+        catalogNote.Margin=new(5,0,5,4);
+        library.Children.Add(catalogNote);
+        library.Children.Add(Check("Automatically update All catalog",shared.MayDockLibraryAutoRefresh,v=>shared.MayDockLibraryAutoRefresh=v));
         AddSlider(library,"All icon size",shared.MayDockLibraryAllIconSize,52,140,v=>shared.MayDockLibraryAllIconSize=(int)v," px",4);
         AddSlider(library,"All horizontal icon spacing",shared.MayDockLibraryAllHorizontalSpacing,0,200,v=>shared.MayDockLibraryAllHorizontalSpacing=(int)v," px",2);
         AddSlider(library,"All vertical icon spacing",shared.MayDockLibraryAllVerticalSpacing,0,200,v=>shared.MayDockLibraryAllVerticalSpacing=(int)v," px",2);
-        library.Children.Add(UI.Caption("Shared library appearance",14));
+        LibraryGroup("Shared library appearance");
         AddSlider(library,"Library background blur",shared.MayDockLibraryBlur,0,100,v=>shared.MayDockLibraryBlur=(int)v,"%",5);
         AddSlider(library,"Library wallpaper dimming",shared.MayDockLibraryDim,25,85,v=>shared.MayDockLibraryDim=(int)v,"%",5);
         library.Children.Add(Check("Show application names in library",shared.MayDockLibraryShowNames,v=>shared.MayDockLibraryShowNames=v));
-        library.Children.Add(UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();}));
+        var openLibrary=UI.CaptionButton("Open application library",()=>{if(!app.DiagnosticMode)app.DesktopDock?.OpenLibrary();});
+        openLibrary.Content=UI.Caption("Open application library",12,SettingsTheme.Bone);
+        openLibrary.Margin=new(5,10,5,4);
+        openLibrary.HorizontalAlignment=HorizontalAlignment.Stretch;
+        openLibrary.HorizontalContentAlignment=HorizontalAlignment.Left;
+        library.Children.Add(openLibrary);
         page.Children.Add(Section("Application library",library));
+
+        void LibraryGroup(string title)
+        {
+            var heading=UI.Caption(title,13,SettingsTheme.Bone);
+            heading.FontWeight=FontWeights.SemiBold;
+            heading.Margin=new(5,14,5,4);
+            library.Children.Add(heading);
+        }
         WindowsShellSettings();
 
+    }
+
+    private static void DockGroup(StackPanel parent,string title)
+    {
+        var heading=UI.Caption(title,13,SettingsTheme.Bone);
+        heading.FontWeight=FontWeights.SemiBold;heading.Margin=new(0,14,0,5);
+        System.Windows.Automation.AutomationProperties.SetHeadingLevel(heading,System.Windows.Automation.AutomationHeadingLevel.Level3);
+        parent.Children.Add(heading);
+    }
+
+    private static Border PinCard(UIElement content)=>new()
+    {
+        Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),
+        CornerRadius=new(9),Margin=new(0,0,0,6),Padding=new(7),MinHeight=45,Child=content
+    };
+
+    private static Button DockAction(string glyph,string title,Action command)
+    {
+        var label=UI.Caption(title,12,SettingsTheme.Bone);label.Margin=new(8,0,0,0);
+        var button=UI.CaptionButton(title,command);
+        button.Content=UI.Row(Icons.Create(glyph,17,SettingsTheme.Bone),label);
+        button.Padding=new(9,7,9,7);button.Margin=new(0,0,0,4);button.MinHeight=37;
+        button.BorderBrush=SettingsTheme.LineSoft;button.BorderThickness=new(1);
+        button.HorizontalContentAlignment=HorizontalAlignment.Left;
+        return button;
     }
 
     private static (string Id,string Caption)[] PanelMonitorOptions(string selected)
@@ -186,6 +261,16 @@ public sealed partial class SettingsWindow
         panel.Children.Add(UI.Caption(caption,12,UI.Muted));
         var box=new ComboBox{ItemsSource=options.Select(x=>Localization.Text(x.Caption)).ToArray(),SelectedIndex=Math.Max(0,Array.FindIndex(options,x=>x.Id.Equals(value,StringComparison.OrdinalIgnoreCase))),Margin=new(0,2,0,6)};
         UI.LocalizedName(box,caption);
+        string? mini=caption switch
+        {
+            "Dock screen edge" or "Dock side"=>"desktop-dock",
+            "MayStage side"=>"desktop-stage",
+            "Dock visibility" or "Stage visibility"=>"desktop-visibility",
+            "MayDock screen" or "MayStage screen" or "Display to configure"=>"desktop-display",
+            "Running indicator shape"=>"dock-indicator",
+            _=>null
+        };
+        if(mini!=null)AppearanceOptions.Decorate(box,mini,Draft,options.Select(option=>option.Id).ToArray());
         box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex>=0){changed(options[box.SelectedIndex].Id);if(updatesSettings)Save();}};
         panel.Children.Add(box);
         return box;

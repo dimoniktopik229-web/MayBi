@@ -124,9 +124,9 @@ internal sealed partial class MayFinderWindow
         Math.Round(value*100)+"%":Localization.Text("Unavailable");
     private string WeatherSlot()
     {
-        var weather=app.Weather.Cached;string city=app.Settings.WeatherCity;
-        if(weather==null || weather.Key!=WeatherService.Key(app.Settings))return Localization.Text("Weather")+"\n"+Localization.Text("Open to load forecast");
-        string reading=Math.Round(weather.Temperature)+"°"+(app.Settings.WeatherUnits=="Fahrenheit"?"F":"C");
+        var weather=app.Weather.Saved(app.Settings);string city=app.Settings.WeatherCity;
+        if(weather==null)return Localization.Text("Weather")+"\n"+Localization.Text("Open to load forecast");
+        string reading=WeatherPresentation.Temperature(weather.Temperature,app.Settings.WeatherUnits);
         string? stale=WeatherSchedule.StaleLabel(DateTimeOffset.UtcNow,weather.Updated);
         return reading+"\n"+(stale==null?city:WeatherSchedule.Age(DateTimeOffset.UtcNow,weather.Updated)==TimeSpan.MaxValue?stale:Localization.Format("Updated {0}",stale));
     }

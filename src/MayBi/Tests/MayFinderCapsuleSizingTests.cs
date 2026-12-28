@@ -8,6 +8,23 @@ internal static class MayFinderCapsuleSizingTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool pass,string reason){if(!pass)throw new Exception(reason);}
+        test("MayFinder right capsule is enabled for old profiles and changes independently through drafts and layouts",()=>
+        {
+            var live=JsonSerializer.Deserialize<Settings>("{}")!;
+            Assert(live.MayFinderRightCapsuleEnabled,"An older profile hid its controls.");
+            live.MayFinderLeftSlot="Weather";live.MayFinderTrafficEnabled=true;
+            var draft=new SettingsDraft(live);
+            draft.Working.MayFinderRightCapsuleEnabled=false;
+            Assert(live.MayFinderRightCapsuleEnabled&&MayFinderSlotSettings.ActiveSource(live)=="Weather","A right capsule draft changed live or left state.");
+            draft.ResetFrom(live);
+            Assert(draft.Working.MayFinderRightCapsuleEnabled,"Discard failed to restore controls.");
+            draft.Working.MayFinderRightCapsuleEnabled=false;
+            Assert(draft.ApplyTo(live)&&!live.MayFinderRightCapsuleEnabled&&MayFinderSlotSettings.ActiveSource(live)=="Weather","Apply failed or changed left content.");
+            var restored=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(live))!;
+            var imported=new Settings();CustomizationProfile.Import(CustomizationProfile.Export(live),imported);
+            Assert(!restored.MayFinderRightCapsuleEnabled&&!imported.MayFinderRightCapsuleEnabled,"Right capsule visibility was lost in persistence or layouts.");
+            Assert(PreferenceReset.Categories["MayFinder"].Contains(nameof(Settings.MayFinderRightCapsuleEnabled)),"Right capsule is absent from its category reset.");
+        });
         test("MayFinder capsule sizing preserves legacy defaults and independent profile values",()=>
         {
             var legacy=JsonSerializer.Deserialize<Settings>("{}")!;legacy.Normalize();

@@ -59,8 +59,8 @@ internal static partial class PanelSettingPreviewScene
         var work=FinderMonitorArea(display,true);
         var options=MayFinderEdgeMonitoring.RailOptions(MayFinderEdgePolicy.Configured(settings),MayFinderDrivePins.Selected(settings));
         bool Custom(string id)=>!reset&&settings.MayFinderMonitoringPositions.TryGetValue(id,out var position)&&MayFinderMonitoringPlacement.Valid(position);
-        var rail=display.Id==primary.Id?MayFinderEdgePolicy.Layout(work,settings.StartMenuCorner,
-            options.Where(option=>!Custom(option.Id)).Select(option=>option.Id).ToArray(),id=>MayFinderMonitoringPlacement.Size(settings,id)):
+        var rail=display.Id==primary.Id?MayFinderEdgePolicy.RailLayout(work,settings.StartMenuCorner,
+            options.Where(option=>!Custom(option.Id)).Select(option=>option.Id).ToArray(),id=>MayFinderMonitoringPlacement.Size(settings,id),settings.MayFinderMonitoringDirection,settings.MayFinderMonitoringJoined):
             (Bounds:Rect.Empty,Pins:Array.Empty<(string Id,Rect Bounds)>());
         var placed=new List<(string Id,Rect Bounds)>();
         foreach(var option in options)
@@ -171,7 +171,7 @@ internal static partial class PanelSettingPreviewScene
     {
         var palette=MayFinderAppearance.For(settings);
         System.Windows.Automation.AutomationProperties.SetAutomationId(canvas,"MayFinderSettingsCapsules");
-        canvas.Height=150;
+        canvas.Height=Math.Max(150,canvas.Height);
         var displays=FinderDisplays();
         var primary=displays.FirstOrDefault(display=>display.Primary)??displays[0];
         string target=MonitorFollowPolicy.Target(displays.Select(display=>display.Id).ToArray(),primary.Id,settings.DisplayMode,settings.Monitor,Native.FollowMonitor);
@@ -188,8 +188,10 @@ internal static partial class PanelSettingPreviewScene
         var positions=MayFinderCapsulePlacement.Place(island,work,leftSize,rightSize);
         var desk=new Rect(7,7,266,77);
         var (top,overview)=FitFinderArea(work,desk);
-        FinderDesktop(canvas,Map(work,top,overview));
-        var closeup=new Rect(7,88,266,55);FinderDesktop(canvas,closeup);
+        double extra=canvas.Height-150;
+        if(extra>0)FinderDesktop(canvas,new Rect(7,7,266,77+extra));
+        else FinderDesktop(canvas,Map(work,top,overview));
+        var closeup=new Rect(7,88+extra,266,55);FinderDesktop(canvas,closeup);
         var shape=new Path
         {
             Data=IslandGeometry.Create(island.Width,island.Height,settings.Radius,settings.Preset=="Mac"&&settings.DockEdge=="Top"),Fill=palette.Surface,
@@ -198,7 +200,7 @@ internal static partial class PanelSettingPreviewScene
         PlaceFinderVisual(canvas,shape,Map(island,top,overview).TopLeft,overview);
 
         if(showLeft)PlaceFinderVisual(canvas,left,Map(new Rect(positions.Traffic,leftSize),top,overview).TopLeft,overview);
-        PlaceFinderVisual(canvas,right,Map(new Rect(positions.Tools,rightSize),top,overview).TopLeft,overview);
+        if(settings.MayFinderRightCapsuleEnabled)PlaceFinderVisual(canvas,right,Map(new Rect(positions.Tools,rightSize),top,overview).TopLeft,overview);
 
         bool rightChanged=key.Contains("Right",StringComparison.Ordinal);
         if(key=="MayFinderStyle")
@@ -208,20 +210,22 @@ internal static partial class PanelSettingPreviewScene
             const double gap=12;
             var group=new StackPanel{Orientation=Orientation.Horizontal};
             if(showLeft){leftDetail.Margin=new(0,0,gap,0);group.Children.Add(leftDetail);}
-            group.Children.Add(rightDetail);
+            if(settings.MayFinderRightCapsuleEnabled)group.Children.Add(rightDetail);
+            if(group.Children.Count==0)return L("Hidden");
             var size=Measure(group,new(double.PositiveInfinity,double.PositiveInfinity));
             double zoom=Math.Min(1.02,Math.Min((closeup.Width-18)/size.Width,(closeup.Height-6)/size.Height));
             PlaceFinderVisual(canvas,group,new(closeup.X+(closeup.Width-zoom*size.Width)/2,closeup.Y+(closeup.Height-zoom*size.Height)/2),zoom);
             return L(palette.Style switch{"Dark"=>"Black theme","Light"=>"White theme",_=>"Liquid glass"});
         }
 
-        if(!showLeft&&!rightChanged)
+        if(!showLeft&&!rightChanged||rightChanged&&!settings.MayFinderRightCapsuleEnabled)
             return L("Hidden");
 
         var focus=rightChanged?Right("MayFinderSampleRightCapsule"):Left("MayFinderSampleLeftCapsule");
         Size focusSize=rightChanged?rightSize:leftSize;
         double scale=.63;
         PlaceFinderVisual(canvas,focus,new(closeup.X+(closeup.Width-focusSize.Width*scale)/2,closeup.Y+(closeup.Height-focusSize.Height*scale)/2),scale);
+        if(key=="MayFinderRightCapsuleEnabled")return L("On");
         if(key=="MayFinderLeftSlot")return slotSample.Replace("\n"," · ",StringComparison.Ordinal);
         return $"{focusSize.Width:0.#} × {focusSize.Height:0.#} px";
 
@@ -414,7 +418,7 @@ internal static partial class PanelSettingPreviewScene
         return key switch
         {
             "StartContentEnabled" or "StartContentMode" or "StartRecommendedApps" or "StartRecommendedFiles" or "StartRecommendedRows"=>DrawRecommendations(canvas,key,settings),
-            "StartMenuEnabled" or "StartMenuCorner" or "StartMenuMonitor" or "StartMenuPlayful" or "StartMenuPhonePanel" or "TryStart"=>DrawStartSurface(canvas,key,settings),
+            "StartMenuEnabled" or "StartMenuIconStyle" or "StartMenuCorner" or "StartMenuMonitor" or "StartMenuPlayful" or "StartMenuPhonePanel" or "TryStart"=>DrawStartSurface(canvas,key,settings),
             "StartMenuWinKey"=>settings.StartMenuWinKey?Journey("Win","MayBi Start")+" · "+Journey("Ctrl+Win","Windows Start"):Journey("Win","Windows Start"),
             "ManagePinnedApps"=>Journey("MayBi Start","Manage pinned apps","Shortcuts"),
             "AddStartBrowser"=>Journey("Add browser…","Choose your browser","Start search browser"),
@@ -431,12 +435,17 @@ internal static partial class PanelSettingPreviewScene
     private static string DrawStartSurface(Canvas canvas,string key,Settings settings)
     {
         System.Windows.Automation.AutomationProperties.SetAutomationId(canvas,"MayBiStartSettingsDrop");
+        if(key=="StartMenuIconStyle")
+        {
+            DrawStartIconStates(canvas,settings);
+            return string.Empty;
+        }
         var displays=FinderDisplays();
         var selected=StartDisplay(settings,displays);
         var work=FinderMonitorArea(selected,true);
         var viewport=CornerStartVisual.Viewport(work,1);
         bool opened=key is "StartMenuPhonePanel" or "TryStart";
-        bool phone=key=="StartMenuPhonePanel"&&settings.StartMenuPhonePanel&&work.Width>=viewport.Width+StartCompanionPanel.Gap+StartCompanionPanel.PanelWidth;
+        bool phone=key=="StartMenuPhonePanel"&&settings.StartMenuPhonePanel&&work.Width>=StartPreviewWidth(settings,viewport,true)+StartCompanionPanel.Gap+StartCompanionPanel.PanelWidth;
         bool playful=key=="StartMenuPlayful"&&settings.StartMenuPlayful;
         if(key=="StartMenuMonitor")
         {
@@ -452,29 +461,32 @@ internal static partial class PanelSettingPreviewScene
                 {
                     var logical=FinderMonitorArea(display,true);
                     double dipZoom=scale*display.Scale;
-                    var pos=CornerStartLayout.Position(logical,1,CornerStartVisual.FaceSize,CornerStartVisual.FaceSize,settings.StartMenuCorner);
-                    Draw(new(screen.X+pos.X*dipZoom,screen.Y+pos.Y*dipZoom),new(CornerStartVisual.FaceSize,CornerStartVisual.FaceSize),dipZoom,false,false);
+                    var face=UsesSparkStart(settings)?StartPreviewFaceSize(settings):new Size(CornerStartVisual.FaceSize,CornerStartVisual.FaceSize);
+                    var pos=CornerStartLayout.Position(logical,1,face.Width,face.Height,settings.StartMenuCorner);
+                    Draw(new(screen.X+pos.X*dipZoom,screen.Y+pos.Y*dipZoom),face,dipZoom,false,false);
                 }
                 Label(canvas,(index+1).ToString(CultureInfo.CurrentCulture),new(screen.X+3,screen.Y+3),8,Ink);
             }
             return settings.StartMenuEnabled?string.Empty:L("Hidden");
         }
 
-        var box=opened?new Rect(7,7,266,144):finderDesk;
-        if(opened)canvas.Height=158;
+        var standard=opened?new Rect(7,7,266,144):finderDesk;
+        canvas.Height=Math.Max(canvas.Height,standard.Bottom+7);
+        var box=new Rect(standard.X,standard.Y,standard.Width,canvas.Height-standard.Y-7);
         FinderDesktop(canvas,box);
         var screenWork=new Rect(box.X+1,box.Y+1,box.Width-2,box.Height-9);
         Box(canvas,new(box.X,box.Bottom-7,box.Width,7),WindowFill,Edge,2);
         if(!settings.StartMenuEnabled)return L("Hidden");
-        var size=opened?viewport:new Size(CornerStartVisual.FaceSize+10,CornerStartVisual.FaceSize+5);
-        double width=phone?size.Width+StartCompanionPanel.Gap+StartCompanionPanel.PanelWidth:size.Width;
-        double zoom=opened?Math.Min((screenWork.Width-3)/width,(screenWork.Height-3)/size.Height):.66;
+        var size=opened?viewport:StartPreviewFaceSize(settings);
+        double startWidth=StartPreviewWidth(settings,size,opened);
+        double width=phone?startWidth+StartCompanionPanel.Gap+StartCompanionPanel.PanelWidth:startWidth;
+        double zoom=opened?Math.Min((screenWork.Width-3)/width,(standard.Height-12)/size.Height):.66;
         var anchor=CornerStartLayout.Position(screenWork,zoom,width,size.Height,settings.StartMenuCorner);
         Draw(anchor,size,zoom,opened,playful);
         if(phone)
         {
-            var companion=StartCompanionPanel.PhonePreview("MayBi Sample Phone",MayFinderAppearance.For(settings),size.Height);
-            PlaceFinderVisual(canvas,companion,new(anchor.X+(size.Width+StartCompanionPanel.Gap)*zoom,anchor.Y),zoom);
+            var companion=StartCompanionPanel.PhonePreview("MayBi Sample Phone",MayFinderAppearance.For(settings),size.Height,settings);
+            PlaceFinderVisual(canvas,companion,new(anchor.X+(startWidth+StartCompanionPanel.Gap)*zoom,anchor.Y),zoom);
             return Journey("MayBi Start","Phone Link")+" · "+L("Connected to this PC");
         }
         if(key=="StartMenuPlayful")return L(playful?"Hover to wink · click to open":"Open");
@@ -487,33 +499,76 @@ internal static partial class PanelSettingPreviewScene
         }
     }
 
-    private static FrameworkElement StartDrop(Settings settings,Size viewport,double progress,double hover,bool demoMotion)
+    private static bool UsesSparkStart(Settings settings)=>CornerStartIcon.Normalize(settings.StartMenuIconStyle)==CornerStartIcon.SparkStyle;
+
+    private static Size StartPreviewFaceSize(Settings settings)=>UsesSparkStart(settings)
+        ?new(CornerStartWindow.SparkLaneWidth,CornerStartWindow.SparkLaneHeight)
+        :new(CornerStartVisual.FaceSize+10,CornerStartVisual.FaceSize+5);
+
+    private static double StartPreviewWidth(Settings settings,Size viewport,bool opened)
+        =>viewport.Width+(opened&&UsesSparkStart(settings)?CornerStartWindow.SparkLaneWidth:0);
+
+    private static void DrawStartIconStates(Canvas canvas,Settings settings)
+    {
+        const double width=130,height=100;
+        canvas.Height=Math.Max(canvas.Height,126);
+        State(false,7,"Start on the desktop");
+        State(true,143,"With Start open");
+
+        void State(bool opened,double x,string caption)
+        {
+            var area=new Rect(0,0,width,height);
+            var crop=new Canvas{Width=width,Height=height,Clip=new RectangleGeometry(area,6,6)};
+            FinderDesktop(crop,area);
+            var work=new Rect(4,4,width-8,height-8);
+            var size=opened?CornerStartVisual.MaximumViewport:StartPreviewFaceSize(settings);
+            double previewWidth=StartPreviewWidth(settings,size,opened);
+            double zoom=opened?Math.Min((work.Width-2)/previewWidth,(work.Height-2)/size.Height):.29;
+            var anchor=CornerStartLayout.Position(work,zoom,previewWidth,size.Height,settings.StartMenuCorner);
+            var sample=StartDrop(settings,size,opened?1:0,0,false,exposeIcon:!opened);
+            PlaceFinderVisual(crop,sample,anchor,zoom);
+            At(canvas,new PreviewSampleHost(crop,opened?"start-icon-scene-open":"start-icon-scene-closed",caption),new(x,4));
+            Label(canvas,L(caption),new(x,109),9,Ink);
+        }
+    }
+
+    private static FrameworkElement StartDrop(Settings settings,Size viewport,double progress,double hover,bool demoMotion,bool exposeIcon=true)
     {
         var palette=MayFinderAppearance.For(settings);
         string corner=settings.StartMenuCorner;
-        var root=new Grid{Width=viewport.Width,Height=viewport.Height,ClipToBounds=true};
-        var skin=new Path{StrokeThickness=1,IsHitTestVisible=false};CornerStartVisual.Color(skin,palette);root.Children.Add(skin);
+        bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
+        var width=StartPreviewWidth(settings,viewport,progress>0);
+        double lane=width-viewport.Width;
+        double leftInset=left?lane:0,rightInset=left?0:lane;
+        var root=new Grid{Width=width,Height=viewport.Height,ClipToBounds=true};
+        var skin=new Path{StrokeThickness=1,IsHitTestVisible=false};CornerStartVisual.Color(skin,palette,settings);root.Children.Add(skin);
         var slide=new TranslateTransform();
-        var face=new Grid{Width=CornerStartVisual.FaceSize,Height=CornerStartVisual.FaceSize,RenderTransform=slide};
+        bool sparkIcon=UsesSparkStart(settings);
+        var face=new Grid{Width=sparkIcon?CornerStartWindow.SparkLaneWidth:CornerStartVisual.FaceSize,
+            Height=sparkIcon?CornerStartWindow.SparkLaneHeight:CornerStartVisual.FaceSize,RenderTransform=slide};
         var lid=new ScaleTransform(1,1);var tilt=new RotateTransform(-9);
-        face.Children.Add(CornerStartVisual.Eyes(palette.Ink,tilt,lid));root.Children.Add(face);
+        var startIcon=CornerStartIcon.Create(settings,sparkIcon?CornerStartIcon.SparkSize:34,palette.Ink);
+        if(!exposeIcon)System.Windows.Automation.AutomationProperties.SetAutomationId(startIcon,"StartOpenedPreviewPet");
+        face.Children.Add(startIcon);root.Children.Add(face);
         Grid? body=null;
         if(progress>0)
         {
-            body=new Grid{Margin=CornerStartVisual.ContentMargin};
+            body=new Grid{Margin=new(leftInset,0,rightInset,0)};
             for(int row=0;row<4;row++)body.RowDefinitions.Add(new(){Height=row==3?new GridLength(1,GridUnitType.Star):GridLength.Auto});
-            var header=CornerStartVisual.Header(UI.Caption("Good afternoon.",21,palette.Ink),UI.Caption("Your corner. Your rules.",12,palette.Muted),new(),new(1,1),palette,()=>{});
+            var header=CornerStartVisual.Header(UI.Caption("Good afternoon.",21,palette.Ink),UI.Caption("Work tools, files and a quick way to continue.",12,palette.Muted),new(),new(1,1),palette,()=>{});
             body.Children.Add(header.Header);
             var (search,_)=CornerStartVisual.Search(UI.Input("Search MayBi Start","","Search pinned apps and tools"),palette);
             Grid.SetRow(search,1);body.Children.Add(search);
             var (footer,dock,_)=CornerStartVisual.Footer(palette,null);
             dock.FlowDirection=CornerStartLayout.Left(corner)?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
             Grid.SetRow(footer,2);body.Children.Add(footer);
-            var list=new StackPanel();list.Children.Add(StartMonitoringPreview(settings));
+            var list=new StackPanel();
             if(CornerStartWindow.StartContentVisual(startExamples,settings,palette) is {} recommendation)list.Children.Add(recommendation);
-            list.Children.Add(CornerStartVisual.ToolsPreview(Math.Max(64,viewport.Width-64),palette));
+            list.Children.Add(CornerStartVisual.ToolsPreview(Math.Max(64,viewport.Width-99),palette));list.Children.Add(StartMonitoringPreview(settings));
             var scroll=UI.Scroll(list);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
             Grid.SetRow(scroll,3);body.Children.Add(scroll);
+            CornerStartVisual.Layout(body,header.Header,search,footer,scroll);
+            var photo=StartBackground.Surface(settings);photo.Margin=new(51+leftInset,42,rightInset,0);photo.VerticalAlignment=VerticalAlignment.Top;root.Children.Add(photo);
             root.Children.Add(body);
         }
         Paint(progress,hover);
@@ -539,7 +594,7 @@ internal static partial class PanelSettingPreviewScene
         {
             if(shown||!root.IsLoaded||!root.IsVisible)return;
             shown=true;Paint(0,0);watch.Restart();timer.Start();
-            if(hover>0){CornerStartWindow.Blink(lid);CornerStartWindow.Tilt(tilt,-9);}
+            if(hover>0)CornerStartIcon.React(startIcon,settings);
         }
         root.Loaded+=(_,_)=>Start();
         root.IsVisibleChanged+=(_,_)=>{if(root.IsVisible)Start();else Stop();};
@@ -549,7 +604,26 @@ internal static partial class PanelSettingPreviewScene
         void Paint(double reveal,double localHover)
         {
             var contour=CornerStartVisual.Contour(viewport,reveal,localHover,corner);
-            skin.Data=contour;root.Clip=contour;CornerStartVisual.PlaceFace(face,slide,corner,reveal,localHover);
+            if(startIcon is CornerStartSpark spark)
+            {
+                if(leftInset>0)
+                {
+                    contour=contour.Clone();contour.Transform=new TranslateTransform(leftInset,0);
+                }
+                var clip=new GeometryGroup{FillRule=FillRule.Nonzero};
+                clip.Children.Add(new RectangleGeometry(new Rect(left?0:width-face.Width,top?0:viewport.Height-face.Height,face.Width,face.Height)));
+                if(reveal>0)clip.Children.Add(contour);
+                root.Clip=clip;
+                face.HorizontalAlignment=startIcon.HorizontalAlignment=left?HorizontalAlignment.Left:HorizontalAlignment.Right;
+                face.VerticalAlignment=top?VerticalAlignment.Top:VerticalAlignment.Bottom;
+                spark.SetPose(reveal>.45,left,false,false);
+            }
+            else
+            {
+                root.Clip=contour;
+                CornerStartVisual.PlaceFace(face,slide,corner,reveal,localHover);
+            }
+            skin.Data=contour;skin.Opacity=Math.Clamp(reveal*5,0,1);
             if(body!=null)body.Opacity=Math.Clamp((reveal-.45)/.55,0,1);
         }
     }
@@ -595,7 +669,7 @@ internal static partial class PanelSettingPreviewScene
         double height=Math.Max(160,size.Height);
         var stage=new Grid{Width=width,Height=height};
         var path=new Path{Data=CornerStartVisual.Contour(new(width,height),1,0,settings.StartMenuCorner),StrokeThickness=1};
-        CornerStartVisual.Color(path,palette);stage.Children.Add(path);stage.Children.Add(panel);
+        CornerStartVisual.Color(path,palette,settings);stage.Children.Add(path);stage.Children.Add(panel);
         stage.Clip=path.Data;
         canvas.Height=Math.Ceiling(height*zoom)+14;
         FinderDesktop(canvas,new(7,7,266,canvas.Height-14));

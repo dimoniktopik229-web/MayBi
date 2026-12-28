@@ -7,6 +7,7 @@ internal static class DiskActivityTests
     internal static void Run(Action<string,bool> test)
     {
         MayFinderSafeRemovalTests.Run(test);
+        MonitoringRailLayoutTests.Run(test);
         test("Disk activity icon fill stays proportional without an artificial minimum or a numeric pin caption",MayFinderEdgePolicy.FillHeight(0)==0&&Math.Abs(MayFinderEdgePolicy.FillHeight(.075)-.027)<.000001&&Math.Abs(MayFinderEdgePolicy.FillHeight(67)-24.12)<.000001&&MayFinderEdgePolicy.FillHeight(100)==36&&MayFinderEdgePolicy.FillHeight(null)==0&&MayFinderEdgePolicy.FillHeight(101)==0);
         test("Disk activity valid PDH idle clock rounding is capped without accepting unavailable or corrupt counters",
             MayFinderDiskActivity.CounterValue(0,0,100.00126024007076,true)==100&&MayFinderDiskActivity.CounterValue(0,1,100,true)==100&&

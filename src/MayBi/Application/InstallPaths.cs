@@ -9,14 +9,15 @@ internal static class InstallPaths
 {
     internal const string RegistryKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\MayBi";
     internal static string Default=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","MayBi");
-    internal static string Current
+    internal static string Current=>Registered??Default;
+    internal static string? Registered
     {
         get
         {
             using var key=Registry.CurrentUser.OpenSubKey(RegistryKey);
             if(key?.GetValue("InstallLocation") is string path)
                 try{return Validate(path);}catch(IOException){}catch(ArgumentException){}
-            return Default;
+            return null;
         }
     }
     internal static string Validate(string path)

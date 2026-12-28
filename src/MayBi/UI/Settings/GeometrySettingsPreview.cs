@@ -223,7 +223,7 @@ internal sealed class GeometrySettingsPreview : Grid
     private static void At(Canvas canvas,FrameworkElement element,double x,double y){Canvas.SetLeft(element,x);Canvas.SetTop(element,y);canvas.Children.Add(element);}
     private static Button Action(string text,string id,Action clicked)
     {
-        var button=UI.Button(L(text),clicked);button.Padding=new(10,6,10,6);button.FontSize=11;button.Margin=new(0,0,7,5);button.MinHeight=30;
+        var button=UI.Button(L(text),clicked);button.Content=UI.Caption(text,11);button.Padding=new(10,6,10,6);button.FontSize=11;button.Margin=new(0,0,7,5);button.MinHeight=30;
         button.Background=SettingsTheme.Card;button.Foreground=SettingsTheme.Bone;button.BorderBrush=SettingsTheme.Line;
         button.Template=PreviewButtonTemplate(typeof(Button));
         Id(button,id);return button;
@@ -265,7 +265,7 @@ internal sealed class GeometrySettingsPreview : Grid
 
     private bool MonitorScene=>selection is "display" or "monitor" or "slide" or "slideDuration";
     private bool ManualPanelExample=>selection is "panelWidth" or "panelHeight";
-    private bool CloseUp=>!MonitorScene&&!CanMove&&(magnified??selection is not ("placement" or "edge" or "horizontal" or "vertical" or "inset" or "top" or "floatingTop" or "unlocked" or "profile"));
+    private bool CloseUp=>!MonitorScene&&!CanMove&&(magnified??true);
     private double DesktopScale=>selection switch{"panelWidth"=>.75,"panelHeight" or "top" or "floatingTop"=>.45,_=>1};
     private int DesktopWidth=>(int)Math.Round(ScreenWidth/DesktopScale);
     private int DesktopHeight=>(int)Math.Round(ScreenHeight/DesktopScale);
@@ -339,9 +339,9 @@ internal sealed class GeometrySettingsPreview : Grid
         foreach(var button in phases)
         {
             button.IsChecked=(string)button.Tag==phase;
-            button.Background=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.LimeWash):SettingsTheme.Card;
-            button.Foreground=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.Lime):SettingsTheme.Bone;
-            button.BorderBrush=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime):SettingsTheme.Line;
+            button.Background=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.SelectionSurface):SettingsTheme.Card;
+            button.Foreground=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightTextBrush:SettingsTheme.NeutralAccent):SettingsTheme.Bone;
+            button.BorderBrush=button.IsChecked==true?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent):SettingsTheme.Line;
         }
         syncingPhases=false;
         activity.Content=L(sampleActivity?"Show idle example":"Show activity example");
@@ -465,7 +465,7 @@ internal sealed class GeometrySettingsPreview : Grid
     private void DrawProfileContents()
     {
         var card=new StackPanel{Width=370};
-        card.Children.Add(SceneText("Layout profile",26,SettingsTheme.Lime));
+        card.Children.Add(SceneText("Layout profile",26,SettingsTheme.NeutralAccent));
         foreach(string title in new[]{"Look & colors","Position & size","Enabled widgets & order","Mouse actions"})
         {
             var row=SceneText(title,21,SettingsTheme.Bone);
@@ -502,7 +502,7 @@ internal sealed class GeometrySettingsPreview : Grid
         bool close=CloseUp;
         zoom.Visibility=MonitorScene||CanMove?Visibility.Collapsed:Visibility.Visible;
         string label=close?"Show desktop around the island":"Enlarge the island";
-        zoom.Content=L(label);
+        zoom.Content=UI.Caption(label,11);
         AutomationProperties.SetName(zoom,L(label));
         if(!close)
         {

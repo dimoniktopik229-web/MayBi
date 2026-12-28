@@ -91,7 +91,8 @@ public sealed partial class SettingsWindow
     private void ConfigurePreviewForSetting(string name)
     {
         previewFocus.Text=name;
-        if(name=="Show ambience on closed dock"){previewMode="Closed";previewContent="Music";}
+        if(name=="Show Status tab"){previewMode="Panel";previewContent="Navigation";}
+        else if(name=="Show ambience on closed dock"){previewMode="Closed";previewContent="Music";}
         else if(name.EndsWith(" tool")){previewMode="Hover";previewContent=name[..^5] switch{"File shelf"=>"Shelf","Notes"=>"Note","Clipboard"=>"Smart clipboard","Tasks"=>"Tasks","Calendar"=>"Calendar",_=>"Tools"};}
         else if(current=="Ambience"){previewMode="Panel";previewContent="Music";}
         else if(current=="AI"){previewMode="Panel";previewContent="AI";}

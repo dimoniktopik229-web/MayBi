@@ -13,7 +13,8 @@ namespace MayBi;
 internal static class IslandPanelPresentation
 {
     internal static IEnumerable<WidgetSetting> Widgets(Settings s,string? extra=null)=>
-        s.Widgets.Where(widget=>widget.Id!="system"&&(widget.Enabled||widget.Id==extra));
+        s.Widgets.Where(widget=>widget.Id!="system"&&(widget.Enabled||widget.Id==extra)&&
+            (!s.CompactLayout||s.StatusTabEnabled||PageFor(widget.Id)!="status"));
 
     internal static string PageFor(string widget)=>Settings.ToolNames.ContainsKey(widget)?widget:widget switch
     {
@@ -32,7 +33,8 @@ internal static class IslandPanelPresentation
     internal static string[] Pages(IEnumerable<WidgetSetting> widgets)=>widgets.Select(widget=>PageFor(widget.Id)).Distinct().ToArray();
     internal static double Frame(bool compact)=>compact?44:26;
     internal static double Top(bool compact)=>compact?20:10;
-    internal static double CharacterSize(double height)=>Math.Clamp(height-4,24,32);
+    // Leave a DIP above and below the character even at the smallest island size.
+    internal static double CharacterSize(double height)=>Math.Clamp(height-2,26,35);
 
     internal static Button ClosedCharacter(AssistantOrb orb,Action open)
     {

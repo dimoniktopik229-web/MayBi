@@ -22,6 +22,20 @@ internal sealed partial class MayDockLibraryWindow
         storage.Presentation="Ring";storage.Tint="Amber";storage.ShowWhen="Editing";battery.Presentation="Fill";network.ShowWhen="Hover";Render();await Task.Delay(90);
         check("Library widgets draw real vector rings and the shared storage and network blocks",pageWidgets.Count==3&&pageWidgets.Any(w=>w.Widget==storage&&Diagnostics.Descendants(w.Body).OfType<WidgetVectorMeter>().Count()==2)&&app.FinderWidgets?.DiagnosticLibraryWidgetDemand==(MayFinderEdgeDemand.Network|MayFinderEdgeDemand.Disk|MayFinderEdgeDemand.DiskActivity));
         StartVisualDiagnostics.Save(this,Path.Combine(directory,"maydock-library-expanded-widget-styles.png"));
+        var tile=pageWidgets.Single(visual=>visual.Widget==storage);
+        var header=Diagnostics.Descendants(tile.Shell).OfType<Button>().First(button=>button.ContextMenu!=null);
+        ShowPageWidgetMenu(header,storage);
+        var widgetMenu=menu!;
+        try
+        {
+            await Task.Delay(100);widgetMenu.UpdateLayout();
+            var actions=widgetMenu.Items.OfType<MenuItem>().ToArray();
+            check("Library widget menu keeps the option previews and gives every category a semantic icon",
+                widgetMenu.IsOpen&&actions.Length>=5&&actions.All(item=>item.Icon is FrameworkElement)&&
+                actions.SelectMany(item=>item.Items.OfType<MenuItem>()).All(option=>option.Icon is FrameworkElement&&option.Header is FrameworkElement));
+            StartVisualDiagnostics.Save(widgetMenu,Path.Combine(directory,"maydock-library-widget-context-menu.png"));
+        }
+        finally{widgetMenu.IsOpen=false;}
         DiagnosticEditing(false);await Task.Delay(90);
         check("Edit-only and hover-only library widgets release the cached monitoring demand when not visible",pageWidgets.Single(w=>w.Widget==storage).Shell.Visibility==Visibility.Collapsed&&!(app.FinderWidgets?.DiagnosticLibraryWidgetDemand.HasFlag(MayFinderEdgeDemand.Disk)??true));
         await DiagnosticWidgetPickerCoverage(directory,check);
@@ -105,7 +119,7 @@ internal sealed partial class MayDockLibraryWindow
         page.ShowNames=true;page.LabelSize=18;page.LabelMode="Hover";page.IconShape="Circle";page.Shadow=50;page.Material="Cool";page.MaterialOpacity=61;page.Blur=36;
         Render();await Task.Delay(90);
         var actual=visibleButtons.FirstOrDefault(b=>b.Tag is string key&&key==id);
-        check("Library page artwork renders actual circle clips large hover labels and a custom material",actual?.Content is StackPanel content&&content.Children.OfType<Border>().FirstOrDefault()?.Clip is EllipseGeometry&&content.Children.OfType<TextBlock>().FirstOrDefault()?.FontSize==18&&root.Background is SolidColorBrush&&Math.Abs(MayFinderGlass.DiagnosticBlur(this)-.36)<.001);
+        check("Library page artwork renders actual circle clips large hover labels and a custom material",actual?.Content is StackPanel content&&content.Children.OfType<Border>().FirstOrDefault()?.Clip is EllipseGeometry&&content.Children.OfType<TextBlock>().FirstOrDefault()?.FontSize==18&&root.Background is SolidColorBrush&&Math.Abs(DiagnosticLibraryMaterial.Radius-22*.36)<.001&&DiagnosticLibraryMaterial.WallpaperOnly&&!MayFinderGlass.BackdropActive(this));
         StartVisualDiagnostics.Save(this,Path.Combine(directory,"maydock-library-page-appearance.png"));
         page.LabelMode="Always";Render();
         var collection=new MayDockSmartCollection{Name="Fixture exact target",TargetContains=s.MayDockLibraryApps[0].Target};s.MayDockSmartCollections.Add(collection);

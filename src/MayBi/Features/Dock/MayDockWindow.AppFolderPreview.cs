@@ -15,7 +15,7 @@ internal sealed partial class MayDockWindow
         if(group.Kind!=MayDockAppGroupKind.Folder)return;
         var tooltip=new ToolTip
         {
-            Content=summary,Tag=summary,PlacementTarget=button,Placement=RecentFilesEdgeAddon.Placement(SurfaceSettings.MayDockEdge),
+            Content=summary,Tag=summary,PlacementTarget=button,Placement=DockPlacement.InwardPopup(SurfaceSettings.MayDockEdge),
             Background=MayFinderAppearance.Surface,BorderBrush=MayFinderAppearance.Line,Foreground=MayFinderAppearance.Ink,
             IsHitTestVisible=false,Focusable=false
         };

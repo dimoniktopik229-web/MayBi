@@ -116,7 +116,7 @@ internal static class GeometrySettingsArtwork
     {
         var glass=UI.Brush("#DA17242C");
         var line=new Pen(UI.Brush("#8298A5"),.75);
-        Brush accent=UI.Brush("#CEF4A3");
+        Brush accent=SettingsTheme.NeutralAccent;
         dc.DrawRoundedRectangle(glass,line,new Rect(9,6,46,26),5,5);
         string value=option.ValueId;
         if(option.SettingId=="geometry-edge")

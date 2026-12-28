@@ -13,7 +13,30 @@ internal static class WallpaperTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
-        WorkshopSceneMediaTests.Run(test);
+        WorkshopSceneMediaTests.Run(test);WallpaperRenderTests.Run(test);
+        test("Wallpaper lock screen restores the last submitted still without rerendering or rewriting a matching image",()=>
+        {
+            using var files=new Fixture();
+            byte[] image=Enumerable.Range(0,128).Select(i=>(byte)i).ToArray();
+            byte[] current=[];
+            int sets=0;
+            var recovery=new WallpaperLockFrameRecovery(files.Directory,(png,_)=>
+            {
+                sets++;
+                current=[..png,255]; // Windows may re-encode the cached image.
+                return System.Threading.Tasks.Task.CompletedTask;
+            },_=>System.Threading.Tasks.Task.FromResult(current));
+            Assert(!recovery.RestoreAsync(default).GetAwaiter().GetResult(),"No previous selection should be a no-op.");
+            recovery.InitializeSelectionAsync(image,default).GetAwaiter().GetResult();
+            recovery.InitializeSelectionAsync([..image,123],default).GetAwaiter().GetResult();
+            Assert(recovery.HasSelection&&sets==1,"Migration overwrote an already chosen Windows frame.");
+            Assert(!recovery.RestoreAsync(default).GetAwaiter().GetResult()&&sets==1,"Matching Windows image was submitted again.");
+            current=[1,2,3];
+            Assert(recovery.RestoreAsync(default).GetAwaiter().GetResult()&&sets==2&&current.Take(image.Length).SequenceEqual(image),"Wake did not reuse the cached frame.");
+            var path=Path.Combine(files.Directory,"lock-screen-frame.dat");
+            var data=File.ReadAllBytes(path);data[^1]^=1;File.WriteAllBytes(path,data);current=[1,2,3];
+            Assert(!recovery.RestoreAsync(default).GetAwaiter().GetResult()&&sets==2,"An incomplete frame was submitted to Windows.");
+        });
         test("Wallpaper defaults and selection cannot change the desktop",()=>
         {
             var settings=new Settings();var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
@@ -65,10 +88,64 @@ internal static class WallpaperTests
         {
             using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("video.mp4"));var settings=new Settings{WallpaperEnginePath=files.File("wallpaper64.exe")};settings.WallpaperLibrary.Add(video);var desktop=new FakeDesktop();var launches=new List<ProcessStartInfo>();using var manager=new WallpaperController(settings,_=>{},desktop,new WallpaperEngineClient(launches.Add,_=>true));
             manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionLock);Assert(desktop.Videos[0].Paused,"Lock did not pause the decoder.");
-            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.RemoteDisconnect);manager.Tick();Assert(desktop.Videos[0].Paused,"An unrelated session event resumed locked playback.");
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionRemoteControl);manager.Tick();Assert(desktop.Videos[0].Paused,"An unrelated session event resumed locked playback.");
+            settings.WallpaperPauseLocked=false;manager.SettingsChanged();Assert(!desktop.Videos[0].Paused,"Disabling the lock rule did not resume playback.");
+            settings.WallpaperPauseLocked=true;manager.SettingsChanged();Assert(desktop.Videos[0].Paused,"Restoring the lock rule did not pause the decoder again.");
             manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionUnlock);Assert(!desktop.Videos[0].Paused,"Unlock did not resume an otherwise visible video.");
             var scene=new WallpaperEntry{Kind="Engine"};manager.TogglePause(scene);manager.Tick();Assert(!desktop.Videos[0].Paused&&launches.Single().ArgumentList.Contains("pause"),"Engine pause leaked into MayBi video state.");
             manager.TogglePause(video);manager.TogglePause(scene);manager.Tick();Assert(desktop.Videos[0].Paused&&launches.Last().ArgumentList.Contains("play"),"Resuming the external engine resumed manually paused MayBi playback.");
+        });
+        test("Wallpaper disconnected sessions pause until a session connection is restored",()=>
+        {
+            using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("disconnected.mp4"));
+            var settings=new Settings{WallpaperPauseLocked=false};settings.WallpaperLibrary.Add(video);
+            var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);var surface=desktop.Videos.Single();
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.RemoteDisconnect);
+            Assert(surface.Paused,"A disconnected remote session kept rendering invisible wallpapers.");
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionUnlock);
+            Assert(surface.Paused,"Unlock cleared the independent disconnected-session pause.");
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.ConsoleConnect);
+            Assert(!surface.Paused,"Returning from remote access to the console did not resume playback.");
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect);
+            Assert(surface.Paused,"A disconnected console kept rendering wallpapers.");
+            manager.TogglePause();manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.RemoteConnect);
+            Assert(surface.Paused,"Reconnect cleared the user's manual pause.");
+            manager.TogglePause();Assert(!surface.Paused,"Playback did not resume after all connection gates cleared.");
+        });
+        test("Wallpaper suspend and resume preserve every independent pause policy",()=>
+        {
+            using var files=new Fixture();var video=WallpaperLibraryService.Import(files.File("power.mp4"));
+            var settings=new Settings{WallpaperPauseBattery=true};settings.WallpaperLibrary.Add(video);
+            var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop);
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);var surface=desktop.Videos.Single();
+            manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Suspend);Assert(surface.Paused,"Suspend left the wallpaper running.");
+            manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.StatusChange);Assert(surface.Paused,"A power status event cleared suspend.");
+            desktop.OnBattery=true;manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Resume);Assert(surface.Paused,"Resume cleared battery pause.");
+            desktop.OnBattery=false;manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.StatusChange);Assert(!surface.Paused,"AC restoration did not resume the wallpaper.");
+            manager.TogglePause();manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Suspend);manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Resume);
+            Assert(surface.Paused,"Resume cleared manual pause.");manager.TogglePause();
+            manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionLock);manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Suspend);manager.HandlePowerModeChange(Microsoft.Win32.PowerModes.Resume);
+            Assert(surface.Paused,"Resume cleared lock pause.");
+            desktop.CoveredDisplays.Add("left");manager.HandleSessionChange(Microsoft.Win32.SessionSwitchReason.SessionUnlock);Assert(surface.Paused,"Unlock cleared coverage pause.");
+            desktop.CoveredDisplays.Clear();manager.Tick();Assert(!surface.Paused,"Playback did not resume after all gates cleared.");
+        });
+        test("Wallpaper support writer coalesces blocked writes and drains final state without UI waits",()=>
+        {
+            using var entered=new System.Threading.ManualResetEventSlim();using var release=new System.Threading.ManualResetEventSlim();
+            var published=new List<int>();var writer=new WallpaperRuntimeStatusWriter(snapshot=>
+            {
+                int value=(int)snapshot;if(value==1){entered.Set();if(!release.Wait(TimeSpan.FromSeconds(5)))throw new TimeoutException();}
+                published.Add(value);
+            });
+            writer.Enqueue(1);Assert(entered.Wait(TimeSpan.FromSeconds(3)),"Background publication did not start.");
+            try
+            {
+                var enqueue=System.Threading.Tasks.Task.Run(()=>{for(int value=2;value<=1000;value++)writer.Enqueue(value);writer.Complete();writer.Enqueue(1001);});
+                Assert(enqueue.Wait(TimeSpan.FromSeconds(2)),"A blocked support-file write blocked enqueue or completion.");
+            }
+            finally{release.Set();}
+            Assert(writer.Idle.Wait(TimeSpan.FromSeconds(3))&&published.SequenceEqual(new[]{1,1000}),"Queued writes were not coalesced or completion published a stale state.");
         });
         test("Wallpaper persisted library preserves user titles and sanitizes assignments",()=>
         {
@@ -126,6 +203,13 @@ internal static class WallpaperTests
             Assert(saved.WallpaperLibrary.Select(x=>x.WorkshopSource).SequenceEqual(new[]{"","Cover","SceneMedia"}),"Workshop provenance was lost after normalization.");
             File.WriteAllText(project,"{\"type\":\"scene\",\"file\":\"../scene.pkg\"}");
             Assert(WallpaperLibraryService.PackagePath(source)=="","An escaped scene file was resolved by the importer.");
+            string loose=files.File("loose-scene.json","{\"objects\":[]}");
+            File.WriteAllText(project,"{\"type\":\"scene\",\"file\":\"loose-scene.json\"}");
+            Assert(WallpaperLibraryService.PackagePath(source)==loose,"A loose local scene cannot reach SceneHost.");
+            string paired=files.File("loose-scene.pkg");
+            Assert(WallpaperLibraryService.PackagePath(source)==paired,"The renderer should prefer a packaged scene if both layouts exist.");
+            File.WriteAllText(project,"{\"type\":\"scene\",\"file\":\"../loose-scene.json\"}");
+            Assert(WallpaperLibraryService.PackagePath(source)=="","An escaped loose scene was resolved by the importer.");
         });
         test("MayBi scene playback uses its own host and restores explicit assignments",()=>
         {
@@ -145,17 +229,58 @@ internal static class WallpaperTests
                     "The selected scene package or renderer did not reach the local host.");
                 manager.TogglePause(entry);
                 Assert(scene.Surface.Paused,"The native scene did not join the existing pause policy.");
-                bool blocked=false;
-                try{manager.ApplySelectedProperties(entry,new[]{desktop.Displays[0]},new Dictionary<string,JsonElement>());}
-                catch(InvalidOperationException){blocked=true;}
-                Assert(blocked&&launches.Count==0,"A native scene forwarded an action to Wallpaper Engine.");
+                manager.ApplySelectedProperties(entry,new[]{desktop.Displays[0]},new Dictionary<string,JsonElement>());
+                Assert(scene.Surface.Disposed&&desktop.Scenes.Last().Surface.Paused&&launches.Count==0,"Native author controls lost the pause policy or forwarded an action to Wallpaper Engine.");
             }
             var persisted=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
             using var restored=new WallpaperController(persisted,_=>{},desktop,new WallpaperEngineClient(launches.Add,_=>true));
             restored.Start();
-            Assert(desktop.Scenes.Count==2&&desktop.Scenes.Last().Package==package&&launches.Count==0,"Restoring an approved scene did not use the saved native renderer.");
+            Assert(desktop.Scenes.Count==3&&desktop.Scenes.Last().Package==package&&launches.Count==0,"Restoring an approved scene did not use the saved native renderer.");
             restored.Stop();
             Assert(desktop.Scenes.All(x=>x.Surface.Disposed),"A scene renderer was left open after Stop.");
+        });
+        test("MayBi scene companion resolves next to the app and keeps explicit overrides",()=>
+        {
+            using var deployed=new Fixture();using var custom=new Fixture();
+            Assert(WallpaperSceneHost.Resolve("",deployed.Directory)=="","A missing companion was reported as available.");
+            string component=Path.Combine(deployed.Directory,WallpaperSceneHost.DirectoryName);
+            System.IO.Directory.CreateDirectory(component);
+            string installed=Path.Combine(component,WallpaperSceneHost.Executable);
+            System.IO.File.WriteAllText(installed,"Synthetic companion");
+            string alternate=custom.File(WallpaperSceneHost.Executable);
+            Assert(WallpaperSceneHost.Resolve("",deployed.Directory)==installed&&
+                WallpaperSceneHost.Resolve(custom.File("wrong.exe"),deployed.Directory)==installed&&
+                WallpaperSceneHost.Resolve(alternate,deployed.Directory)==alternate,"The deployed companion or an explicitly configured host had the wrong priority.");
+        });
+        test("MayBi scene companion rejects an installation nested in its package",()=>
+        {
+            using var package=new Fixture();
+            string appDirectory=Path.Combine(package.Directory,"MayBi");
+            try { WallpaperSceneHost.Install(package.Directory,appDirectory); }
+            catch (IOException error)
+            {
+                Assert(error.Message.Contains("must be separate",StringComparison.Ordinal)&&!Directory.Exists(appDirectory),
+                    "A nested installation reached package validation or created its destination.");
+                return;
+            }
+            throw new InvalidOperationException("A nested installation was accepted.");
+        });
+        test("MayBi scene apply and restore find assets in the configured Wallpaper Engine installation",()=>
+        {
+            using var files=new Fixture();string renderer=files.File(WallpaperSceneHost.Executable);files.File("scene.pkg");
+            var entry=WallpaperLibraryService.Import(files.File("project.json","{\"type\":\"scene\",\"file\":\"scene.pkg\"}"));
+            string assets=Path.Combine(files.Directory,"assets");System.IO.Directory.CreateDirectory(assets);
+            var settings=new Settings{WallpaperLibrary=new(){entry},WallpaperEnginePath=files.File("wallpaper64.exe")};
+            var desktop=new FakeDesktop();
+            using(var manager=new WallpaperController(settings,_=>{},desktop,new WallpaperEngineClient(_=>{},_=>false)))
+            {
+                manager.ApplyNativeScene(entry,new[]{desktop.Displays[0]},"Fit",renderer,"");
+                Assert(desktop.Scenes.Single().Assets==assets&&settings.WallpaperSceneAssetsPath=="","Apply did not use the installed assets automatically or persisted their resolved path.");
+                Assert(manager.ResolveSceneAssets(files.Directory)==files.Directory,"A chosen assets folder was replaced by the default.");
+            }
+            using var restored=new WallpaperController(settings,_=>{},desktop,new WallpaperEngineClient(_=>{},_=>false));
+            restored.Start();
+            Assert(desktop.Scenes.Count==2&&desktop.Scenes.Last().Assets==assets,"Restart did not resolve default assets with Wallpaper Engine stopped.");
         });
         test("Web wallpapers use the native host only after Apply, with validated project settings",()=>
         {
@@ -179,10 +304,11 @@ internal static class WallpaperTests
         test("Wallpaper support status records pause evidence without source paths or window titles",()=>
         {
             using var files=new Fixture();string status=Path.Combine(files.Directory,"wallpaper-runtime.json");var video=WallpaperLibraryService.Import(files.File("private-title.mp4"));var settings=new Settings{WallpaperLibrary=new(){video}};var desktop=new FakeDesktop();using var manager=new WallpaperController(settings,_=>{},desktop,runtimeStatusPath:status);
-            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);desktop.CoveredDisplays.Add("left");manager.Tick();
+            manager.Apply(video,new[]{desktop.Displays[0]},"Fill",0);desktop.CoveredDisplays.Add("left");manager.Tick();manager.RuntimeStatusIdle.GetAwaiter().GetResult();
             using(var snapshot=JsonDocument.Parse(File.ReadAllText(status)))Assert(snapshot.RootElement.GetProperty("Videos")[0].GetProperty("PauseReason").GetString()=="CoveredWindow","Support status did not record the actual controller pause reason.");
             Assert(!File.ReadAllText(status).Contains("private-title")&&!File.ReadAllText(status).Contains(files.Directory),"Support status exposed a source path/title.");
-            manager.Stop();using var stopped=JsonDocument.Parse(File.ReadAllText(status));Assert(stopped.RootElement.GetProperty("Videos").GetArrayLength()==0&&!stopped.RootElement.GetProperty("Enabled").GetBoolean(),"Support status falsely left a video active after Stop.");
+            manager.Stop();manager.RuntimeStatusIdle.GetAwaiter().GetResult();using var stopped=JsonDocument.Parse(File.ReadAllText(status));Assert(stopped.RootElement.GetProperty("Videos").GetArrayLength()==0&&!stopped.RootElement.GetProperty("Enabled").GetBoolean(),"Support status falsely left a video active after Stop.");
+            manager.Dispose();manager.RuntimeStatusIdle.GetAwaiter().GetResult();
         });
         test("Steam acquisition searches only official Workshop and waits for installed metadata",()=>
         {
@@ -240,6 +366,9 @@ internal static class WallpaperTests
         internal readonly List<string> Calls=new();internal readonly List<(string Path,string Monitor,string Placement)> Images=new();internal readonly List<FakeVideo> Videos=new();internal readonly HashSet<string> CoveredDisplays=new();
         internal readonly List<FakeWeb> Web=new();
         internal readonly List<(string Executable,string Package,string Assets,FakeVideo Surface)> Scenes=new();
+        internal readonly List<WallpaperRenderOptions> SceneOptions=new();
+        internal bool FailSceneCreation;
+        internal bool SceneInitiallyOpened=true;
         public bool OnBattery {get;set;}
         public IReadOnlyList<WallpaperMonitor> Monitors(){Calls.Add("monitors");return Displays;}
         public void ApplyImage(string path,WallpaperMonitor monitor,string placement){Calls.Add("image:"+monitor.Id);Images.Add((path,monitor.Id,placement));}
@@ -247,7 +376,9 @@ internal static class WallpaperTests
         public IWebWallpaperSurface CreateWeb(string directory,string entry,string data,WallpaperMonitor monitor,double volume,IReadOnlyDictionary<string,JsonElement> properties,Action<Exception> failed)
         {var web=new FakeWeb{Entry=entry,Properties=properties};Web.Add(web);return web;}
         public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed)
-        {var surface=new FakeVideo{Placement=placement};Scenes.Add((executable,source,assets,surface));return surface;}
+        {var surface=new FakeVideo{Placement=placement,Opened=SceneInitiallyOpened};Scenes.Add((executable,source,assets,surface));return surface;}
+        public IVideoWallpaper CreateScene(string executable,string source,string assets,WallpaperMonitor monitor,string placement,Action<Exception> failed,WallpaperRenderOptions options,IReadOnlyDictionary<string,JsonElement>? properties=null)
+        {if(FailSceneCreation)throw new InvalidOperationException("Synthetic scene startup failure.");SceneOptions.Add(options);return CreateScene(executable,source,assets,monitor,placement,failed);}
         public bool Covered(WallpaperMonitor monitor,bool fullscreen,bool maximized)=> (fullscreen||maximized)&&CoveredDisplays.Contains(monitor.Id);
     }
     internal sealed class FakeWeb:IWebWallpaperSurface
@@ -263,9 +394,12 @@ internal static class WallpaperTests
     }
     internal sealed class FakeVideo:IVideoWallpaper
     {
-        public bool Alive{get;set;}=true;internal bool Paused,Disposed;internal string Placement="";internal double Volume;
+        public bool Alive{get;set;}=true;internal bool Paused,Disposed,Opened;internal string Placement="";internal double Volume;
         internal System.Windows.Media.ImageSource? Shared;
+        internal double Brightness=1,Blur,Speed=1;
+        public void ConfigureAppearance(double brightness,double blur,double speed=1){Brightness=brightness;Blur=blur;Speed=speed;}
         public System.Windows.Media.ImageSource? SharedImage=>Disposed?null:Shared;
+        public WallpaperVideoSnapshot Snapshot=>new(Alive,Opened,Paused,0,null,0,0,0,0,"",false,0,0,0,0);
         public void SetPaused(bool paused)=>Paused=paused;public void Configure(string placement,double volume){Placement=placement;Volume=volume;}public void Dispose(){Disposed=true;Alive=false;}
     }
     internal sealed class Fixture:IDisposable

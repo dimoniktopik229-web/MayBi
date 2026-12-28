@@ -46,6 +46,25 @@ internal static class RussianLocalizationTests
             }
             finally{Localization.Configure(new Settings());}
         });
+        test("Weather conditions localize visible and accessible captions while English keys remain unchanged",()=>
+        {
+            var examples=new[]{(3,"Cloudy","Пасмурно"),(45,"Foggy","Туман"),(51,"Drizzle","Морось"),(61,"Rain","Дождь"),(71,"Snow","Снег"),(80,"Rain showers","Ливень"),(95,"Thunderstorms","Гроза")};
+            try
+            {
+                Localization.Configure(new Settings{UiLanguage="ru"});
+                foreach(var (code,english,russian) in examples)
+                {
+                    string condition=WeatherService.Condition(code);
+                    Assert(condition==russian,"Weather condition stayed untranslated: "+english);
+                    Assert(Localization.Text(condition)==russian && UI.Caption(condition).Text==russian,"An already localized weather caption changed when passed through a caption API.");
+                    var button=UI.Button(condition,()=>{});
+                    Assert(System.Windows.Automation.AutomationProperties.GetName(button)==russian,"The accessible condition name did not follow the visible caption.");
+                }
+                Localization.Configure(new Settings{UiLanguage="en"});
+                foreach(var (code,english,_) in examples)Assert(WeatherService.Condition(code)==english,"English weather condition changed: "+english);
+            }
+            finally{Localization.Configure(new Settings());}
+        });
         test("Removed GPT transports and browser assemblies are absent",()=>
         {
             var assembly=typeof(App).Assembly;

@@ -20,7 +20,7 @@ internal static class PreviewDependencies
     internal static string EnabledOnly(string setting)=>Localization.Format(
         "Enabled only for this preview. To use this setting, turn on “{0}” and choose Apply.",Localization.Text(setting));
 
-    internal static Settings Ambient(Settings draft,string row,List<string> notes)
+    internal static Settings Ambient(Settings draft,string row,List<string> notes,bool showClosedGeometry=false)
     {
         if(row=="enabled")return draft;
         var sample=draft.CopyForPreview();
@@ -33,6 +33,11 @@ internal static class PreviewDependencies
         {
             sample.AmbientStrength=.55;
             notes.Add(AmbientZero);
+        }
+        if(showClosedGeometry&&!draft.ClosedAmbient)
+        {
+            sample.ClosedAmbient=true;
+            notes.Add(EnabledOnly("Light on the compact island"));
         }
         if(row=="sensitivity"&&draft.AmbientAudioResponse=="Off")
         {

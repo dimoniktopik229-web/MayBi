@@ -10,6 +10,16 @@ public sealed partial class SettingsWindow
     private void MonitoringPlacementSettings()
     {
         var s=Draft;var body=new StackPanel();
+        body.Children.Add(UI.Caption("Mini-widget direction",12));
+        var direction=new ComboBox{SelectedValuePath="Tag"};
+        foreach(var option in new[]{(Id:"Vertical",Caption:"Vertical column"),(Id:"Horizontal",Caption:"Horizontal row")})
+            direction.Items.Add(new ComboBoxItem{Tag=option.Id,Content=Localization.Text(option.Caption)});
+        direction.SelectedValue=s.MayFinderMonitoringDirection;
+        UI.LocalizedName(direction,"Mini-widget direction");
+        direction.SelectionChanged+=(_,_)=>{if(direction.SelectedValue is string value){s.MayFinderMonitoringDirection=value;Save();}};
+        body.Children.Add(direction);
+        body.Children.Add(Check("Shared glass background",s.MayFinderMonitoringJoined,v=>s.MayFinderMonitoringJoined=v));
+        body.Children.Add(UI.Caption("Arrange corner mini-widgets in one row or one column. A shared glass background works in either direction. Moved widgets keep their own positions. Changes take effect after Apply.",11,UI.Muted));
         body.Children.Add(Check("Move monitoring pins",s.MayFinderMonitoringMoveEnabled,v=>s.MayFinderMonitoringMoveEnabled=v));
         body.Children.Add(UI.Caption("Enable positioning to drag a monitoring pin. Turn it off to keep pins fixed and use clicks for details.",11,UI.Muted));
         body.Children.Add(Check("Snap monitoring pins to grid",s.MayFinderMonitoringSnapToGrid,v=>s.MayFinderMonitoringSnapToGrid=v));

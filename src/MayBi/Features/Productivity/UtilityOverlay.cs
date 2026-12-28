@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -14,22 +14,15 @@ public sealed partial class OverlayWindow
 {
     private readonly StackPanel toolsContent=new();
     private bool weatherLayoutPending;
-    private double WeatherContentBudget
-    {
-        get
-        {
-            double available=PanelHeightLimit;
-            return (available-PanelFramePadding)/app.Settings.PanelScale-48-app.Settings.SectionGap;
-        }
-    }
+
     private void SizeWeatherViewport()
     {
-        if(toolsMode=="weather")foreach(var weather in toolsContent.Children.OfType<WeatherView>())weather.FitTo(bodyWidth,WeatherContentBudget);
+        if(toolsMode=="weather")foreach(var weather in toolsContent.Children.OfType<WeatherView>())weather.SetContentWidth(bodyWidth);
     }
     private FrameworkElement BuildWeatherPage()
     {
         var weather=new WeatherView(app);
-        weather.FitTo(bodyWidth,WeatherContentBudget);
+        weather.SetContentWidth(bodyWidth);
         weather.ContentSizeChanged+=()=>QueueWeatherPanelResize(weather);
         weather.Loaded+=(_,_)=>QueueWeatherPanelResize(weather);
         return weather;

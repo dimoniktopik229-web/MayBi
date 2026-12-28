@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,35 +17,70 @@ internal sealed class WorkshopSceneFrames : IDisposable
     private readonly Process process;
     private readonly Stream output;
     private readonly Task<string> diagnostics;
+    private readonly Task propertyDelivery;
     private int disposed;
     internal int ProcessId => process.Id;
 
-    internal WorkshopSceneFrames(string executable, string source, string assets, int width, int height, int fps)
+    internal WorkshopSceneFrames(string executable, string source, string assets, int width, int height, int fps,
+        IReadOnlyDictionary<string, JsonElement>? properties = null, double? diagnosticEpochMilliseconds = null)
     {
-        if (width is < 1 or > 1920 || height is < 1 or > 1080 || fps is < 1 or > 60)
+        if (!WallpaperRenderOptions.IsSupportedFrame(width,height) || fps is < 1 or > 60)
             throw new ArgumentOutOfRangeException(nameof(width), "Unsupported scene frame size or rate.");
+        string propertyJson = SerializeProperties(properties);
         var start = new ProcessStartInfo(Path.GetFullPath(executable))
         {
             WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(executable))!,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = true,
+            RedirectStandardInput = propertyJson.Length > 0,
+            StandardInputEncoding = propertyJson.Length > 0 ? new UTF8Encoding(false) : null
         };
         foreach (string part in new[] { "--scene", Path.GetFullPath(source), "--assets",
             string.IsNullOrWhiteSpace(assets) ? "" : Path.GetFullPath(assets),
             "--width", width.ToString(CultureInfo.InvariantCulture), "--height", height.ToString(CultureInfo.InvariantCulture),
             "--fps", fps.ToString(CultureInfo.InvariantCulture) })
             start.ArgumentList.Add(part);
+        if (propertyJson.Length > 0) start.ArgumentList.Add("--properties-stdin");
+        if (diagnosticEpochMilliseconds is { } epoch)
+        {
+            if (!double.IsFinite(epoch) || epoch < 0 || epoch > 32503680000000)
+                throw new ArgumentOutOfRangeException(nameof(diagnosticEpochMilliseconds));
+            start.ArgumentList.Add("--epoch-ms"); start.ArgumentList.Add(epoch.ToString(CultureInfo.InvariantCulture));
+        }
         process = Process.Start(start) ?? throw new InvalidOperationException(Localization.Text("The MayBi scene renderer could not start."));
         output = process.StandardOutput.BaseStream;
         diagnostics = ReadDiagnostics(process.StandardError);
+        propertyDelivery = propertyJson.Length == 0 ? Task.CompletedTask : DeliverPropertiesAsync(process.StandardInput, propertyJson);
+    }
+
+    internal static string SerializeProperties(IReadOnlyDictionary<string, JsonElement>? properties)
+    {
+        if (properties == null || properties.Count == 0) return "";
+        if (properties.Count > 512) throw new InvalidDataException(Localization.Text("Too many scene properties."));
+        foreach (var pair in properties)
+            if (string.IsNullOrEmpty(pair.Key) || Encoding.UTF8.GetByteCount(pair.Key) > 256 ||
+                pair.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False or JsonValueKind.Number or JsonValueKind.String) ||
+                pair.Value.ValueKind == JsonValueKind.String && (pair.Value.GetString()?.Length ?? 0) > 4096 ||
+                pair.Value.ValueKind == JsonValueKind.Number && (!pair.Value.TryGetDouble(out double number) || !double.IsFinite(number)))
+                throw new InvalidDataException(Localization.Text("Unsupported scene property value."));
+        string json = JsonSerializer.Serialize(properties);
+        if (Encoding.UTF8.GetByteCount(json) > 48 * 1024) throw new InvalidDataException(Localization.Text("Scene properties exceed 48 KiB."));
+        return json;
+    }
+
+    private static async Task DeliverPropertiesAsync(StreamWriter input, string json)
+    {
+        try { await input.WriteLineAsync(json).ConfigureAwait(false); await input.FlushAsync().ConfigureAwait(false); }
+        finally { input.Dispose(); }
     }
 
     internal async Task ReadAsync(Memory<byte> frame, TimeSpan timeout, CancellationToken cancellation)
     {
         try
         {
+            await propertyDelivery.WaitAsync(timeout, cancellation).ConfigureAwait(false);
             await output.ReadExactlyAsync(frame, cancellation).AsTask().WaitAsync(timeout, cancellation).ConfigureAwait(false);
         }
         catch (EndOfStreamException ex)

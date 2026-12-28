@@ -176,7 +176,12 @@ internal sealed partial class MayBiTools
             p.Children.Add(ToolText(Path.GetFileName(captureLastFile), 11, true));
             p.Children.Add(CaptureButton("Open in mini player",()=>{try{var window=new LocalMiniPlayerWindow(captureLastFile,App.Settings);TrackCaptureWindow(window);window.Show();}catch(Exception ex){captureStatus=CaptureError(ex);UpdateCaptureState();}}));
             p.Children.Add(PrimaryRow(compact, CaptureButton("Open saved video", () => CaptureOpenFile(captureLastFile)),
-                CaptureButton("Show in folder", () => { try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + captureLastFile + "\"") { UseShellExecute = true }); } catch (Exception ex) { captureStatus = CaptureError(ex); UpdateCaptureState(); } })));
+                CaptureButton("Show in folder", () =>
+                {
+                    if (ExplorerLaunch.TryRevealConfiguredItem(captureLastFile)) return;
+                    captureStatus = Localization.Text("Could not show file");
+                    UpdateCaptureState();
+                })));
         }
         p.Children.Add(CaptureButton("Recording and OCR settings", () => App.ShowSettings("CaptureTools")));
         p.Children.Add(CaptureText("MP4 · H.264 · hardware encoding when available", 11, true));

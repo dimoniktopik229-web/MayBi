@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace MayBi;
 
-internal sealed record DockWindow(IntPtr Handle,uint Pid,string Path,string Name,string Title,string Monitor,bool Minimized,string? AppId=null,int SourceWidth=0,int SourceHeight=0)
+internal sealed record DockWindow(IntPtr Handle,uint Pid,string Path,string Name,string Title,string Monitor,bool Minimized,string? AppId=null,int SourceWidth=0,int SourceHeight=0,long ProcessCreated=0)
 {
     // An unreadable executable path (for example an elevated task window)
     // still has a real HWND/PID. Never group unrelated inaccessible apps as
@@ -23,14 +23,18 @@ internal sealed class DockProjection
     private readonly List<string> order=[];
     internal DockEntry[] Build(IReadOnlyList<Shortcut> pins,IReadOnlyDictionary<string,string> matches,IReadOnlyList<DockWindow> windows,bool showRunning)
     {
+        // Match both identities without rebuilding their strings for every pin.
+        var keyed=windows.Select(window=>(Window:window,Key:window.Key,ExecutableKey:DockPinPolicy.Key(window.Path))).ToArray();
         var result=new List<DockEntry>();var consumed=new HashSet<IntPtr>();
         foreach(var pin in pins)
         {
             string id=DockPinPolicy.Identity(pin);matches.TryGetValue(id,out var key);
-            var running=key==null?[]:windows.Where(w=>(w.Key.Equals(key,StringComparison.OrdinalIgnoreCase)||DockPinPolicy.Key(w.Path).Equals(key,StringComparison.OrdinalIgnoreCase))&&consumed.Add(w.Handle)).ToArray();
+            var running=key==null?[]:keyed.Where(w=>(w.Key.Equals(key,StringComparison.OrdinalIgnoreCase)||w.ExecutableKey.Equals(key,StringComparison.OrdinalIgnoreCase))&&
+                consumed.Add(w.Window.Handle)).Select(w=>w.Window).ToArray();
             result.Add(new(id,pin,true,running));
         }
-        var groups=windows.Where(w=>!consumed.Contains(w.Handle)).GroupBy(w=>w.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.OrdinalIgnoreCase);
+        var groups=keyed.Where(w=>!consumed.Contains(w.Window.Handle)).GroupBy(w=>w.Key,w=>w.Window,StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.OrdinalIgnoreCase);
         order.RemoveAll(id=>!groups.ContainsKey(id));foreach(var key in groups.Keys)if(!order.Contains(key,StringComparer.OrdinalIgnoreCase))order.Add(key);
         if(showRunning)foreach(var key in order){var group=groups[key];result.Add(new(key,group[0].Shortcut,false,group));}
         return result.ToArray();
@@ -55,7 +59,8 @@ internal static class DockWindowCatalog
                 if(!EligibleStyle(ex,owner!=IntPtr.Zero,owner!=IntPtr.Zero&&Native.IsWindowVisible(owner)))return true;
                 if(DwmGetWindowAttribute(hwnd,14,out int cloaked,4)==0&&cloaked!=0)return true;
                 var cls=new StringBuilder(128);GetClassName(hwnd,cls,cls.Capacity);
-                if(cls.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow")return true;
+                string className=cls.ToString();
+                if(className is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow")return true;
                 var title=new StringBuilder(512);if(GetWindowText(hwnd,title,title.Capacity)<=0)return true;
                 if(!processes.TryGetValue(pid,out var found))
                 {
@@ -91,7 +96,7 @@ internal static class DockWindowCatalog
                 if(name.Equals("explorer",StringComparison.OrdinalIgnoreCase))name="File Explorer";
                 if(frameHosted)name=title.ToString().Split(" - ")[0];
                 bool minimized=Native.IsIconic(hwnd);var dimensions=WindowSize(hwnd,minimized);
-                result.Add(new(hwnd,pid,found.Path,name,title.ToString(),System.Windows.Forms.Screen.FromHandle(hwnd).DeviceName,minimized,appId,dimensions.Width,dimensions.Height));
+                result.Add(new(hwnd,pid,found.Path,name,title.ToString(),System.Windows.Forms.Screen.FromHandle(hwnd).DeviceName,minimized,appId,dimensions.Width,dimensions.Height,DockProcessTermination.Capture(pid)));
             }
             catch{}
             return true;

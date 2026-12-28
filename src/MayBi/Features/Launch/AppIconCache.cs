@@ -44,13 +44,13 @@ internal static class AppIconCache
             var task=ShellWorker.Run(extract);cache[key]=task;order.Enqueue(key);return task;
         }
     }
-    internal static Task<BitmapSource?> Thumbnail(string path,int pixels)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract(path,Math.Clamp(pixels,64,768),true));
+    internal static Task<BitmapSource?> Thumbnail(string path,int pixels,bool thumbnailOnly=false)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract(path,Math.Clamp(pixels,64,768),true,thumbnailOnly));
     // Notification senders can use desktop AUMIDs without a package separator.
     // Resolve only a single shell identity; never execute or parse a command.
     internal static Task<BitmapSource?> NotificationIcon(string appId)=>!NotificationIdentity(appId)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract("shell:AppsFolder\\"+appId,96));
     internal static bool NotificationIdentity(string? appId)=>!string.IsNullOrWhiteSpace(appId)&&appId.Length<=256&&appId.All(c=>char.IsLetterOrDigit(c)||c is '.' or '_' or '-' or '!' or ' ');
     internal static Task<BitmapSource?> NotificationFileIcon(string path)=>!LocalPath(path)?Task.FromResult<BitmapSource?>(null):ShellWorker.Run(()=>Extract(path,96));
-    private static BitmapSource? Extract(string path,int pixels=32,bool thumbnail=false)
+    private static BitmapSource? Extract(string path,int pixels=32,bool thumbnail=false,bool thumbnailOnly=false)
     {
         IShellItemImageFactory? factory=null;IntPtr bitmap=IntPtr.Zero;
         try
@@ -74,7 +74,9 @@ internal static class AppIconCache
                 if(!thumbnail&&(extension.Equals(".exe",StringComparison.OrdinalIgnoreCase)||extension.Equals(".dll",StringComparison.OrdinalIgnoreCase)||extension.Equals(".ico",StringComparison.OrdinalIgnoreCase))&&ResourceIcon(path,0,pixels) is {} direct)return direct;
             }
             var iid=typeof(IShellItemImageFactory).GUID;if(SHCreateItemFromParsingName(path,IntPtr.Zero,ref iid,out factory)!=0 || factory==null)return null;
-            if(factory.GetImage(new SizeNative{Width=pixels,Height=pixels},thumbnail?1u:0x104u, out bitmap)!=0 || bitmap==IntPtr.Zero)return null;
+            // SIIGBF_THUMBNAILONLY prevents a file association icon from being
+            // mistaken for content; other callers retain their existing fallback.
+            if(factory.GetImage(new SizeNative{Width=pixels,Height=pixels},thumbnail?(thumbnailOnly?0x9u:1u):0x104u, out bitmap)!=0 || bitmap==IntPtr.Zero)return null;
             var result=ReadBitmap(bitmap);return result!=null&&!thumbnail?MarkShellFallback(result):result;
         }
         catch{return null;}

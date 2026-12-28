@@ -45,6 +45,10 @@ internal static class SurfaceMaterial
 internal sealed class SurfaceBorder:Border
 {
     internal bool InlineTool {get;set;}
+    // Local opt-in for a panel that needs the exact vector contour in opaque
+    // themes too. Keep the standard Border renderer for all existing callers.
+    internal bool InsideStroke {get;set;}
+    internal bool Reflections {get;set;}=true;
     internal const double CapsuleShoulderPadding=14;
     internal bool Capsule {get;init;}
     internal bool? GlassOverride {get;init;}
@@ -71,7 +75,7 @@ internal sealed class SurfaceBorder:Border
     private Point lastPointer;
     private long lastGlint;
     private bool pointerSeen;
-    private bool GlintEnabled=>GlassOverride==null&&!Accessibility.HighContrast&&App.Current?.Settings?.MayFinderStyle=="Glass"&&App.Current.Settings.ReduceMotion==false&&Motion.Enabled;
+    private bool GlintEnabled=>Reflections&&GlassOverride==null&&!Accessibility.HighContrast&&App.Current?.Settings?.MayFinderStyle=="Glass"&&App.Current.Settings.ReduceMotion==false&&Motion.Enabled;
     internal Point GlintCenter=>glint?.Center??restGlint;
     internal SurfaceBorder()
     {
@@ -116,13 +120,13 @@ internal sealed class SurfaceBorder:Border
     protected override void OnRender(DrawingContext dc)
     {
         bool glass=GlassOverride??(!InlineTool&&!Motion.SimplifyEffects&&!Accessibility.HighContrast&&App.Current?.Settings?.MayFinderStyle=="Glass");
-        if(!glass&&!Capsule){base.OnRender(dc);return;}
+        if(!glass&&!Capsule&&!InsideStroke){base.OnRender(dc);return;}
         if(ActualWidth<=0 || ActualHeight<=0)return;
         var contour=Contour;
         // BorderThickness still reserves the original child inset. Glass paints
         // one continuous surface and one inset edge, without Border's extra rim.
         dc.DrawGeometry(Background,null,contour);
-        if(!glass)
+        if(!glass||!Reflections)
         {
             dc.PushClip(contour);dc.DrawGeometry(null,new Pen(BorderBrush,BorderThickness.Left*2),contour);dc.Pop();return;
         }

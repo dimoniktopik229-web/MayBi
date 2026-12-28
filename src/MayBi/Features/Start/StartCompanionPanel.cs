@@ -22,8 +22,10 @@ internal sealed partial class StartCompanionPanel:StableWindow
     private Grid page=new();
     private readonly Grid pageHost=new(){ClipToBounds=true};
     private readonly TextBlock title=UI.Caption("Notifications",15);
+    private readonly Grid heading=new();
     private readonly Button phoneTab,noticeTab;
     private readonly Border tabStrip;
+    private readonly Border phoneHeader;
     private readonly Button headerClose;
     private string notificationActionStatus="";
     private readonly NativePhonePreview preview=new();
@@ -31,10 +33,12 @@ internal sealed partial class StartCompanionPanel:StableWindow
     private FrameworkElement? pictureHost;
     private Button? phonePicture;
     private bool devicePictureLoaded;
+    private Image? phoneScreen;
+    internal bool PhonePictureVisible=>phoneScreen is {IsVisible:true,Source:not null,ActualWidth:>0,ActualHeight:>0};
     private BitmapSource? cachedPicture;
     private string? cachedPictureData;
     private bool dirty;
-    private (string Style,bool HighContrast,bool Simplified,double GlassOpacity,string GlassPalette)? appliedTheme;
+    private (string Style,bool HighContrast,bool Simplified,double GlassOpacity,string GlassPalette,double StartBackdropBlur)? appliedTheme;
     private bool phoneOnly,notificationsOnly;
     private (NoticeEntry Entry,InternalNotice Notice,DateTimeOffset At,DateTimeOffset? SnoozedUntil,int RepeatCount)[]? renderedLocalHistory;
     private TextBox? notificationSearchField;
@@ -62,8 +66,25 @@ internal sealed partial class StartCompanionPanel:StableWindow
         if(Math.Abs(measured-notificationContentHeight)<.5)return;notificationContentHeight=measured;
         if(IsVisible){Height=Math.Min(notificationMaximumHeight,notificationContentHeight);NotificationSizeChanged?.Invoke();}
     }
-    private void ApplyCompanionHeader(){title.Text=Localization.Text(notificationsOnly?"Notifications":"MayBi panels");title.FontSize=notificationsOnly?13:11;title.FontWeight=notificationsOnly?FontWeights.SemiBold:FontWeights.Normal;title.Foreground=notificationsOnly?MayFinderAppearance.Ink:UI.Muted;title.Margin=new(3,0,0,notificationsOnly?0:12);headerClose.Visibility=notificationsOnly?Visibility.Visible:Visibility.Collapsed;Width=DesiredPanelWidth;}
-    private void SingleTab(){if(phoneTab.Parent is System.Windows.Controls.Primitives.UniformGrid tabs)tabs.Columns=1;}
+    private void ApplyCompanionHeader()
+    {
+        Title=Localization.Text(phoneOnly?"Phone":"MayBi panels");
+        title.Text=Localization.Text(notificationsOnly?"Notifications":"MayBi panels");
+        title.FontSize=notificationsOnly?13:11;
+        title.FontWeight=notificationsOnly?FontWeights.SemiBold:FontWeights.Normal;
+        title.Foreground=notificationsOnly?MayFinderAppearance.Ink:UI.Muted;
+        title.Margin=new(3,0,0,notificationsOnly?0:12);
+        headerClose.Visibility=notificationsOnly?Visibility.Visible:Visibility.Collapsed;
+        heading.Visibility=phoneOnly?Visibility.Collapsed:Visibility.Visible;
+        phoneHeader.Visibility=phoneOnly?Visibility.Visible:Visibility.Collapsed;
+        Width=DesiredPanelWidth;
+        if(Content is SurfaceBorder surface)
+        {
+            bool phoneSurface=selected==CompanionPage.Phone&&!notificationsOnly;
+            surface.InsideStroke=phoneSurface;surface.UseLayoutRounding=phoneSurface;surface.SnapsToDevicePixels=phoneSurface;
+            surface.InvalidateVisual();
+        }
+    }
     internal void UseNotificationsOnly()
     {
         if(notificationsOnly)
@@ -74,7 +95,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         }
         notificationsOnly=true;phoneOnly=false;phoneTab.Visibility=noticeTab.Visibility=tabStrip.Visibility=Visibility.Collapsed;ApplyCompanionHeader();selected=CompanionPage.Notifications;dirty=true;if(IsVisible)Render();
     }
-    internal void UsePhoneOnly(){phoneOnly=true;notificationsOnly=false;SingleTab();tabStrip.Visibility=Visibility.Visible;noticeTab.Visibility=Visibility.Collapsed;ApplyCompanionHeader();selected=CompanionPage.Phone;dirty=true;if(IsVisible)Render();}
+    internal void UsePhoneOnly(){phoneOnly=true;notificationsOnly=false;tabStrip.Visibility=noticeTab.Visibility=Visibility.Collapsed;ApplyCompanionHeader();selected=CompanionPage.Phone;dirty=true;if(IsVisible)Render();}
     internal void ClickPhonePicture()=>phonePicture?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private IntPtr handle;
     private CompanionPage selected=CompanionPage.Notifications;
@@ -94,12 +115,13 @@ internal sealed partial class StartCompanionPanel:StableWindow
         Title=Localization.Text("MayBi panels");Width=PanelWidth;Height=536;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;ShowInTaskbar=false;ShowActivated=false;Topmost=true;
         var body=new Grid{Margin=new(17)};body.RowDefinitions.Add(new(){Height=GridLength.Auto});body.RowDefinitions.Add(new());body.RowDefinitions.Add(new(){Height=GridLength.Auto});
         var header=new StackPanel{Margin=new(0,0,0,14)};title.FontSize=11;title.Foreground=UI.Muted;title.Text=Localization.Text("MayBi panels");title.Margin=new(3,0,0,12);
-        var heading=new Grid();heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});heading.Children.Add(title);
+        heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});heading.Children.Add(title);
         headerClose=UI.CaptionButton("Close",close);headerClose.Width=24;headerClose.Height=24;headerClose.MinHeight=0;headerClose.Padding=new(5);headerClose.Margin=new(0);headerClose.Background=Brushes.Transparent;headerClose.Visibility=Visibility.Collapsed;headerClose.Content=new System.Windows.Shapes.Path{Data=Geometry.Parse("M1,1 L11,11 M11,1 L1,11"),Stroke=MayFinderAppearance.Ink,StrokeThickness=1.4,Width=11,Height=11,Stretch=Stretch.Uniform};Grid.SetColumn(headerClose,1);heading.Children.Add(headerClose);header.Children.Add(heading);
         var tabs=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
         Button Tab(string icon,string text,CompanionPage target){var button=UI.CaptionButton(text,()=>Switch(target, target==CompanionPage.Phone?-1:1));button.MinHeight=32;button.Padding=new(5);button.Margin=new(2);button.Tag=new CornerRadius(10);var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};row.Children.Add(Icons.Create(icon,13));var caption=UI.Caption(text,11);caption.Margin=new(6,0,0,0);row.Children.Add(caption);button.Content=row;return button;}
         phoneTab=Tab("phone","Phone",CompanionPage.Phone);noticeTab=Tab("bell","Notifications",CompanionPage.Notifications);tabs.Children.Add(phoneTab);tabs.Children.Add(noticeTab);
-        tabStrip=new Border{Background=UI.Brush("#101113"),CornerRadius=new(12),Padding=new(3),Child=tabs};header.Children.Add(tabStrip);body.Children.Add(header);
+        tabStrip=new Border{Background=UI.Brush("#101113"),CornerRadius=new(12),Padding=new(3),Child=tabs};header.Children.Add(tabStrip);
+        phoneHeader=PhoneHeader(MayFinderAppearance.Live);phoneHeader.Visibility=Visibility.Collapsed;header.Children.Add(phoneHeader);body.Children.Add(header);
         pageHost.Children.Add(page);Grid.SetRow(pageHost,1);body.Children.Add(pageHost);Content=MayFinderAppearance.Card(body,30);
         SourceInitialized+=(_,_)=>{handle=new WindowInteropHelper(this).Handle;Native.SetWindowLong(handle,-20,Native.GetWindowLong(handle,-20)|0x80);HwndSource.FromHwnd(handle)?.AddHook(Message);};
         PreviewMouseLeftButtonDown+=(_,e)=>{dragStart=e.GetPosition(this);dragging=false;};
@@ -111,6 +133,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){close();e.Handled=true;}else if(Keyboard.Modifiers==ModifierKeys.Alt && e.Key is Key.Left or Key.Right){Move(e.Key==Key.Right?1:-1);e.Handled=true;}};
         PreviewMouseWheel+=(_,e)=>{if(Keyboard.Modifiers==ModifierKeys.Shift){Move(e.Delta<0?1:-1);e.Handled=true;}};
         IsVisibleChanged+=(_,_)=>{if(!IsVisible)preview.Hide();};Closed+=(_,_)=>preview.Dispose();
+        DpiChanged+=(_,_)=>QueuePreviewUpdate();
         if(IsVisible)Render();else dirty=true;
     }
     internal void SetPhone(PhoneLinkState state)
@@ -180,7 +203,7 @@ internal sealed partial class StartCompanionPanel:StableWindow
         if(synthetic&&notificationsOnly)NotificationRenderCount++;
         dirty=false;notificationSearchField=null;notificationListScroll=null;
         ApplyCompanionHeader();
-        preview.Hide();pictureHost=null;phonePicture=null;devicePictureLoaded=false;page.Children.Clear();phoneTab.Visibility=!notificationsOnly && (phoneOnly || phone.Connected)?Visibility.Visible:Visibility.Collapsed;phoneTab.Background=selected==CompanionPage.Phone?MayFinderAppearance.Tile:Brushes.Transparent;noticeTab.Background=selected==CompanionPage.Notifications?MayFinderAppearance.Tile:Brushes.Transparent;
+        preview.Hide();pictureHost=null;phonePicture=null;phoneScreen=null;devicePictureLoaded=false;PreviewAvailable=false;page.Children.Clear();phoneTab.Visibility=!notificationsOnly && !phoneOnly && phone.Connected?Visibility.Visible:Visibility.Collapsed;phoneTab.Background=selected==CompanionPage.Phone?MayFinderAppearance.Tile:Brushes.Transparent;noticeTab.Background=selected==CompanionPage.Notifications?MayFinderAppearance.Tile:Brushes.Transparent;
         if(selected==CompanionPage.Phone)RenderPhone();else RenderNotifications();
         ApplyCompanionTheme(true);
         MeasureNotificationHeight();
@@ -188,13 +211,36 @@ internal sealed partial class StartCompanionPanel:StableWindow
     // Position and opacity follow animation frames, but the theme does not.
     private void ApplyCompanionTheme(bool force=false)
     {
-        var theme=(MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,GlassTransparency.Level(),GlassTransparency.PaletteKey());
+        var theme=(MayFinderAppearance.EffectiveStyle,Accessibility.HighContrast,Motion.SimplifyEffects,GlassTransparency.Level(),GlassTransparency.PaletteKey(),app.Settings.StartBackdropBlur);
         if(!force&&appliedTheme==theme)return;
-        if(Content is FrameworkElement themed){MayFinderAppearance.Apply(themed);appliedTheme=theme;}
+        if(Content is SurfaceBorder surface)
+        {
+            // Keep the root material local while applying the live palette to
+            // its controls. The shared Loaded theme pass must not turn the
+            // phone back into the lighter general-purpose glass card.
+            surface.Tag=phoneOnly?"MayFinderPreserve":"MayFinderSurface";
+            surface.Reflections=!phoneOnly;
+            if(phoneOnly)
+            {
+                if(surface.Child is FrameworkElement body)MayFinderAppearance.Apply(body);
+                CornerStartVisual.PhoneSurface(surface,MayFinderAppearance.Live);
+            }
+            else
+            {
+                surface.ClearValue(TextOptions.TextFormattingModeProperty);
+                surface.ClearValue(TextOptions.TextRenderingModeProperty);
+                MayFinderGlass.Opacity(this,1);
+                MayFinderAppearance.Apply(surface);surface.InvalidateVisual();
+            }
+            MayFinderGlass.ScaleBackdropWithThemeOpacity(this,!phoneOnly);
+            MayFinderGlass.Blur(this,phoneOnly?app.Settings.StartBackdropBlur:1);
+            appliedTheme=theme;
+        }
     }
     private void RenderPhone()
     {
-        var (column,area,hero)=PhoneBody(phone.Name,MayFinderAppearance.Live,openPhone);phonePicture=hero;
+        var (body,area,screen,hero)=PhoneBody(phone.Name,phone.Connected,MayFinderAppearance.Live,openPhone,QueuePreviewUpdate);
+        phonePicture=hero;phoneScreen=screen;
         if(phone.PictureData is string data)
         {
             try
@@ -202,40 +248,121 @@ internal sealed partial class StartCompanionPanel:StableWindow
                 if(cachedPicture==null||cachedPictureData!=data)
                 {
                     using var stream=new MemoryStream(Convert.FromBase64String(data[(data.IndexOf(',')+1)..]));
-                    var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=192;bitmap.StreamSource=stream;bitmap.EndInit();cachedPicture=DisplayThumbnail.Detach(bitmap);cachedPictureData=data;
+                    // Phone Link can supply a 60x128 thumbnail. Keep its native
+                    // dimensions so the display gate never mistakes it for a screen.
+                    cachedPicture=DisplayThumbnail.Decode(stream,1024,allowUpscale:false);cachedPictureData=data;
                 }
-                area.Children.Clear();area.Children.Add(new Image{Source=cachedPicture,Stretch=Stretch.UniformToFill});devicePictureLoaded=true;
             }
             catch(FormatException){}catch(IOException){}catch(NotSupportedException){}
         }
-        pictureHost=area;area.Loaded+=(_,_)=>UpdatePreview();
-        page.Children.Add(UI.Scroll(column));Dispatcher.BeginInvoke(new Action(UpdatePreview));
+        pictureHost=area;page.Children.Add(body);QueuePreviewUpdate();
     }
-    private static (StackPanel Body,Grid Picture,Button Hero) PhoneBody(string device,MayFinderAppearance.Palette palette,Action<string>? open)
+    private void QueuePreviewUpdate()=>Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(UpdatePreview));
+    private static Border PhoneHeader(MayFinderAppearance.Palette palette)
     {
-        var column=new StackPanel();var hero=UI.CaptionButton("Open phone screen",()=>open?.Invoke("mirror"));
-        hero.Background=Brushes.Transparent;hero.Margin=new(0,0,0,13);hero.Padding=new(4);hero.HorizontalAlignment=HorizontalAlignment.Center;
-        var frame=new Border{Width=96,Height=174,Background=UI.Brush("#111315"),BorderBrush=UI.Brush("#3B3F44"),BorderThickness=new(3),CornerRadius=new(17),Padding=new(4)};
-        var area=new Grid();area.Children.Add(StartGlyphs.Create("phone",55));frame.Child=area;
-        hero.Content=frame;hero.ToolTip=Localization.Text("Open phone screen");column.Children.Add(hero);
-        var name=UI.Text(device,13,palette.Ink);name.FontWeight=FontWeights.SemiBold;name.TextAlignment=TextAlignment.Center;name.Margin=new(0,0,0,6);column.Children.Add(name);
-        var connection=UI.Caption("Connected to this PC",11,UI.Brush("#91CCAB"));connection.TextAlignment=TextAlignment.Center;connection.Margin=new(0,0,0,19);column.Children.Add(connection);
-        foreach(var item in new[]{("messages","Messages","chat"),("calls","Calls","volume"),("photos","Photos","image"),("files","Send files","folder")})
+        var label=UI.Caption("Phone",14,palette.Ink);
+        label.FontWeight=FontWeights.SemiBold;
+        label.Margin=new(7,0,0,0);
+        return new Border
         {
-            string key=item.Item1;var button=UI.CaptionButton(item.Item2,()=>open?.Invoke(key));button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Background=UI.Brush("#111315");button.Margin=new(0,0,0,6);button.Padding=new(10,10,7,10);
-            var row=new DockPanel();var icon=Icons.Create(item.Item3,15,palette.Muted);icon.Margin=new(0,0,10,0);row.Children.Add(icon);row.Children.Add(UI.Caption(item.Item2,12,palette.Ink));button.Content=row;column.Children.Add(button);
-        }
-        return(column,area,hero);
+            BorderBrush=palette.Line,BorderThickness=new(0,0,0,1),Padding=new(0,0,0,10),
+            Child=UI.Row(Icons.Create("phone",16,palette.Ink),label)
+        };
     }
-    internal static FrameworkElement PhonePreview(string device,MayFinderAppearance.Palette palette,double height)
+    private static (Grid Body,Grid Picture,Image Screen,Button Hero) PhoneBody(string device,bool connected,MayFinderAppearance.Palette palette,Action<string>? open,Action? resized=null)
     {
-        var column=new StackPanel{Margin=new(17)};
-        var title=UI.Caption("MayBi panels",11,palette.Muted);title.Margin=new(3,0,0,12);column.Children.Add(title);
-        var tab=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
-        tab.Children.Add(Icons.Create("phone",13,palette.Ink));var caption=UI.Caption("Phone",11,palette.Ink);caption.Margin=new(6,0,0,0);tab.Children.Add(caption);
-        column.Children.Add(new Border{Child=tab,Background=palette.Tile,CornerRadius=new(10),Padding=new(5),Margin=new(0,0,0,14)});
-        column.Children.Add(PhoneBody(device,palette,null).Body);
-        var card=palette.Card(column,30);card.Width=PanelWidth;card.Height=height;card.ClipToBounds=true;return card;
+        var body=new Grid{UseLayoutRounding=true,SnapsToDevicePixels=true};
+        body.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        body.RowDefinitions.Add(new());
+        body.RowDefinitions.Add(new(){Height=GridLength.Auto});
+
+        var name=UI.Text(device,14,palette.Ink);
+        name.FontWeight=FontWeights.SemiBold;
+        name.TextAlignment=TextAlignment.Center;
+        name.TextTrimming=TextTrimming.CharacterEllipsis;
+        name.MaxHeight=name.FontSize*3;
+        var connection=UI.Caption("Connected to this PC",11,palette.Muted);
+        connection.TextAlignment=TextAlignment.Center;
+        connection.Margin=new(0,4,0,0);
+        var identity=new StackPanel{Margin=new(0,4,0,0),Visibility=connected?Visibility.Visible:Visibility.Collapsed};
+        identity.Children.Add(name);
+        identity.Children.Add(connection);
+        body.Children.Add(identity);
+
+        var screenSize=new Size(106,234);
+        var area=new Grid
+        {
+            Width=screenSize.Width,Height=screenSize.Height,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+            Clip=new RectangleGeometry(new Rect(screenSize),13,13)
+        };
+        var wallpaper=new Image{Source=PreviewArtwork.StartPhoneScreen,Stretch=Stretch.UniformToFill,IsHitTestVisible=false};
+        RenderOptions.SetBitmapScalingMode(wallpaper,BitmapScalingMode.HighQuality);
+        area.Children.Add(wallpaper);
+        var frame=new Grid{Width=135,Height=270,UseLayoutRounding=true,SnapsToDevicePixels=true};
+        // Preserve the approved silhouette, but draw its transparent outside and
+        // rounded housing at the destination DPI instead of scaling a PNG rim.
+        var housing=new Border
+        {
+            Width=116,Height=244,CornerRadius=new(18),
+            Background=UI.Brush("#111214"),BorderBrush=UI.Brush("#787B7D"),BorderThickness=new(.8),
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+            IsHitTestVisible=false
+        };
+        MayFinderAppearance.Preserve(housing);
+        frame.Children.Add(housing);frame.Children.Add(area);
+        var hero=UI.CaptionButton("Open phone screen",()=>open?.Invoke("mirror"));
+        hero.Background=Brushes.Transparent;
+        hero.BorderThickness=new(0);
+        hero.Padding=new(0);
+        hero.Margin=new(0);
+        hero.Content=frame;
+        hero.ToolTip=Localization.Text("Open phone screen");
+        var deviceView=new Viewbox{Child=hero,StretchDirection=StretchDirection.DownOnly,Margin=new(0,8,0,8)};
+        if(resized!=null)deviceView.SizeChanged+=(_,_)=>resized();
+        Grid.SetRow(deviceView,1);
+        body.Children.Add(deviceView);
+
+        var actions=new System.Windows.Controls.Primitives.UniformGrid{Columns=4,Margin=new(-2,0,-2,0)};
+        foreach(var (key,caption) in new[]{("messages","Messages"),("calls","Calls"),("photos","Photos"),("files","Send files")})
+        {
+            var button=UI.CaptionButton(caption,()=>open?.Invoke(key));
+            button.Background=palette.Tile;
+            button.Foreground=palette.Ink;
+            button.BorderBrush=palette.Line;
+            button.BorderThickness=new(1);
+            button.Tag=new CornerRadius(10);
+            button.Height=40;
+            button.Padding=new(6);
+            button.Margin=new(2,0,2,0);
+            button.ToolTip=Localization.Text(caption);
+            var icon=Icons.Create("phone-"+key,22,palette.Ink);
+            if(icon is Viewbox {Child:Canvas canvas})
+                foreach(var stroke in canvas.Children.OfType<System.Windows.Shapes.Path>())
+                    stroke.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,new System.Windows.Data.Binding(nameof(Control.Foreground)){Source=button});
+            MayFinderAppearance.Preserve(icon);
+            button.Content=icon;
+            actions.Children.Add(button);
+        }
+        Grid.SetRow(actions,2);
+        body.Children.Add(actions);
+        return(body,area,wallpaper,hero);
+    }
+    internal static FrameworkElement PhonePreview(string device,MayFinderAppearance.Palette palette,double height,Settings? settings=null)
+    {
+        var column=new DockPanel{Margin=new(17)};
+        var header=PhoneHeader(palette);
+        header.Margin=new(0,0,0,14);
+        DockPanel.SetDock(header,Dock.Top);
+        column.Children.Add(header);
+        column.Children.Add(PhoneBody(device,true,palette,null).Body);
+        var card=palette.Card(column,30);card.Width=PanelWidth;card.Height=height;card.ClipToBounds=true;
+        if(card is SurfaceBorder surface)
+        {
+            surface.Tag="MayFinderPreserve";
+            CornerStartVisual.PhoneSurface(surface,palette,settings);
+        }
+        card.UseLayoutRounding=true;card.SnapsToDevicePixels=true;return card;
     }
     private string notificationSearchText="",notificationSource="";
     private void RenderNotifications()
@@ -332,16 +459,31 @@ internal sealed partial class StartCompanionPanel:StableWindow
     {
         if(pictureHost==null || handle==IntPtr.Zero || !IsVisible || selected!=CompanionPage.Phone)return;
         if(pictureHost.ActualWidth<1||pictureHost.ActualHeight<1)return;
-        var r=pictureHost.TransformToAncestor(this).TransformBounds(new Rect(pictureHost.RenderSize));var dpi=VisualTreeHelper.GetDpi(this);r.Scale(dpi.DpiScaleX,dpi.DpiScaleY);PreviewAvailable=devicePictureLoaded || preview.Update(handle,phone,r,true);
+        var r=pictureHost.TransformToAncestor(this).TransformBounds(new Rect(pictureHost.RenderSize));
+        if(r.Width<1||r.Height<1){preview.Hide();PreviewAvailable=false;return;}
+        var dpi=VisualTreeHelper.GetDpi(this);r.Scale(dpi.DpiScaleX,dpi.DpiScaleY);
+        // UniformToFill needs enough pixels on BOTH axes, including any crop.
+        // Never turn a small device thumbnail into an apparently live screen.
+        devicePictureLoaded=cachedPicture!=null&&phone.PictureData==cachedPictureData&&
+            cachedPicture.PixelWidth>=Math.Ceiling(r.Width)&&cachedPicture.PixelHeight>=Math.Ceiling(r.Height);
+        if(phoneScreen!=null)
+        {
+            var source=devicePictureLoaded?cachedPicture:PreviewArtwork.StartPhoneScreen;
+            if(!ReferenceEquals(phoneScreen.Source,source))phoneScreen.Source=source;
+        }
+        if(devicePictureLoaded){preview.Hide();PreviewAvailable=true;}
+        else PreviewAvailable=preview.Update(handle,phone,r,true);
     }
     internal bool ContainsScreenPoint(Point p){if(!IsVisible || handle==IntPtr.Zero)return false;Native.GetWindowRect(handle,out var r);return p.X>=r.Left && p.X<r.Right && p.Y>=r.Top && p.Y<r.Bottom;}
     internal void Place(int x,int y,double scale,double height,double opacity)
     {
         if(notificationsOnly){PlaceNotifications(x,y,scale,height,opacity);return;}
-        MayFinderGlass.Apply(this);ApplyCompanionTheme();Height=height;Opacity=1;if(Content is FrameworkElement animatedContent)animatedContent.Opacity=Math.Clamp(opacity,0,1);MayFinderGlass.Reveal(this,opacity);if(!IsVisible){if(dirty)Render();Show();}int w=(int)Math.Ceiling(DesiredPanelWidth*scale),h=(int)Math.Ceiling(height*scale);
+        if(dirty)Render();ApplyCompanionTheme();Height=height;Opacity=1;if(Content is FrameworkElement animatedContent)animatedContent.Opacity=Math.Clamp(opacity,0,1);
+        MayFinderGlass.Opacity(this,phoneOnly?opacity:1);MayFinderGlass.Reveal(this,opacity);
+        new WindowInteropHelper(this).EnsureHandle();int w=(int)Math.Ceiling(DesiredPanelWidth*scale),h=(int)Math.Ceiling(height*scale);
         if(x!=lastX||y!=lastY||w!=lastW||h!=lastH){Native.SetWindowPos(handle,new IntPtr(-1),x,y,w,h,0x10);lastX=x;lastY=y;lastW=w;lastH=h;}
-        MayFinderGlass.Shape(this);
-        if(selected==CompanionPage.Phone && phone.Source!=IntPtr.Zero)UpdatePreview();
+        MayFinderGlass.Apply(this);if(!IsVisible)Show();MayFinderGlass.Shape(this);
+        if(selected==CompanionPage.Phone&&phone.Source!=IntPtr.Zero)UpdatePreview();
     }
     private void PlaceNotifications(int x,int y,double scale,double height,double opacity)
     {

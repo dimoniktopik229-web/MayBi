@@ -9,6 +9,7 @@ internal static partial class PanelSettingPreviews
     [
         ..Group("MayFinder","MayFinder appearance","""
             MayFinder appearance|MayFinderStyle
+            Show right capsule|MayFinderRightCapsuleEnabled
             """),
         ..Group("MayFinder","Left capsule","""
             Left capsule content|MayFinderLeftSlot
@@ -30,6 +31,8 @@ internal static partial class PanelSettingPreviews
             Pin disk activity|MayFinderEdgeDiskActivityEnabled
             """),
         ..Group("MayFinder","Monitoring placement","""
+            Mini-widget direction|MayFinderMonitoringDirection
+            Shared glass background|MayFinderMonitoringJoined
             Move monitoring pins|MayFinderMonitoringMoveEnabled
             Snap monitoring pins to grid|MayFinderMonitoringSnapToGrid
             Monitoring grid size|MayFinderMonitoringGridSize
@@ -52,6 +55,10 @@ internal static partial class PanelSettingPreviews
             Show disk activity widget|MayFinderDiskActivityEnabled
             Open disk activity|OpenDiskActivity
             """),
+        ..Group("StartPet","Start mascot","""
+            Start icon|StartMenuIconStyle
+            Little surprises|StartMenuPlayful
+            """),
         ..Group("StartMenu","MayBi Start","""
             Enable MayBi Start|StartMenuEnabled
             Show menu content section|StartContentEnabled
@@ -63,7 +70,6 @@ internal static partial class PanelSettingPreviews
             Show Phone Link beside Start|StartMenuPhonePanel
             MayBi Start corner|StartMenuCorner
             MayBi Start display|StartMenuMonitor
-            Little surprises|StartMenuPlayful
             Try MayBi Start|TryStart
             Manage pinned apps|ManagePinnedApps
             Start search engine|StartSearchEngine

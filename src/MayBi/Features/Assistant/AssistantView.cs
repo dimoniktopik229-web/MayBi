@@ -22,7 +22,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
     private readonly TextBlock status=UI.Caption("",11,UI.Muted);
     private readonly StackPanel messages=new();
     private readonly ScrollViewer transcript;
-    private readonly TextBox input=UI.Input("Message AI companion","");
+    private readonly TextBox input=UI.Input("Message MayBi","");
     private readonly Button send,share,stop,clear,attach;
     private readonly WrapPanel draftFiles=new(){Orientation=Orientation.Horizontal};
     private AssistantAttachment[] shownFiles=Array.Empty<AssistantAttachment>();
@@ -47,6 +47,8 @@ internal sealed partial class AssistantView : UserControl,IDisposable
     internal AssistantView(App app,bool island=false,Action? close=null)
     {
         this.app=app;ai=app.Assistant;this.island=island;
+        string chatLanguage=AssistantChatPresentation.Language(Localization.Language,System.Globalization.CultureInfo.CurrentUICulture.Name);
+        UI.Named(input,chatLanguage=="uk"?"Повідомлення для Мейбі":Localization.Text("Message MayBi"));
         Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Features/Assistant/AssistantTheme.xaml",UriKind.Relative)});
         input.Style=(Style)FindResource("AssistantComposer");
         Foreground=Brushes.White;UseLayoutRounding=true;
@@ -55,7 +57,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
         void Row(UIElement child,int row){Grid.SetRow(child,row);page.Children.Add(child);}
         var heading=new Grid{Margin=new(0,0,0,10)};heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});heading.ColumnDefinitions.Add(new());heading.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         orb.Width=orb.Height=island?34:40;heading.Children.Add(orb);
-        var title=new StackPanel{Margin=new(9,0,0,0),VerticalAlignment=VerticalAlignment.Center};title.Children.Add(UI.Heading(Localization.Text("Naby"),18));context.FontSize=10;context.Margin=new(0,2,0,0);title.Children.Add(context);Grid.SetColumn(title,1);heading.Children.Add(title);
+        var title=new StackPanel{Margin=new(9,0,0,0),VerticalAlignment=VerticalAlignment.Center};title.Children.Add(UI.Heading(AssistantChatPresentation.Name(chatLanguage),18));context.FontSize=10;context.Margin=new(0,2,0,0);title.Children.Add(context);Grid.SetColumn(title,1);heading.Children.Add(title);
         var headerActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         stop=IconAction("Stop session and all microphones","stop",ai.StopSession);clear=IconAction("Clear conversation","trash",ai.Clear);headerActions.Children.Add(stop);headerActions.Children.Add(clear);
         if(island && close!=null){closeButton=IconAction("Back to island","back",close);headerActions.Children.Add(closeButton);}
@@ -71,7 +73,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
         PreviewDrop+=(_,e)=>{if(e.Data.GetData(DataFormats.FileDrop) is string[] paths){e.Handled=true;_=ai.AttachFiles(paths);}};
         send=IconAction("Send","send",()=>_=Send(),true);share=IconAction("Share a window or display","screen",()=>_=ToggleScreen());attach=IconAction("Attach files","paperclip",PickFiles);attach.ToolTip=Localization.Text("Attach images, videos, PDFs and documents · or drop files / paste an image");
         send.VerticalAlignment=VerticalAlignment.Center;input.BorderThickness=new(0);input.Background=Brushes.Transparent;
-        var editorHost=new Grid();editorHost.Children.Add(input);var hint=UI.Caption("Message Naby…",13,UI.Muted);hint.Margin=new(1,7,0,0);hint.VerticalAlignment=VerticalAlignment.Top;hint.IsHitTestVisible=false;editorHost.Children.Add(hint);input.TextChanged+=(_,_)=>hint.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        var editorHost=new Grid();editorHost.Children.Add(input);var hint=UI.Text(chatLanguage=="uk"?"Повідомлення для Мейбі…":Localization.Text("Message MayBi…"),13,UI.Muted);hint.Margin=new(1,7,0,0);hint.VerticalAlignment=VerticalAlignment.Top;hint.IsHitTestVisible=false;editorHost.Children.Add(hint);input.TextChanged+=(_,_)=>hint.Visibility=input.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
         var composer=new Grid();for(int i=0;i<3;i++)composer.RowDefinitions.Add(new(){Height=GridLength.Auto});composer.ColumnDefinitions.Add(new());composer.ColumnDefinitions.Add(new(){Width=GridLength.Auto});Grid.SetColumnSpan(editorHost,2);Grid.SetRow(editorHost,1);composer.Children.Add(editorHost);
         var attachments=new ScrollViewer{Content=draftFiles,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxHeight=106};Grid.SetColumnSpan(attachments,2);composer.Children.Add(attachments);
         var bar=new DockPanel{Margin=new(0,3,0,0)};DockPanel.SetDock(send,Dock.Right);bar.Children.Add(send);var tools=new StackPanel{Orientation=Orientation.Horizontal};tools.Children.Add(attach);tools.Children.Add(share);bar.Children.Add(tools);Grid.SetRow(bar,2);Grid.SetColumnSpan(bar,2);composer.Children.Add(bar);
@@ -148,10 +150,16 @@ internal sealed partial class AssistantView : UserControl,IDisposable
         var button=Icons.Button(icon,name,action,primary,32);button.MinWidth=32;button.Margin=new(3,0,0,0);button.Padding=new(0);button.Content=Icons.Create(icon,18,primary?Brushes.Black:Brushes.White);button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;button.Tag=new CornerRadius(primary?16:8);if(!primary)button.Background=Brushes.Transparent;return button;
     }
     private async System.Threading.Tasks.Task Send()
-    {string text=input.Text.Trim();if(text.Length==0 && ai.DraftFiles.Count==0 || ai.Busy || ai.ImportingFiles)return;int generation=ai.Conversation.Epoch;input.Clear();bool success=await ai.Send(text);if(!success && generation==ai.Conversation.Epoch && input.Text.Length==0)input.Text=text;}
+    {
+        string text=input.Text.Trim();if(text.Length==0 && ai.DraftFiles.Count==0 || ai.Busy || ai.ImportingFiles)return;
+        int generation=ai.Conversation.Epoch;bool voice=ai.VoiceConnected;input.Clear();bool success=await ai.Send(text);
+        if(!success && generation==ai.Conversation.Epoch && input.Text.Length==0)input.Text=text;
+        if(AssistantChatPresentation.ReactToReply(success,voice,generation==ai.Conversation.Epoch,IsLoaded&&IsVisible,app.Settings.ReduceMotion||!Motion.Enabled))
+        {RefreshOrb();orb.PlayPetCue(PetCue.Wake);}
+    }
     private void PickFiles()
     {
-        var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Attach files to Naby"),Multiselect=true,CheckFileExists=true,Filter="Supported attachments|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.tif;*.tiff;*.webp;*.pdf;*.mp4;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.docx;*.pptx;*.xlsx;*.odt;*.txt;*.md;*.csv;*.tsv;*.json;*.xml;*.py;*.cs;*.js;*.ts;*.log|All files|*.*"};
+        var dialog=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Attach files to MayBi"),Multiselect=true,CheckFileExists=true,Filter="Supported attachments|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.tif;*.tiff;*.webp;*.pdf;*.mp4;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.docx;*.pptx;*.xlsx;*.odt;*.txt;*.md;*.csv;*.tsv;*.json;*.xml;*.py;*.cs;*.js;*.ts;*.log|All files|*.*"};
         if(dialog.ShowDialog(Window.GetWindow(this))==true)_=ai.AttachFiles(dialog.FileNames);
     }
     private void RefreshSendState()
@@ -162,7 +170,7 @@ internal sealed partial class AssistantView : UserControl,IDisposable
         share.IsEnabled=false;
         try
         {
-            var owner=Window.GetWindow(this)??throw new InvalidOperationException("Open Naby before choosing a sharing source.");
+            var owner=Window.GetWindow(this)??throw new InvalidOperationException(Localization.Text("Open MayBi before choosing a sharing source."));
             if(await ai.ChooseSharing(new WindowInteropHelper(owner).Handle)){await ai.Desktop.Capture(System.Threading.CancellationToken.None);Refresh();}
         }
         catch(Exception ex){ai.StopSharing();statusHost.Visibility=status.Visibility=Visibility.Visible;Accessibility.Announce(status,ex.Message);}

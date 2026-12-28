@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -13,23 +15,86 @@ public sealed partial class SettingsWindow
     private void AddGeneralWindowsControls(Dictionary<string,Control> controls,Dictionary<string,FrameworkElement> supplements)
     {
         controls["windowsTaskbars"]=GeneralSwitch(Draft.WindowsTaskbarHideEnabled,value=>Draft.WindowsTaskbarHideEnabled=value);
+        controls["windowsTaskbarModifiers"]=IllustratedChoice(new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value)),
+            Draft.WindowsTaskbarHotkeyModifiers,value=>Draft.WindowsTaskbarHotkeyModifiers=value);
+        controls["windowsTaskbarKey"]=IllustratedChoice(Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)),
+            Draft.WindowsTaskbarHotkeyKey,value=>Draft.WindowsTaskbarHotkeyKey=value);
+        supplements["windowsTaskbarKey"]=ShortcutPreview("WindowsTaskbar");
         controls["dockTaskbar"]=GeneralSwitch(Draft.MayDockRespectTaskbar,value=>Draft.MayDockRespectTaskbar=value);
+        if(Draft.MayDockIndependentDisplays)
+            supplements["dockTaskbar"]=UI.CaptionButton("MayDock settings",()=>OpenSettingsSearchResult(
+                new SettingsSearchItem("Keep clear of Windows taskbar","MayDock","MayDock","Keep clear of Windows taskbar","")));
         controls["winStart"]=GeneralSwitch(Draft.StartMenuWinKey,value=>Draft.StartMenuWinKey=value);
+        supplements["winStart"]=UI.Caption("In games and fullscreen mode, keyboard interception is automatically suspended.",11,SettingsTheme.Quiet);
         controls["desktopContextMenu"]=GeneralSwitch(Draft.DesktopContextMenuEnabled,value=>Draft.DesktopContextMenuEnabled=value);
+        controls["volumeKeys"]=GeneralSwitch(Draft.ReplaceSystemVolumeKeys,value=>Draft.ReplaceSystemVolumeKeys=value);
+        var volumeStyle=UI.CaptionButton("Volume indicator style",()=>OpenSettingsSearchResult(
+            new SettingsSearchItem("Volume indicator style","Audio","Live feedback","Volume indicator style","")));
+        AutomationProperties.SetAutomationId(volumeStyle,"windows-volume-style-settings");
+        supplements["volumeKeys"]=volumeStyle;
+        AddGeneralExplorerReplacementControls(controls, supplements);
         controls["mediaRegistration"]=GeneralSwitch(Draft.LocalMediaRegistrationEnabled,value=>Draft.LocalMediaRegistrationEnabled=value);
         controls["mediaExpanded"]=GeneralSwitch(Draft.LocalMediaStartExpanded,value=>Draft.LocalMediaStartExpanded=value);
         controls["mediaPinned"]=GeneralSwitch(Draft.LocalMediaKeepOnTop,value=>Draft.LocalMediaKeepOnTop=value);
         controls["mediaAutoPlay"]=GeneralSwitch(Draft.LocalMediaAutoPlay,value=>Draft.LocalMediaAutoPlay=value);
+        controls["mediaRewind"]=SeekStep(Draft.LocalMediaRewindSeconds,value=>Draft.LocalMediaRewindSeconds=value);
+        controls["mediaForward"]=SeekStep(Draft.LocalMediaForwardSeconds,value=>Draft.LocalMediaForwardSeconds=value);
+        var menuColors=new StackPanel();
+        ColorControl(menuColors,"Menu background",Draft.LocalMediaMenuColor,value=>
+        {
+            Draft.LocalMediaMenuColor=value;
+            ShowIllustratedPreview("mediaMenuColors");
+        },["#242527","#1C292D","#F3F0EB"]);
+        ColorControl(menuColors,"Menu selection",Draft.LocalMediaMenuSelection,value=>
+        {
+            Draft.LocalMediaMenuSelection=value;
+            ShowIllustratedPreview("mediaMenuColors");
+        },["#40464B","#3F5F63","#DED8CF"]);
+        supplements["mediaMenuColors"]=menuColors;
+        ComboBox SeekStep(int seconds,Action<int> changed)
+        {
+            var box=new ComboBox
+            {
+                ItemsSource=Settings.MediaSeekSteps.Select(step=>Localization.Format("{0} s",step)).ToArray(),
+                SelectedIndex=Array.IndexOf(Settings.MediaSeekSteps,Settings.NormalizeMediaSeek(seconds))
+            };
+            box.SelectionChanged+=(_,_) =>
+            {
+                if (box.SelectedIndex<0) return;
+                changed(Settings.MediaSeekSteps[box.SelectedIndex]);
+                Save();
+            };
+            return box;
+        }
         var mediaDefaults=GeneralAction("Default apps for media","Open Windows settings",()=>
         {
-            if(app.DiagnosticMode||!app.Settings.LocalMediaRegistrationEnabled)return;
+            if(app.DiagnosticMode)return;
             try{LocalMediaRegistration.OpenDefaults();}
             catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Default apps for media"),Localization.Text("Could not open Windows settings."));}
         });
-        void UpdateMediaDefaults()=>mediaDefaults.IsEnabled=!app.DiagnosticMode&&app.Settings.LocalMediaRegistrationEnabled
-            && Environment.ProcessPath is string executable&&OfficialUpdates.IsAutomaticInstallPath(executable);
-        mediaDefaults.Loaded+=(_,_)=>{app.SettingsChanged+=UpdateMediaDefaults;UpdateMediaDefaults();};
-        mediaDefaults.Unloaded+=(_,_)=>app.SettingsChanged-=UpdateMediaDefaults;
+        var mediaStatus=UI.Caption("",11,SettingsTheme.Quiet);
+        AutomationProperties.SetAutomationId(mediaStatus,"windows-media-registration-status");
+        Accessibility.Live(mediaStatus);
+        supplements["mediaRegistration"]=mediaStatus;
+        void UpdateMediaDefaults()
+        {
+            var state=LocalMediaRegistration.ReadState(app.DiagnosticMode);
+            bool requested=app.Settings.LocalMediaRegistrationEnabled;
+            string message=app.DiagnosticMode?"Media registration is disabled in diagnostics.":state switch
+            {
+                LocalMediaRegistrationState.Unavailable=>"Install MayBi to offer it in Windows Default apps.",
+                LocalMediaRegistrationState.Unknown=>"Could not check MayBi media registration in Windows.",
+                LocalMediaRegistrationState.Incomplete=>"MayBi media registration is incomplete in Windows.",
+                LocalMediaRegistrationState.Registered when requested=>"Choose which formats MayBi opens in Windows Default apps.",
+                LocalMediaRegistrationState.Registered=>"MayBi is still available in Windows Default apps.",
+                _ when requested||app.LocalMediaRegistrationFailed=>"Could not update MayBi media registration in Windows.",
+                _=>"If Windows still sends a file to MayBi, it opens in the previous app when available."
+            };
+            Accessibility.Announce(mediaStatus,Localization.Text(message));
+            mediaDefaults.IsEnabled=!app.DiagnosticMode;
+        }
+        mediaStatus.Loaded+=(_,_)=>{app.SettingsChanged+=UpdateMediaDefaults;UpdateMediaDefaults();};
+        mediaStatus.Unloaded+=(_,_)=>app.SettingsChanged-=UpdateMediaDefaults;
         UpdateMediaDefaults();
         controls["mediaDefaults"]=mediaDefaults;
 
@@ -70,6 +135,69 @@ public sealed partial class SettingsWindow
             if(app.WindowsShell!=null)app.WindowsShell.Changed-=Update;
         };
         Update();
+    }
+
+    private void AddGeneralExplorerReplacementControls(Dictionary<string, Control> controls, Dictionary<string, FrameworkElement> supplements)
+    {
+        var enable = GeneralSwitch(Draft.ExplorerReplacementEnabled, value =>
+        {
+            Draft.ExplorerReplacementEnabled = value;
+            if (value) Draft.ExplorerStyleEnabled = false;
+        });
+        var restore = GeneralAction("Restore Windows File Explorer", "Restore now", () =>
+        {
+            if (app.RestoreWindowsExplorer())
+                AcceptExplorerReplacementRestore();
+            else
+                SetSaveFeedback("Could not restore the previous File Explorer registration.", true);
+        });
+        var state = UI.Caption("", 11, SettingsTheme.Quiet);
+        AutomationProperties.SetAutomationId(state, "general-explorer-replacement-status");
+        Accessibility.Live(state);
+        controls["explorerReplacement"] = enable;
+        controls["explorerReplacementRestore"] = restore;
+        var explorerDetails = new StackPanel();
+        explorerDetails.Children.Add(state);
+        var provider = IllustratedChoice(new[] { ("MayFiles", "MayFiles"), ("Files", "Files app"), ("Explorer", "Windows File Explorer") },
+            Draft.FileManagerProvider, value => { Draft.FileManagerProvider = value; Update(); });
+        UI.LocalizedName(provider, "File manager");
+        AutomationProperties.SetAutomationId(provider, "file-manager-provider");
+        explorerDetails.Children.Add(UI.Caption("File manager", 12, SettingsTheme.Bone));
+        explorerDetails.Children.Add(provider);
+        explorerDetails.Children.Add(UI.Caption("The selected file manager is used after Apply changes. Windows integration is optional.", 11, SettingsTheme.Quiet));
+        supplements["explorerReplacement"] = explorerDetails;
+
+        void Update()
+        {
+            bool canEnable = app.CanEnableExplorerReplacement;
+            string message = app.DiagnosticMode ? "File Explorer registration is disabled in diagnostics." :
+                !ExplorerLaunch.IsProviderAvailable(Draft.FileManagerProvider) ? "The selected file manager is not installed. Windows File Explorer will be used." :
+                app.ExplorerReplacementActive ? "The selected file manager is registered with Windows." :
+                app.Settings.ExplorerReplacementEnabled ? "The saved File Explorer registration needs attention." :
+                canEnable ? "Windows is using its previous File Explorer handlers." :
+                "Install MayBi before enabling File Explorer integration.";
+            Accessibility.Announce(state, Localization.Text(message));
+            enable.IsEnabled = app.DiagnosticMode || canEnable || Draft.ExplorerReplacementEnabled;
+            restore.IsEnabled = !app.DiagnosticMode;
+        }
+
+        state.Loaded += (_, _) =>
+        {
+            app.SettingsChanged += Update;
+            Update();
+        };
+        state.Unloaded += (_, _) => app.SettingsChanged -= Update;
+        Update();
+    }
+
+    private void AcceptExplorerReplacementRestore()
+    {
+        settingsDraft.AcceptExplorerReplacementDisabled();
+        savedSettings = JsonSerializer.SerializeToElement(app.Settings);
+        draftPending = settingsDraft.IsDirty;
+        UpdateDraftActions();
+        if (current == WindowsIntegrationCategory) Navigate(current);
+        if (!draftPending) SetSaveFeedback("Saved on this device.");
     }
 
     private FrameworkElement GeneralWindowsPreview(string id)

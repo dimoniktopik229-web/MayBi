@@ -60,7 +60,7 @@ internal static class SettingsUxTests
             Assert(SettingsBackdrop.Resolve("Simulated glass",ready,Apply).Actual=="Simulated glass" && calls==0);
             Assert(SettingsBackdrop.Requested(new Settings())=="Solid" && SettingsBackdrop.Requested(new Settings{GlassStyle=false})=="Solid");
             Assert(SettingsBackdrop.Resolve("unknown",ready,Apply).Actual=="Solid" && calls==0);
-            Assert(CustomizationProfile.CustomizationKeys.Contains("SettingsMaterial") && PreferenceReset.Categories["Appearance"].Contains("SettingsMaterial"));
+            Assert(CustomizationProfile.CustomizationKeys.Contains("SettingsMaterial") && PreferenceReset.Categories["SettingsWindowAppearance"].Contains("SettingsMaterial"));
         });
         test("Settings material persists independently and old layouts preserve the selection",()=>
         {

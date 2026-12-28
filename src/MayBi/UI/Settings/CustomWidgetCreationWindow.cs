@@ -205,7 +205,7 @@ public sealed partial class SettingsWindow
         {
             bool active=AutomationProperties.GetAutomationId(card)=="widget-builder-template:"+selected?.Id;
             card.BorderBrush=active?HomeAccentInk():SettingsTheme.LineSoft;
-            card.Background=active?SettingsTheme.LimeGlow:SettingsTheme.Card;
+            card.Background=active?SettingsTheme.IconSurface:SettingsTheme.Card;
             card.BorderThickness=new(active?1.4:1);
             MayFinderAppearance.Preserve(card);
             AutomationProperties.SetItemStatus(card,Localization.Text(active?"Selected":""));

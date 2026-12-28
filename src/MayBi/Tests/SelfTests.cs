@@ -30,6 +30,7 @@ internal static class SelfTests
         NativeBackdropRecoveryTests.Run(Test);
         PetCharactersTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         CaptureToolsTests.Run(Test);
+        LocalMediaEditTests.Run(Test); MediaTimelineProjectTests.Run(Test); BundledFFmpegTests.Run(Test);
         CaptureExpansionTests.Run(Test);CustomWidgetTests.Run(Test);OrganizationFeatureTests.Run(Test);
         CustomWidgetBuilderPlacementTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         ModeFeaturesTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
@@ -39,6 +40,7 @@ internal static class SelfTests
         WallpaperTests.Run(Test);
         WorkshopSceneRendererTests.Run(Test);
         SteamWorkshopPublicCatalogTests.Run(Test);
+        SteamExplorerLibraryTests.Run(Test);
         ShellContentTests.Run(Test);
         MonitoringPerformanceTests.Run(Test);
         WpfOptimizationTests.Run(Test);
@@ -50,6 +52,7 @@ internal static class SelfTests
         MayFinderEdgeMonitoringTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         StartIntegrationTests.Run(Test);
         MayDockTests.Run(Test);
+        DockGenieTests.Run(Test);
         DockAppGroupTests.Run(Test);
         MayDockLibraryTests.Run(Test);
         MayStageRefinementTests.Run(Test);
@@ -59,9 +62,12 @@ internal static class SelfTests
         DockQualityTests.Run(Test);
         MayDockCategorizationTests.Run(Test);
         WindowsShellTests.Run(Test);
+        RunDialogTests.Run(Test);
         MayFinderHideTests.Run(Test);
         ForegroundGameTests.Run(Test);
         VisibilitySyncTests.Run(Test);
+        PetWindowReactionTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
+        StartSparkChoreographyTests.Run((name,pass)=>Test(name,()=>Assert(pass)));
         MayFinderTrayShownPopupTests.Run(Test);
         MayFinderDisplayAudioTests.Run(Test);
         MayFinderWindowProjectionTests.Run(Test);

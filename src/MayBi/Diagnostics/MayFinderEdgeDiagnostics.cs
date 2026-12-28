@@ -37,6 +37,43 @@ internal static class MayFinderEdgeDiagnostics
             StartVisualDiagnostics.Save(rail,Path.Combine(directory,"edge-monitoring-"+style.ToLowerInvariant()+".png"));
             if(style=="Glass")
             {
+                var cpuAppearance=MonitoringWidgetAppearance.Edit(app.Settings,"cpu");
+                string oldStyle=cpuAppearance.Style;
+                cpuAppearance.Style="GlassFill";
+                var menu=rail.DiagnosticOpenPinMenu("cpu");
+                try
+                {
+                    await Task.Delay(140);
+                    menu.UpdateLayout();
+                    var entries=menu.Items.OfType<MenuItem>().ToArray();
+                    check("Monitoring widget context menu gives each action an accessible caption and a glyph",
+                        menu.IsOpen&&entries.Length>5&&entries.All(item=>item.Icon is FrameworkElement&&AutomationProperties.GetName(item).Length>0));
+                    StartVisualDiagnostics.Save(menu,Path.Combine(directory,"widget-context-menu.png"));
+                    var styleMenu=entries.Single(item=>UI.Identity(item)=="Monitoring tile style");
+                    var selectedStyle=styleMenu.Items.OfType<MenuItem>().Single(item=>item.IsChecked);
+                    styleMenu.IsSubmenuOpen=true;
+                    await Task.Delay(120);
+                    selectedStyle.ApplyTemplate();selectedStyle.UpdateLayout();
+                    check("The active widget style keeps its illustration and trailing checkmark",
+                        selectedStyle.Header is Grid&&selectedStyle.Template.FindName("Icon",selectedStyle) is FrameworkElement {Visibility:Visibility.Visible}&&
+                        selectedStyle.Template.FindName("TrailingCheckMark",selectedStyle) is FrameworkElement {Visibility:Visibility.Visible});
+                    styleMenu.IsSubmenuOpen=false;
+                    var tints=entries.Single(item=>UI.Identity(item)=="Widget tint");
+                    tints.IsSubmenuOpen=true;
+                    await Task.Delay(120);
+                    tints.UpdateLayout();
+                    check("Monitoring tint choices provide distinct real color swatches",
+                        tints.Items.OfType<MenuItem>().Select(item=>((Grid)item.Header).Children.OfType<Border>().Single().Background)
+                            .OfType<SolidColorBrush>().Select(brush=>brush.Color).Distinct().Count()>=5);
+                    if(tints.Template.FindName("PART_Popup",tints) is System.Windows.Controls.Primitives.Popup {Child:FrameworkElement panel})
+                        StartVisualDiagnostics.Save(panel,Path.Combine(directory,"widget-context-tints.png"));
+                    CheckMenuForeground(app,menu,tints,"Monitoring widget",check);
+                }
+                finally
+                {
+                    menu.IsOpen=false;
+                    cpuAppearance.Style=oldStyle;
+                }
                 foreach(string id in new[]{"cpu","ram","gpu","network","disk"})
                 {
                     var button=buttons.Single(b=>AutomationProperties.GetAutomationId(b)=="EdgePin:"+id);
@@ -48,5 +85,49 @@ internal static class MayFinderEdgeDiagnostics
         }
         check("Synthetic edge previews never turn on the person's stored pins",MayFinderEdgePolicy.Configured(app.Settings)==before);
         rail.Hide();finder.Widgets.RegisterEdgeDemand(MayFinderEdgeDemand.None);
+        var custom=new CustomWidgetDefinition{Name="Проверка виджета",Blocks=["cpu","ram"],Enabled=true};
+        var widget=new CustomWidgetWindow(app,custom);
+        try
+        {
+            widget.Configure(custom);widget.Show();
+            await Task.Delay(80);
+            var anchor=(FrameworkElement)widget.Content;
+            var menu=anchor.ContextMenu!;
+            menu.PlacementTarget=anchor;menu.IsOpen=true;
+            await Task.Delay(100);menu.UpdateLayout();
+            var actions=menu.Items.OfType<MenuItem>().ToArray();
+            check("Custom widget context menu offers illustrated categories",
+                menu.IsOpen&&actions.Length>=5&&actions.All(item=>item.Icon is FrameworkElement));
+            StartVisualDiagnostics.Save(menu,Path.Combine(directory,"custom-widget-context-menu.png"));
+            var colors=actions.Single(item=>UI.Identity(item)=="Widget tint");
+            colors.IsSubmenuOpen=true;
+            await Task.Delay(100);
+            var choices=colors.Items.OfType<MenuItem>().ToArray();
+            check("Custom widget tint menu keeps its selected state and styled samples",
+                choices.All(item=>item.Icon is FrameworkElement&&item.Header is FrameworkElement)&&choices.Count(item=>item.IsChecked)==1);
+            if(colors.Template.FindName("PART_Popup",colors) is System.Windows.Controls.Primitives.Popup {Child:FrameworkElement panel})
+                StartVisualDiagnostics.Save(panel,Path.Combine(directory,"custom-widget-context-tints.png"));
+            CheckMenuForeground(app,menu,colors,"Custom widget",check);
+            menu.IsOpen=false;
+        }
+        finally{widget.Close();}
+    }
+
+    private static void CheckMenuForeground(App app,ContextMenu menu,MenuItem submenu,string label,Action<string,bool> check)
+    {
+        var visibility=VisibilityCoordinator.For(app);
+        var original=visibility.Current;
+        try
+        {
+            if(submenu.Template.FindName("PART_Popup",submenu) is System.Windows.Controls.Primitives.Popup {Child:Visual child}&&
+                PresentationSource.FromVisual(child) is System.Windows.Interop.HwndSource source)
+            {
+                visibility.DiagnosticPublish(original with{Foreground=source.Handle});
+                check(label+" menu stays open while its submenu owns focus",menu.IsOpen&&submenu.IsSubmenuOpen);
+            }
+            visibility.DiagnosticPublish(original with{Foreground=new IntPtr(1)});
+            check(label+" menu dismisses on unrelated foreground change",!menu.IsOpen);
+        }
+        finally{visibility.DiagnosticPublish(original);}
     }
 }

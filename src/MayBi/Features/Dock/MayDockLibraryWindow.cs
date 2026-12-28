@@ -28,6 +28,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private readonly Canvas tiles=new(){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top,Background=Brushes.Transparent,ClipToBounds=true};
     private readonly StackPanel pages=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
     private readonly TextBox search=new();
+    private readonly CheckBox librarySearchAll=new();
+    private int? pageBeforeSearch;
     private readonly TextBlock placeholder,summary,empty;
     private readonly Button add,refresh,allMode,mineMode,sort,layout;
     private readonly Border editor=new(){CornerRadius=new(18),BorderThickness=new(.8),Padding=new(16),Width=332,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Visibility=Visibility.Collapsed};
@@ -49,6 +51,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private int renderedCatalogRevision=-1;
     private bool catalogRefreshDeferred;
     private bool renderDeferred;
+    private bool pageSnapshotDirty, pageSnapshotCategoryReady;
+    private int pageSnapshotCapacity;
     private MayDockLibraryPolicy.BoardLayout baseLayout;
     private double boardWidth,boardHeight;
     private string? selectedCategory;
@@ -196,13 +200,37 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         pageHover=new(DispatcherPriority.Background,Dispatcher){Interval=TimeSpan.FromMilliseconds(650)};
         viewport.DragLeave+=(_,e)=>{var point=e.GetPosition(viewport);if(point.X<0||point.Y<0||point.X>viewport.ActualWidth||point.Y>viewport.ActualHeight){hoverPage=-1;pageHover.Stop();}};
         pageHover.Tick+=(_,_)=>{pageHover.Stop();if(!closed&&hoverPage>=0){int next=hoverPage;hoverPage=-1;TurnTo(next,false);}};
-        search.TextChanged+=(_,_)=>{if(editing&&!string.IsNullOrWhiteSpace(search.Text)){SavePageName();editing=false;settingsOpen=false;selectedId=null;}placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;pageIndex=0;Render();};
+        search.TextChanged+=(_,_)=>SearchChanged();
         PreviewMouseWheel+=(_,e)=>{if(e.Delta==0||editor.IsMouseOver||widgetLayer.IsMouseOver||widgetPicker!=null)return;long time=Environment.TickCount64;if(time-lastPageTurn>=150){lastPageTurn=time;TurnTo(pageIndex+(e.Delta<0?1:-1));}e.Handled=true;};
         PreviewKeyDown+=OnKey;
         Deactivated+=(_,_)=>CloseIfExternalFocus();
         Closing+=(_,_)=>{SavePageName();if(settingsOpen)coordinator.SaveLibrary();};
-        Closed+=(_,_)=>{closed=true;DisposeLibraryBackdrop();DisposeLibraryExtras();artwork.Clear();pageHover.Stop();if(menu!=null)menu.IsOpen=false;if(child!=null){child.Close();child=null;}};
+        app.SettingsChanged+=InvalidatePageSnapshot;
+        Closed+=(_,_)=>{closed=true;app.SettingsChanged-=InvalidatePageSnapshot;DisposeLibraryBackdrop();DisposeLibraryExtras();artwork.Clear();pageHover.Stop();if(menu!=null)menu.IsOpen=false;if(child!=null){child.Close();child=null;}};
         InitializeLibraryMotion();Configure(monitor);Render();
+    }
+
+    private void SearchChanged()
+    {
+        if(Filtering)
+        {
+            pageBeforeSearch??=pageIndex;
+            if(editing){editing=false;settingsOpen=false;selectedId=null;}
+            pageIndex=0;
+        }
+        else if(pageBeforeSearch is int previousPage)
+        {
+            pageIndex=previousPage;
+            pageBeforeSearch=null;
+        }
+        placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        Render();
+    }
+
+    private void ResetBrowsePage()
+    {
+        pageIndex=0;
+        if(Filtering)pageBeforeSearch=0;
     }
 
     private bool Editing=>editing&&!All&&!Filtering;
@@ -229,6 +257,25 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         done=Tool("Done editing",Localization.Text("Done editing"),ToggleSettings,74);done.Height=32;if(done.Content is TextBlock doneText)doneText.FontSize=12;Grid.SetColumn(done,1);header.Children.Add(done);
         var content=new StackPanel();var scroll=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,1);shell.Children.Add(scroll);
         editorHint.Foreground=Muted;editorHint.FontSize=12;editorHint.TextWrapping=TextWrapping.Wrap;editorHint.Margin=new(0,0,0,14);content.Children.Add(editorHint);
+        var searchSection=LibrarySection(content,"Library search");
+        const string searchCaption="Search the entire library";
+        const string searchHelp="When off, Mine searches your collection and All searches the selected category or collection.";
+        librarySearchAll.Content=Localization.Text(searchCaption);
+        librarySearchAll.Style=(Style)app.FindResource("SettingsSwitch");
+        librarySearchAll.Foreground=Ink;
+        librarySearchAll.Margin=new(0,0,0,6);
+        UI.LocalizedName(librarySearchAll,searchCaption);
+        System.Windows.Automation.AutomationProperties.SetHelpText(librarySearchAll,Localization.Text(searchHelp));
+        librarySearchAll.Click+=(_,_)=>
+        {
+            app.Settings.MayDockLibrarySearchAllApps=librarySearchAll.IsChecked==true;
+            if(Filtering)pageIndex=0;
+            Configure(Monitor,render:false);
+            coordinator.SaveLibrary();
+            Render();
+        };
+        searchSection.Children.Add(librarySearchAll);
+        searchSection.Children.Add(new TextBlock{Text=Localization.Text(searchHelp),Foreground=Muted,FontSize=12,TextWrapping=TextWrapping.Wrap});
         var pageSection=LibrarySection(content,"Library page",mineOnly:true);pageSection.Children.Add(pageTools);
         pageTools.Children.Add(new TextBlock{Text=Localization.Text("Application page name"),Foreground=Muted,FontSize=12,Margin=new(0,0,0,6)});
         var pageRow=new Grid();pageRow.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});pageRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});pageRow.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
@@ -311,6 +358,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         viewport.Margin=editor.Visibility==Visibility.Visible&&!All?new(0,0,editor.Width+14,0):new(0);
         layout.BorderBrush=settingsOpen?Ink:Line;layout.ToolTip=Localization.Text(!All&&Editing?"Done editing":"Library layout");
         if(editor.Visibility!=Visibility.Visible)return;
+        librarySearchAll.IsChecked=app.Settings.MayDockLibrarySearchAllApps;
         editorTitle.Text=Localization.Text(All?"All applications":"This application page");editorHint.Text=Localization.Text("Drag to move; select to resize");editorHint.Visibility=All?Visibility.Collapsed:Visibility.Visible;
         pageTools.Visibility=placementTools.Visibility=selectionTools.Visibility=personalGridTools.Visibility=All?Visibility.Collapsed:Visibility.Visible;
         foreach(var section in libraryMineSections)section.Visibility=All?Visibility.Collapsed:Visibility.Visible;
@@ -389,13 +437,13 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         var next=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==monitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
         var ownerDock=coordinator.LibraryDock??coordinator.Dock;
         double scale=Native.Scale(next);var dockBounds=ownerDock?.DesiredPixels??Rect.Empty;string edge=ownerDock?.SurfaceSettings.MayDockEdge??app.Settings.MayDockEdge;
-        string signature=$"{next.DeviceName}/{next.Bounds}/{scale}/{edge}/{dockBounds}/{Accessibility.HighContrast}/{Motion.SimplifyEffects}/{app.Settings.MayDockLibraryColumns}/{app.Settings.MayDockLibraryRows}/{app.Settings.MayDockLibraryIconSize}/{app.Settings.MayDockLibraryDim}/{app.Settings.MayDockLibraryHorizontalSpacing}/{app.Settings.MayDockLibraryVerticalSpacing}/{app.Settings.MayDockLibraryAllIconSize}/{app.Settings.MayDockLibraryAllHorizontalSpacing}/{app.Settings.MayDockLibraryAllVerticalSpacing}/{app.Settings.MayDockLibraryAllFieldWidth}/{app.Settings.MayDockLibraryAllFieldHeight}/{app.Settings.MayDockLibraryBlur}/{app.Settings.MayDockLibraryShowNames}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{All}/{app.Settings.MayDockLibrarySnapToGrid}";
+        string signature=$"{next.DeviceName}/{next.Bounds}/{scale}/{edge}/{dockBounds}/{Accessibility.HighContrast}/{Motion.SimplifyEffects}/{app.Settings.MayDockLibraryColumns}/{app.Settings.MayDockLibraryRows}/{app.Settings.MayDockLibraryIconSize}/{app.Settings.MayDockLibraryDim}/{app.Settings.MayDockLibraryHorizontalSpacing}/{app.Settings.MayDockLibraryVerticalSpacing}/{app.Settings.MayDockLibraryAllIconSize}/{app.Settings.MayDockLibraryAllHorizontalSpacing}/{app.Settings.MayDockLibraryAllVerticalSpacing}/{app.Settings.MayDockLibraryAllFieldWidth}/{app.Settings.MayDockLibraryAllFieldHeight}/{app.Settings.MayDockLibraryBlur}/{app.Settings.MayDockLibraryShowNames}/{app.Settings.MayDockLibrarySearchAllApps}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{All}/{app.Settings.MayDockLibrarySnapToGrid}/{app.Settings.MayDockSharedAppIcons}";
         ConfigureLibraryBackdrop(next);
         if(signature==layoutSignature)return;layoutSignature=signature;screen=next;
         Width=screen.Bounds.Width/scale;Height=screen.Bounds.Height/scale;
         Left=screen.Bounds.X/scale;Top=screen.Bounds.Y/scale;
         double h=Height,w=Width;
-        root.Margin=new(0);root.Background=Material();
+        root.Margin=new(0);ApplyPageAppearance();
         var inset=Math.Clamp(w*.06,24,100);
         double dockInset=dockBounds.IsEmpty?92:Math.Max(80,(DockPlacement.Horizontal(edge)?dockBounds.Height:dockBounds.Width)/scale+18);
         double left=edge=="Left"?Math.Max(inset,dockInset):inset,right=edge=="Right"?Math.Max(inset,dockInset):inset;
@@ -457,33 +505,52 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     internal void RefreshCatalog()
     {
         if(closed)return;loading=coordinator.LibraryCatalogLoading;failed=coordinator.LibraryCatalogFailed;refresh.IsEnabled=!loading;
-        if(!loading){artwork.Clear();ribbonRenderKey="";}
-        // Background inventory is not a change to the personal collection.
+        if(!loading){InvalidatePageSnapshot();artwork.Clear();ribbonRenderKey="";}
+        // Only the catalog views need a fresh set of tiles after inventory changes.
         // Also never destroy the visual that an active OLE drag is using.
-        if(!All){if(!loading)RenderSmartRibbon();return;}
+        if(!All&&!GlobalSearch){if(!loading)RenderSmartRibbon();return;}
         if(dragging){catalogRefreshDeferred=true;return;}
         if(!loading&&renderedCatalogRevision!=coordinator.LibraryCatalogRevision)Render();else UpdateSummary(shown.Sum(p=>p.Count));
     }
+    private void InvalidatePageSnapshot()=>pageSnapshotDirty=true;
     private void FinishCatalogRefresh(){if(renderDeferred){renderDeferred=false;Render();}if(catalogRefreshDeferred){catalogRefreshDeferred=false;RefreshCatalog();}}
     private void UpdateSummary(int count)
     {
-        summary.Text=SmartCollection is {} collection?$"{count} · {collection.Name}":All&&(loading||preparingCategories)?Localization.Text("Loading installed apps…"):All&&failed?Localization.Text("Installed apps could not be refreshed"):$"{count} · {Localization.Text(All&&selectedCategory!=null?selectedCategory:"Applications")}";
-        empty.Text=count>0?"":All&&loading?Localization.Text("Loading installed apps…"):Filtering?Localization.Text("No installed apps match your search."):Localization.Text(All?"No installed applications were found.":"Your collection is empty. Drag apps from All to Mine, or add an application.");
+        bool useCatalog=All||GlobalSearch;
+        summary.Text=GlobalSearch?$"{count} · {Localization.Text("Entire library")}"
+            :SmartCollection is {} collection?$"{count} · {collection.Name}"
+            :useCatalog&&(loading||preparingCategories)?Localization.Text("Loading installed apps…")
+            :useCatalog&&failed?Localization.Text("Installed apps could not be refreshed")
+            :$"{count} · {Localization.Text(All&&selectedCategory!=null?selectedCategory:"Applications")}";
+        empty.Text=count>0?"":useCatalog&&loading?Localization.Text("Loading installed apps…"):Filtering?Localization.Text("No applications match your search."):Localization.Text(All?"No installed applications were found.":"Your collection is empty. Drag apps from All to Mine, or add an application.");
         bool emptyPage=!All&&!Filtering&&shown.Count>pageIndex&&shown[pageIndex].Count==0;
         if(emptyPage)empty.Text=Localization.Text("This page is empty. Add an application or drag one from another page.");
         empty.Visibility=count==0||emptyPage?Visibility.Visible:Visibility.Collapsed;
     }
     private int Capacity=>!All&&app.Settings.MayDockLibraryPagesInitialized?app.Settings.MayDockLibraryPageCapacity:columns*rows;
     private bool Filtering=>!string.IsNullOrWhiteSpace(search.Text);
-    private void Render(bool animate=false,bool allowDuringDrag=false,bool reuseTiles=false)
+    private bool GlobalSearch=>Filtering&&app.Settings.MayDockLibrarySearchAllApps;
+    private void Render(bool animate=false,bool allowDuringDrag=false,bool reuseTiles=false,bool reusePages=false)
     {
-        if(closed)return;if(dragging&&!allowDuringDrag){renderDeferred=true;return;}ResetLibraryPageMotion();if(All)renderedCatalogRevision=coordinator.LibraryCatalogRevision;
+        if(closed)return;if(dragging&&!allowDuringDrag){renderDeferred=true;return;}ResetLibraryPageMotion();if(All||GlobalSearch)renderedCatalogRevision=coordinator.LibraryCatalogRevision;
         bool ready=coordinator.Fixture||MayDockCategorization.IsReady;
-        var allApps=All?(SmartCollection is {} collection?MayDockLibraryAdvanced.Collection(app.Settings,collection,search.Text,ready):MayDockLibraryPolicy.AllApps(app.Settings,search.Text,categoriesReady:ready)):null;
+        int capacity=Capacity;
+        // Page navigation changes neither membership nor category controls.
+        // A settings/catalog change or pending drag refresh requires a fresh snapshot.
+        bool reuseSnapshot=reusePages&&!pageSnapshotDirty&&!renderDeferred&&!catalogRefreshDeferred&&
+            pageSnapshotCapacity==capacity&&pageSnapshotCategoryReady==ready&&SmartCollection is not {UsedOnly:true};
+        var allApps=!reuseSnapshot&&All&&!GlobalSearch
+            ?SmartCollection is {} collection?MayDockLibraryAdvanced.Collection(app.Settings,collection,search.Text,ready):MayDockLibraryPolicy.AllApps(app.Settings,search.Text,categoriesReady:ready)
+            :null;
         // Geometry sliders do not change Mine's membership. Keep its current
         // page snapshot and avoid normalizing the full collection on each tick.
         var anchor=All&&reuseTiles&&shown.Count>pageIndex?shown[pageIndex].FirstOrDefault():null;
-        if(!reuseTiles||All||shown.Count==0)shown=MayDockLibraryPolicy.Pages(app.Settings,Capacity,search.Text,All,selectedCategory,ready,allApps);
+        if(!reuseSnapshot&&(!reuseTiles||All||shown.Count==0))
+        {
+            shown=MayDockLibraryPolicy.Pages(app.Settings,capacity,search.Text,All,selectedCategory,ready,allApps);
+            pageSnapshotCapacity=capacity;
+            pageSnapshotCategoryReady=ready;
+        }
         if(anchor!=null){int target=shown.ToList().FindIndex(p=>p.Any(a=>MayDockLibraryPolicy.Id(a).Equals(MayDockLibraryPolicy.Id(anchor),StringComparison.OrdinalIgnoreCase)));if(target>=0)pageIndex=target;}
         allMode.Background=All&&!Accessibility.HighContrast?GlassTransparency.Apply(UI.Brush("#8054778F"),minimumAlpha:.3):Fill;mineMode.Background=!All&&!Accessibility.HighContrast?GlassTransparency.Apply(UI.Brush("#8054778F"),minimumAlpha:.3):Fill;
         allMode.BorderBrush=All?(Accessibility.HighContrast?SystemColors.HighlightBrush:GlassTransparency.Apply(UI.Brush("#9CC4E9FF"),minimumAlpha:.3)):Line;
@@ -494,12 +561,17 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         columns=geometry.Columns;rows=geometry.Rows;
         icon=geometry.Icon;cellX=geometry.CellX;cellY=geometry.CellY;tileWidth=geometry.TileWidth;tileHeight=geometry.TileHeight;tiles.Width=geometry.Width;tiles.Height=geometry.Height;
         int count=shown.Sum(p=>p.Count);
+        string searchScope=app.Settings.MayDockLibrarySearchAllApps?"Search the entire library"
+            :!All?"Search in Mine":SmartCollection!=null?"Search this collection":selectedCategory!=null?"Search this category":"Search installed applications";
+        placeholder.Text=Localization.Text(searchScope);
+        search.ToolTip=placeholder.Text;
+        System.Windows.Automation.AutomationProperties.SetHelpText(search,placeholder.Text);
         UpdateSummary(count);
         bool retained=reuseTiles&&visibleButtons.Count==shown[pageIndex].Count&&visibleButtons.Select(b=>b.Tag as string).SequenceEqual(shown[pageIndex].Select(MayDockLibraryPolicy.Id),StringComparer.OrdinalIgnoreCase);
         if(!retained){tiles.Children.Clear();visibleButtons.Clear();}
         sort.Visibility=All?Visibility.Visible:Visibility.Collapsed;
         sort.Background=(app.Settings.MayDockLibrarySortMode!="Original"||app.Settings.MayDockLibrarySortByCategory)&&!Accessibility.HighContrast?GlassTransparency.Apply(UI.Brush("#8054778F"),minimumAlpha:.3):Fill;
-        if(!retained)RenderCategories(allApps);
+        if(!retained&&!reuseSnapshot){RenderCategories(allApps);pageSnapshotDirty=false;}
         int index=0;
         bool snap=MayDockLibraryPolicy.Snap(app.Settings,shown[pageIndex],pageIndex);
         var grid=!All&&!Filtering&&snap?MayDockLibraryPolicy.GridLocations(app.Settings,shown[pageIndex],columns,rows):null;
@@ -520,7 +592,9 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private void RenderCategories(IReadOnlyList<Shortcut>? allApps=null)
     {
         categories.Visibility=All?Visibility.Visible:Visibility.Collapsed;
-        categories.Children.Clear();if(!All)return;
+        categories.Children.Clear();
+        categoryScroll.Visibility=!All?Visibility.Collapsed:GlobalSearch?Visibility.Hidden:Visibility.Visible;
+        if(!All||GlobalSearch)return;
         bool ready=coordinator.Fixture||MayDockCategorization.IsReady;
         var apps=allApps??MayDockLibraryPolicy.AllApps(app.Settings,search.Text,categoriesReady:ready);
         var counts=ready?apps.GroupBy(a=>MayDockCategorization.Category(a,app.Settings)).ToDictionary(g=>g.Key,g=>g.Count()):new Dictionary<string,int>();
@@ -538,7 +612,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
             var label=new TextBlock{Text=Localization.Text(key),Foreground=Ink,FontSize=13,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};Grid.SetColumn(label,1);content.Children.Add(label);
             var total=new TextBlock{Text=ready?count.ToString(System.Globalization.CultureInfo.CurrentCulture):"",Foreground=Muted,FontSize=11,VerticalAlignment=VerticalAlignment.Center,Margin=new(8,0,0,0)};Grid.SetColumn(total,2);content.Children.Add(total);button.Content=content;
             button.ToolTip=Localization.Text(key)+(ready?" · "+count.ToString(System.Globalization.CultureInfo.CurrentCulture):"");
-            button.Click+=(_,_)=>{if(selectedCategory==category&&smartCollectionId==null)return;smartCollectionId=null;selectedCategory=category;pageIndex=0;Render();};categories.Children.Add(button);
+            button.Click+=(_,_)=>{if(selectedCategory==category&&smartCollectionId==null)return;smartCollectionId=null;selectedCategory=category;ResetBrowsePage();Render();};categories.Children.Add(button);
         }
         RenderSmartCollectionCategories();
     }
@@ -610,14 +684,18 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     {
         if(target<0||target>=shown.Count||target==pageIndex)return;
         int direction=Math.Sign(target-pageIndex);
-        TransitionLibraryPage(direction,animate,()=>{FlushLibraryNote();SavePageName();selectedId=null;pageIndex=target;Render(false,true);});
+        TransitionLibraryPage(direction,animate,()=>{FlushLibraryNote();SavePageName();selectedId=null;pageIndex=target;Render(allowDuringDrag:true,reusePages:true);});
     }
     private void ResizeTile(Button button,double size,double width)
     {
         if(button.Content is not StackPanel stack||stack.Children.Count==0||stack.Children[0] is not Border icon)return;
-        icon.Width=size;icon.Height=size;icon.CornerRadius=new(size*.24);
-        if(icon.Child is Image image){image.Width=size;image.Height=size;}
-        else if(icon.Child is FrameworkElement placeholder){placeholder.Width=size*.72;placeholder.Height=size*.72;}
+        icon.Width=size;icon.Height=size;
+        if(!DockIconVisual.ResizeShared(icon,size))
+        {
+            icon.CornerRadius=new(size*.24);
+            if(icon.Child is Image image){image.Width=size;image.Height=size;}
+            else if(icon.Child is FrameworkElement placeholder){placeholder.Width=size*.72;placeholder.Height=size*.72;}
+        }
         if(stack.Children.Count>1&&stack.Children[1] is TextBlock label)label.Width=Math.Max(1,width-10);
         ApplyLibraryArtwork(icon);
     }
@@ -645,9 +723,22 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     internal static void ApplySettingsTileArtwork(Border artwork,string id,Settings settings,MayDockLibraryPageSettings? page)
     {
         var appearance=DockAppearancePolicy.Get(settings,id) with{SizePercent=100,Alignment="Center"};
-        if(appearance.Accent.Length>0||appearance.Background.Length>0)DockAppearancePolicy.ApplyArtwork(artwork,appearance);
         string shape=page?.IconShape is {} custom&&custom!="Inherit"?custom:settings.MayDockLibraryIconShape;
-        ShapeLibraryArtwork(artwork,shape,page?.Shadow??settings.MayDockLibraryShadow,appearance.Background.Length>0);
+        ShapeLibraryArtwork(artwork,shape,page?.Shadow??settings.MayDockLibraryShadow,appearance.Accent.Length>0||appearance.Background.Length>0);
+        // Original may clear the automatic wash, but an explicit accent or
+        // background must remain visible after both loading and resizing.
+        if(appearance.Accent.Length>0||appearance.Background.Length>0)DockAppearancePolicy.ApplyArtwork(artwork,appearance);
+    }
+
+    private async Task<(BitmapSource? Source,bool Custom)> LoadLibraryArtwork(Shortcut item,string? custom,string key,int pixels)
+    {
+        if(custom!=null)
+        {
+            var replacement=await artwork.GetAsync(key,()=>DockFiles.Icon(custom,pixels));
+            if(replacement!=null)return(replacement,true);
+            key+="|fallback";
+        }
+        return(await artwork.GetAsync(key,()=>MayDockLibraryIcons.GetAsync(item,pixels)),false);
     }
 
     internal (int Page,Size Board,Size Viewport,string[] Apps,Rect[] Positions,Rect[] Widgets) DiagnosticPreviewContent()
@@ -669,7 +760,6 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         var stack=CreateLibraryTileContent(name,artworkSize,width,ArtworkPage?.LabelSize??app.Settings.MayDockLibraryLabelSize,out var tile,out var title);
         tile.Tag=id;ApplyLibraryArtwork(tile);
         var manualAppearance=DockAppearancePolicy.Get(app.Settings,id) with{SizePercent=100,Alignment="Center"};
-        if(manualAppearance.Accent.Length>0||manualAppearance.Background.Length>0)DockAppearancePolicy.ApplyArtwork(tile,manualAppearance);
         if(Editing&&locked){title.Text+="  🔒";UI.Named(button,name+" · "+Localization.Text("Icon is locked"));}
         if((ArtworkPage?.ShowNames??app.Settings.MayDockLibraryShowNames)||Editing&&locked)stack.Children.Add(title);
         if(!(Editing&&locked)&&(ArtworkPage?.LabelMode is {} labelMode&&labelMode!="Inherit"?labelMode:app.Settings.MayDockLibraryLabelMode)=="Hover")
@@ -679,7 +769,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         }
         button.Content=stack;
         bool loadingArtwork=false;
-        button.Loaded+=async(_,_)=>{if(loadingArtwork||tile.Child is Image)return;loadingArtwork=true;try
+        button.Loaded+=async(_,_)=>{if(loadingArtwork||tile.Child is Image||DockIconVisual.IsShared(tile))return;loadingArtwork=true;try
         {
             // Use one high-resolution cached source even when the user
             // changes the display density. In particular this selects the
@@ -690,8 +780,12 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
                 ?await Task.Run(()=>MayDockLibraryIcons.ArtworkKey(item,custom,pixels))
                 :MayDockLibraryPolicy.Id(item)+"|"+pixels;
             if(closed||!button.IsLoaded)return;
-            var source=await artwork.GetAsync(key,()=>MayDockLibraryIcons.ResolveAsync(item,custom,pixels));
-            if(!closed&&button.IsLoaded&&source!=null){DockIconVisual.SetImage(tile,source,tile.Width,true);if(manualAppearance.Accent.Length>0||manualAppearance.Background.Length>0)DockAppearancePolicy.ApplyArtwork(tile,manualAppearance);ApplyLibraryArtwork(tile);}
+            var loaded=await LoadLibraryArtwork(item,custom,key,pixels);
+            if(!closed&&button.IsLoaded&&loaded.Source is {} source)
+            {
+                bool shared=app.Settings.MayDockSharedAppIcons&&DockIconVisual.SharedAppEligible(item,loaded.Custom,manualAppearance);
+                DockIconVisual.SetImage(tile,source,tile.Width,true,shared);ApplyLibraryArtwork(tile);
+            }
         }catch(Exception ex){if(!closed)app.Store.Log(ex);}finally{loadingArtwork=false;}};
         bool suppress=false,armed=false,additivePress=false;Point start=new();
         button.Click+=(_,_)=>{if(!suppress){if(Editing)SelectItem(id,additivePress||Keyboard.Modifiers.HasFlag(ModifierKeys.Control));else Launch(item);}suppress=additivePress=false;};
@@ -784,7 +878,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         AddMenu(choice,"Open",()=>Launch(item));
         AddLibraryRibbonPinChoice(choice,id);
         AddAppGroupChoices(choice,item);
-        if(All&&MayDockLibraryCatalog.GroupApps(app.Settings.MayDockLibraryCatalog).FirstOrDefault(g=>MayDockLibraryPolicy.Id(g.Main).Equals(id,StringComparison.OrdinalIgnoreCase)) is {} group&&group.Alternatives.Count>0)
+        if((All||GlobalSearch)&&MayDockLibraryCatalog.GroupApps(app.Settings.MayDockLibraryCatalog).FirstOrDefault(g=>MayDockLibraryPolicy.Id(g.Main).Equals(id,StringComparison.OrdinalIgnoreCase)) is {} group&&group.Alternatives.Count>0)
         {
             var related=new MenuItem{Header=Localization.Text("Related shortcuts")};
             foreach(var alt in group.Alternatives)
@@ -890,7 +984,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         string current=app.Settings.MayDockLibrarySortMode=="Original"&&app.Settings.MayDockLibrarySortByCategory?"Category":app.Settings.MayDockLibrarySortMode;
         foreach(var (mode,caption) in new[]{("Original","Original order"),("NameAscending","Name A–Z"),("NameDescending","Name Z–A"),("Category","Category"),("Recent","Recently added")})
         {
-            var item=AddMenu(choice,caption,()=>{app.Settings.MayDockLibrarySortMode=mode;app.Settings.MayDockLibrarySortByCategory=mode=="Category";pageIndex=0;coordinator.SaveLibrary();Render();});
+            var item=AddMenu(choice,caption,()=>{app.Settings.MayDockLibrarySortMode=mode;app.Settings.MayDockLibrarySortByCategory=mode=="Category";ResetBrowsePage();coordinator.SaveLibrary();Render();});
             item.IsCheckable=true;item.IsChecked=current==mode;
         }
         PresentMenu(anchor,choice);
@@ -927,7 +1021,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     private void SetMode(bool all)
     {
         if(All==all&&smartCollectionId==null)return;
-        TransitionLibraryPage(all?1:-1,true,()=>{FlushLibraryNote();SavePageName();smartCollectionId=null;layoutHistory.Clear();EndLayoutGesture();editing=false;settingsOpen=false;selectedId=null;app.Settings.MayDockLibraryMode=all?"All":"Mine";pageIndex=0;Configure(Monitor,render:false);if(all)PrepareCategories();coordinator.SaveLibrary();Render();});
+        TransitionLibraryPage(all?1:-1,true,()=>{FlushLibraryNote();SavePageName();smartCollectionId=null;layoutHistory.Clear();EndLayoutGesture();editing=false;settingsOpen=false;selectedId=null;app.Settings.MayDockLibraryMode=all?"All":"Mine";ResetBrowsePage();Configure(Monitor,render:false);if(all)PrepareCategories();coordinator.SaveLibrary();Render();});
     }
     private static Button Tool(string caption,string content,Action action,double size,bool alreadyLocalized=false)
     {

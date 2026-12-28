@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 
 namespace MayBi;
 
@@ -14,6 +15,148 @@ internal static class SettingsDraftTests
 
     internal static void Run(Action<string, Action> test)
     {
+        test("Startup service prerequisite failure keeps the complete settings draft without touching registrations",()=>
+        {
+            var live=new Settings{AutoStart=true,StartupMode="Registry",Width=228};live.Normalize();
+            var draft=new SettingsDraft(live);draft.Working.StartupMode="Service";draft.Working.Width=333;
+            var registration=new UnavailableStartupRegistration();bool saved=false,failed=false;
+            try{draft.ApplyTo(live,candidate=>StartupTransition.Apply(registration,candidate.AutoStart,candidate.StartupMode,()=>saved=true));}
+            catch(StartupServiceUnavailableException error){failed=error.State==StartupServiceState.Missing;}
+            Assert(failed&&!saved&&!registration.Touched,"Unavailable service reached persistence, mutation or rollback.");
+            Assert(live.StartupMode=="Registry"&&live.AutoStart&&live.Width==228,"Service failure partially applied other settings.");
+            Assert(draft.IsDirty&&draft.Working.StartupMode=="Service"&&draft.Working.Width==333,"The failed apply discarded the user's draft.");
+        });
+        test("Quick setup preserves mixed Dock states, remembers Finder content and stages modules as one draft",()=>
+        {
+            var live=new Settings
+            {
+                StartMenuEnabled=true, MayDockEnabled=true, MayDockLibraryEnabled=false,
+                MayStageEnabled=true, MayFinderTrafficEnabled=true, MayFinderLeftSlot="Weather"
+            };
+            live.Normalize();
+            var settings=new SettingsDraft(live);
+            var pending=new SettingsDraft(settings.Working);
+            var choices=new DesktopSetupChoices(pending.Working);
+            Assert(!choices.Enabled("dock"),"The partially enabled pair was presented as both enabled.");
+            choices.Stage(pending.Working);
+            Assert(!pending.IsDirty,"Opening and finishing without changes altered the mixed pair.");
+            choices.Set("start",false);
+            choices.Set("dock",true);
+            choices.Set("stage",false);
+            choices.Set("finder",false);
+            choices.Stage(pending.Working);
+            settings.Working.Width=333;
+            Assert(pending.ApplyTo(settings.Working) && settings.Working.Width==333 &&
+                settings.Working.MayDockEnabled && settings.Working.MayDockLibraryEnabled,
+                "Adding setup to the draft lost another edit or missed a paired setting.");
+            Assert(live.StartMenuEnabled && !live.MayDockLibraryEnabled && live.MayStageEnabled &&
+                MayFinderSlotSettings.ActiveSource(live)=="Weather","Staging changed live settings.");
+            settings.ResetFrom(live);
+            Assert(!settings.IsDirty && settings.Working.StartMenuEnabled && !settings.Working.MayDockLibraryEnabled,
+                "Discard did not restore the previous setup.");
+            choices.Stage(settings.Working);
+            string serialized="";
+            Assert(settings.ApplyTo(live,value=>serialized=JsonSerializer.Serialize(value))&&
+                !live.StartMenuEnabled && live.MayDockLibraryEnabled && !live.MayStageEnabled,
+                "Apply did not commit the module choices together.");
+            var saved=JsonSerializer.Deserialize<Settings>(serialized)!;
+            Assert(MayFinderSlotSettings.ActiveSource(saved)=="Hidden" && saved.MayFinderLeftSlot=="Weather",
+                "The hidden Finder capsule lost its last source when serialized.");
+            choices=new(saved);
+            choices.Set("finder",true);
+            choices.Stage(saved);
+            Assert(MayFinderSlotSettings.ActiveSource(saved)=="Weather","Reenabling Finder did not restore its source.");
+            saved.MayFinderLeftSlot="Hidden";
+            choices=new(saved);
+            choices.Set("finder",true);
+            choices.Stage(saved);
+            Assert(MayFinderSlotSettings.ActiveSource(saved)=="Network","An earlier hidden Finder source did not fall back to network.");
+        });
+
+        test("Quick setup closes enabled Dock and Stage in independent profiles and preserves their layout",()=>
+        {
+            var settings=new Settings
+            {
+                MayDockIndependentDisplays=true,
+                MayDockEnabled=true,MayDockLibraryEnabled=true,MayStageEnabled=true,
+                MayDockDisplayProfiles=[new(){MonitorId="synthetic",MayDockEnabled=true,MayStageEnabled=true,MayDockEdge="Right",MayStageEdge="Right"}]
+            };
+            settings.Normalize();
+            var modal=new SettingsDraft(settings);
+            var choices=new DesktopSetupChoices(modal.Working);
+            choices.Set("dock",false);
+            choices.Set("stage",false);
+            choices.Stage(modal.Working);
+            Assert(settings.MayDockDisplayProfiles.Single().MayDockEnabled&&settings.MayDockDisplayProfiles.Single().MayStageEnabled,
+                "Quick setup changed an independent panel in the live profile before Apply.");
+            Assert(modal.ApplyTo(settings) && !settings.MayDockEnabled && !settings.MayDockLibraryEnabled && !settings.MayStageEnabled,
+                "The two module switches did not disable the global settings.");
+            var display=settings.MayDockDisplayProfiles.Single();
+            Assert(!display.MayDockEnabled&&!display.MayStageEnabled&&display.MayDockEdge=="Right"&&display.MayStageEdge=="Right",
+                "Applying left an independent panel enabled or changed its position.");
+        });
+
+        test("File manager choice is draft-only, applies each provider and survives routing restore", () =>
+        {
+            var live = JsonSerializer.Deserialize<Settings>("{}")!;
+            live.Normalize();
+            Assert(!live.ExplorerReplacementEnabled, "An older profile enabled system routing.");
+            foreach (string provider in new[] { "MayFiles", "Files", "Explorer" })
+            {
+                string previous = live.FileManagerProvider;
+                var draft = new SettingsDraft(live);
+                draft.Working.FileManagerProvider = provider;
+                draft.Working.ExplorerReplacementEnabled = true;
+                Assert(live.FileManagerProvider == previous && !live.ExplorerReplacementEnabled,
+                    "Editing the draft changed the live provider or system routing.");
+                var cancelled = new SettingsDraft(live);
+                Assert(cancelled.Working.FileManagerProvider == previous && !cancelled.Working.ExplorerReplacementEnabled,
+                    "Discarding the draft did not preserve saved settings.");
+                Assert(draft.ApplyTo(live) && live.FileManagerProvider == provider && live.ExplorerReplacementEnabled,
+                    "Applying did not save both provider and system opt-in.");
+                double pendingWidth = live.Width + 1;
+                draft.Working.Width = pendingWidth;
+                live.ExplorerReplacementEnabled = false;
+                draft.AcceptExplorerReplacementDisabled();
+                Assert(draft.ApplyTo(live) && !live.ExplorerReplacementEnabled && live.FileManagerProvider == provider && live.Width == pendingWidth,
+                    "Restoring Windows lost the provider, another edit, or left a pending opt-in.");
+            }
+        });
+
+        test("File Explorer styling is opt-in for older preferences and applies through the draft", () =>
+        {
+            var live = JsonSerializer.Deserialize<Settings>("{}")!;
+            live.Normalize();
+            var draft = new SettingsDraft(live);
+            Assert(!live.ExplorerStyleEnabled, "An older profile opted into File Explorer styling.");
+            draft.Working.ExplorerStyleEnabled = true;
+            Assert(draft.IsDirty && !live.ExplorerStyleEnabled, "Editing the draft enabled styling immediately.");
+            bool persisted = false;
+            Assert(draft.ApplyTo(live, candidate => persisted = candidate.ExplorerStyleEnabled) &&
+                persisted && live.ExplorerStyleEnabled, "Applying the draft did not persist the opt-in.");
+        });
+
+        test("File Explorer styling restore keeps unrelated draft edits and cannot be undone by Apply", () =>
+        {
+            foreach (bool savedEnabled in new[] { false, true })
+            {
+                var live = new Settings { ExplorerStyleEnabled = savedEnabled };
+                live.Normalize();
+                var draft = new SettingsDraft(live);
+                draft.Working.Width = 333;
+                draft.Working.ExplorerStyleEnabled = true;
+                live.ExplorerStyleEnabled = false;
+                draft.AcceptExplorerStyleDisabled();
+                Assert(draft.IsDirty && draft.Working.Width == 333 && !draft.Working.ExplorerStyleEnabled,
+                    "Restore did not retain only the unrelated draft edit.");
+                draft.Working.Width = live.Width;
+                Assert(!draft.IsDirty, "Restore left the committed preference out of sync with the draft.");
+                draft.Working.Width = 333;
+                Assert(draft.ApplyTo(live) && !live.ExplorerStyleEnabled && live.Width == 333,
+                    "Applying another edit re-enabled File Explorer styling or discarded the edit.");
+            }
+        });
+
         test("Volume indicator selection survives Apply, disk reload and a new settings draft", () =>
         {
             string directory=Path.Combine(Path.GetTempPath(),"maybi-volume-draft-"+Guid.NewGuid().ToString("N"));
@@ -112,5 +255,13 @@ internal static class SettingsDraftTests
             Assert(live.Width == 228 && draft.IsDirty && draft.Working.Width == 333, "The failed write changed live values or lost the edit.");
             Assert(draft.ApplyTo(live) && live.Width == 333 && !draft.IsDirty, "Retry did not publish the draft.");
         });
+    }
+    private sealed class UnavailableStartupRegistration:IStartupRegistration
+    {
+        internal bool Touched;
+        public void Validate(bool enabled,string mode)=>throw new StartupServiceUnavailableException(StartupServiceState.Missing);
+        public object Capture(){Touched=true;return new object();}
+        public void Change(bool enabled,string mode)=>Touched=true;
+        public void Restore(object snapshot)=>Touched=true;
     }
 }

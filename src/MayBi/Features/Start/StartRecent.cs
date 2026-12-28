@@ -78,9 +78,23 @@ internal sealed partial class CornerStartWindow
         if(!settings.StartContentEnabled)return null;
         var visible=StartContent.Visible(items,settings,expanded);
         if(settings.StartContentMode=="Recommended")return RecommendedVisual(visible,palette,shellIcons,open);
-        var group=new System.Windows.Controls.StackPanel{Margin=new(0,0,0,16)};
+        var group=new System.Windows.Controls.StackPanel{Margin=new(0,0,0,8)};
         var header=new System.Windows.Controls.DockPanel{Margin=new(0,0,0,6)};
         var all=UI.CaptionButton(expanded?"Show less":"All",()=>toggle?.Invoke());all.FontSize=11;all.Padding=new(5,2,5,2);all.MinHeight=22;all.Margin=new(0);all.Background=System.Windows.Media.Brushes.Transparent;all.Foreground=palette.Ink;System.Windows.Controls.DockPanel.SetDock(all,System.Windows.Controls.Dock.Right);header.Children.Add(all);header.Children.Add(UI.Caption("Recent",11,palette.Muted));group.Children.Add(header);
+        if(!expanded && visible.Length>0)
+        {
+            var strip=new System.Windows.Controls.StackPanel{Orientation=System.Windows.Controls.Orientation.Horizontal};
+            foreach(var item in visible)
+            {
+                var button=UI.Button(item.Name,()=>open?.Invoke(item));button.MaxWidth=145;button.MinHeight=30;button.Padding=new(8,4,8,4);
+                button.Margin=new(0,0,5,0);button.Background=CornerStartVisual.RecentTile(palette,settings);button.BorderBrush=palette.Line;button.BorderThickness=new(.5);button.Tag=new System.Windows.CornerRadius(9);button.ToolTip=item.Name+"\n"+Localization.Text(item.Kind);
+                var row=new System.Windows.Controls.DockPanel();var icon=StartLineIcons.Create(item.Kind=="Downloaded"?"download":item.Kind=="Recently installed"?"grid":"notes",16,palette.Ink);
+                icon.Margin=new(0,0,6,0);row.Children.Add(icon);
+                var name=UI.Text(item.Name,10,palette.Ink);name.TextWrapping=System.Windows.TextWrapping.NoWrap;name.TextTrimming=System.Windows.TextTrimming.CharacterEllipsis;name.VerticalAlignment=System.Windows.VerticalAlignment.Center;row.Children.Add(name);button.Content=row;strip.Children.Add(button);
+            }
+            var horizontal=new System.Windows.Controls.ScrollViewer{Content=strip,Margin=new(0,0,7,0),HorizontalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Auto,VerticalScrollBarVisibility=System.Windows.Controls.ScrollBarVisibility.Disabled,CanContentScroll=false};
+            System.Windows.Automation.AutomationProperties.SetAutomationId(horizontal,"StartRecentStrip");group.Children.Add(horizontal);return group;
+        }
         foreach(var item in visible)
         {
             var shortcut=new Shortcut{Name=item.Name,Target=item.Path};
@@ -91,7 +105,7 @@ internal sealed partial class CornerStartWindow
     }
     private static System.Windows.FrameworkElement RecommendedVisual(StartRecentItem[] visible,MayFinderAppearance.Palette palette,bool shellIcons,Action<StartRecentItem>? open)
     {
-        var group=new System.Windows.Controls.StackPanel{Margin=new(0,0,0,16)};
+        var group=new System.Windows.Controls.StackPanel{Margin=new(0,0,0,8)};
         var title=UI.Caption("Recommended",11,palette.Muted);title.Margin=new(0,0,0,4);group.Children.Add(title);
         var grid=new System.Windows.Controls.Grid();System.Windows.Automation.AutomationProperties.SetAutomationId(grid,"StartRecommendations");grid.ColumnDefinitions.Add(new());grid.ColumnDefinitions.Add(new());
         for(int i=0;i<visible.Length;i++)

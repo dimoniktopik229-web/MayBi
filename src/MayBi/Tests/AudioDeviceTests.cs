@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Windows.Threading;
 using NAudio.CoreAudioApi;
 
 namespace MayBi;
@@ -81,6 +83,27 @@ internal static class AudioDeviceTests
             audio.Dispose();audio.ApplyMicrophoneMuteNotification(0,true);
             return changes==2 && !audio.MicrophoneMuted;
         });
+        Test("Audio endpoint names load off the dispatcher and obsolete results are ignored",()=>
+        {
+            var dispatcher=Dispatcher.CurrentDispatcher;
+            using var started=new ManualResetEventSlim();
+            using var release=new ManualResetEventSlim();
+            var published=new List<(string?,string?)>();
+            using var reader=new AudioEndpointNameReader(dispatcher,id=>
+            {
+                if(dispatcher.CheckAccess())throw new InvalidOperationException("Name lookup ran on the UI thread.");
+                if(id=="old"){started.Set();if(!release.Wait(TimeSpan.FromSeconds(2)))throw new TimeoutException();}
+                return id;
+            },(output,mic)=>published.Add((output.Name,mic.Name)));
+            reader.Refresh("old","");
+            try
+            {
+                if(!started.Wait(TimeSpan.FromSeconds(2)))return false;
+                reader.Refresh("new","microphone");
+            }
+            finally{release.Set();}
+            return DispatchUntil(()=>published.Count>0) && published.SequenceEqual(new[]{((string?)"new",(string?)"microphone")});
+        });
         Test("Read-only output enumeration matches active render endpoints",()=>
         {
             using var audio=new AudioService(_=>{});using var enumerator=new MMDeviceEnumerator();
@@ -99,7 +122,8 @@ internal static class AudioDeviceTests
             if(!enumerator.HasDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia))
                 return !audio.Available && audio.DefaultOutputId=="" && audio.Volume==0 && audio.LastError!=null;
             using var expected=enumerator.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
-            return audio.Available && audio.DefaultOutputId==expected.ID && audio.Device==expected.FriendlyName &&
+            string name=expected.FriendlyName;
+            return audio.Available && audio.DefaultOutputId==expected.ID && DispatchUntil(()=>audio.Device==name) &&
                 audio.Volume>=0 && audio.Volume<=1 && audio.Muted==expected.AudioEndpointVolume.Mute;
         });
         Test("Read-only microphone state uses communications with multimedia fallback",()=>
@@ -109,7 +133,8 @@ internal static class AudioDeviceTests
             if(!enumerator.HasDefaultAudioEndpoint(DataFlow.Capture,role))
                 return !audio.MicrophoneAvailable && !audio.MicrophoneMuted && audio.MicrophoneName=="No microphone" && audio.LastError!=null;
             using var expected=enumerator.GetDefaultAudioEndpoint(DataFlow.Capture,role);
-            return audio.MicrophoneAvailable && audio.MicrophoneName==expected.FriendlyName && audio.MicrophoneMuted==expected.AudioEndpointVolume.Mute;
+            string name=expected.FriendlyName;
+            return audio.MicrophoneAvailable && DispatchUntil(()=>audio.MicrophoneName==name) && audio.MicrophoneMuted==expected.AudioEndpointVolume.Mute;
         });
         Test("Repeated audio reads and disposal leave cached device state consistent",()=>
         {
@@ -117,5 +142,18 @@ internal static class AudioDeviceTests
             bool valid=audio.Available?audio.DefaultOutputId.Length>0:audio.DefaultOutputId=="";
             audio.Dispose();return valid && !audio.Available && !audio.MicrophoneAvailable && audio.Peak()==0;
         });
+    }
+
+    private static bool DispatchUntil(Func<bool> condition)
+    {
+        if(condition())return true;
+        var frame=new DispatcherFrame();
+        long deadline=Environment.TickCount64+3_000;
+        var timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(10)};
+        timer.Tick+=(_,_)=>{if(condition()||Environment.TickCount64>=deadline)frame.Continue=false;};
+        timer.Start();
+        try{Dispatcher.PushFrame(frame);}
+        finally{timer.Stop();}
+        return condition();
     }
 }

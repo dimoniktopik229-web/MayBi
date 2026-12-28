@@ -21,6 +21,16 @@ internal static class ToolSettingsPreview
     private static Brush Ink=>Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Ink;
     private static Brush Quiet=>Accessibility.HighContrast?SystemColors.WindowTextBrush:MayFinderAppearance.Muted;
 
+    internal static bool CoversOption(string category,string section,string key)=>category switch
+    {
+        "Content"=>Is(key,"Show context suggestions")||section is "Feature usage" or "Clipboard history" or
+            "Enabled widgets & order" or "Function icons" or "Focus sessions" or "Stopwatch" or "Hover pages" or "Quick access tiles",
+        "DesktopTools"=>section is "Floating notes" or "Microphone ducking" or "File to phone",
+        "Clipboard" or "Weather" or "System" or "Launch" or "ModeFeatures" or "ActivityCapsules" or "CaptureTools" or
+            "OrganizationTools" or "SmartWarnings" or "Wallpapers" or "AI"=>true,
+        _=>false
+    };
+
     internal static FrameworkElement? TryCreate(string category,string section,FrameworkElement source,Settings draft)
     {
         string key=UI.Identity(source);
@@ -114,6 +124,8 @@ internal static class ToolSettingsPreview
             s.DownloadsEnabled?"12:30 · report.pdf":Localization.Text("Off")),
         "Feature usage"=>Island(s,null),
         "Clipboard history"=>Clipboard(key,s),
+        "Enabled widgets & order" when Is(key,"Show Status tab")=>Group(Island(s,"clock",settingsDesktop:true),
+            Note("Clock and battery keep their own switches. Status visibility applies to the compact open panel.")),
         "Enabled widgets & order"=>WidgetPreview(s,WidgetId(key,"widgets")),
         "Function icons"=>FunctionIcon(source,s),
         "Focus sessions"=>Island(s,"focus"),
@@ -153,6 +165,8 @@ internal static class ToolSettingsPreview
     private static FrameworkElement WidgetPreview(Settings draft,string? id,bool hover=false)
     {
         if(id==null)return Island(draft,null,hover,settingsDesktop:true);
+        if(!hover&&id=="system"&&!draft.Widgets.Any(item=>item.Id==id&&item.Enabled))
+            return Group(Note("Off"),Island(draft,null,settingsDesktop:true));
         Settings sample=draft;
         bool temporary=hover?!HoverPagePolicy.Pages(draft).Contains(id):!draft.Widgets.Any(item=>item.Id==id&&item.Enabled);
         if(hover&&id=="system")
@@ -185,7 +199,7 @@ internal static class ToolSettingsPreview
             var selected=view.Tiles.Children.OfType<Button>().FirstOrDefault(tile=>UI.Identity(tile)=="quick-access-tile:"+id);
             if(selected!=null)
             {
-                selected.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Lime;
+                selected.BorderBrush=Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent;
                 selected.BorderThickness=new(1);
             }
         }
@@ -322,25 +336,14 @@ internal static class ToolSettingsPreview
 
     private static FrameworkElement Weather(Settings s)
     {
-        const int condition=2;
-        var sky=new Grid();
-        if(!Accessibility.HighContrast)sky.Children.Add(new WeatherSky{Code=condition,Day=true});
-        var readings=Group(Note("TODAY · DAYLIGHT"),UI.Text(Temperature(s,21),33,Ink),Caption(WeatherService.Condition(condition)),
-            Detail(Localization.Format("Feels {0:0}°  ·  H {1:0}°  L {2:0}°",TemperatureValue(s,21),TemperatureValue(s,23),TemperatureValue(s,16))));
-        var chart=new DockPanel{Margin=new(12,4,8,10)};
-        var artwork=new WeatherArtwork{Code=condition,Day=true,Width=82,Height=68,ReduceMotion=s.ReduceMotion,DecorativeMotion=false};
-        DockPanel.SetDock(artwork,Dock.Right);
-        chart.Children.Add(artwork);
-        chart.Children.Add(readings);
-        sky.Children.Add(chart);
-        var city=UI.Text(s.WeatherCity.Length>0?s.WeatherCity:Localization.Text("Your daily outlook"),11,Quiet);
-        var forecast=Group(Caption("Weather",15),city,sky,Note("Sample forecast. Apply to update the city or units."));
-        return Frame(s,forecast);
+        var sample=WeatherPresentation.Sample(s,DateTimeOffset.Now);
+        var summary=new WeatherSummary(s,compact:true);
+        summary.Update(sample,s.WeatherCity.Length>0?s.WeatherCity:Localization.Text("Your daily outlook"));
+        return Frame(s,Group(Caption("Weather",15),summary,Note("Sample forecast. Apply to save weather settings.")));
     }
 
-    private static double TemperatureValue(Settings s,double celsius)=>s.WeatherUnits=="Fahrenheit"?celsius*1.8+32:celsius;
     private static string Temperature(Settings s,double celsius)=>
-        TemperatureValue(s,celsius).ToString("0",Localization.DisplayCulture)+(s.WeatherUnits=="Fahrenheit"?"°F":"°C");
+        WeatherPresentation.Temperature(WeatherPresentation.FromCelsius(celsius,s.WeatherUnits),s.WeatherUnits);
 
     private static FrameworkElement Clock(Settings s)
     {
@@ -641,6 +644,39 @@ internal static class ToolSettingsPreview
         bool notices=section=="Saved notification history";
         bool enabled=notices?s.PersistNotificationHistory:s.LocalActivityHistory;
         int days=notices?s.NotificationHistoryRetentionDays:s.LocalActivityRetentionDays;
+        if(Is(key,"Keep local activity history","Save notification history on this PC"))
+        {
+            var cells=new UniformGrid{Columns=1,Margin=new(-3,0,-3,0)};
+            cells.SizeChanged+=(_,args)=>
+            {
+                int columns=Math.Clamp((int)(args.NewSize.Width/(98*Accessibility.TextScale)),1,3);
+                if(cells.Columns!=columns)cells.Columns=columns;
+            };
+            var action=Cell("Action","Sample");
+            var outcome=Cell("Retention period",enabled?Localization.Format("{0} days",days):Localization.Text("Waiting for an event"),true);
+            cells.Children.Add(action.Cell);
+            cells.Children.Add(Cell(notices?"Notification history":"MayBi journal",enabled?"On":"Off").Cell);
+            cells.Children.Add(outcome.Cell);
+            var show=UI.CaptionButton("Show sample",()=>
+            {
+                action.Text.Text=Localization.Text(notices?"MayBi reminder":"Screen recording");
+                outcome.Text.Text=enabled?Localization.Format("{0} days",days):Localization.Text("Local storage is off.");
+            });
+            show.HorizontalAlignment=HorizontalAlignment.Left;
+            show.Margin=new(0,6,0,0);
+            return Frame(s,Group(cells,show),new Thickness(10));
+
+            (Border Cell, TextBlock Text) Cell(string title,string value,bool localized=false)
+            {
+                var ink=localized?UI.Text(value,11,Ink):Caption(value,11);
+                ink.FontWeight=FontWeights.SemiBold;
+                var label=UI.Caption(title,10,Quiet);
+                var card=Frame(s,Group(label,ink),new Thickness(7));
+                card.Margin=new Thickness(3,0,3,4);
+                card.CornerRadius=new CornerRadius(7);
+                return (card,ink);
+            }
+        }
         var panel=Group(Caption(notices?"Saved notification history":"Local activity history",14));
         if(Is(key,"Clear local activity history","Clear MayBi notification history"))
         {
@@ -709,20 +745,23 @@ internal static class ToolSettingsPreview
         if(!visible)panel.Children.Add(Note("No warning in this example."));
     }
 
-    private static FrameworkElement Wallpaper(string key,FrameworkElement source,Settings s)
+    internal static FrameworkElement WallpaperOverview(Settings draft)=>Wallpaper("",null,draft);
+
+    private static FrameworkElement Wallpaper(string key,FrameworkElement? source,Settings s)
     {
-        WallpaperEntry? selected=Related<ListBox>(source,"Wallpaper library")?.SelectedItem as WallpaperEntry;
-        string placement=Related<ComboBox>(source,"Image placement")?.SelectedItem as string??"Fill";
-        var displayOption=Related<ComboBox>(source,"Wallpaper display")?.SelectedItem as ComboBoxItem;
+        T? Read<T>(string id) where T:FrameworkElement=>source==null?null:Related<T>(source,id);
+        WallpaperEntry? selected=Read<ListBox>("Wallpaper library")?.SelectedItem as WallpaperEntry;
+        string placement=Read<ComboBox>("Image placement")?.SelectedItem as string??"Fill";
+        var displayOption=Read<ComboBox>("Wallpaper display")?.SelectedItem as ComboBoxItem;
         string display=displayOption?.Tag is WallpaperMonitor monitor?monitor.Name:
             displayOption?.Content as string??Localization.Text("Primary display");
-        int volume=(int)(Related<Slider>(source,"Wallpaper volume")?.Value??0);
+        int volume=(int)(Read<Slider>("Wallpaper volume")?.Value??0);
         var screen=new Grid{Width=280,Height=140,ClipToBounds=true,Background=Accessibility.HighContrast?SystemColors.WindowBrush:Brushes.Black};
         if(displayOption?.Tag is WallpaperMonitor selectedMonitor&&selectedMonitor.Bounds.Width>0)
             screen.Height=Math.Clamp(280d*selectedMonitor.Bounds.Height/selectedMonitor.Bounds.Width,85,240);
         // The library owns the authorized selection and asynchronous thumbnail decode.
         // Reuse an already materialized bitmap from that visual. Do not open a path here.
-        var wallpaperPreview=Parents(source).Select(parent=>Descendants(parent).OfType<Image>()
+        var wallpaperPreview=source==null?null:Parents(source).Select(parent=>Descendants(parent).OfType<Image>()
             .FirstOrDefault(candidate=>candidate.Height==140&&candidate.Source?.IsFrozen==true&&candidate.Visibility==Visibility.Visible))
             .FirstOrDefault(candidate=>candidate!=null);
         ImageSource artwork=wallpaperPreview?.Source??PreviewArtwork.Coast;

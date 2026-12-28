@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -31,12 +30,7 @@ internal static class QuickAccessPickerDiagnostics
             typeof(OverlayWindow).GetMethod("ArmExpandedOutsideClick",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(island,new object[]{true});
             return (OutsideClick)typeof(OverlayWindow).GetField("outside",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(island)!;
         }
-        void MouseDown(OutsideClick hook)
-        {
-            var callback=(Native.HookProc)typeof(OutsideClick).GetField("callback",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(hook)!;
-            var point=new Native.Point{X=-30000,Y=-30000};IntPtr data=Marshal.AllocHGlobal(Marshal.SizeOf<Native.Point>());
-            try{Marshal.StructureToPtr(point,data,false);callback(0,new IntPtr(0x201),data);}finally{Marshal.FreeHGlobal(data);}
-        }
+        void MouseDown(OutsideClick hook)=>hook.InjectForDiagnostic(0x201,new Native.Point{X=-30000,Y=-30000});
         foreach(bool accepted in new[]{false,true})
         {
             await Open();var current=Host().Navigation!;var oldHook=Watch();
@@ -68,6 +62,6 @@ internal static class QuickAccessPickerDiagnostics
             departed.Navigate("tools-record");departed.RefreshCurrent();
         }
         await Settle();check("Leaving during a modal picker invalidates its selection and never reopens the departed page",!departed.IsCurrent && !island.IsVisible && Host().CurrentRoute.Length==0);
-        File.WriteAllText(Path.Combine(directory,"quick-access-picker-scope.txt"),"Real WPF modal ShowDialog nested message loops with a generated file, production picker leases and exact OutsideClick callbacks. No global hook is registered and no physical clicks or private file dialogs are inspected. Production phone file selection method is applied only to the generated path. Actual Windows OpenFileDialog interaction remains a live user check.");
+        File.WriteAllText(Path.Combine(directory,"quick-access-picker-scope.txt"),"Real WPF modal ShowDialog nested message loops with a generated file, production picker leases and synthetic input to the OutsideClick queue. No global hook is registered and no physical clicks or private file dialogs are inspected. Production phone file selection method is applied only to the generated path. Actual Windows OpenFileDialog interaction remains a live user check.");
     }
 }

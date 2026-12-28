@@ -24,6 +24,7 @@ internal static class LibraryWallpaperMotionDiagnostics
         Directory.CreateDirectory(directory);
         void Check(string name, bool pass) => check("Library wallpaper/motion: " + name, pass);
         var evidence = new List<string>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var settings = app.Settings;
         settings.MayDockEnabled = settings.MayDockLibraryEnabled = true;
         settings.MayStageEnabled = false;
@@ -73,7 +74,12 @@ internal static class LibraryWallpaperMotionDiagnostics
             bool Settled() => Math.Abs(Field<TranslateTransform>("libraryPageShift").X) < .001 &&
                 Math.Abs(Field<Grid>("libraryPageSurface").Opacity - 1) < .001 &&
                 typeof(MayDockLibraryWindow).GetField("libraryOutgoingPage", flags)!.GetValue(library) == null;
-            bool ForegroundStable() => Native.GetForegroundWindow() == initialForeground;
+            bool ForegroundStable()
+            {
+                IntPtr current = Native.GetForegroundWindow();
+                evidence.Add($"t={clock.ElapsedMilliseconds}ms; foreground={current}; initialized={initialForeground}; library={libraryHandle}; acquiredLibrary={libraryAcquiredFocus}.");
+                return current == initialForeground;
+            }
             bool MockIntact() => mock.IsVisible && Native.IsWindowVisible(mockHandle) && !Native.IsIconic(mockHandle) && mock.WindowState != WindowState.Minimized;
             bool animated = Motion.Enabled && !Motion.SimplifyEffects && !Accessibility.HighContrast;
             Check("opening uses an opaque wallpaper shell without native desktop backdrop", library.DiagnosticBackdropState is { Origin: "Fixture", Opaque: true, NativeBackdrop: false, Video: false });
@@ -82,6 +88,14 @@ internal static class LibraryWallpaperMotionDiagnostics
             Check("opening settles without changing the initialized foreground", Field<Grid>("root").Opacity == 1 && ForegroundStable());
             Check("synthetic application stays visible and unminimized behind the library", MockIntact());
             Check("synthetic catalogue has multiple real pages", library.PageCount > 1);
+            bool hasBounds = Native.GetWindowRect(libraryHandle, out var libraryBounds);
+            var monitorBounds = screen.Bounds; var workArea = screen.WorkingArea;
+            evidence.Add($"Physical monitor={screen.DeviceName}; scale={Native.Scale(screen)}; monitor bounds={monitorBounds}; Windows work area={workArea}; native library bounds={libraryBounds.Left},{libraryBounds.Top},{libraryBounds.Right},{libraryBounds.Bottom}; WPF size={library.ActualWidth}x{library.ActualHeight} DIP.");
+            Check("native library covers the physical monitor and contains its Windows work area", hasBounds &&
+                libraryBounds.Left == monitorBounds.Left && libraryBounds.Top == monitorBounds.Top &&
+                libraryBounds.Right == monitorBounds.Right && libraryBounds.Bottom == monitorBounds.Bottom &&
+                libraryBounds.Left <= workArea.Left && libraryBounds.Top <= workArea.Top &&
+                libraryBounds.Right >= workArea.Right && libraryBounds.Bottom >= workArea.Bottom);
             var wallpaper = Diagnostics.Descendants(library).OfType<Border>().Single(element => AutomationProperties.GetAutomationId(element) == "LibraryWallpaperOnly");
             byte[] before = Pixels(wallpaper);
             marker.Background = Brushes.Lime; ((TextBlock)marker.Child).Foreground = Brushes.Magenta;
@@ -89,6 +103,16 @@ internal static class LibraryWallpaperMotionDiagnostics
             byte[] after = Pixels(wallpaper);
             Check("changing synthetic window contents cannot enter wallpaper pixels", before.Length > 0 && before.SequenceEqual(after) && !ContainsMarker(after));
             StartVisualDiagnostics.Save(library, Path.Combine(directory, "library-wallpaper-open.png"));
+            foreach (int percent in new[] { 125, 150 })
+            {
+                double renderScale = percent / 100d;
+                string path = Path.Combine(directory, $"library-wallpaper-render-scale-{percent}.png");
+                StartVisualDiagnostics.Save(library, path, renderScale);
+                var frame = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                Check($"WPF render-scale {percent}% preserves the full window raster", frame.PixelWidth == (int)Math.Ceiling(library.ActualWidth * renderScale) &&
+                    frame.PixelHeight == (int)Math.Ceiling(library.ActualHeight * renderScale) &&
+                    Math.Abs(frame.DpiX - 96 * renderScale) < .1 && Math.Abs(frame.DpiY - 96 * renderScale) < .1);
+            }
 
             manager.RaiseLibraryDock();
             var dock = manager.LibraryDock ?? throw new InvalidOperationException("Synthetic library dock missing.");
@@ -100,7 +124,13 @@ internal static class LibraryWallpaperMotionDiagnostics
                 Check("same-monitor main island is above the library shell", Above(islandHandle, libraryHandle));
             else evidence.Add("Main island z-order check skipped: the island is not visible on the library monitor.");
 
-            Turn(1); await Task.Delay(45);
+            var pageSnapshot = Field<IReadOnlyList<List<Shortcut>>>("shown");
+            var categoryButtons = Field<StackPanel>("categories").Children.Cast<UIElement>().ToArray();
+            Turn(1);
+            Check("page navigation retains the catalogue pages and category controls",
+                ReferenceEquals(pageSnapshot, Field<IReadOnlyList<List<Shortcut>>>("shown")) &&
+                categoryButtons.SequenceEqual(Field<StackPanel>("categories").Children.Cast<UIElement>()));
+            await Task.Delay(45);
             Check("forward turn updates the page and moves in the correct direction", library.CurrentPage == 1 && (!animated || Field<TranslateTransform>("libraryPageShift").X > 0));
             Check("page turn preserves the initialized foreground", ForegroundStable());
             StartVisualDiagnostics.Save(library, Path.Combine(directory, "library-wallpaper-forward.png"));
@@ -116,6 +146,7 @@ internal static class LibraryWallpaperMotionDiagnostics
             Check("page transitions never minimize or hide the underlying application", MockIntact());
             library.DiagnosticSearch("125"); await Task.Delay(40);
             Check("search remains immediately usable after rapid transitions", library.VisibleAppCount == 1 && Settled() && ForegroundStable());
+            Check("a new query replaces the catalogue page snapshot", !ReferenceEquals(pageSnapshot, Field<IReadOnlyList<List<Shortcut>>>("shown")));
             library.DiagnosticSearch(""); library.DiagnosticMode(false); await Task.Delay(290);
             Check("Mine mode uses the same settled transition surface", library.VisibleAppCount > 0 && Settled() && ForegroundStable());
             library.DiagnosticMode(true); await Task.Delay(290);
@@ -141,6 +172,8 @@ internal static class LibraryWallpaperMotionDiagnostics
             {
                 "Only owned synthetic windows and catalogue entries are used. No desktop/application screenshot is used as wallpaper.",
                 "PNGs are WPF renders of the library window; native HWND z-order, foreground and visibility are checked separately.",
+                "The 125% and 150% PNGs are WPF render-scale checks, not physical monitor DPI transitions. Bounds and scale above describe the one actual monitor used.",
+                "Foreground acceptance is strict equality with the initialized foreground; a transfer away from an acquired Library HWND fails. A separate visible native-input fixture requires the Library HWND to receive real keyboard messages.",
                 "Fixture backdrop is a deterministic neutral wallpaper. Actual Windows image/video wallpaper loading is outside this synthetic suite."
             }));
         }

@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shell;
+
+namespace MayBi;
+
+public sealed partial class SettingsWindow
+{
+    private const string SettingsWindowAppearanceCategory="SettingsWindowAppearance";
+    private SettingsMaterialPreviewWindow? settingsMaterialPreviewWindow;
+
+    private void SettingsWindowAppearancePage()
+    {
+        appearanceRows.Clear();
+        var choice=new ComboBox
+        {
+            ItemsSource=SettingsBackdrop.Choices,ItemTemplate=Localization.OptionTemplate,
+            SelectedItem=SettingsBackdrop.Requested(Draft),HorizontalContentAlignment=HorizontalAlignment.Stretch
+        };
+        choice.SelectionChanged+=(_,_)=>
+        {
+            if(choice.SelectedItem is not string material)return;
+            Draft.SettingsMaterial=material;
+            Save();
+        };
+        var reset=GeneralAction("Reset this category","Reset preferences",()=>
+        {
+            Draft.SettingsMaterial=FactoryDefaults.Create().SettingsMaterial;
+            Save();Navigate(current);
+        });
+        var editors=new Dictionary<string,AppearanceEditor>(StringComparer.Ordinal)
+        {
+            ["material"]=new(choice,()=>Localization.Text(SettingsBackdrop.Requested(Draft))),
+            [AppearanceReset.Id]=new(reset)
+        };
+        BuildAppearanceRows([Array.Find(AppearanceGroups,group=>group.Section=="Settings material")!],editors);
+    }
+
+    private void OpenSettingsMaterialPreview()
+    {
+        if(settingsMaterialPreviewWindow is {IsVisible:true} existing)
+        {
+            existing.Refresh(Draft);existing.Activate();return;
+        }
+        var comparison=new SettingsMaterialPreviewWindow(Draft){Owner=this};
+        settingsMaterialPreviewWindow=comparison;
+        comparison.Closed+=(_,_)=>settingsMaterialPreviewWindow=null;
+        comparison.Show();
+    }
+
+    // These are the normal Settings controls and paint, with synthetic content.
+    // DWM requires an ordinary HWND, so inline paint never pretends to blur the desktop.
+    private FrameworkElement CreateSettingsMaterialContents(Settings source,bool native,bool inline=true)
+    {
+        bool light=AppearancePreviewPaint.IsLight(source,ThemeInk.SystemLight);
+        Brush ink=Accessibility.HighContrast?SystemColors.WindowTextBrush:light?UI.Brush("#242327"):UI.Brush("#EEEAE4");
+        Brush quiet=Accessibility.HighContrast?SystemColors.WindowTextBrush:light?UI.Brush("#58545C"):UI.Brush("#C7C1BA");
+        string material=SettingsBackdrop.Requested(source);
+        var body=new StackPanel{Margin=new(16,10,16,14)};
+        var heading=UI.Caption("Settings window",18,ink);heading.FontWeight=FontWeights.Bold;
+        body.Children.Add(heading);
+        var help=UI.Caption("The preview uses your draft settings.",12,quiet);help.Margin=new(0,3,0,12);body.Children.Add(help);
+        var input=UI.Input("Settings search example",Localization.Text("Settings window"));
+        input.IsReadOnly=true;input.FontSize=13*Accessibility.TextScale;
+        AutomationProperties.SetAutomationId(input,"settings-material-preview-input");
+        body.Children.Add(input);
+        var label=UI.Caption("Settings material",13,ink);label.Margin=new(0,12,0,4);label.FontWeight=FontWeights.SemiBold;body.Children.Add(label);
+        var choice=new ComboBox
+        {
+            ItemsSource=SettingsBackdrop.Choices,ItemTemplate=Localization.OptionTemplate,
+            SelectedItem=material,IsHitTestVisible=false,Focusable=false,MinHeight=34,
+            HorizontalContentAlignment=HorizontalAlignment.Stretch
+        };
+        KeyboardNavigation.SetTabNavigation(choice,KeyboardNavigationMode.None);
+        body.Children.Add(choice);
+        var status=UI.Caption(!inline?"Native material preview · no settings are saved":"Open the native preview to compare the Windows backdrop.",12,quiet);
+        status.Margin=new(0,12,0,0);body.Children.Add(status);
+        UIElement readingBody=body;
+        if(inline)
+        {
+            var shell=new Grid();
+            shell.RowDefinitions.Add(new(){Height=new GridLength(42)});shell.RowDefinitions.Add(new());
+            var caption=CreateSettingsCaption(this,false);
+            caption.IsHitTestVisible=false;caption.Focusable=false;
+            KeyboardNavigation.SetTabNavigation(caption,KeyboardNavigationMode.None);
+            var title=UI.Caption("MayBi · Settings",13,ink);title.Margin=new(16,0,145,0);title.VerticalAlignment=VerticalAlignment.Center;
+            title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
+            caption.Children.Insert(0,title);shell.Children.Add(caption);
+            Grid.SetRow(body,1);shell.Children.Add(body);readingBody=shell;
+        }
+        var content=new Border
+        {
+            Child=readingBody,Background=Accessibility.HighContrast?SystemColors.WindowBrush:
+                SettingsWindowPaint(light,material!="Solid",native),BorderBrush=Accessibility.HighContrast?SystemColors.WindowTextBrush:
+                UI.Brush(light?"#C6C2BD":"#514B47"),BorderThickness=new(1),CornerRadius=new(10)
+        };
+        AutomationProperties.SetAutomationId(content,"settings-material-preview-components");
+        ThemeInk.SetTone(content,light?Tone.Light:Tone.Dark);
+        MayFinderAppearance.Preserve(content);
+        return content;
+    }
+
+    private sealed class SettingsMaterialPreviewWindow : Window
+    {
+        private readonly Grid frame=new();
+        private readonly Border body=new();
+        private readonly StackPanel reading=new();
+        private readonly TextBlock result=UI.Text("",12);
+        private Settings source;
+        internal SettingsMaterialPreviewWindow(Settings draft)
+        {
+            source=new SettingsDraft(draft).Working;
+            Title=Localization.Text("Preview native Settings window");
+            Width=700;Height=420;MinWidth=420;MinHeight=320;
+            WindowStartupLocation=WindowStartupLocation.CenterOwner;
+            WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.CanResize;
+            AllowsTransparency=false;UseLayoutRounding=true;
+            FontFamily=SettingsTheme.Body;FontSize=13;
+            AutomationProperties.SetAutomationId(this,"settings-material-native-window");
+            WindowChrome.SetWindowChrome(this,new WindowChrome
+            {
+                CaptionHeight=42,ResizeBorderThickness=new(6),CornerRadius=new(10),
+                GlassFrameThickness=new(0),UseAeroCaptionButtons=false
+            });
+            frame.RowDefinitions.Add(new(){Height=new GridLength(42)});
+            frame.RowDefinitions.Add(new());
+            var caption=CreateSettingsCaption(this);
+            var title=UI.Caption("Settings window",14);title.Margin=new(16,0,145,0);title.VerticalAlignment=VerticalAlignment.Center;
+            title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
+            caption.Children.Insert(0,title);frame.Children.Add(caption);
+            body.Margin=new(16,4,16,12);Grid.SetRow(body,1);frame.Children.Add(body);
+            body.Child=UI.Scroll(reading);
+            result.TextWrapping=TextWrapping.Wrap;result.TextTrimming=TextTrimming.None;
+            result.VerticalAlignment=VerticalAlignment.Top;result.Margin=new(2,10,2,4);
+            AutomationProperties.SetAutomationId(result,"settings-material-native-status");
+            Content=frame;
+            SourceInitialized+=(_,_)=>Refresh(source);
+            PreviewKeyDown+=(_,args)=>{if(args.Key==Key.Escape){Close();args.Handled=true;}};
+        }
+        internal void Refresh(Settings draft)
+        {
+            source=new SettingsDraft(draft).Working;
+            var hwnd=new WindowInteropHelper(this).Handle;
+            if(hwnd==IntPtr.Zero)return;
+            bool light=AppearancePreviewPaint.IsLight(source,ThemeInk.SystemLight);
+            SettingsBackdrop.ApplyColorMode(hwnd,!light);
+            var actual=SettingsBackdrop.Resolve(SettingsBackdrop.Requested(source),
+                SettingsBackdrop.ReadConditions() with {HighContrast=Accessibility.HighContrast},type=>SettingsBackdrop.Apply(hwnd,type));
+            if(!actual.Native)SettingsBackdrop.Apply(hwnd,1);
+            WindowChrome.GetWindowChrome(this).GlassFrameThickness=actual.Native?new Thickness(-1):new Thickness(0);
+            if(HwndSource.FromHwnd(hwnd)?.CompositionTarget is {} composition)
+                composition.BackgroundColor=actual.Native?Colors.Transparent:light?Colors.White:Color.FromRgb(17,18,20);
+            Background=Brushes.Transparent;
+            frame.Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsWindowPaint(light,actual.Actual!="Solid",actual.Native);
+            Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:light?UI.Brush("#242327"):UI.Brush("#EEEAE4");
+            ThemeInk.SetTone(frame,light?Tone.Light:Tone.Dark);
+            SettingsTheme.UpdateChromeResources(Resources);SettingsChoiceMenu.UpdateColors(Resources);
+            // The owner constructs the same reusable reading surface as the inline preview.
+            reading.Children.Clear();
+            if(Owner is SettingsWindow owner)
+            {
+                var controls=owner.CreateSettingsMaterialContents(source,actual.Native,false);
+                controls.VerticalAlignment=VerticalAlignment.Top;
+                reading.Children.Add(controls);
+            }
+            reading.Children.Add(result);
+            result.Text=Localization.Format("Requested: {0}. Actual: {1}. {2}",Localization.Text(actual.Requested),Localization.Text(actual.Actual),Localization.Text(actual.Reason));
+            result.Foreground=Foreground;
+            AutomationProperties.SetItemStatus(this,actual.Actual);
+        }
+    }
+}

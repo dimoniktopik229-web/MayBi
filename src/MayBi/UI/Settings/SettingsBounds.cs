@@ -15,7 +15,7 @@ public sealed partial class SettingsWindow
     internal static Rect FitWorkingArea(Rect bounds,Rect area,double scale)
     {
         double width=Math.Min(bounds.Width,area.Width),height=Math.Min(bounds.Height,area.Height);
-        width=Math.Max(Math.Min(760*scale,area.Width),width);height=Math.Max(Math.Min(300*scale,area.Height),height);
+        width=Math.Max(Math.Min(MinimumSettingsWidth*scale,area.Width),width);height=Math.Max(Math.Min(300*scale,area.Height),height);
         return new(Math.Clamp(bounds.X,area.Left,area.Right-width),Math.Clamp(bounds.Y,area.Top,area.Bottom-height),width,height);
     }
     private void InitializeSettingsBounds()
@@ -57,7 +57,7 @@ public sealed partial class SettingsWindow
         try
         {
             double scale=Native.Scale(screen);var work=screen.WorkingArea;var area=new Rect(work.Left,work.Top,work.Width,work.Height);
-            MinWidth=Math.Min(760,area.Width/scale);MinHeight=Math.Min(300,area.Height/scale);
+            MinWidth=Math.Min(MinimumSettingsWidth,area.Width/scale);MinHeight=Math.Min(300,area.Height/scale);
             if(!Native.GetWindowRect(settingsHandle,out var native))return;
             var bounds=new Rect(native.Left,native.Top,native.Right-native.Left,native.Bottom-native.Top);
             if(initial)

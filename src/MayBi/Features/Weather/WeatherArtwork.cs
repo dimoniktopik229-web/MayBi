@@ -4,11 +4,48 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Collections.Generic;
 namespace MayBi;
-
 // Vector artwork: one retained idle transform, only while visible and motion is enabled.
 internal sealed class WeatherArtwork : FrameworkElement
 {
+    private static readonly Dictionary<string,BitmapSource> images=new();
+    internal static string ConditionAsset(int code)=>code switch
+    {
+        45 or 48=>"fog",
+        >=95=>"storm",
+        >=71 and <=77 or 85 or 86=>"snow",
+        >=51 and <=67 or >=80 and <=82=>"rain",
+        >=2=>"overcast",
+        _=>"sun"
+    };
+    private static BitmapSource Artwork(string name)
+    {
+        if(images.TryGetValue(name,out var saved))return saved;
+        var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;
+        image.UriSource=new Uri("pack://application:,,,/Assets/VisualPreviews/weather-"+name+".png");image.EndInit();image.Freeze();
+        // The original transparent assets have differently sized margins. Trim
+        // their empty area once so heroes and forecast glyphs share a visual scale.
+        var readable=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
+        int width=image.PixelWidth,height=image.PixelHeight,stride=width*4;
+        var pixels=new byte[height*stride];
+        readable.CopyPixels(pixels,stride,0);
+        int left=width,right=0,top=height,bottom=0;
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++)
+        {
+            if(pixels[y*stride+x*4+3]<36)continue;
+            left=Math.Min(left,x);right=Math.Max(right,x);
+            top=Math.Min(top,y);bottom=Math.Max(bottom,y);
+        }
+        if(right<=left||bottom<=top)return images[name]=image;
+        int padding=Math.Max(2,Math.Min(right-left,bottom-top)/12);
+        left=Math.Max(0,left-padding);top=Math.Max(0,top-padding);
+        right=Math.Min(width-1,right+padding);bottom=Math.Min(height-1,bottom+padding);
+        var artwork=new CroppedBitmap(image,new Int32Rect(left,top,right-left+1,bottom-top+1));
+        artwork.Freeze();
+        return images[name]=artwork;
+    }
     internal int Code {get;set;}
     internal bool Day {get;set;}=true;
     internal bool ReduceMotion {get;set;}
@@ -32,6 +69,13 @@ internal sealed class WeatherArtwork : FrameworkElement
     }
     protected override void OnRender(DrawingContext dc)
     {
+        // Preserve the approved image colors in every theme. Clear nights retain the moon below.
+        if(Day || Code>=2)
+        {
+            var image=Artwork(ConditionAsset(Code));double scale=Math.Min(ActualWidth/image.PixelWidth,ActualHeight/image.PixelHeight);
+            double width=image.PixelWidth*scale,height=image.PixelHeight*scale;
+            dc.DrawImage(image,new Rect((ActualWidth-width)/2,(ActualHeight-height)/2,width,height));return;
+        }
         base.OnRender(dc);dc.PushTransform(new ScaleTransform(ActualWidth/132,ActualHeight/110));
         bool rain=Code is >=51 and <=67 or >=80 and <=82 or >=95,snow=Code is >=71 and <=77 or 85 or 86,cloud=Code>=2;
         Brush sky=UI.Brush(Day?"#FFD888":"#D3DDFB");

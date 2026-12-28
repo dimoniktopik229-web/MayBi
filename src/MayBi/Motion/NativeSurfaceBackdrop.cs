@@ -36,6 +36,7 @@ internal sealed class NativeSurfaceBackdrop:IDisposable
     internal IntPtr Handle=>host.Handle;
     internal bool MaterialActive=>enabled&&firstCommitReady&&visual.IsVisible;
     internal bool RequestedEnabled=>enabled;
+    internal float CurrentOpacity=>retainedOpacity;
     internal bool FirstCommitPending=>firstCommitStarted&&!firstCommitReady&&!disposed;
     private (int Width,int Height,double Radius,double Scale,double Reveal)? lastGeometry;
     private System.Windows.Media.Geometry? lastContour;

@@ -19,12 +19,15 @@ public sealed partial class Settings
     public List<StartCommandAlias> StartCommandAliases {get;set;}=new();
     public Dictionary<string,string> StartPreferredAppVariants {get;set;}=new(StringComparer.OrdinalIgnoreCase);
     public bool StartMenuPlayful {get;set;}=true;
+    public string StartMenuIconStyle {get;set;}="Concept10";
     public bool StartMenuEnabled {get;set;}=true;
     public string StartMenuCorner {get;set;}="BottomRight";
     public string StartMenuMonitor {get;set;}="";
     internal void NormalizeStartMenu()
     {
         NormalizeStartContent();
+        NormalizeStartBackground();
+        StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);
         if(Array.IndexOf(CornerStartLayout.Corners,StartMenuCorner)<0)StartMenuCorner="BottomRight";
         StartMenuMonitor??="";StartEverythingPath??="";StartSearchBrowser??="";
         if(Array.IndexOf(StartWebSearch.Engines,StartSearchEngine)<0)StartSearchEngine="Google";
@@ -54,7 +57,7 @@ internal static class CornerStartLayout
     internal static Geometry Contour(Rect box,double progress,string corner)
     {
         // The corner touching the two screen edges stays square. The opposite corner is the drop's belly.
-        double belly=50-14*Math.Clamp(progress,0,1),shoulder=34*Math.Clamp(progress,0,1);
+        double belly=50-32*Math.Clamp(progress,0,1),shoulder=18*Math.Clamp(progress,0,1);
         double tl=shoulder,tr=shoulder,br=shoulder,bl=shoulder;
         switch(corner){case "TopLeft":tl=0;br=belly;break;case "TopRight":tr=0;bl=belly;break;case "BottomLeft":bl=0;tr=belly;break;default:br=0;tl=belly;break;}
         double limit=Math.Min(box.Width,box.Height)/2;

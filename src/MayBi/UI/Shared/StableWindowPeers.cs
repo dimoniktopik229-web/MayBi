@@ -14,4 +14,11 @@ internal sealed class StableWindowPeer:WindowAutomationPeer
 public class StableWindow:Window
 {
     protected override AutomationPeer OnCreateAutomationPeer()=>new StableWindowPeer(this);
+
+    protected override void OnSourceInitialized(System.EventArgs args)
+    {
+        base.OnSourceInitialized(args);
+        if (Application.Current is App app)
+            app.WindowBorders?.WindowOpened(this);
+    }
 }

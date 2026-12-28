@@ -19,7 +19,7 @@ internal static class Installer
         bool silent=args.Contains("--silent");
         if(silent)
         {
-            try {string target=InstallPaths.FromArguments(args,InstallDirectory);Install(target);if(args.Contains("--launch"))Launch(target);}
+            try {string target=InstallPaths.FromArguments(args,InstallDirectory);Install(target,sceneHostPackage:SceneHostPackage(args));if(args.Contains("--launch"))Launch(target);}
             catch(Exception ex) {File.WriteAllText(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath)!,"install-error.txt"),ex.ToString());Environment.ExitCode=1;}
             return;
         }
@@ -47,12 +47,21 @@ internal static class Installer
         var button=UI.CaptionButton("Install MayBi",()=>{},true);button.Click+=(_,_)=>
         {
             button.IsEnabled=false;
-            try {string target=InstallPaths.Validate(folder.Text.Trim());Install(target,startupChoice.IsChecked==true);if(launch.IsChecked==true)Launch(target);window.Close();}
+            try {string target=InstallPaths.Validate(folder.Text.Trim());Install(target,startupChoice.IsChecked==true,SceneHostPackage(args));if(launch.IsChecked==true)Launch(target);window.Close();}
             catch(Exception ex) {state.Text=Localization.Text("Installation failed: ")+ex.Message;button.IsEnabled=true;}
         };panel.Children.Add(button);window.Content=panel;return window;
     }
+    private static string? SceneHostPackage(string[] args)
+    {
+        int index=Array.IndexOf(args,"--scene-host-dir");
+        if(index<0)return null;
+        if(index+1>=args.Length||args.Count(value=>value=="--scene-host-dir")!=1||
+            !Path.IsPathFullyQualified(args[index+1])||args[index+1].StartsWith(@"\\",StringComparison.Ordinal))
+            throw new IOException("--scene-host-dir needs one local package directory with a full drive path.");
+        return args[index+1];
+    }
     private static void Launch(string folder)=>Process.Start(new ProcessStartInfo(Path.Combine(folder,"MayBi.exe")){UseShellExecute=true});
-    internal static void Install(string? directory=null,bool? startWithWindows=null)
+    internal static void Install(string? directory=null,bool? startWithWindows=null,string? sceneHostPackage=null)
     {
         ValidateArchitecture(Environment.ProcessPath??throw new IOException("Installer executable is unavailable."));
         string previous=InstallDirectory;string target=InstallPaths.Validate(directory??previous);
@@ -69,16 +78,27 @@ internal static class Installer
         Directory.CreateDirectory(target);
         string source=Environment.ProcessPath!;string executable=Path.Combine(target,"MayBi.exe");
         if(!Path.GetFileName(source).StartsWith("MayBi",StringComparison.OrdinalIgnoreCase))throw new IOException("Use MayBi-Setup.exe to install the app.");
+        if(sceneHostPackage!=null)WallpaperSceneHost.Install(sceneHostPackage,target);
         if(!string.Equals(source,executable,StringComparison.OrdinalIgnoreCase))
         {
             File.Copy(source,executable+".new",true);File.Move(executable+".new",executable,true);
         }
+        ExplorerRoutingRegistration.MaintainAfterInstall(Path.Combine(previous,"MayBi.exe"),executable);
         RemoveRetiredHostFiles(target,source);
         File.WriteAllText(Path.Combine(target,"Uninstall.ps1"),Uninstaller);
-        foreach(var name in new[]{"LICENSE","START-SHELL-APACHE-LICENSE.txt","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt"})
+        foreach(var name in new[]{"LICENSE","START-SHELL-APACHE-LICENSE.txt","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt","FILES-SHELL-SELECTION-LICENSE.txt","FFmpeg-NOTICE.txt","STEAM-GAMES-IN-EXPLORER-LICENSE.txt","MACOS-MINIMIZE-ANIMATION-LICENSE.txt","FILE-OPERATION-STYLER-GPL-3.0.txt"})
         {
             using var license=typeof(Installer).Assembly.GetManifestResourceStream("MayBi."+name);
             if(license!=null){using var reader=new StreamReader(license);File.WriteAllText(Path.Combine(target,name),reader.ReadToEnd());}
+        }
+        const string previewSourceName = "MayBi.FileOperationPreview-1.5.0-source.zip";
+        using (var sourceArchive = typeof(Installer).Assembly.GetManifestResourceStream("MayBi." + previewSourceName))
+        {
+            if (sourceArchive != null)
+            {
+                using var output = File.Create(Path.Combine(target, previewSourceName));
+                sourceArchive.CopyTo(output);
+            }
         }
         object? shell=null,shortcut=null;
         try
@@ -94,17 +114,17 @@ internal static class Installer
         using var key=Registry.CurrentUser.CreateSubKey(UninstallKey);
         key.SetValue("DisplayName","MayBi");key.SetValue("DisplayVersion",typeof(App).Assembly.GetName().Version!.ToString(3));key.SetValue("Publisher","MayBi");key.SetValue("InstallLocation",target);key.SetValue("DisplayIcon",executable);
         key.SetValue("UninstallString","powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \""+Path.Combine(target,"Uninstall.ps1")+"\"");
-        key.SetValue("QuietUninstallString","powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \""+Path.Combine(target,"Uninstall.ps1")+"\" -Quiet");
+        key.SetValue("QuietUninstallString","powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \""+Path.Combine(target,"Uninstall.ps1")+"\" -Quiet -KeepData");
         key.SetValue("NoModify",1,RegistryValueKind.DWord);key.SetValue("NoRepair",1,RegistryValueKind.DWord);key.SetValue("EstimatedSize",(int)(new FileInfo(executable).Length/1024),RegistryValueKind.DWord);
         // On update, retain autostart preference while updating a prior executable path to the installed copy.
-        using var startup=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-        bool startupEnabled=startWithWindows??(StartupService.Enabled() || !HasSavedPreferences && FactoryDefaults.Create().AutoStart);
-        if(startupEnabled)
+        var startupSettings=HasSavedPreferences?new Store().Load<Settings>("settings"):FactoryDefaults.Create();StartupService.Reconcile(startupSettings);
+        bool startupEnabled=startWithWindows??(startupSettings.AutoStart || !HasSavedPreferences && FactoryDefaults.Create().AutoStart);
+        StartupService.ApplyWithRollback(startupEnabled,startupSettings.StartupMode,()=>{});
+        if (!string.Equals(previous, target, StringComparison.OrdinalIgnoreCase))
         {
-            startup.SetValue("MayBi","\""+executable+"\" --background");
+            LocalMediaRegistration.MaintainAfterInstall(Path.Combine(previous, "MayBi.exe"), executable);
+            RemovePreviousFiles(previous,source);
         }
-        else startup.DeleteValue("MayBi",false);
-        if(!string.Equals(previous,target,StringComparison.OrdinalIgnoreCase))RemovePreviousFiles(previous,source);
     }
     // Only migration cleanup: the application no longer contains a separate renderer/worker.
     internal static readonly string[] RetiredHostFiles={"MayBi.UI.exe","MayBi.Core.exe","MayBi.ico","NATIVE-ThirdPartyNotices.txt","RUST-Library-COPYRIGHT.html"};
@@ -117,7 +137,7 @@ internal static class Installer
     {
         RemoveRetiredHostFiles(folder,source);
         // Moving an installation removes only shipped files, never unrelated files.
-        foreach(string name in new[]{"MayBi.exe","Uninstall.ps1","LICENSE","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt"})
+        foreach(string name in new[]{"MayBi.exe","Uninstall.ps1","MayBi.FileOperationPreview-1.5.0-source.zip","LICENSE","START-SHELL-APACHE-LICENSE.txt","EVERYTHING-ES-LICENSE.txt","LUCIDE-LICENSE.txt","MANROPE-OFL.txt","NAudio-LICENSE.txt","System.Speech-LICENSE.txt","DOTNET-LICENSE.txt","DOTNET-ThirdPartyNotices.txt","ROMAJI-ThirdPartyNotices.txt","LYRICS-LANGUAGE-LICENSE.txt","WINGET-INDEX-LICENSE.txt","ScreenRecorderLib-LICENSE.txt","QRCoder-LICENSE.txt","ZXing.Net-LICENSE.txt","WEBVIEW2-LICENSE.txt","WEBVIEW2-NOTICE.txt","FILES-SHELL-SELECTION-LICENSE.txt","FFmpeg-NOTICE.txt","STEAM-GAMES-IN-EXPLORER-LICENSE.txt","MACOS-MINIMIZE-ANIMATION-LICENSE.txt","FILE-OPERATION-STYLER-GPL-3.0.txt"})
         {
             string path=Path.Combine(folder,name);if(string.Equals(path,source,StringComparison.OrdinalIgnoreCase))continue;
             try{if(File.Exists(path))File.Delete(path);}catch(IOException){}catch(UnauthorizedAccessException){}

@@ -44,7 +44,7 @@ internal static class AssistantDiagnostics
         ai.Conversation.Record("user","Can you help me plan a quiet afternoon?");ai.Conversation.Record("assistant","Of course. We can keep a short task list here, then start a timer when you are ready. Nothing runs until you review it.");
         int Subscribers()=>((MulticastDelegate?)typeof(AssistantRuntime).GetField("Changed",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(ai))?.GetInvocationList().Length??0;
         int before=Subscribers();var window=new AssistantWindow(app){ShowActivated=false};window.Show();await Task.Delay(100);
-        var input=Diagnostics.Descendants(window).OfType<TextBox>().Single(t=>AutomationProperties.GetName(t)=="Message AI companion");input.Text="A draft stays while the app updates.";input.Select(2,7);
+        var input=Diagnostics.Descendants(window).OfType<TextBox>().Single(t=>UI.Identity(t)=="Message MayBi");input.Text="A draft stays while the app updates.";input.Select(2,7);
         app.ChangeSettings();await Task.Delay(50);
         check("Assistant settings refresh preserves composer and selection",input.Text=="A draft stays while the app updates." && input.SelectionStart==2 && input.SelectionLength==7);
         var orb=Diagnostics.Descendants(window).OfType<AssistantOrb>().Single();

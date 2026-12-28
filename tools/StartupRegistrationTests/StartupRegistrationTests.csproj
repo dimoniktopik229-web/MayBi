@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/MayBi/Application/StartupTransition.cs" Link="StartupTransition.cs" />
+    <Compile Include="../../src/MayBi/Application/StartupServiceAvailability.cs" Link="StartupServiceAvailability.cs" />
+    <Compile Include="../../src/MayBi/Application/WindowsStartupRegistration.cs" Link="WindowsStartupRegistration.cs" />
+    <Compile Include="../../src/MayBi/Application/StartupServiceSetup.cs" Link="StartupServiceSetup.cs" />
+    <EmbeddedResource Include="fixture-host.txt" LogicalName="MayBi.StartupService" />
+    <EmbeddedResource Include="../Install-MayBiStartupService.ps1" LogicalName="MayBi.InstallStartupService.ps1" />
+    <EmbeddedResource Include="../Uninstall-MayBiStartupService.ps1" LogicalName="MayBi.UninstallStartupService.ps1" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="MayBi.LICENSE" />
+    <EmbeddedResource Include="../../licenses/DOTNET-LICENSE.txt" LogicalName="MayBi.DOTNET-LICENSE.txt" />
+    <EmbeddedResource Include="../../licenses/DOTNET-ThirdPartyNotices.txt" LogicalName="MayBi.DOTNET-ThirdPartyNotices.txt" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+  </ItemGroup>
+</Project>

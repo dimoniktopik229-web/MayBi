@@ -37,6 +37,19 @@ internal sealed class SettingsDraft
         BackupOnApply = false;
     }
 
+    internal void AcceptExplorerStyleDisabled()
+    {
+        baseline[nameof(Settings.ExplorerStyleEnabled)] = false;
+        Working.ExplorerStyleEnabled = false;
+    }
+
+    internal void AcceptExplorerReplacementDisabled()
+    {
+        AcceptExplorerStyleDisabled();
+        baseline[nameof(Settings.ExplorerReplacementEnabled)] = false;
+        Working.ExplorerReplacementEnabled = false;
+    }
+
     internal bool ApplyTo(Settings live, Action<Settings>? persist = null)
     {
         var edited = Snapshot(Working);

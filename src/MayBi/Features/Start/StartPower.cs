@@ -232,7 +232,8 @@ internal sealed partial class CornerStartWindow
         var view=new StartPowerView(powerTimer,powerTimer.Due!=null?powerTimer.Action:StartPowerAction.Shutdown,()=>HidePower(),diagnostic?new StartPowerCapabilities(true,true,true,true):null);
         double width=Math.Min(300,viewportWidth-32);
         double available=above?anchor.Y-26:viewportHeight-anchor.Y-26;double height=Math.Max(1,Math.Min(view.NaturalHeight(width),available));
-        double x=Math.Clamp(left?anchor.X-18:anchor.X-width+18,16,Math.Max(16,viewportWidth-width-16));
+        double inset=content.Margin.Left;
+        double x=Math.Clamp(left?anchor.X-18:anchor.X-width+18,inset+16,inset+Math.Max(16,viewportWidth-width-16));
         var bounds=new Rect(x,above?anchor.Y-10-height:anchor.Y+10,width,height);
         bool blurred=PreparePowerReadability();
         powerFlyout=new StartPowerFlyout(view,anchor,bounds,above,denseFallback:app.Settings.MayFinderStyle=="Glass"&&!Accessibility.HighContrast&&!blurred,disposedAction:RestorePowerReadability,maxHeight:Math.Max(1,available));root.Children.Add(powerFlyout);powerFlyout.Open();view.Focus();
