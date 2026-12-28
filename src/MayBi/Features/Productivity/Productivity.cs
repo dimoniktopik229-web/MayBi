@@ -536,6 +536,8 @@ public sealed partial class ProductivityService : IDisposable
         var file=new FileInfo(path!);
         return file.Exists && file.Length>0 && file.Length<=MaxImageBytes+4096 && (file.Attributes&FileAttributes.ReparsePoint)==0 ? file : null;
     }
+    // How many times a stored picture was read back and decoded.
+    internal int ImageChecks{get;private set;}
     private bool ValidImageFile(string? path)
     {
         try
@@ -544,6 +546,7 @@ public sealed partial class ProductivityService : IDisposable
             if(file==null)return false;
             var version=(file.Length,file.LastWriteTimeUtc);
             if(_validatedImages.TryGetValue(path!,out var validated) && validated==version)return true;
+            ImageChecks++;
             var plain=ReadImageBytes(path!);
             if(plain.Length>MaxImageBytes)return false;
             using var stream=new MemoryStream(plain,writable:false);

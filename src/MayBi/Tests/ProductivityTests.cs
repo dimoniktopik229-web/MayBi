@@ -185,6 +185,11 @@ public static class ProductivityTests
             Assert(!restored.IngestImage(default(ArraySegment<byte>)));
             Assert(ProductivityService.ReadImageBytes(restored.Clips.Single().ImagePath).SequenceEqual(png));
         });
+        Check("Productivity: a copied image is not read back and decoded again",root=>
+        {
+            using var service=Service(root);service.SetClipboardEnabled(true);
+            Assert(service.IngestImage(Png())&&service.ImageChecks==0&&service.LoadClipImage(service.Clips.Single())!=null&&service.ImageChecks==0);
+        });
         Check("Productivity: image info reports plain PNG dimensions and bytes for stored images",root=>
         {
             using var service=Service(root);service.SetClipboardEnabled(true);
