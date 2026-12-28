@@ -50,7 +50,7 @@ internal static class QuickFindDiagnostics
                 await Task.Delay(900);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"home");
                 check(style+": the empty search offers the open windows",find.Shown.Count(r=>r.Kind==FindKind.Window)==3);
                 double low=find.Contour.Bounds.Height;
-                find.FixtureType("фото");await Task.Delay(500);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"photo");
+                find.FixtureType("фото");await Task.Delay(500);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"photo");check(style+": the first answer is marked, whatever lies under a resting pointer",find.Chosen==0);
                 check(style+": an open window comes before the programs, and the window grows with its answers",find.Shown.First().Kind==FindKind.Window&&find.Shown.Any(r=>r.Kind==FindKind.File)&&find.Contour.Bounds.Height>low);
                 check(style+": every answer is shown whole",Whole(find));
                 foreach(var (text,name) in new[]{("звук","volume"),("яркость","brightness"),("блютуз","bluetooth"),("тёмный","dark")})
