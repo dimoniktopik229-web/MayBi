@@ -148,6 +148,16 @@ internal static class CaptureExpansionTests
                 finally{if(File.Exists(path))File.Delete(path);}
             }
         });
+        test("A window still is a small picture of the visible frame only",()=>
+        {
+            using var full=new System.Drawing.Bitmap(400,300,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            using(var g=System.Drawing.Graphics.FromImage(full)){g.Clear(System.Drawing.Color.Red);g.FillRectangle(System.Drawing.Brushes.Lime,8,4,384,288);}
+            var small=ScreenshotImage.Shrink(full,new(8,4,384,288),96)??throw new Exception("No picture.");
+            if(small.PixelWidth!=96||small.PixelHeight!=72||!small.IsFrozen)throw new Exception("Wrong still size.");
+            var pixels=new byte[96*72*4];small.CopyPixels(pixels,96*4,0);
+            for(int i=0;i<pixels.Length;i+=4)if(pixels[i]>2||pixels[i+1]<253||pixels[i+2]>2)throw new Exception("The still took pixels from outside the frame.");
+            if(ScreenshotImage.Shrink(full,new(500,0,10,10),96)!=null)throw new Exception("A frame outside the window gave a picture.");
+        });
         test("Recording bookmarks round trip in timestamp order",()=>
         {
             string path=Path.Combine(Path.GetTempPath(),"MayBi-bookmarks-"+Guid.NewGuid().ToString("N")+".mp4");
