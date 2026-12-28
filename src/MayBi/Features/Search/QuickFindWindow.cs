@@ -34,7 +34,7 @@ internal sealed class QuickFindWindow:StableWindow
     private TextBlock hint=null!;
     private Button clear=null!;
     private StartDockLayout.Frame frame;
-    private string edge="Bottom",monitor="",filter=QuickFind.All,filesFor="",filesNote="";
+    private string edge="Bottom",monitor="",filter=QuickFind.All,filesFor="",filesNote="",drawnFor="";
     private Rect work,icon=Rect.Empty;
     private double scale=1;
     private Geometry contour=Geometry.Empty;
@@ -189,7 +189,8 @@ internal sealed class QuickFindWindow:StableWindow
         if(answer!=null){ShowAnswer();return;}
         if(body.Child==null)return;var palette=MayFinderAppearance.Live;string text=field.Text.Trim();
         hint.Visibility=field.Text.Length==0?Visibility.Visible:Visibility.Collapsed;clear.Visibility=field.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
-        var held=selected>=0&&selected<rows.Count?rows[selected].Row:null;
+        // Late answers to the same words keep the marked row; new words begin at the first answer again.
+        var held=text==drawnFor&&selected>=0&&selected<rows.Count?rows[selected].Row:null;drawnFor=text;
         answers.Children.Clear();rows.Clear();
         if(text.Length==0)
         {
