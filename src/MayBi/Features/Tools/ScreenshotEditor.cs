@@ -40,17 +40,50 @@ internal static class ScreenshotImage
     }
     internal static BitmapSource CaptureWindow(IntPtr hwnd)
     {
+        using var bitmap=PrintWindowBitmap(hwnd);
+        return Detach(bitmap);
+    }
+    // A small picture of a part of a bitmap. Nothing of the full size is left behind.
+    internal static BitmapSource? Shrink(Drawing.Bitmap source,Drawing.Rectangle area,double size)
+    {
+        area.Intersect(new(0,0,source.Width,source.Height));
+        if(area.Width<1||area.Height<1)return null;
+        double scale=Math.Min(1,size/Math.Max(area.Width,area.Height));
+        using var small=new Drawing.Bitmap(Math.Max(1,(int)Math.Round(area.Width*scale)),Math.Max(1,(int)Math.Round(area.Height*scale)),Drawing.Imaging.PixelFormat.Format32bppRgb);
+        using(var graphics=Drawing.Graphics.FromImage(small))
+        using(var edges=new Drawing.Imaging.ImageAttributes())
+        {
+            graphics.InterpolationMode=Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+            // Without mirrored edges the filter darkens the border of the picture.
+            edges.SetWrapMode(Drawing.Drawing2D.WrapMode.TileFlipXY);
+            // A view of the area over the same memory: the filter then cannot reach the pixels around it.
+            var shared=source.LockBits(area,Drawing.Imaging.ImageLockMode.ReadOnly,source.PixelFormat);
+            try
+            {
+                using var view=new Drawing.Bitmap(area.Width,area.Height,shared.Stride,source.PixelFormat,shared.Scan0);
+                graphics.DrawImage(view,new Drawing.Rectangle(0,0,small.Width,small.Height),0,0,view.Width,view.Height,Drawing.GraphicsUnit.Pixel,edges);
+            }
+            finally{source.UnlockBits(shared);}
+        }
+        var data=small.LockBits(new(0,0,small.Width,small.Height),Drawing.Imaging.ImageLockMode.ReadOnly,small.PixelFormat);
+        try{var image=BitmapSource.Create(small.Width,small.Height,96,96,PixelFormats.Bgr32,null,data.Scan0,data.Stride*small.Height,data.Stride);image.Freeze();return image;}
+        finally{small.UnlockBits(data);}
+    }
+    internal static Drawing.Bitmap PrintWindowBitmap(IntPtr hwnd)
+    {
         if(hwnd==IntPtr.Zero||!IsWindow(hwnd)||IsIconic(hwnd)||!GetWindowRect(hwnd,out var rect))
             throw new InvalidOperationException("Window unavailable. Restore it and try again.");
         int width=rect.Right-rect.Left,height=rect.Bottom-rect.Top;Validate(width,height);
-        using var bitmap=new Drawing.Bitmap(width,height,Drawing.Imaging.PixelFormat.Format32bppRgb);
-        using(var graphics=Drawing.Graphics.FromImage(bitmap))
+        var bitmap=new Drawing.Bitmap(width,height,Drawing.Imaging.PixelFormat.Format32bppRgb);
+        try
         {
+            using var graphics=Drawing.Graphics.FromImage(bitmap);
             IntPtr dc=graphics.GetHdc();
             bool ok;try{ok=PrintWindow(hwnd,dc,2);}finally{graphics.ReleaseHdc(dc);}
             if(!ok)throw new InvalidOperationException("This window does not support direct capture. Try a display.");
+            return bitmap;
         }
-        return Detach(bitmap);
+        catch{bitmap.Dispose();throw;}
     }
     internal static Int32Rect CropBounds(Point start,Point end,int width,int height)
     {
