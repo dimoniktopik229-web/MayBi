@@ -221,9 +221,12 @@ internal sealed class FrameGlowScene
     // How tall the glow window is for a look: the light has faded out by its lower edge.
     internal static double FieldHeight(FrameGlowLook look,double scale)=>FrameGlowField.Height(look.Form,look.Spread/26.0,scale);
 
+    // How many times the light field was computed, for the tests.
+    internal int Paints {get;private set;}
     private void PaintField()
     {
-        if(look!=null&&!field.Empty)field.Paint(look.Form,shown,drift,along);
+        if(look==null||field.Empty)return;
+        field.Paint(look.Form,shown,drift,along);Paints++;
     }
 
     private static Pen Stroke(Brush brush,double width)=>new(brush,Math.Max(.5,width)){LineJoin=PenLineJoin.Round,StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
