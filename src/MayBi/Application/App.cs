@@ -58,7 +58,7 @@ public sealed partial class App : Application
     internal void ToggleStartFromDock(){if(startMenu?.OpenFromDock==true)startMenu.Collapse();else OpenStartMenu();}
     internal bool StartHoldsDock(string monitor)=>startMenu?.HoldsDock(monitor)==true||Find?.HoldsDock(monitor)==true;
     internal QuickFindWindow? Find {get;private set;}
-    internal void ToggleFind(StartDockAnchor? anchor){Find??=new(this,diagnosticMode);Find.Toggle(anchor);}
+    internal void ToggleFind(StartDockAnchor? anchor){if(Find==null){Find=new(this,diagnosticMode);Find.OpenChanged+=()=>{MayFinder?.MarkFind(Find.IsOpen);DesktopDock?.MarkFind(Find.IsOpen);};}Find.Toggle(anchor);}
     internal void OpenStartFeature(string id){if(id=="tools"||id.StartsWith("tools-",StringComparison.Ordinal))Tools?.OpenPage(id);else overlay?.OpenFeaturePage(id);}
     private bool quitting;
     internal InternalNotifications Notifications {get;}=new();

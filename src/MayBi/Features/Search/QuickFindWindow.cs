@@ -51,6 +51,8 @@ internal sealed class QuickFindWindow:StableWindow
     private static readonly DependencyProperty ProgressProperty=DependencyProperty.Register("FindProgress",typeof(double),typeof(QuickFindWindow),new PropertyMetadata(0d,(d,_)=>((QuickFindWindow)d).Paint()));
     private static readonly DependencyProperty TallProperty=DependencyProperty.Register("FindTall",typeof(double),typeof(QuickFindWindow),new PropertyMetadata(200d,(d,_)=>((QuickFindWindow)d).Paint()));
     internal bool IsOpen=>opened;
+    // The magnifier it grew from is marked while the search is open.
+    internal event Action? OpenChanged;
     internal Geometry Contour=>contour;
     internal TextBox Field=>field;
     internal IEnumerable<FindRow> Shown=>rows.Select(r=>r.Row);
@@ -97,7 +99,7 @@ internal sealed class QuickFindWindow:StableWindow
         if(!IsVisible)Show();Place();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>Collapse(false),p=>contour.FillContains(p),additionalScreenArea:p=>!icon.IsEmpty&&icon.Contains(p));
         if(activate){Activate();if(!diagnostic&&Native.GetForegroundWindow()!=hwnd)RunKeyHook.BringForward(hwnd);field.Focus();}
-        app.DesktopDock?.RefreshAfterAction();int round=++opening;
+        app.DesktopDock?.RefreshAfterAction();OpenChanged?.Invoke();int round=++opening;
         Run(ProgressProperty,1,StartDockLayout.OpenMs);
         if(!diagnostic)_=ReadWindows(round);
     }
@@ -107,7 +109,7 @@ internal sealed class QuickFindWindow:StableWindow
         Run(ProgressProperty,0,220,()=>{if(!opened&&IsVisible)Hide();});
         // Only return the focus when it is still ours, never after the person went elsewhere.
         if(restore&&hwnd!=IntPtr.Zero&&Native.GetForegroundWindow()==hwnd&&previous!=IntPtr.Zero&&Native.IsWindowVisible(previous))RunKeyHook.BringForward(previous);
-        previous=IntPtr.Zero;app.DesktopDock?.RefreshAfterAction();
+        previous=IntPtr.Zero;app.DesktopDock?.RefreshAfterAction();OpenChanged?.Invoke();
     }
     internal void DisposeWindow(){if(disposed)return;disposed=true;opened=false;Cancel();outside?.Dispose();app.SettingsChanged-=Restyle;BeginAnimation(ProgressProperty,null);BeginAnimation(TallProperty,null);Close();}
     private void Place()
@@ -242,7 +244,7 @@ internal sealed class QuickFindWindow:StableWindow
         foreach(var words in new[]{name,note}){words.TextWrapping=TextWrapping.NoWrap;words.TextTrimming=TextTrimming.CharacterEllipsis;}
         var words2=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={name}};if(row.Note.Length>0)words2.Children.Add(note);
         var plate=new Border{CornerRadius=new(14),Child=new DockPanel{Children={tile,key,words2}}};
-        var button=StartCards.Plain(row.Name,()=>Start(row),plate,14);button.Height=46;button.FocusVisualStyle=null;AutomationProperties.SetHelpText(button,row.Note);if(row.Kind==FindKind.File)button.ToolTip=(string)row.Target!;
+        var button=StartCards.Plain(row.Name,()=>Start(row),plate,14);button.Template=StripChip.Bare();button.Height=46;button.Margin=new(0,0,0,1);button.FocusVisualStyle=null;AutomationProperties.SetHelpText(button,row.Note);if(row.Kind==FindKind.File)button.ToolTip=(string)row.Target!;
         button.GotKeyboardFocus+=(_,_)=>Select(rows.FindIndex(r=>ReferenceEquals(r.Button,button)));MayFinderAppearance.Preserve(button);return(button,plate,key);
     }
 
@@ -258,7 +260,7 @@ internal sealed class QuickFindWindow:StableWindow
         var plate=new Border{CornerRadius=new(14),Child=new DockPanel{Children={tile,control,name}}};
         // A slider needs the pointer for itself, so its row is only a place to stand on; the row of a switch turns it.
         CheckBox? turn=null;
-        var button=StartCards.Plain(Localization.Text(row.Name),()=>{if(turn is {IsEnabled:true}){turn.IsChecked=turn.IsChecked!=true;Turn(id,turn.IsChecked==true,turn);}},plate,14);button.Height=50;button.FocusVisualStyle=null;MayFinderAppearance.Preserve(button);
+        var button=StartCards.Plain(Localization.Text(row.Name),()=>{if(turn is {IsEnabled:true}){turn.IsChecked=turn.IsChecked!=true;Turn(id,turn.IsChecked==true,turn);}},plate,14);button.Template=StripChip.Bare();button.Height=50;button.FocusVisualStyle=null;MayFinderAppearance.Preserve(button);
         if(id=="volume")Slide(app.Audio.Volume*100,app.Audio.Available||diagnostic,v=>{if(!diagnostic)app.Audio.SetVolume(v/100);});
         else if(id=="brightness")Later(()=>system.ReadBrightness(),r=>Slide(r.Value??0,r is {Supported:true,Value:not null},v=>_=system.SetBrightness(v,r.Display)));
         else if(id=="dark")Switch(app.Settings.MayFinderStyle=="Dark",true);
@@ -268,7 +270,7 @@ internal sealed class QuickFindWindow:StableWindow
         void Slide(double value,bool can,Action<double> write)
         {
             if(!can){Missing();return;}
-            var slider=MayFinderPanels.ControlSlider(value,write,new TextBlock(),Localization.Text(row.Name));slider.Resources["MayFinderLevelFill"]=StartCards.Accent();
+            var slider=MayFinderPanels.ControlSlider(value,write,new TextBlock(),Localization.Text(row.Name));
             // Louder at once, while the hand still moves; the screen follows when it lets go.
             if(id=="volume")slider.ValueChanged+=(_,e)=>write(e.NewValue);
             control.Content=slider;

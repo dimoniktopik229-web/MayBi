@@ -42,7 +42,7 @@ internal sealed class StripChip:Button
         UI.LocalizedName(this,name);ToolTip=Localization.Text(name);
         MouseEnter+=(_,_)=>Mark();MouseLeave+=(_,_)=>Mark();MayFinderAppearance.Preserve(this);
     }
-    private static ControlTemplate Bare()
+    internal static ControlTemplate Bare()
     {
         var face=new FrameworkElementFactory(typeof(Border));face.SetValue(Border.BackgroundProperty,Brushes.Transparent);
         face.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));return new(typeof(Button)){VisualTree=face};
@@ -211,6 +211,10 @@ internal sealed class MayFinderStrip
                 faces.Unread.Fill=ThemePalette.AccentBrush(ThemeSurface.Capsules,settings);
                 return new(id,Caption(id),new Grid{Children={Line(BellLine,Ink.Main),faces.Unread}},30,Ink.Hover);
         }
+    }
+    internal static void TurnFind(StripChip chip,bool open,StripInk ink)
+    {
+        if(((Grid)chip.Content).Children[1] is Path glass)glass.Stroke=open?StartCards.AccentInk(MayFinderAppearance.Live):ink.Main;
     }
     internal static void TurnTray(Faces faces,bool open){if(faces.Tray!=null)faces.Tray.Data=Geometry.Parse(open?UpLine:DownLine);}
     private FrameworkElement StartIcon(Settings settings)

@@ -8,7 +8,7 @@ namespace MayBi;
 // generated here; installed applications retain their own cleaned icon pixels.
 internal static class DockUtilityArtwork
 {
-    internal const string WhiteStart="utility:start-white";
+    internal const string WhiteStart="utility:start-white",OpenSearch="utility:search-open";
     // The Start icon of the dock follows the white icon; the other styles keep Spark here.
     internal static string Face(string id,Settings settings)=>id=="utility:start"&&settings.StartMenuIconStyle=="WindowsWhite"?WhiteStart:id;
     internal static FrameworkElement Create(string id,double size,bool sampleFull=false)
@@ -45,8 +45,8 @@ internal static class DockUtilityArtwork
             case WhiteStart:
                 for(int pane=0;pane<4;pane++)group.Children.Add(new GeometryDrawing(MayFinderAppearance.Ink,null,new RectangleGeometry(new Rect(7.6+pane%2*8.9,7.6+pane/2*8.9,7.9,7.9),1.1,1.1)));
                 break;
-            case "utility:search":
-                Shape("M14.6,7.6 A7,7 0 1 1 14.59,7.6 M19.8,19.8 L24.6,24.6",null,MayFinderAppearance.Ink,1.9);break;
+            case "utility:search" or OpenSearch:
+                Shape("M14.6,7.6 A7,7 0 1 1 14.59,7.6 M19.8,19.8 L24.6,24.6",null,id==OpenSearch?StartCards.AccentInk(MayFinderAppearance.Live):MayFinderAppearance.Ink,1.9);break;
             case "utility:add":
                 Shape("M16,3 A13,13 0 1 1 15.99,3",shade,null);
                 Shape("M16,9 L16,23 M9,16 L23,16",null,silver,3);break;

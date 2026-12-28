@@ -192,7 +192,7 @@ internal static class DockTileLook
             if(gray&&art is Image{Source:BitmapSource color} image)image.Source=DockIconVisual.Monochrome(color);
             return art;
         }
-        if(id is "utility:start" or DockUtilityArtwork.WhiteStart or "utility:search"||Accessibility.HighContrast)return Art(size);
+        if(id is "utility:start" or DockUtilityArtwork.WhiteStart or "utility:search" or DockUtilityArtwork.OpenSearch||Accessibility.HighContrast)return Art(size);
         if(id!="utility:library")return Build(size,Plate,Art(size*(id=="utility:recycle"?.76:.74)));
         double wide=size*1.14;var picture=Art(wide);picture.Margin=new(-size*.07);
         return new Grid{Width=size,Height=size,IsHitTestVisible=false,Clip=new RectangleGeometry(new Rect(0,0,size,size),size*Radius,size*Radius),Children={picture}};

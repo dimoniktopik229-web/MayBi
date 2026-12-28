@@ -31,6 +31,7 @@ internal static class QuickFindDiagnostics
                     var dock=coordinator.Dock??throw new InvalidOperationException("Synthetic MayDock failed to initialize.");dock.UpdateLayout();Save((FrameworkElement)dock.Content,"dock-"+style.ToLowerInvariant());
                     var names=Diagnostics.Descendants(dock).OfType<Button>().Select(b=>b.Tag as string).Where(id=>id!=null).ToArray();
                     check(style+": Start and the search stand first in the dock",names.Take(2).SequenceEqual(new[]{DockLayoutPolicy.Start,DockLayoutPolicy.Search}));
+                    coordinator.MarkFind(true);dock.UpdateLayout();if(style=="Glass")Save((FrameworkElement)dock.Content,"dock-open");coordinator.MarkFind(false);
                     check(style+": the search knows where it stands",dock.StartAnchor(DockLayoutPolicy.Search) is {Icon.IsEmpty:false} anchor&&anchor.Icon.X>dock.StartAnchor()!.Value.Icon.X);
                 }
                 s.StartSearchBeside=false;app.ChangeSettings();await Task.Delay(500);
@@ -44,7 +45,7 @@ internal static class QuickFindDiagnostics
             foreach(string style in new[]{"Glass","Dark","Light"})
             {
                 string prefix=style.ToLowerInvariant()+"-";s.MayFinderStyle=style;Accessibility.Configure(s);app.ChangeSettings();
-                find.Fixture(open,apps,files,"фото","звук","тёмный");find.Open(null,false);
+                find.Open(null,false);find.Fixture(open,apps,files,"фото","звук","тёмный");
                 if(style=="Glass"){await Task.Delay(120);Save((FrameworkElement)find.Content,prefix+"growing");}
                 await Task.Delay(900);find.UpdateLayout();Save((FrameworkElement)find.Content,prefix+"home");
                 check(style+": the empty search offers the open windows",find.Shown.Count(r=>r.Kind==FindKind.Window)==3);
