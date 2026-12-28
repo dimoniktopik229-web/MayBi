@@ -16,7 +16,7 @@ internal sealed partial class MayFinderWindow
 {
     private MayFinderStrip? stripLeft,stripRight;
     private MayFinderStrip.Faces stripFaces=new();
-    private (string Layout,string Items,string Order,string Icon,bool Start)? stripContent;
+    private (string Layout,string Items,string Order,string Icon,bool Start,bool Find)? stripContent;
     private readonly StripInk leftInk=new(),rightInk=new();
     private StripBackdrop? leftBehind,rightBehind;
     private bool stripCovered,stripHoverLeft,stripHoverRight,behindQueued;
@@ -48,7 +48,7 @@ internal sealed partial class MayFinderWindow
     private void RebuildStrip(bool appearanceChanged)
     {
         var s=app.Settings;leftDrag.Off=rightDrag.Off=true;
-        var content=(s.MayFinderLayout,s.MayFinderStripItems,s.MayFinderStripOrder,s.StartMenuIconStyle,MayFinderLayout.StartHere(s));
+        var content=(s.MayFinderLayout,s.MayFinderStripItems,s.MayFinderStripOrder,s.StartMenuIconStyle,MayFinderLayout.StartHere(s),s.StartSearchBeside);
         if(stripLeft==null||stripRight==null||appearanceChanged||stripContent!=content)
         {
             bool fresh=stripLeft==null||stripRight==null||appearanceChanged;
@@ -77,7 +77,7 @@ internal sealed partial class MayFinderWindow
             foreach(var chip in chips)
             {
                 chip.Click+=(_,_)=>OpenChip(chip);AttachStripDrag(chip);
-                sources[chip.Id switch{"Network"=>"widget-network","Language"=>"language","Tray"=>"tray","Control"=>"control","Notifications"=>"notifications",MayFinderLayout.App=>"window",_=>"start"}]=chip;
+                sources[chip.Id switch{"Network"=>"widget-network","Language"=>"language","Tray"=>"tray","Control"=>"control","Notifications"=>"notifications",MayFinderLayout.App=>"window",MayFinderLayout.Find=>"find",_=>"start"}]=chip;
             }
             strip.Show(chips);
         }
@@ -91,7 +91,7 @@ internal sealed partial class MayFinderWindow
     private void OpenChip(StripChip chip)
     {
         string? page=chip.Id switch{"Network"=>"widget-network","Language"=>"language","Tray"=>"tray","Control"=>"control","Notifications"=>"notifications",MayFinderLayout.App=>"window",_=>null};
-        if(page==null){HidePanel();app.ToggleStartFromDock();return;}
+        if(page==null){HidePanel();if(chip.Id==MayFinderLayout.Find)app.ToggleFind(StartAnchor(chip.Id));else app.ToggleStartFromDock();return;}
         // The same item closes what it opened.
         if(this.page==page)HidePanel();else ShowPanel(page,chip);
     }
@@ -265,9 +265,9 @@ internal sealed partial class MayFinderWindow
         if(x<least+40)x=least;else if(x>most-40)x=most;
         return new(x,bottom-1,size.Width,size.Height);
     }
-    internal StartDockAnchor? StartAnchor()
+    internal StartDockAnchor? StartAnchor(string id=MayFinderLayout.Start)
     {
-        if(!MayFinderLayout.StartHere(app.Settings)||(stripLeft?.Chip(MayFinderLayout.Start)??stripRight?.Chip(MayFinderLayout.Start)) is not {} chip)return null;
+        if(!MayFinderLayout.StartHere(app.Settings)||(stripLeft?.Chip(id)??stripRight?.Chip(id)) is not {} chip)return null;
         var icon=ScreenBounds(chip);if(icon.IsEmpty)return null;
         var screen=System.Windows.Forms.Screen.FromPoint(new((int)(icon.X+icon.Width/2),(int)(icon.Y+icon.Height/2)));
         return new(icon,icon,"Top",screen.DeviceName);
@@ -327,7 +327,8 @@ internal sealed partial class MayFinderWindow
         var chip=draggedChip;string? order=dragOrder;bool gone=dragOut;draggedChip=null;dragOrder=null;dragOut=false;dragGhost?.Close();dragGhost=null;
         if(chip==null)return;chip.Opacity=1;
         var s=app.Settings;stripContent=null;
-        if(keep&&gone)s.MayFinderStripItems=MayFinderLayout.NormalizeItems(string.Join(",",s.MayFinderStripItems.Split(',').Where(id=>id!=chip.Id)));
+        if(keep&&gone&&chip.Id==MayFinderLayout.Find)s.StartSearchBeside=false;
+        else if(keep&&gone)s.MayFinderStripItems=MayFinderLayout.NormalizeItems(string.Join(",",s.MayFinderStripItems.Split(',').Where(id=>id!=chip.Id)));
         else if(keep&&order!=null)s.MayFinderStripOrder=order;
         app.ChangeSettings();
     }
@@ -344,7 +345,7 @@ internal sealed partial class MayFinderWindow
         var screen=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)(bounds.X+bounds.Width/2),(int)bounds.Y));
         StripEnvironment(snapshot,screen);
         bool engaged=snapshot.FullscreenRevealed&&snapshot.Monitor==screen.DeviceName||(diagnostics&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:
-            traffic.IsMouseOver||tools.IsMouseOver||page.Length>0||quickMenu?.IsOpen==true||draggedChip!=null||panels.PairingInProgress||app.StartMenu?.IsOpen==true&&MayFinderLayout.StartHere(app.Settings));
+            traffic.IsMouseOver||tools.IsMouseOver||page.Length>0||quickMenu?.IsOpen==true||draggedChip!=null||panels.PairingInProgress||(app.StartMenu?.IsOpen==true||app.Find?.IsOpen==true)&&MayFinderLayout.StartHere(app.Settings));
         bool hidden=island.IsVisible&&!engaged&&(MayFinderLayout.Look(app.Settings).Hide||snapshot.Covers(screen,app.Settings.HideFullscreen,app.Settings.HideMaximized));
         foreach(var (window,side) in new[]{(traffic,stripLeft),(tools,stripRight)})
         {

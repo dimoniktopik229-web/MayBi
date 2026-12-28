@@ -141,7 +141,7 @@ internal sealed partial class MayDockWindow:DockSurface
     }
     internal bool DiagnosticHasReflow=>coordinator.Fixture&&motionItems.Any(m=>Math.Abs(m.ReflowOffset)>.25);
     // Where the dock will stand once it is out, also while it is still hidden.
-    internal StartDockAnchor? StartAnchor()
+    internal StartDockAnchor? StartAnchor(string id=DockLayoutPolicy.Start)
     {
         if(DesiredPixels.IsEmpty||rail.ActualWidth<=0||Content is not Visual root)return null;
         Rect Pixels(FrameworkElement element)
@@ -150,7 +150,7 @@ internal sealed partial class MayDockWindow:DockSurface
             var r=element.TransformToAncestor(root).TransformBounds(new Rect(element.RenderSize));
             return new(DesiredPixels.X+r.X*Scale,DesiredPixels.Y+r.Y*Scale,r.Width*Scale,r.Height*Scale);
         }
-        return new(Pixels(rail),utilityItems.TryGetValue("utility:start",out var icon)?Pixels(icon):Rect.Empty,SurfaceSettings.MayDockEdge,Monitor);
+        return new(Pixels(rail),utilityItems.TryGetValue(id,out var icon)?Pixels(icon):Rect.Empty,SurfaceSettings.MayDockEdge,Monitor);
     }
     internal Rect DiagnosticTooltipAnchor(Button button)
     {
@@ -284,7 +284,7 @@ internal sealed partial class MayDockWindow:DockSurface
     private bool RebuildIfNeeded()
     {
         var s=SurfaceSettings;
-        string style=DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockLabelMode}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{s.MayDockIconColor}/{DockIconVisual.TintAccent(app.Settings)}/{app.Settings.MayDockSharedAppIcons}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}";
+        string style=DockPanelOptions.Signature(s)+"/"+DockAppearancePolicy.Signature(s)+"/"+string.Join("|",s.MayDockCustomNames.Select(x=>x.Key+"="+x.Value))+"/"+string.Join("|",s.MayDockCustomIcons.Select(x=>x.Key+"="+x.Value))+$"/{s.MayDockEdge}/{s.MayDockIconSize}/{s.MayDockSpacing}/{s.MayDockLabelMode}/{s.MayDockMagnify}/{s.MayDockMagnification}/{s.MayDockIconStyle}/{s.MayDockIconColor}/{DockIconVisual.TintAccent(app.Settings)}/{app.Settings.MayDockSharedAppIcons}/{app.Settings.GlassOpacity}/{GlassTransparency.PaletteKey(app.Settings)}/{Motion.SimplifyEffects}/{MayFinderAppearance.EffectiveStyle}/{Accessibility.HighContrast}/{app.Settings.StartMenuIconStyle}/{StartDockLayout.InDock(app.Settings)}/{StartDockLayout.SearchInDock(app.Settings)}";
         string key=string.Join("|",entries.Select(e=>e.Id+"#"+e.Shortcut.Name+"#"+e.Shortcut.Target+"#"+e.Shortcut.AppId+"#"+e.Pinned))+"/"+string.Join("|",s.MayDockItemOrder)+"/"+string.Join("|",s.MayDockHiddenUtilities)+$"/{app.Settings.MayDockLibraryEnabled}/{s.MayDockSeparateRunning}/"+DockAppGroupPolicy.Signature(app.Settings)+"/"+style;
         if(key==layoutKey)return false;
         bool reset=style!=layoutStyleKey;layoutKey=key;layoutStyleKey=style;
@@ -304,6 +304,7 @@ internal sealed partial class MayDockWindow:DockSurface
             items[id]=element;
         }
         AddUtility("utility:start","nav-tools","MayBi Start",coordinator.OpenStart);
+        if(StartDockLayout.SearchInDock(app.Settings))AddUtility(DockLayoutPolicy.Search,"search","Search",()=>app.ToggleFind(StartAnchor(DockLayoutPolicy.Search)));
         if(app.Settings.MayDockLibraryEnabled)AddUtility("utility:library","nav-launch","Application library",()=>coordinator.OpenLibrary(this));
         // A group has its own typed identity and collection. Original pins
         // remain independent and continue to show their running windows.
@@ -341,7 +342,7 @@ internal sealed partial class MayDockWindow:DockSurface
         var running=entries.Where(e=>!e.Pinned).Select(ItemId).ToArray();
         visibleOrder=DockGroupingLayout.Arrange(DockLayoutPolicy.Arrange(s.MayDockItemOrder,items.Keys),running,s.MayDockSeparateRunning);
         int separator=DockGroupingLayout.SeparatorIndex(visibleOrder,running,s.MayDockSeparateRunning);
-        var (leading,trailing)=DockGroupingLayout.UtilityEdges(visibleOrder);
+        var (leading,trailing)=DockGroupingLayout.UtilityEdges(visibleOrder,StartDockLayout.InDock(app.Settings));
         var desired=new List<FrameworkElement>(visibleOrder.Length+1);
         for(int i=0;i<visibleOrder.Length;i++)
         {
@@ -526,7 +527,7 @@ internal sealed partial class MayDockWindow:DockSurface
         bool rounded=SurfaceSettings.MayDockIconStyle!="Original";double size=UtilitySize(SurfaceSettings);
         var button=CreateButton(ItemName(id,caption),size+5,size+6);
         string shape=SurfaceSettings.MayDockIconStyle;var icon=DockIconVisual.Create(size,shape,glyph,MayFinderAppearance.Ink);bool tiled=DockIconVisual.Tiled(rounded,DockAppearancePolicy.Get(SurfaceSettings,id));
-        DockIconVisual.SetUtility(icon,id,size,tiled);
+        DockIconVisual.SetUtility(icon,DockUtilityArtwork.Face(id,app.Settings),size,tiled);
         button.Tag=id;
         idleArtwork[button]=icon;var iconHost=new Grid{Width=size,Height=size};iconHost.Children.Add(icon);button.Content=iconHost;DockAppearancePolicy.ApplyArtwork(icon,DockAppearancePolicy.Get(SurfaceSettings,id),horizontal);bool suppressed=false;
         button.Click+=(_,_)=>{if(!suppressed)clicked();suppressed=false;};SetTooltip(button,ItemName(id,caption));RegisterMotion(button,iconHost,size);
@@ -896,7 +897,7 @@ internal sealed partial class MayDockWindow:DockSurface
     {
         if(entries.FirstOrDefault(e=>ItemId(e).Equals(id,StringComparison.OrdinalIgnoreCase)) is {} entry)return ItemName(id,entry.Shortcut.Name);
         if(app.Settings.MayDockAppGroups.FirstOrDefault(g=>DockAppGroupPolicy.Identity(g).Equals(id,StringComparison.OrdinalIgnoreCase)) is {} group)return ItemName(id,group.Name);
-        string fallback=id switch{"utility:start"=>"MayBi Start","utility:library"=>"Application library","utility:add"=>"Add item to MayDock","utility:recycle"=>"Recycle bin","utility:settings"=>"MayDock settings",_=>id};
+        string fallback=id switch{"utility:start"=>"MayBi Start",DockLayoutPolicy.Search=>"Search","utility:library"=>"Application library","utility:add"=>"Add item to MayDock","utility:recycle"=>"Recycle bin","utility:settings"=>"MayDock settings",_=>id};
         return ItemName(id,fallback);
     }
     private void PresentMenu(FrameworkElement anchor,ContextMenu menu)

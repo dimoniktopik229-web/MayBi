@@ -51,6 +51,7 @@ public sealed partial class SettingsWindow
             }))
         };
         if(s.StartPlace=="Corner")start.Add(CardRow("Which corner¦strip","The strip takes the top corners.",StartChoice("Start corner",["Bottom left¦strip","Bottom right¦strip"],Math.Max(0,Array.IndexOf(corners,s.StartMenuCorner)),index=>s.StartMenuCorner=corners[index])));
+        if(s.StartPlace!="Corner")start.Add(SearchBesideRow(s));
         start.Add(CardRow("Start icon¦strip","The other icons are on the MayBi Start page.",StartChoice("Start icon",["As now¦strip","White¦strip"],s.StartMenuIconStyle=="WindowsWhite"?1:0,index=>
         {
             if(index==1){if(s.StartMenuIconStyle!="WindowsWhite")s.StartMenuIconBefore=s.StartMenuIconStyle;s.StartMenuIconStyle="WindowsWhite";}
@@ -75,6 +76,9 @@ public sealed partial class SettingsWindow
         page.Children.Add(TaggedCard("Strip look",PageCard("Look and behavior¦strip",view.ToArray())));
         page.Children.Add(new Border{Tag="Edge monitoring",Child=FinderRare(s)});
     }
+
+    // One switch for both places of the magnifier; the MayBi Start page shows the same one.
+    private Border SearchBesideRow(Settings s,string? note=null)=>CardRow("Search beside Start",note??(s.StartPlace=="Dock"?"The magnifier stands in the dock, left of the programs.":"The magnifier stands on the strip."),GestureSwitch("Search beside the Start icon",s.StartSearchBeside,on=>s.StartSearchBeside=on));
 
     private UniformGrid StripItems(Settings s)
     {
