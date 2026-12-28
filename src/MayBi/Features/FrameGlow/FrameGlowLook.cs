@@ -223,10 +223,12 @@ internal sealed class FrameGlowScene
 
     // How many times the light field was computed, for the tests.
     internal int Paints {get;private set;}
+    // The pose in the bitmap now; not a number when the shape or the colors changed since.
+    private (double Drift,double Along) painted=(double.NaN,double.NaN);
     private void PaintField()
     {
         if(look==null||field.Empty)return;
-        field.Paint(look.Form,shown,drift,along);Paints++;
+        field.Paint(look.Form,shown,drift,along);painted=(drift,along);Paints++;
     }
 
     private static Pen Stroke(Brush brush,double width)=>new(brush,Math.Max(.5,width)){LineJoin=PenLineJoin.Round,StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
@@ -251,6 +253,7 @@ internal sealed class FrameGlowScene
     private void Paint()
     {
         if(shown.Length==0)return;
+        painted=(double.NaN,double.NaN);
         var stops=new GradientStopCollection();var bright=new GradientStopCollection();
         bool repeat=look?.Repeat==true;
         int count=shown.Length;
@@ -301,7 +304,8 @@ internal sealed class FrameGlowScene
         }
         Strength=Math.Clamp(strength,0,1.2);
         root.Opacity=Math.Clamp(look.Opacity*Strength,0,1);
-        PaintField();
+        // A glow that stands still keeps its bitmap: the pose is the same every time.
+        if(painted!=(drift,along))PaintField();
     }
 
     private static bool Close(Color a,Color b)=>Math.Abs(a.R-b.R)<3&&Math.Abs(a.G-b.G)<3&&Math.Abs(a.B-b.B)<3;
