@@ -242,7 +242,7 @@ public sealed partial class App : Application
         openEvent=new EventWaitHandle(false,EventResetMode.AutoReset,instance+".OpenSettings");
         exitEvent=new EventWaitHandle(false,EventResetMode.AutoReset,instance+".Exit");
         openWait=ThreadPool.RegisterWaitForSingleObject(openEvent,(_,_)=>Dispatcher.BeginInvoke(ShowSettings),null,Timeout.Infinite,false);
-        exitWait=ThreadPool.RegisterWaitForSingleObject(exitEvent,(_,_)=>Dispatcher.BeginInvoke(QuitInterface),null,Timeout.Infinite,false);
+        exitWait=ThreadPool.RegisterWaitForSingleObject(exitEvent,(_,_)=>Dispatcher.BeginInvoke(Quit),null,Timeout.Infinite,false);
         ShutdownMode=ShutdownMode.OnExplicitShutdown;
         Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Theme.xaml",UriKind.Relative)});
         var diagnosticIndex=Array.IndexOf(e.Args,"--diagnostics");
