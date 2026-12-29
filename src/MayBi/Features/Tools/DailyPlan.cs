@@ -24,12 +24,24 @@ public sealed class DailyPlanDocument
             .Where(item=>item!=null&&!string.IsNullOrEmpty(item.Id)&&!string.IsNullOrWhiteSpace(item.Text)).DistinctBy(item=>item.Id).Take(3);
         Today=Valid(Today).ToList();ToCarry=Valid(ToCarry).Where(item=>!item.Done&&!Today.Any(today=>today.Id==item.Id)).ToList();
     }
-    internal bool Advance(DateTime local)
+    // An entry follows the task it was made from: its text and whether it is done now. The entry of a deleted task
+    // stays in today's plan as a line of its own, but nothing offers to carry it over to another day.
+    internal bool Sync(IEnumerable<TaskItem> tasks)
+    {
+        var known=tasks.DistinctBy(task=>task.Id).ToDictionary(task=>task.Id);
+        DailyPlanItem Current(DailyPlanItem item)=>known.TryGetValue(item.Id,out var task)?item with{Text=task.Text,Done=task.Done}:item;
+        var today=Today.Select(Current).ToList();
+        var carry=ToCarry.Where(item=>known.ContainsKey(item.Id)).Select(Current).Where(item=>!item.Done).ToList();
+        if(today.SequenceEqual(Today)&&carry.SequenceEqual(ToCarry))return false;
+        Today=today;ToCarry=carry;return true;
+    }
+    internal bool Advance(DateTime local,IReadOnlyCollection<TaskItem>? tasks=null)
     {
         var next=DateOnly.FromDateTime(local.AddHours(-ChangeHour));
         if(next<=Day)return false;
+        if(tasks!=null)Sync(tasks);
         // Preserve explicit carry choices until a newer day has unfinished items.
-        var unfinished=Today.Where(item=>!item.Done).ToList();
+        var unfinished=Today.Where(item=>!item.Done&&(tasks==null||tasks.Any(task=>task.Id==item.Id))).ToList();
         if(unfinished.Count>0)ToCarry=unfinished;
         Today=[];Day=next;return true;
     }
@@ -68,6 +80,15 @@ internal sealed partial class MayBiTools
             try{App.Store.Save(storeKey,plan);status.Text="";}
             catch(Exception ex){App.Store.Log(ex);status.Text=Localization.Text("Could not save today's plan.");}
         }
+        (string Id,string Text)[] offered=[];
+        TaskItem[] Offer()=>App.Productivity.Tasks.Where(task=>!task.Done&&!plan.Today.Any(item=>item.Id==task.Id)).ToArray();
+        // A task may be finished, renamed or deleted on the island, in a widget or here; the plan's own changes find nothing left to do.
+        void Refresh()
+        {
+            bool changed=plan.Sync(App.Productivity.Tasks)|plan.Advance(DateTime.Now,App.Productivity.Tasks);
+            if(changed)Save();
+            if(changed||!Offer().Select(task=>(task.Id,task.Text)).SequenceEqual(offered))Draw();
+        }
         void Draw()
         {
             date.Text=plan.Day.ToString("dddd, d MMMM",Localization.DisplayCulture);
@@ -87,8 +108,7 @@ internal sealed partial class MayBiTools
                     if(index<0)return;
                     bool complete=done.IsChecked==true;
                     plan.Today[index]=item with{Done=complete};
-                    if(App.Productivity.Tasks.FirstOrDefault(task=>task.Id==item.Id) is TaskItem original)
-                    {original.Done=complete;App.Productivity.Save();}
+                    App.Productivity.SetTaskDone(item.Id,complete);
                     text.TextDecorations=complete?TextDecorations.Strikethrough:null;Save();
                 };
                 row.Children.Add(done);cards.Children.Add(row);
@@ -105,7 +125,8 @@ internal sealed partial class MayBiTools
                 }
                 yesterday.Children.Add(UI.CaptionButton("Dismiss previous plan",()=>{plan.ToCarry.Clear();Save();Draw();}));
             }
-            available.ItemsSource=App.Productivity.Tasks.Where(task=>!task.Done&&!plan.Today.Any(item=>item.Id==task.Id)).ToArray();
+            var chosen=(available.SelectedItem as TaskItem)?.Id;var tasks=Offer();offered=tasks.Select(task=>(task.Id,task.Text)).ToArray();
+            available.ItemsSource=tasks;available.SelectedItem=tasks.FirstOrDefault(task=>task.Id==chosen);
         }
         void Full()=>status.Text=Localization.Text("Today's plan has three items. Remove one to add another.");
         void Add(TaskItem task)
@@ -129,9 +150,10 @@ internal sealed partial class MayBiTools
             e.Handled=true;
         };
         var clock=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(30)};
-        void Tick(){if(plan.Advance(DateTime.Now)){Save();Draw();}}
-        clock.Tick+=(_,_)=>Tick();content.Loaded+=(_,_)=>{Tick();clock.Start();};content.Unloaded+=(_,_)=>clock.Stop();
-        dayChange.SelectionChanged+=(_,_)=>{if(dayChange.SelectedIndex<0)return;plan.ChangeHour=dayChange.SelectedIndex;Tick();Save();};
-        Tick();Draw();return content;
+        clock.Tick+=(_,_)=>Refresh();
+        content.Loaded+=(_,_)=>{App.Productivity.Changed-=Refresh;App.Productivity.Changed+=Refresh;Refresh();clock.Start();};
+        content.Unloaded+=(_,_)=>{App.Productivity.Changed-=Refresh;clock.Stop();};
+        dayChange.SelectionChanged+=(_,_)=>{if(dayChange.SelectedIndex<0)return;plan.ChangeHour=dayChange.SelectedIndex;Refresh();Save();};
+        Refresh();Draw();return content;
     }
 }

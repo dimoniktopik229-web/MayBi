@@ -388,6 +388,31 @@ internal static class StartIntegrationTests
             Assert(plan.Advance(new DateTime(2026,11,30,4,0,0))&&plan.Today.Count==0&&plan.ToCarry.SequenceEqual(new[]{b,c}),"Items carried automatically or included completed work.");
             Assert(plan.Add(c)&&plan.Today.SequenceEqual(new[]{c})&&plan.ToCarry.SequenceEqual(new[]{b}),"Explicit carry did not move exactly one entry.");
         });
+        test("Daily plan follows its tasks and never offers a finished or deleted one for the next day",()=>
+        {
+            string root=Path.Combine(Path.GetTempPath(),"MayBi-daily-plan-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store=new Store(root);using var service=new ProductivityService(store,_=>{},false);
+                Assert(service.AddTask("Finished elsewhere")&&service.AddTask("Renamed")&&service.AddTask("Deleted"),"The tasks were not added.");
+                var tasks=service.Tasks.ToArray();
+                var plan=new DailyPlanDocument{Day=new(2026,11,29)};
+                foreach(var task in tasks)Assert(plan.Add(new(task.Id,task.Text,task.Done)),"A task was not planned.");
+                int told=0;service.Changed+=()=>told++;
+                // The island and the widgets tell everyone, so an open plan hears of it.
+                service.SetTaskDone(tasks[0].Id,true);service.SetTaskDone(tasks[0].Id,true);Assert(told==1,"A finished task was not announced exactly once.");
+                tasks[1].Text="New name";service.RemoveTask(tasks[2].Id);
+                Assert(plan.Sync(service.Tasks)&&!plan.Sync(service.Tasks),"The plan did not settle after one update.");
+                Assert(plan.Today.Select(item=>(item.Text,item.Done)).SequenceEqual([("Finished elsewhere",true),("New name",false),("Deleted",false)]),"Today's entries do not follow their tasks.");
+                service.SetTaskDone(tasks[0].Id,false);Assert(plan.Sync(service.Tasks)&&!plan.Today[0].Done,"A task opened again stays finished in the plan.");
+                // Saved, then finished elsewhere while the plan was closed, and read again on the next day.
+                store.Save("daily-plan",plan);service.SetTaskDone(tasks[0].Id,true);
+                var next=store.Load<DailyPlanDocument>("daily-plan");next.Normalize();
+                Assert(next.Advance(new DateTime(2026,11,30,1,0,0),service.Tasks)&&next.Today.Count==0&&next.ToCarry.Select(item=>item.Text).SequenceEqual(["New name"]),"A finished or deleted task was offered for the next day.");
+                service.SetTaskDone(tasks[1].Id,true);Assert(next.Sync(service.Tasks)&&next.ToCarry.Count==0,"An offer stays after its task was finished.");
+            }
+            finally{if(Directory.Exists(root))Directory.Delete(root,true);}
+        });
         test("MayBi CPU budget normalizes an actual process delta to the whole machine",()=>
         {
             var before=TimeSpan.FromSeconds(10);var after=TimeSpan.FromSeconds(12);
