@@ -41,6 +41,17 @@ public static class ProductivityTests
             using var stream=new MemoryStream(); encoder.Save(stream); return stream.ToArray();
         }
 
+        static BitmapSource Picture(int size=6)
+        {
+            var bitmap=BitmapSource.Create(size,size,96,96,PixelFormats.Bgra32,null,new byte[size*size*4],size*4);bitmap.Freeze();return bitmap;
+        }
+        // The encoder is done and what it handed back to this thread has run.
+        static void Arrive(System.Threading.Tasks.Task encoding)
+        {
+            Assert(encoding.Wait(20000));
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         Check("Productivity: clipboard is disabled by default and ingest cannot read it",root=>
         {
             using var service=Service(root);
@@ -75,6 +86,47 @@ public static class ProductivityTests
             Assert(service.BeginTemporaryClipboard(5,true,now));service.TickTemporaryClipboard(now.AddSeconds(2),locked:true);
             Assert(!service.TemporaryClipboardEndsAt.HasValue&&ProductivityService.SameTemporaryClipboard(19,19)
                 &&!ProductivityService.SameTemporaryClipboard(19,20)&&!ProductivityService.SameTemporaryClipboard(0,0));
+        });
+        Check("A picture still being encoded when its temporary session ends is never stored and leaves the Windows clipboard",root=>
+        {
+            var start=new DateTimeOffset(2026,11,29,12,0,0,TimeSpan.Zero);
+            var ends=new Action<ProductivityService>[]{s=>s.EndTemporaryClipboard(start),s=>s.TickTemporaryClipboard(start.AddMinutes(10)),
+                s=>s.TickTemporaryClipboard(start.AddSeconds(2),locked:true),s=>s.SetClipboardEnabled(false)};
+            for(int way=0;way<ends.Length;way++)
+            {
+                uint now=40;var emptied=new List<uint>();var folder=Path.Combine(root,"end"+way);Directory.CreateDirectory(folder);
+                using(var service=new ProductivityService(new Store(folder),_=>{},false,()=>now,sequence=>{emptied.Add(sequence);return true;}))
+                {
+                    service.SetClipboardEnabled(true);Assert(service.BeginTemporaryClipboard(10,true,start));
+                    now=41;var encoding=service.CaptureImage(Picture(),service.CopiedNow());
+                    ends[way](service);Assert(!service.TemporaryClipboardEndsAt.HasValue&&emptied.SequenceEqual(new uint[]{41}));
+                    Arrive(encoding);Assert(service.Clips.Count==0);
+                    // Not even a session that was opened in the meantime takes it.
+                    service.SetClipboardEnabled(true);Assert(service.BeginTemporaryClipboard(10,true,start));
+                    now=50;encoding=service.CaptureImage(Picture(),service.CopiedNow());
+                    service.EndTemporaryClipboard(start);Assert(service.BeginTemporaryClipboard(10,true,start));
+                    Arrive(encoding);Assert(service.Clips.Count==0);
+                }
+                using var reopened=Service(folder);
+                Assert(reopened.Clips.Count==0&&!Directory.Exists(Path.Combine(folder,"clipboard-images")));
+            }
+        });
+        Check("A newer copy survives the end of a temporary session and pausing drops a picture still being encoded",root=>
+        {
+            var start=new DateTimeOffset(2026,11,29,12,0,0,TimeSpan.Zero);uint now=40;int emptied=0;
+            using var service=new ProductivityService(new Store(root),_=>{},false,()=>now,_=>{emptied++;return true;});service.SetClipboardEnabled(true);
+            Assert(service.BeginTemporaryClipboard(10,true,start));
+            var encoding=service.CaptureImage(Picture(),service.CopiedNow());now=41;
+            service.EndTemporaryClipboard(start);service.TickTemporaryClipboard(start.AddSeconds(1));Arrive(encoding);
+            Assert(emptied==0&&service.Clips.Count==0);
+            foreach(var stop in new Action[]{()=>{service.ClipboardPaused=true;service.ClipboardPaused=false;},()=>{service.SetClipboardEnabled(false);service.SetClipboardEnabled(true);}})
+            {encoding=service.CaptureImage(Picture(),service.CopiedNow());stop();Arrive(encoding);Assert(service.Clips.Count==0);}
+            // Copied just before the session: it belongs to the lasting history and is not cleared with the session.
+            encoding=service.CaptureImage(Picture(),service.CopiedNow());Assert(service.BeginTemporaryClipboard(10,true,start));Arrive(encoding);
+            Assert(service.Clips.Count==1&&!service.IsTemporaryClip(service.Clips[0]));service.EndTemporaryClipboard(start);Assert(service.Clips.Count==1&&emptied==0);
+            // An undisturbed one is kept where it was copied.
+            Assert(service.BeginTemporaryClipboard(10,true,start));now=42;Arrive(service.CaptureImage(Picture(9),service.CopiedNow()));
+            Assert(service.Clips.Count==2&&service.IsTemporaryClip(service.Clips[0]));service.EndTemporaryClipboard(start);Assert(service.Clips.Count==1&&emptied==1);
         });
         Check("Productivity: a failed picture save leaves the old file byte for byte and only a complete one replaces it",root=>
         {

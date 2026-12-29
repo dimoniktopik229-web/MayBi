@@ -79,7 +79,7 @@ public sealed partial class ProductivityService : IDisposable
     public bool ClipboardPaused
     {
         get => _paused;
-        set { if(_paused==value || _disposed)return; _paused=value; Changed?.Invoke(); }
+        set { if(_paused==value || _disposed)return; _paused=value; captureGeneration++; Changed?.Invoke(); }
     }
     public string Note
     {
@@ -89,10 +89,11 @@ public sealed partial class ProductivityService : IDisposable
     }
     public ProductivityService(Store store,Action<Exception> log) : this(store,log,true) { }
 
-    // Tests opt out of every native clipboard call, including registration and writes.
-    internal ProductivityService(Store store,Action<Exception> log,bool nativeClipboard)
+    // Tests opt out of every native clipboard call, including registration and writes, and may stand in for the Windows clipboard.
+    internal ProductivityService(Store store,Action<Exception> log,bool nativeClipboard,Func<uint>? sequence=null,Func<uint,bool>? empty=null)
     {
         _store=store; _log=log; _nativeClipboard=nativeClipboard;
+        clipboardSequence=sequence??GetClipboardSequenceNumber; emptyClipboard=nativeClipboard?EmptyWindowsClipboard:empty;
         _cache=System.IO.Path.GetFullPath(System.IO.Path.Combine(store.DirectoryPath,"clipboard-images"));
         _excludedFormats=nativeClipboard ? new[]{RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"),RegisterClipboardFormat("CanIncludeInClipboardHistory"),RegisterClipboardFormat("CanUploadToCloudClipboard")} : Array.Empty<uint>();
         var data=store.Load<ProductivityData>("productivity");
@@ -213,7 +214,7 @@ public sealed partial class ProductivityService : IDisposable
         {
             if(clipboardConfigured && !ClipboardEnabled && !_paused && Clips.Count==0)return;
             EndTemporaryClipboard(DateTimeOffset.UtcNow);
-            DetachListener(); ClipboardEnabled=false; _paused=false; ClearClips();clipboardConfigured=true; Changed?.Invoke(); return;
+            DetachListener(); ClipboardEnabled=false; captureGeneration++; _paused=false; ClearClips();clipboardConfigured=true; Changed?.Invoke(); return;
         }
         if(ClipboardEnabled)return;
         try
@@ -252,7 +253,7 @@ public sealed partial class ProductivityService : IDisposable
                 if(bitmap==null)return false;
                 System.Windows.Clipboard.SetImage(bitmap);
             }
-            _lastWriteSequence=GetClipboardSequenceNumber();if(IsTemporaryClip(clip))TrackTemporaryClipboard(_lastWriteSequence);LastError=null; return true;
+            _lastWriteSequence=clipboardSequence();if(IsTemporaryClip(clip))TrackTemporaryClipboard(_lastWriteSequence);LastError=null; return true;
         }
         catch(Exception ex) { ReportError(ex); return false; }
         finally { _writingClipboard=false; }
@@ -389,7 +390,7 @@ public sealed partial class ProductivityService : IDisposable
         Clips.Insert(0,item);TrimClips();if(temporary)Changed?.Invoke();else Commit();return true;
     }
     internal bool IngestImage(byte[]? png)=>png!=null && IngestImage(new ArraySegment<byte>(png));
-    internal bool IngestImage(ArraySegment<byte> png)
+    internal bool IngestImage(ArraySegment<byte> png,bool lasting=false)
     {
         if(_disposed || !ClipboardEnabled || _paused || !keepImages || png.Array==null || png.Count==0 || png.Count>MaxImageBytes)return false;
         string? path=null;
@@ -401,7 +402,7 @@ public sealed partial class ProductivityService : IDisposable
                 if(decoder.Frames.Count!=1 || (long)decoder.Frames[0].PixelWidth*decoder.Frames[0].PixelHeight>25000000)return false;
             }
             var hash=Convert.ToHexString(SHA256.HashData(png.AsSpan()));
-            if(TemporaryClipboardEndsAt.HasValue)return AddTemporaryImage(png,hash);
+            if(TemporaryClipboardEndsAt.HasValue&&!lasting)return AddTemporaryImage(png,hash);
             foreach(var clip in Clips.Where(c=>c.Kind=="image"))
             {
                 if(!_imageHashes.TryGetValue(clip.ImagePath,out var existing) && ValidImageFile(clip.ImagePath))
@@ -427,7 +428,8 @@ public sealed partial class ProductivityService : IDisposable
         try
         {
             TickTemporaryClipboard(DateTimeOffset.UtcNow);
-            var sequence=GetClipboardSequenceNumber();
+            var sequence=clipboardSequence();
+            var capture=CopiedNow();
             if(sequence!=0 && sequence==_lastWriteSequence)return IntPtr.Zero;
             if(MarkedPrivate() || CopiedInExcludedApp())return IntPtr.Zero;
             var data=System.Windows.Clipboard.GetDataObject();
@@ -437,35 +439,47 @@ public sealed partial class ProductivityService : IDisposable
             else if(keepImages && data.GetDataPresent(DataFormats.Bitmap) && data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
             {
                 if((long)bitmap.PixelWidth*bitmap.PixelHeight>25000000)return IntPtr.Zero;
-                // PNG encoding and hashing are heavy: freeze the bitmap and finish the capture on a worker thread.
                 if(!bitmap.IsFrozen){if(!bitmap.CanFreeze)return IntPtr.Zero;bitmap.Freeze();}
-                var ui=_ui;
-                System.Threading.Tasks.Task.Run(()=>
-                {
-                    try
-                    {
-                        var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                        using var stream=new MemoryStream(); encoder.Save(stream);
-                        if(stream.Length>MaxImageBytes || !stream.TryGetBuffer(out var buffer))return;
-                        ui.BeginInvoke(new Action(()=>
-                        {
-                            // A newer clipboard change (or a pause/disable) supersedes this capture.
-                            if(_disposed || !ClipboardEnabled || _paused || sequence!=GetClipboardSequenceNumber() || MarkedPrivate())return;
-                            TrackTemporaryClipboard(sequence);IngestImage(buffer);
-                        }));
-                    }
-                    catch(Exception ex) { try{ui.BeginInvoke(new Action(()=>ReportError(ex)));}catch(InvalidOperationException){} }
-                });
+                _=CaptureImage(bitmap,capture);
                 return IntPtr.Zero;
             }
             // Delayed-rendering clipboard owners can change while data is fetched.
             // Reject that notification instead of recording a new owner's protected data.
-            if(sequence!=GetClipboardSequenceNumber() || MarkedPrivate())return IntPtr.Zero;
+            if(!StillWanted(capture) || MarkedPrivate())return IntPtr.Zero;
             if(!string.IsNullOrWhiteSpace(text)){TrackTemporaryClipboard(sequence);IngestText(text);}
             else if(png.Array!=null&&png.Count!=0){TrackTemporaryClipboard(sequence);IngestImage(png);}
         }
         catch(Exception ex) { ReportError(ex); }
         return IntPtr.Zero;
+    }
+
+    // Copied at this clipboard sequence, while capture was on and in this temporary session (0: the lasting history).
+    internal readonly record struct ClipboardCapture(uint Sequence,int Generation,int Session);
+    private int captureGeneration;
+    private readonly Func<uint> clipboardSequence;
+    private readonly Func<uint,bool>? emptyClipboard;
+    internal ClipboardCapture CopiedNow()=>new(clipboardSequence(),captureGeneration,temporarySession);
+    // A newer clipboard change, the end of its temporary session, or capture paused or switched off since makes a capture void.
+    private bool StillWanted(ClipboardCapture capture)=>!_disposed && ClipboardEnabled && !_paused && capture.Generation==captureGeneration
+        && (capture.Session==0 || capture.Session==temporarySession) && capture.Sequence==clipboardSequence();
+    // PNG encoding and hashing are heavy: the frozen bitmap is finished on a worker thread. The session learns the
+    // sequence before that, so that ending it meanwhile still clears the picture from the Windows clipboard.
+    internal System.Threading.Tasks.Task CaptureImage(BitmapSource bitmap,ClipboardCapture capture)
+    {
+        if(!StillWanted(capture))return System.Threading.Tasks.Task.CompletedTask;
+        if(capture.Session!=0)TrackTemporaryClipboard(capture.Sequence);
+        var ui=_ui;
+        return System.Threading.Tasks.Task.Run(()=>
+        {
+            try
+            {
+                var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var stream=new MemoryStream(); encoder.Save(stream);
+                if(stream.Length>MaxImageBytes || !stream.TryGetBuffer(out var buffer))return;
+                ui.BeginInvoke(new Action(()=>{if(StillWanted(capture) && !MarkedPrivate())IngestImage(buffer,capture.Session==0);}));
+            }
+            catch(Exception ex) { try{ui.BeginInvoke(new Action(()=>ReportError(ex)));}catch(InvalidOperationException){} }
+        });
     }
 
     private void Touch(ClipItem item) { item.Timestamp=DateTimeOffset.UtcNow;Clips.Remove(item);Clips.Insert(0,item);if(IsTemporaryClip(item))Changed?.Invoke();else Commit(); }
