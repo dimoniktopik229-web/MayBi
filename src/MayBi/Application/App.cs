@@ -681,8 +681,9 @@ public sealed partial class App : Application
         }
         return new(now.LocalDateTime,icon,weather,next,music);
     }
-    public void Quit()
-    {QuitInterface();}
+    // An open timeline project is offered for saving first; Cancel keeps MayBi running.
+    public async void Quit()
+    {if(await MediaTimelineWindow.ConfirmLeaveAllAsync())QuitInterface();}
     private bool savingBeforeQuit;
     private async void QuitInterface()
     {

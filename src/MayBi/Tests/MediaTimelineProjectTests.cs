@@ -1,13 +1,141 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace MayBi;
 
 internal static class MediaTimelineProjectTests
 {
+    private static void Assert(bool condition, string reason) { if (!condition) throw new Exception(reason); }
+    private static string Captions(int count) => JsonSerializer.Serialize(Enumerable.Range(0, count).Select(i =>
+        new MediaTimelineItem(Guid.NewGuid(), "", MediaTimelineKind.Text, 2, 0, 2, i, "Caption " + i)));
+    private static bool Refused(Action edit) { try { edit(); return false; } catch (InvalidOperationException) { return true; } }
+
+    private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static T Field<T>(MediaTimelineWindow editor, string name) => (T)typeof(MediaTimelineWindow).GetField(name, Hidden)!.GetValue(editor)!;
+    private static bool Closed(MediaTimelineWindow editor) => Field<bool>(editor, "closed");
+    private static void Press(FrameworkElement view, string caption) =>
+        Diagnostics.LogicalDescendants(view).OfType<Button>().Single(button => UI.Identity(button) == caption).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Pump(Func<bool>? until = null)
+    {
+        var frame = new DispatcherFrame(); var clock = System.Diagnostics.Stopwatch.StartNew(); var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        timer.Tick += (_, _) => { if (until == null ? clock.ElapsedMilliseconds >= 120 : until() || clock.ElapsedMilliseconds > 8000) frame.Continue = false; };
+        timer.Start(); Dispatcher.PushFrame(frame); timer.Stop();
+        if (until != null && !until()) throw new TimeoutException("The timeline editor did not finish.");
+    }
+    // The real editor, never shown, with one caption added by the person and no real dialogs.
+    private static void WithEditor(Window? host, Action<MediaTimelineWindow, List<string>, string> body)
+    {
+        var before = SynchronizationContext.Current; string folder = Path.Combine(Path.GetTempPath(), "MayBi-timeline-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            var calls = new List<string>(); var editor = new MediaTimelineWindow(null, host: host);
+            editor.AskToSave = () => { calls.Add("ask"); return MessageBoxResult.Cancel; }; editor.ChooseProjectFile = () => { calls.Add("choose"); return null; };
+            try { Field<MediaTimelineProject>(editor, "project").AddText("Synthetic", 0, 2); body(editor, calls, folder); }
+            finally { editor.AskToSave = () => MessageBoxResult.No; if (!Closed(editor)) editor.DisposeHostedEditor(); }
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(before); Directory.Delete(folder, true); }
+    }
+
     internal static void Run(Action<string, Action> test)
     {
+        test("A timeline refuses the clip that would make its project file unreadable and keeps the project and undo", () =>
+        {
+            var project = new MediaTimelineProject(); project.Restore(Captions(998), clearHistory: true);
+            var audio = project.Add("C:\\synthetic.wav", MediaTimelineKind.Audio, 5);
+            Assert(MediaTimelineWindow.ValidateProjectDocument(project.Snapshot()).Length == 999, "999 clips did not reopen.");
+            project.AddText("The last one", 0, 2); string full = project.Snapshot(); int changes = 0; project.Changed += () => changes++;
+            Assert(MediaTimelineWindow.ValidateProjectDocument(full).Length == 1000, "1000 clips did not reopen.");
+            Assert(Refused(() => project.AddText("One more", 0, 2)) && Refused(() => project.Add("C:\\b.mp4", MediaTimelineKind.Video, 5)) && Refused(() => project.Split(audio, 2)), "Clip 1001 was accepted.");
+            Assert(project.Snapshot() == full && changes == 0 && project.CanUndo && !project.CanRedo, "A refused clip changed the project.");
+            Assert(project.Undo() && project.Items.Count == 999 && project.Undo() && project.Items.Count == 998 && project.Redo() && project.Redo() && project.Snapshot() == full, "Undo was lost after a refusal.");
+            Assert(project.Change(audio, 3, .5) && project.Remove(audio) && project.AddText("Again", 0, 2) != Guid.Empty, "A full project cannot be edited.");
+        });
+        test("A timeline refuses an edit that would push its project file over 2 MiB", () =>
+        {
+            var project = new MediaTimelineProject(); var first = project.AddText("x", 0, 2); var second = project.AddText("y", 0, 2);
+            string Title(int extra) => new('x', MediaTimelineProject.MaximumBytes - project.Snapshot().Length + project.Items[0].Title.Length + extra);
+            string exact = Title(0), over = Title(1);
+            Assert(project.Change(first, 0, 1, exact) && project.Snapshot().Length == MediaTimelineProject.MaximumBytes && MediaTimelineWindow.ValidateProjectDocument(project.Snapshot()).Length == 2, "A project of exactly 2 MiB did not reopen.");
+            string full = project.Snapshot();
+            Assert(Refused(() => project.Change(first, 0, 1, over)) && Refused(() => project.AddText("z", 0, 2)) && project.Snapshot() == full, "A project over 2 MiB was accepted.");
+            Assert(project.Change(first, 0, 1, "short") && project.Undo() && project.Snapshot() == full, "A project at the limit cannot be made smaller.");
+        });
+        test("A timeline project saved by an older version with more than 1000 clips opens with every clip", () =>
+        {
+            string old = Captions(1200); var project = new MediaTimelineProject();
+            Assert(MediaTimelineWindow.ValidateProjectDocument(old).Length == 1200 && project.Restore(old, clearHistory: true) && project.Items.Count == 1200 && project.Snapshot() == old, "Clips of an older project were lost.");
+            Assert(Refused(() => project.AddText("More", 0, 2)) && project.Change(project.Items[5].Id, 9, 1, "Edited") && project.Remove(project.Items[0].Id) && MediaTimelineWindow.ValidateProjectDocument(project.Snapshot()).Length == 1199, "An older project cannot be edited and saved again.");
+        });
+        test("Closing the timeline editor asks about unsaved changes and stays open until they are saved or given up", () =>
+        {
+            WithEditor(null, (editor, calls, folder) =>
+            {
+                var project = Field<MediaTimelineProject>(editor, "project"); string edited = project.Snapshot();
+                editor.Close(); Pump(() => calls.Count > 0); Pump();
+                Assert(!Closed(editor) && calls.SequenceEqual(["ask"]) && project.Snapshot() == edited, "Cancel did not keep the editor.");
+                calls.Clear(); editor.AskToSave = () => { calls.Add("save"); return MessageBoxResult.Yes; };
+                Press((FrameworkElement)editor.Content, "Close editor"); Pump(() => calls.Count == 2); Pump();
+                Assert(!Closed(editor) && calls.SequenceEqual(["save", "choose"]), "Cancelling the file dialog lost the project.");
+                string target = Path.Combine(folder, "saved.maybi-timeline"); editor.ChooseProjectFile = () => target;
+                editor.WriteProject = (_, _) => { calls.Add("fail"); return Task.FromException(new IOException("busy")); };
+                calls.Clear(); editor.Close(); Pump(() => calls.Contains("fail")); Pump();
+                Assert(!Closed(editor) && project.Snapshot() == edited && editor.HasUnsavedChanges, "A failed write lost the project.");
+                editor.WriteProject = (path, text) => { File.WriteAllText(path, text); return Task.CompletedTask; };
+                editor.Close(); Pump(() => Closed(editor));
+                Assert(MediaTimelineWindow.ValidateProjectDocument(File.ReadAllText(target)).Single().Title == "Synthetic", "The saved project does not open.");
+            });
+            WithEditor(null, (editor, calls, folder) =>
+            {
+                editor.AskToSave = () => { calls.Add("no"); return MessageBoxResult.No; };
+                editor.Close(); Pump(() => Closed(editor)); Assert(calls.SequenceEqual(["no"]), "Leaving without saving asked again or wrote a file.");
+            });
+            WithEditor(null, (editor, calls, folder) =>
+            {
+                Field<MediaTimelineProject>(editor, "project").Undo(); editor.Close();
+                Assert(Closed(editor) && calls.Count == 0, "An unchanged project was asked about.");
+            });
+        });
+        test("Closing the timeline editor waits for a project file that is still being written", () => WithEditor(null, (editor, calls, folder) =>
+        {
+            string target = Path.Combine(folder, "slow.maybi-timeline"); var gate = new TaskCompletionSource(); var write = editor.WriteProject;
+            editor.ChooseProjectFile = () => target; editor.WriteProject = async (path, text) => { await gate.Task; await write(path, text); };
+            var saving = editor.SaveProjectAsync(); editor.Close(); Pump();
+            Assert(!Closed(editor) && !File.Exists(target), "Closing did not wait for the file.");
+            gate.SetResult(); Pump(() => Closed(editor));
+            Assert(saving.IsCompletedSuccessfully && calls.Count == 0 && MediaTimelineWindow.ValidateProjectDocument(File.ReadAllText(target)).Length == 1 && Directory.GetFiles(folder).Length == 1, "The file was cut off.");
+        }));
+        test("The timeline editor inside the player asks before going back, opening the export or closing with its windows", () =>
+        {
+            var owner = new Window(); new System.Windows.Interop.WindowInteropHelper(owner).EnsureHandle();
+            var player = new Window { Owner = owner }; bool playerClosed = false, ownerClosed = false; player.Closed += (_, _) => playerClosed = true; owner.Closed += (_, _) => ownerClosed = true;
+            WithEditor(player, (editor, calls, folder) =>
+            {
+                int returned = 0; string opened = ""; player.Closed += (_, _) => editor.DisposeHostedEditor();
+                var view = editor.AttachToPlayer(player, () => returned++, path => opened = path);
+                Press(view, "Back to video"); Pump(() => calls.Count == 1); Pump(); Assert(returned == 0, "Going back to the player dropped the changes.");
+                string export = Path.Combine(folder, "export.mp4"); File.WriteAllText(export, "synthetic"); typeof(MediaTimelineWindow).GetField("lastExportPath", Hidden)!.SetValue(editor, export);
+                Press(view, "Open exported video"); Pump(() => calls.Count == 2); Pump(); Assert(opened == "", "Opening the exported video dropped the changes.");
+                player.Close(); Pump(() => calls.Count == 3); Pump(); Assert(!playerClosed, "Closing the player dropped the changes.");
+                owner.Close(); Pump(() => calls.Count == 4); Pump(); Assert(!playerClosed && !ownerClosed, "Closing the library dropped the changes.");
+                editor.AskToSave = () => { calls.Add("no"); return MessageBoxResult.No; };
+                owner.Close(); Pump(() => ownerClosed); Assert(playerClosed && Closed(editor) && calls.Count == 5, "The windows did not close after one answer.");
+            });
+            WithEditor(new Window(), (editor, calls, folder) =>
+            {
+                int returned = 0; var view = editor.AttachToPlayer(Field<Window>(editor, "editorHost"), () => returned++, _ => { });
+                Field<MediaTimelineProject>(editor, "project").Undo(); Press(view, "Back to video"); Assert(returned == 1 && calls.Count == 0, "An unchanged project was asked about.");
+            });
+        });
         test("Media timeline edits effects and crop without touching the source and undoes each edit", () =>
         {
             var project = new MediaTimelineProject();
