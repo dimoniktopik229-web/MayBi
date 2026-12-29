@@ -533,6 +533,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
         app.ShowSettings("MayStage");
         if(Settings.MayDockIndependentDisplays&&source.SurfaceSettings is MayDockDisplayProfile profile)app.ActiveSettingsWindow?.OpenMayStageProfile(profile.MonitorId);
     }
+    internal void MarkFind(bool open){foreach(var dock in sessions.Values.Select(s=>s.Dock).Append(Dock).Distinct())dock?.MarkFind(open);}
     internal void OpenStart()=>app.ToggleStartFromDock();
     // The dock on the wanted display, otherwise the first one there is.
     internal StartDockAnchor? StartAnchor(string monitor)

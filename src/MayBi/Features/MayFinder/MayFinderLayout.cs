@@ -16,6 +16,14 @@ public sealed partial class Settings
     public string MayFinderStripOrder {get;set;}=MayBi.MayFinderLayout.DefaultOrder;
     public bool MayFinderWingsGrow {get;set;}=true;
     public bool MayFinderPlatesJoin {get;set;}=true;
+    // A clear MayFinder turns to glass while a maximized window is on its screen.
+    public bool MayFinderSmartClear {get;set;}=true;
+    // Beside the name of a maximized program: minimize, restore, close. Its own title bar keeps the same three, so this is off.
+    public bool MayFinderWindowButtons {get;set;}
+    // On the strip: a double click on an empty place shows the desktop, the wheel turns the virtual desktops.
+    public bool MayFinderGestures {get;set;}=true;
+    // A strip also on every other monitor, there without the island.
+    public bool MayFinderAllScreens {get;set;}
 }
 
 public sealed class MayFinderStripLook
@@ -32,9 +40,9 @@ internal static class MayFinderLayout
     internal const string Capsules="Capsules",Line="Line",Wings="Wings",Plates="Plates";
     internal static readonly string[] Layouts=[Capsules,Line,Wings,Plates];
     internal const int LowestHeight=26,UsualHeight=30,TallestHeight=36;
-    internal const string Start="Start",App="App";
+    internal const string Start="Start",Find="Find",App="App";
     internal const string DefaultItems="App,Network,Language,Tray,Control,Notifications";
-    internal const string DefaultOrder="Start,App,Network|Language,Tray,Control,Notifications";
+    internal const string DefaultOrder="Start,Find,App,Network|Language,Tray,Control,Notifications";
     internal static readonly string[] Items=DefaultItems.Split(',');
 
     internal static bool Strip(Settings settings)=>settings.MayFinderLayout!=Capsules;
@@ -46,7 +54,7 @@ internal static class MayFinderLayout
         if(!settings.MayFinderStrips.TryGetValue(settings.MayFinderLayout,out var look))settings.MayFinderStrips[settings.MayFinderLayout]=look=new();
         return look;
     }
-    internal static bool Shows(Settings settings,string item)=>item==Start?StartHere(settings):settings.MayFinderStripItems.Split(',').Contains(item);
+    internal static bool Shows(Settings settings,string item)=>item==Start?StartHere(settings):item==Find?StartHere(settings)&&settings.StartSearchBeside:settings.MayFinderStripItems.Split(',').Contains(item);
     internal static bool StartHere(Settings settings)=>Strip(settings)&&settings.StartPlace=="Finder"&&settings.StartMenuEnabled;
     internal static string[] Side(Settings settings,bool left)=>SideOf(settings.MayFinderStripOrder,left).Where(id=>Shows(settings,id)).ToArray();
     internal static string[] SideOf(string order,bool left)=>order.Split('|')[left?0:1].Split(',',StringSplitOptions.RemoveEmptyEntries);
@@ -55,10 +63,10 @@ internal static class MayFinderLayout
     // Every item stands once; whatever an older or edited list misses returns to its usual side.
     internal static string NormalizeOrder(string? value)
     {
-        var sides=(value??"").Split('|');var seen=new HashSet<string>();string[] known=[Start,..Items];
+        var sides=(value??"").Split('|');var seen=new HashSet<string>();string[] known=[Start,Find,..Items];
         List<string> Read(int side)=>side>=sides.Length?[]:sides[side].Split(',',StringSplitOptions.TrimEntries).Where(id=>known.Contains(id)&&seen.Add(id)).ToList();
         var left=Read(0);var right=Read(1);
-        foreach(string id in SideOf(DefaultOrder,true))if(seen.Add(id)){if(id==Start)left.Insert(0,id);else left.Add(id);}
+        foreach(string id in SideOf(DefaultOrder,true))if(seen.Add(id)){if(id==Start)left.Insert(0,id);else if(id==Find){var home=right.Contains(Start)?right:left;home.Insert(home.IndexOf(Start)+1,id);}else left.Add(id);}
         foreach(string id in SideOf(DefaultOrder,false))if(seen.Add(id))right.Add(id);
         return string.Join(",",left)+"|"+string.Join(",",right);
     }

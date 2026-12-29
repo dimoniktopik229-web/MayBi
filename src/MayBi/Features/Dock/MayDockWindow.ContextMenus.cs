@@ -236,12 +236,12 @@ internal sealed partial class MayDockWindow
         menu.Items.Add(Look.Row("menu-window-plus",Localization.Text("Open"),clicked,"MenuAccent"));
         menu.Items.Add(IconMenu(id,caption,false));
         menu.Items.Add(Look.Line());
-        menu.Items.Add(Look.Row("menu-unpin",Localization.Text("Hide from MayDock"),()=>{if(!SurfaceSettings.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase))SurfaceSettings.MayDockHiddenUtilities.Add(id);app.ChangeSettings();}));
+        menu.Items.Add(Look.Row("menu-unpin",Localization.Text("Hide from MayDock"),()=>{if(id==DockLayoutPolicy.Search)app.Settings.StartSearchBeside=false;else if(!SurfaceSettings.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase))SurfaceSettings.MayDockHiddenUtilities.Add(id);app.ChangeSettings();}));
         return menu;
     }
     private void UtilityMenu(FrameworkElement anchor,string id,string caption,Action clicked)=>PresentMenu(anchor,BuildUtilityMenu(id,caption,clicked));
     private static string UtilityGlyph(string id)=>id switch
     {
-        "utility:library"=>"menu-library","utility:add"=>"menu-plus","utility:recycle"=>"menu-trash","utility:settings"=>"menu-gear",_=>"menu-maybi"
+        "utility:library"=>"menu-library",DockLayoutPolicy.Search=>"menu-search","utility:add"=>"menu-plus","utility:recycle"=>"menu-trash","utility:settings"=>"menu-gear",_=>"menu-maybi"
     };
 }

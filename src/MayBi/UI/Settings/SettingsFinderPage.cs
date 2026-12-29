@@ -41,7 +41,8 @@ public sealed partial class SettingsWindow
                 CardBlock("Look¦finder","",StageTiles("MayFinder appearance",new[]{("Glass","Glass¦finder"),("Dark","Black¦finder"),("Light","White¦finder"),("System","Like Windows¦finder")}
                     .Select(look=>(look.Item2,"",(FrameworkElement)PanelSettingPreviewScene.FinderLook(s,look.Item1),
                         (Func<bool>)(()=>s.MayFinderStyle==look.Item1),(Action)(()=>s.MayFinderStyle=look.Item1))).ToArray())),
-                CardRow("Capsule transparency","The panels that open stay glass.",TrackNumber("Capsule transparency","finder-capsule-clear",s.MayFinderCapsuleTransparency,0,100,0," %",value=>s.MayFinderCapsuleTransparency=(int)value,5)))
+                CardRow("Capsule transparency","The panels that open stay glass.",TrackNumber("Capsule transparency","finder-capsule-clear",s.MayFinderCapsuleTransparency,0,100,0," %",value=>s.MayFinderCapsuleTransparency=(int)value,5)),
+                SmartClearRow(s))
         }}}));
         page.Children.Add(TaggedCard("Left capsule",PageCard("In the left capsule¦card",
             CardBlock("Choose one or several","Several take turns: scroll over the capsule.",FinderSources(s)))));

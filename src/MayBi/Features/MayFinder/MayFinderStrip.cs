@@ -42,7 +42,7 @@ internal sealed class StripChip:Button
         UI.LocalizedName(this,name);ToolTip=Localization.Text(name);
         MouseEnter+=(_,_)=>Mark();MouseLeave+=(_,_)=>Mark();MayFinderAppearance.Preserve(this);
     }
-    private static ControlTemplate Bare()
+    internal static ControlTemplate Bare()
     {
         var face=new FrameworkElementFactory(typeof(Border));face.SetValue(Border.BackgroundProperty,Brushes.Transparent);
         face.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));return new(typeof(Button)){VisualTree=face};
@@ -179,10 +179,10 @@ internal sealed class MayFinderStrip
     private static Path Line(string data,Brush ink,double size=16)=>new(){Data=Geometry.Parse(data),Stroke=ink,StrokeThickness=1.7,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
         LayoutTransform=new ScaleTransform(size/24,size/24),Width=24,Height=24};
     private const string BellLine="M6 9A6 6 0 0 1 18 9C18 15 20.5 17 20.5 17H3.5C3.5 17 6 15 6 9ZM10 20.5A2.2 2.2 0 0 0 14 20.5",
-        SlidersLine="M14 17H5M19 7h-9M20 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M10 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0",DownLine="M6 9l6 6 6-6",UpLine="M6 15l6-6 6 6";
+        SlidersLine="M14 17H5M19 7h-9M20 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M10 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0",FindLine="M10.5 4A6.5 6.5 0 1 1 10.49 4M15.4 15.4L20 20",DownLine="M6 9l6 6 6-6",UpLine="M6 15l6-6 6 6";
     internal static string Caption(string id)=>id switch
     {
-        MayFinderLayout.Start=>"MayBi Start",MayFinderLayout.App=>"Active program¦strip","Network"=>"Network speed¦strip","Language"=>"Keyboard language","Tray"=>"System tray",
+        MayFinderLayout.Start=>"MayBi Start",MayFinderLayout.Find=>"Search",MayFinderLayout.App=>"Active program¦strip","Network"=>"Network speed¦strip","Language"=>"Keyboard language","Tray"=>"System tray",
         "Control"=>"Control center","Notifications"=>"Notifications",_=>id
     };
 
@@ -194,6 +194,8 @@ internal sealed class MayFinderStrip
         internal readonly ProgramFace Program=new();
         internal readonly Ellipse Unread=new(){Width=6,Height=6,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Visibility=Visibility.Collapsed};
         internal Path? Tray;
+        internal readonly StackPanel Buttons=new(){Orientation=Orientation.Horizontal,Margin=new(4,0,-4,0),Visibility=Visibility.Collapsed};
+        internal Action<string>? Pressed;
     }
     internal StripChip Make(string id,Settings settings,Faces faces)
     {
@@ -201,9 +203,11 @@ internal sealed class MayFinderStrip
         switch(id)
         {
             case MayFinderLayout.Start:return new(id,Caption(id),StartIcon(settings),34,Ink.Hover);
+            case MayFinderLayout.Find:return new(id,Caption(id),Line(FindLine,Ink.Main),30,Ink.Hover);
             case MayFinderLayout.App:
                 Words(faces.Program.Name,Ink.Main);
-                return new(id,Caption(id),new StackPanel{Orientation=Orientation.Horizontal,Children={faces.Program.Icon,faces.Program.Name}},30,Ink.Hover){Extra=faces.Program.Name};
+                foreach(var (button,name,line) in new[]{("minimize","Minimize window","M0 5H9"),("restore","Restore the size of the window","M.5 1H8.5V9H.5Z"),("close","Close window","M.5 1L8.5 9M8.5 1L.5 9")})faces.Buttons.Children.Add(WindowButton(faces,button,name,line));
+                return new(id,Caption(id),new StackPanel{Orientation=Orientation.Horizontal,Children={faces.Program.Icon,faces.Program.Name,faces.Buttons}},30,Ink.Hover){Extra=faces.Program.Name};
             case "Network":
                 Words(faces.Network.Value,Ink.Main);Words(faces.Network.Unit,Ink.Quiet);
                 var arrow=new Path{Data=Geometry.Parse("M0,0 V9 M-3.5,5.5 L0,9 L3.5,5.5"),Stroke=Ink.Down,StrokeThickness=1.7,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Margin=new(4,0,4,0),VerticalAlignment=VerticalAlignment.Center};
@@ -216,6 +220,20 @@ internal sealed class MayFinderStrip
                 faces.Unread.Fill=ThemePalette.AccentBrush(ThemeSurface.Capsules,settings);
                 return new(id,Caption(id),new Grid{Children={Line(BellLine,Ink.Main),faces.Unread}},30,Ink.Hover);
         }
+    }
+    private Button WindowButton(Faces faces,string id,string name,string line)
+    {
+        var plate=new Border{Width=21,Height=22,CornerRadius=new(7),Background=Brushes.Transparent,Margin=new(1,0,1,0),
+            Child=new Path{Data=Geometry.Parse(line),Stroke=Ink.Main,StrokeThickness=1.3,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
+        var button=new Button{Template=StripChip.Bare(),Content=plate,Focusable=false,MinWidth=0,MinHeight=0,Margin=new(0),Padding=new(0),VerticalAlignment=VerticalAlignment.Center,Cursor=System.Windows.Input.Cursors.Hand,ToolTip=Localization.Text(name)};
+        UI.LocalizedName(button,name);AutomationProperties.SetAutomationId(button,"strip-window-"+id);MayFinderAppearance.Preserve(button);
+        button.MouseEnter+=(_,_)=>plate.Background=Ink.Hover;button.MouseLeave+=(_,_)=>plate.Background=Brushes.Transparent;
+        // The press is for the button alone: the program item under it would open its panel.
+        button.Click+=(_,e)=>{e.Handled=true;faces.Pressed?.Invoke(id);};return button;
+    }
+    internal static void TurnFind(StripChip chip,bool open,StripInk ink)
+    {
+        if(((Grid)chip.Content).Children[1] is Path glass)glass.Stroke=open?StartCards.AccentInk(MayFinderAppearance.Live):ink.Main;
     }
     internal static void TurnTray(Faces faces,bool open){if(faces.Tray!=null)faces.Tray.Data=Geometry.Parse(open?UpLine:DownLine);}
     private FrameworkElement StartIcon(Settings settings)

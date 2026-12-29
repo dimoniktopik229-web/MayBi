@@ -13,6 +13,11 @@ public sealed partial class Settings
 {
     // Where Start opens: "Corner" beside its corner icon, "Dock" from the Start icon of MayDock, "Finder" from its item on the MayFinder strip.
     public string StartPlace {get;set;}="Corner";
+    // The magnifier that stands beside the Start icon in the dock and on the MayFinder strip.
+    public bool StartSearchBeside {get;set;}=true;
+    // What only that search answers: the texts copied lately and a question to May Ai.
+    public bool StartSearchClips {get;set;}=true;
+    public bool StartSearchAi {get;set;}=true;
     // The icon the white one took the place of.
     public string StartMenuIconBefore {get;set;}="Concept10";
 }
@@ -34,14 +39,16 @@ internal static class StartDockLayout
     internal static double Extra(Settings settings)=>StartPinnedName.Extra(settings)+(settings.StartShowMonitoring?ReadingRow*Math.Max(0,MayFinderWidgets.StartReadings(settings)-2):0);
     internal static string Normalize(string? place)=>Places.Contains(place)?place!:"Corner";
     // Without the dock there is nothing to grow from, so the corner takes over.
+    internal static bool InDock(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled;
+    internal static bool SearchInDock(Settings settings)=>InDock(settings)&&settings.StartSearchBeside;
     internal static bool Active(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled||MayFinderLayout.StartHere(settings);
 
     // Pane and Window share the DIP coordinates of the work area; Origin is the point the pane grows from.
     internal readonly record struct Frame(Rect Pane,Rect Window,Point Origin);
-    internal static Frame Place(Rect work,double scale,StartDockAnchor? anchor,string edge,double extra=0)
+    internal static Frame Place(Rect work,double scale,StartDockAnchor? anchor,string edge,double extra=0,Size? size=null,double? lead=null)
     {
         Rect Dips(Rect r)=>new((r.X-work.X)/scale,(r.Y-work.Y)/scale,r.Width/scale,r.Height/scale);
-        double areaWidth=work.Width/scale,areaHeight=work.Height/scale;
+        var most=size??Size;double areaWidth=work.Width/scale,areaHeight=work.Height/scale;
         bool across=edge is "Bottom" or "Top";
         // A dock that is not on screen yet still has its edge.
         var rail=anchor is {} found?Dips(found.Rail):edge switch
@@ -51,8 +58,8 @@ internal static class StartDockLayout
         var icon=anchor is {Icon.IsEmpty:false} placed?Dips(placed.Icon):rail;
         double freeWidth=across?areaWidth-2*Edge:(edge=="Left"?areaWidth-rail.Right:rail.Left)-Gap-Edge;
         double freeHeight=!across?areaHeight-2*Edge:(edge=="Top"?areaHeight-rail.Bottom:rail.Top)-Gap-Edge;
-        double w=Math.Min(Size.Width,Math.Max(160,freeWidth)),h=Math.Min(Size.Height+extra,Math.Max(160,freeHeight));
-        double x=Math.Clamp(rail.X+rail.Width/2-w/2,Edge,Math.Max(Edge,areaWidth-Edge-w)),y=Math.Clamp(rail.Y+rail.Height/2-h/2,Edge,Math.Max(Edge,areaHeight-Edge-h));
+        double w=Math.Min(most.Width,Math.Max(160,freeWidth)),h=Math.Min(most.Height+extra,Math.Max(160,freeHeight));
+        double x=Math.Clamp(rail.X+rail.Width/2-(lead??w/2),Edge,Math.Max(Edge,areaWidth-Edge-w)),y=Math.Clamp(rail.Y+rail.Height/2-h/2,Edge,Math.Max(Edge,areaHeight-Edge-h));
         var center=new Point(icon.X+icon.Width/2,icon.Y+icon.Height/2);
         switch(edge)
         {
