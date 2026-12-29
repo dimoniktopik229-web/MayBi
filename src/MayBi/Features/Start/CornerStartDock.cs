@@ -11,8 +11,10 @@ namespace MayBi;
 
 public sealed partial class Settings
 {
-    // Where Start opens: "Corner" beside its corner icon, "Dock" from the Start icon of MayDock.
+    // Where Start opens: "Corner" beside its corner icon, "Dock" from the Start icon of MayDock, "Finder" from its item on the MayFinder strip.
     public string StartPlace {get;set;}="Corner";
+    // The icon the white one took the place of.
+    public string StartMenuIconBefore {get;set;}="Concept10";
 }
 
 // Pixels of the dock that Start grows from.
@@ -22,7 +24,7 @@ internal readonly record struct StartDockAnchor(Rect Rail,Rect Icon,string Edge,
 // over the dock. The numbers are DIPs; the dock's own rectangles arrive in pixels.
 internal static class StartDockLayout
 {
-    internal static readonly string[] Places=["Corner","Dock"];
+    internal static readonly string[] Places=["Corner","Dock","Finder"];
     internal static readonly Size Size=new(790,464);
     internal const double Radius=32,Gap=12,Edge=8,Side=22,Travel=16,Shrink=.5,PinnedSize=54,OpenMs=460,PartMs=400,PartDelay=140,PartStep=35,PartRise=14;
     internal const int PinnedColumns=6;
@@ -30,9 +32,9 @@ internal static class StartDockLayout
     // The approved pane holds two readings; every further one makes it a row taller.
     internal const double ReadingRow=43;
     internal static double Extra(Settings settings)=>StartPinnedName.Extra(settings)+(settings.StartShowMonitoring?ReadingRow*Math.Max(0,MayFinderWidgets.StartReadings(settings)-2):0);
-    internal static string Normalize(string? place)=>place=="Dock"?"Dock":"Corner";
+    internal static string Normalize(string? place)=>Places.Contains(place)?place!:"Corner";
     // Without the dock there is nothing to grow from, so the corner takes over.
-    internal static bool Active(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled;
+    internal static bool Active(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled||MayFinderLayout.StartHere(settings);
 
     // Pane and Window share the DIP coordinates of the work area; Origin is the point the pane grows from.
     internal readonly record struct Frame(Rect Pane,Rect Window,Point Origin);
@@ -94,7 +96,7 @@ internal sealed partial class CornerStartWindow
     private bool FromDock=>StartDockLayout.Active(app.Settings);
     private double Side=>FromDock?StartDockLayout.Side:CornerStartVisual.Side;
     // While Start hangs over the dock, an auto-hiding dock stays with it.
-    internal bool HoldsDock(string monitor)=>opened&&FromDock&&screen.DeviceName==monitor;
+    internal bool HoldsDock(string monitor)=>opened&&FromDock&&app.Settings.StartPlace=="Dock"&&screen.DeviceName==monitor;
     internal bool OpenFromDock=>opened&&FromDock;
     internal StartDockLayout.Frame DockFrame=>dockFrame;
     internal double HomeOverflow=>searchScroll?.ScrollableHeight??0;
@@ -102,9 +104,10 @@ internal sealed partial class CornerStartWindow
     private void MeasureDock()
     {
         var wanted=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Settings.StartMenuMonitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
-        var anchor=app.DesktopDock?.StartAnchor(wanted.DeviceName);
+        bool finder=MayFinderLayout.StartHere(app.Settings);if(finder)wanted=Native.ChooseScreen(app.Settings);
+        var anchor=finder?app.MayFinder?.StartAnchor():app.DesktopDock?.StartAnchor(wanted.DeviceName);
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==anchor?.Monitor)??wanted;
-        dockEdge=anchor?.Edge??app.Settings.MayDockEdge;dockIconPixels=anchor?.Icon??Rect.Empty;
+        dockEdge=anchor?.Edge??(finder?"Top":app.Settings.MayDockEdge);dockIconPixels=anchor?.Icon??Rect.Empty;
         var bounds=screen.WorkingArea;double scale=Native.Scale(screen);workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);positionScale=scale;
         dockFrame=StartDockLayout.Place(workArea,scale,anchor,dockEdge,StartDockLayout.Extra(app.Settings));
         viewportWidth=dockFrame.Pane.Width;viewportHeight=dockFrame.Pane.Height;

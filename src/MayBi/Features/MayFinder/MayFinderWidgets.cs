@@ -111,7 +111,7 @@ internal sealed partial class MayFinderWidgets : IDisposable
         foreach(var view in visible)demand|=StreamsForView(app.Settings,view.Id);
         // The monitoring hub shows a live reading beside every entry.
         bool hubWanted=visible.Any(v=>v.Id=="widgets");if(hubWanted)demand|=MonitoringStream.Cpu|MonitoringStream.Ram|MonitoringStream.Gpu|MonitoringStream.Network|MonitoringStream.Disk;
-        if(MayFinderSlotSettings.ActiveSource(app.Settings)=="Network")demand|=MonitoringStream.Network;
+        if(MayFinderLayout.Strip(app.Settings)?MayFinderLayout.Shows(app.Settings,"Network"):MayFinderSlotSettings.ActiveSource(app.Settings)=="Network")demand|=MonitoringStream.Network;
         bool activityWanted=(pinnedDemand&MayFinderEdgeDemand.DiskActivity)!=0||hubWanted||visible.Any(v=>v.Id=="widget-disk-activity"||v.Id=="start"&&app.Settings.StartShowMonitoring&&app.Settings.MayFinderDiskActivityEnabled);
         bool networkDetailsWanted=visible.Any(v=>v.Id=="widget-network");
         bool ramDetailsWanted=visible.Any(v=>v.Id=="widget-ram"),cpuDetailsWanted=visible.Any(v=>v.Id=="widget-cpu");
