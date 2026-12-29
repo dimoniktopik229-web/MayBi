@@ -116,6 +116,17 @@ internal static class MayBiForkTests
                 Assert(network.Asked.Count==2 && feed.Available?.Version==new Version(3,0,toBeta?1:0) && !MayBiAutoUpdate.Offered(feed.Available,staged));
             }
         });
+        Fixture("A release check whose answer never finishes ends as timed out",root=>
+        {
+            var identity=MayBiReleaseIdentity.TryCreate("dimoniktopik229-web/MayBi-Releases")!;
+            foreach(bool trial in new[]{false,true})
+            {
+                using var feed=new MayBiReleaseFeed(identity,new(2,26,1),Path.Combine(root,"stalled"),new StalledNetwork()){Trial=()=>trial,AnswerLimit=TimeSpan.FromMilliseconds(200)};
+                feed.Check(true).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+                Assert(!feed.Busy && feed.Available==null && feed.LastChecked==null && feed.Status=="MayBi release check was cancelled or timed out.");
+                feed.LoadHistory().WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();Assert(feed.History.Count==0);
+            }
+        });
         Fixture("MayBi downloads verified bytes and discards a failed installer without replacing the good file",root=>
         {
             var identity=MayBiReleaseIdentity.TryCreate(MayBiReleaseIdentity.DefaultRepository)!;
@@ -216,11 +227,12 @@ internal static class MayBiForkTests
         }
     }
 
-    private sealed class StalledNetwork : HttpMessageHandler
+    // Sends the headers at once and never a byte of the body.
+    internal sealed class StalledNetwork : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
             =>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new Silent())});
-        private sealed class Silent : Stream
+        internal sealed class Silent : Stream
         {
             public override bool CanRead=>true;public override bool CanSeek=>false;public override bool CanWrite=>false;
             public override long Length=>throw new NotSupportedException();public override long Position{get=>0;set=>throw new NotSupportedException();}

@@ -67,6 +67,23 @@ internal static class LyricsTrackStateTests
             now+=1000;await service.Load("Fixture","Artist",180,true,true);Assert(handler.Requests==1 && service.Result.State==LyricState.Failed,"no retry on every tick");
             now+=30_000;await service.Load("Fixture","Artist",180,true,true);Assert(handler.Requests==2 && service.Result.State==LyricState.Found,"retried after the pause");
         }).GetAwaiter().GetResult());
+        test("Lyrics whose answer stops after the headers time out and can be retried",()=>Task.Run(async()=>
+        {
+            HttpResponseMessage Stalled()=>new(HttpStatusCode.OK){Content=new StreamContent(new MayBiForkTests.StalledNetwork.Silent())};
+            var handler=new Scripted(Stalled,Ok);using var service=new LyricsService(handler){SelectedSource="LRCLIB",AnswerLimit=TimeSpan.FromMilliseconds(200)};
+            await service.Load("Fixture","Artist",180,true,true).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert(service.Result is {State:LyricState.Failed,Status:"Lyrics request timed out. Tap Retry."},"the wait ends");
+            service.Retry();await service.Load("Fixture","Artist",180,true,true);
+            Assert(handler.Requests==2 && service.Result.State==LyricState.Found,"a retry works");
+        }).GetAwaiter().GetResult());
+        test("A stalled answer for an earlier track ends without a word about it",()=>Task.Run(async()=>
+        {
+            var handler=new Scripted(()=>new(HttpStatusCode.OK){Content=new StreamContent(new MayBiForkTests.StalledNetwork.Silent())},Ok);
+            using var service=new LyricsService(handler){SelectedSource="LRCLIB"};var states=new List<LyricState>();
+            var first=service.Load("First fixture","Artist",180,true,true);service.Changed+=()=>states.Add(service.Result.State);
+            await service.Load("Second fixture","Artist",200,true,true);await first.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert(!states.Contains(LyricState.Failed) && service.Current("Second fixture","Artist",200).State==LyricState.Found,"the change of track is silent");
+        }).GetAwaiter().GetResult());
         test("Missing lyrics are remembered for five minutes and then looked up again",()=>Task.Run(async()=>
         {
             long now=0;var handler=new Scripted(()=>new HttpResponseMessage(HttpStatusCode.NotFound));

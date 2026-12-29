@@ -16,6 +16,8 @@ internal sealed class MayBiReleaseFeed : IDisposable
     // After a failed background check (offline, GitHub busy) wait before asking again instead of every minute.
     private DateTimeOffset retryAfter;
     private int failures;
+    // HttpClient stops timing once the headers are in, so a whole answer, body included, gets its own limit.
+    internal TimeSpan AnswerLimit {get;init;}=TimeSpan.FromSeconds(30);
     internal static readonly TimeSpan[] FailureDelays={TimeSpan.FromMinutes(5),TimeSpan.FromMinutes(15),TimeSpan.FromMinutes(30),TimeSpan.FromHours(1)};
     private Version? announcedVersion;
     private int active;
@@ -84,7 +86,9 @@ internal sealed class MayBiReleaseFeed : IDisposable
         bool Stale()=>trial!=Trial() || cancel?.IsCancellationRequested==true && !lifetime.IsCancellationRequested;
         try
         {
-            asking=cancel=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);var token=cancel.Token;
+            asking=cancel=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            // Apart from cancel, whose end means a changed channel.
+            using var budget=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);budget.CancelAfter(AnswerLimit);var token=budget.Token;
             Status="Checking MayBi releases…";
             Changed?.Invoke();
             using var response=await http.GetAsync(trial?identity!.HistoryEndpoint:identity!.Endpoint,HttpCompletionOption.ResponseHeadersRead,token);
@@ -126,11 +130,12 @@ internal sealed class MayBiReleaseFeed : IDisposable
         if(identity==null)return;
         try
         {
-            using var response=await http.GetAsync(identity.HistoryEndpoint,HttpCompletionOption.ResponseHeadersRead,lifetime.Token);
+            using var budget=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);budget.CancelAfter(AnswerLimit);var token=budget.Token;
+            using var response=await http.GetAsync(identity.HistoryEndpoint,HttpCompletionOption.ResponseHeadersRead,token);
             if(!response.IsSuccessStatusCode)return;
-            using var stream=await response.Content.ReadAsStreamAsync(lifetime.Token);
+            using var stream=await response.Content.ReadAsStreamAsync(token);
             using var bytes=new MemoryStream();byte[] buffer=new byte[8192];int count;
-            while((count=await stream.ReadAsync(buffer,lifetime.Token))>0){if(bytes.Length+count>2*1024*1024)return;bytes.Write(buffer,0,count);}
+            while((count=await stream.ReadAsync(buffer,token))>0){if(bytes.Length+count>2*1024*1024)return;bytes.Write(buffer,0,count);}
             History=identity.ParseHistory(System.Text.Encoding.UTF8.GetString(bytes.ToArray()),Trial());
             Changed?.Invoke();
         }
