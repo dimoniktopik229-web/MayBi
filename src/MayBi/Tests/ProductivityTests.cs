@@ -10,6 +10,11 @@ namespace MayBi;
 /// <summary>All checks use isolated temporary storage and disable all native clipboard access.</summary>
 public static class ProductivityTests
 {
+    private sealed class FullDisk(string path) : FileStream(path,FileMode.CreateNew,FileAccess.Write)
+    {
+        public override void Write(byte[] buffer,int offset,int count){base.Write(buffer,offset,Math.Min(count,16));throw new IOException("No space left.");}
+        public override void Write(ReadOnlySpan<byte> buffer){base.Write(buffer[..Math.Min(buffer.Length,16)]);throw new IOException("No space left.");}
+    }
     public static void Run(Action<string,bool> report)
     {
         void Check(string name,Action<string> check)
@@ -70,6 +75,29 @@ public static class ProductivityTests
             Assert(service.BeginTemporaryClipboard(5,true,now));service.TickTemporaryClipboard(now.AddSeconds(2),locked:true);
             Assert(!service.TemporaryClipboardEndsAt.HasValue&&ProductivityService.SameTemporaryClipboard(19,19)
                 &&!ProductivityService.SameTemporaryClipboard(19,20)&&!ProductivityService.SameTemporaryClipboard(0,0));
+        });
+        Check("Productivity: a failed picture save leaves the old file byte for byte and only a complete one replaces it",root=>
+        {
+            string target=Path.Combine(root,"Clipboard image.png"),other=target+".tmp";var old=Png(3,2);var fresh=Png(40,30);
+            File.WriteAllBytes(target,old);File.WriteAllText(other,"not ours");
+            void Save(string path,Func<string,Stream> open)=>ProductivityService.ReplaceFile(new MemoryStream(fresh),path,open);
+            bool Failed(string path,Func<string,Stream> open){try{Save(path,open);return false;}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){return true;}}
+            void OldStays()=>Assert(File.ReadAllBytes(target).SequenceEqual(old)&&Directory.GetFiles(root).Length==2&&File.ReadAllText(other)=="not ours");
+            // The disk runs out after a part of the picture is written.
+            Assert(Failed(target,path=>new FullDisk(path)));OldStays();
+            // Another program holds the old picture open.
+            using(new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read))Assert(Failed(target,path=>File.Create(path)));OldStays();
+            File.SetAttributes(target,FileAttributes.ReadOnly);Assert(Failed(target,path=>File.Create(path)));File.SetAttributes(target,FileAttributes.Normal);OldStays();
+            Assert(Failed(Path.Combine(root,"missing","image.png"),path=>File.Create(path)));
+            Save(target,path=>File.Create(path));Assert(File.ReadAllBytes(target).SequenceEqual(fresh)&&Directory.GetFiles(root).Length==2);
+        });
+        Check("Productivity: a clipboard picture is saved over an existing file",root=>
+        {
+            using var service=Service(root);service.SetClipboardEnabled(true);Assert(service.IngestImage(Png(40,30)));
+            var target=Path.Combine(root,"Clipboard image.png");File.WriteAllBytes(target,Png(3,2));int files=Directory.GetFiles(root).Length;
+            Assert(service.SaveClipImage(service.Clips.Single(),target)&&service.LastError==null&&Directory.GetFiles(root).Length==files);
+            using var stream=File.OpenRead(target);var frame=new PngBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames[0];
+            Assert(frame.PixelWidth==40&&frame.PixelHeight==30);
         });
         Check("Productivity: notes, tasks and completion survive restart",root=>
         {
