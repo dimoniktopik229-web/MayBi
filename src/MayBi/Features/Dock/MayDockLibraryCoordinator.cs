@@ -73,8 +73,7 @@ internal sealed partial class MayDockCoordinator
         if(!ribbonHistoryDirty||fixture||headless)return;
         long now=Environment.TickCount64;if(!force&&ribbonHistorySaveAt!=0&&now-ribbonHistorySaveAt<30000)return;
         ribbonHistorySaveAt=now;
-        try{app.Store.Save("settings",Settings);ribbonHistoryDirty=false;}
-        catch(Exception ex){app.Store.Log(ex);}
+        ribbonHistoryDirty=false;app.SaveSettings(quiet:true);
     }
 
     internal bool LibraryCatalogLoading {get;private set;}
@@ -218,7 +217,7 @@ internal sealed partial class MayDockCoordinator
         if(disposed||fixture)return;
         MayDockLibraryExtras.RecordLaunch(Settings,item,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         // Only the usage counters changed. SaveLibrary would reconfigure every window of MayBi while the app is starting.
-        try{app.Store.Save("settings",Settings);}catch(Exception ex){app.Store.Log(ex);}
+        app.SaveSettings(quiet:true);
         Library?.InvalidatePageSnapshot();Library?.RefreshRibbon();
     }
     internal void AddPathsToLibrary(IEnumerable<string> paths,int? destinationPage=null)

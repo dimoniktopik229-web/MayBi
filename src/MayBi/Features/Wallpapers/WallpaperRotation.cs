@@ -184,7 +184,7 @@ internal sealed class WallpaperRotation:IDisposable
             }
             catch(Exception ex){app.Store.Log(ex);}
         }
-        if(changed)app.Store.Save("settings",settings);
+        if(changed)app.SaveSettings(quiet:true);
         return changed;
     }
 
