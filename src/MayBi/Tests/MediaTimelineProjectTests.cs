@@ -324,6 +324,38 @@ internal static class MediaTimelineProjectTests
             var video = project.Add("synthetic.mp4", MediaTimelineKind.Video, 5);
             if (project.SetDuration(video, 9)) throw new Exception("A timed media source duration changed.");
         });
+        test("Media timeline undo steps share unchanged clips and stay within their memory", () =>
+        {
+            var project = new MediaTimelineProject { HistoryLimit = 2_000_000 };
+            var ids = Enumerable.Range(0, 300).Select(i => project.Add("clip" + i + ".mp4", MediaTimelineKind.Video, 3)).ToArray();
+            project.Restore(project.Snapshot(), clearHistory: true);
+            Assert(!project.CanUndo && !project.CanRedo && project.HistoryBytes == 0, "Opening a project keeps the history of the one before.");
+            // 300 edits of one clip: only that clip is new in each step.
+            var seen = new HashSet<MediaTimelineItem>(project.Items, ReferenceEqualityComparer.Instance);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 300; i++) { Assert(project.SetCrop(ids[0], new(Left: (i % 2 + 1) / 10d)), "An edit was refused."); seen.UnionWith(project.Items); }
+            Assert(seen.Count == 600 && project.UndoSteps == 300, $"{seen.Count} clip objects for 300 edits of one of 300 clips.");
+            Assert(clock.ElapsedMilliseconds < 6000, "300 edits of 300 clips take " + clock.ElapsedMilliseconds + " ms.");
+            // Trimming moves every later clip. Undo and redo give exactly the states that were there; only the oldest are gone.
+            var states = new List<string>();
+            var random = new Random(44);
+            for (int i = 0; i < 200; i++)
+            {
+                states.Add(project.Snapshot());
+                var id = ids[random.Next(ids.Length)];
+                bool done = (i % 4) switch { 0 => project.Trim(id, 0, 2 + random.NextDouble() * .9), 1 => project.SetTransition(ids[random.Next(299)], MediaTimelineTransitionKind.Dissolve, .4 + random.NextDouble() / 9),
+                    2 => project.Move(id, random.Next(2) == 0 ? -300 : 300), _ => project.Change(project.AddText("Title " + i, i, 2), i + 1, 1) };
+                if (i % 4 == 3) states.Add(null!);
+                if (!done) states.RemoveAt(states.Count - 1);
+            }
+            Assert(project.HistoryBytes <= project.HistoryLimit && project.UndoSteps < states.Count && project.UndoSteps > 20, $"History: {project.UndoSteps} steps, {project.HistoryBytes} bytes.");
+            string last = project.Snapshot(); int steps = 0; long bytes = project.HistoryBytes;
+            for (int at = states.Count - 1; project.Undo(); at--, steps++) if (states[at] != null) Assert(project.Snapshot() == states[at], "Undo step " + at + " differs.");
+            Assert(steps > 20 && project.HistoryBytes == bytes, "Undo changed the size of the history.");
+            while (project.Redo()) steps--;
+            Assert(steps == 0 && project.Snapshot() == last, "Redo does not lead back.");
+            Assert(project.Undo() && project.Remove(ids[5]) && !project.CanRedo && project.HistoryBytes > 0, "A new edit keeps the undone ones.");
+        });
         test("Media timeline splits a trimmed source without losing frames and supports undo redo", () =>
         {
             var project = new MediaTimelineProject();

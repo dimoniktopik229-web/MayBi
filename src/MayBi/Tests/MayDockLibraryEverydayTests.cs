@@ -171,6 +171,15 @@ internal static class MayDockLibraryEverydayTests
             Assert(MayDockLibraryAppInfo.Command("cmd /c del C:\\x")==null&&MayDockLibraryAppInfo.Command("\\\\server\\share\\remove.exe")==null&&MayDockLibraryAppInfo.Command("msiexec /quiet")==null,"An unsafe command was accepted.");
             Assert(MayDockLibraryAppInfo.InstallDate("20261201")==new DateTime(2026,12,1)&&MayDockLibraryAppInfo.InstallDate("bad")==null,"The install date was misread.");
         });
+        test("A row found for earlier words opens nothing after the words changed",()=>
+        {
+            int revision=1;string done="";
+            var row=new System.Windows.Controls.Button();var open=MayDockLibraryWindow.ForRevision(()=>revision,()=>done+="A");row.Click+=(_,_)=>open();
+            void Press()=>row.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Press();Assert(done=="A","The row of the current words did not open.");
+            revision++;Press();Assert(done=="A","A row of the words before was opened.");
+            MayDockLibraryWindow.ForRevision(()=>revision,()=>done+="B")();Press();Assert(done=="AB","The row of the new words did not open.");
+        });
         test("Library search also finds settings and files in the user's folders",()=>
         {
             string root=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"MayBiWideSearch"+Guid.NewGuid().ToString("N"));

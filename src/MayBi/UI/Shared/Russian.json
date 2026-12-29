@@ -9712,6 +9712,7 @@
   "Saving edited copy…": "Сохранение копии с правками…",
   "Choose a new file name to save a copy.": "Укажите новое имя файла для копии.",
   "Saved copy as {0}.": "Копия сохранена как {0}.",
+  "The selected part is {0} × {1}. A copy can hold up to 64 megapixels and 65,535 pixels on a side. Select a smaller part.": "Выбранная часть: {0} × {1}. В копию помещается до 64 Мп и до 65 535 пикселей по стороне. Выделите часть поменьше.",
   "The photo copy could not be saved. Check that the source is readable, the name is new, and the folder is writable.": "Не удалось сохранить копию фото. Проверьте, открывается ли исходный файл, свободно ли имя и доступна ли папка для записи.",
   "Audio queue": "Очередь воспроизведения",
   "Queued tracks": "Треки в очереди",

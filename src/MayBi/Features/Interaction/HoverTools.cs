@@ -35,7 +35,7 @@ public sealed partial class OverlayWindow
             {
                 var label=UI.Text(task.Text,12);label.TextWrapping=TextWrapping.NoWrap;label.TextTrimming=TextTrimming.CharacterEllipsis;
                 var toggle=new CheckBox{Content=label,Tag=task,IsChecked=task.Done,Style=(Style)FindResource("TaskToggle"),Height=28,Margin=new(0)};UI.Named(toggle,"Preview task "+task.Id);
-                toggle.Click+=(_,_)=>{task.Done=toggle.IsChecked==true;p.Save();};peekTasks.Children.Add(toggle);
+                toggle.Click+=(_,_)=>p.SetTaskDone(task.Id,toggle.IsChecked==true);peekTasks.Children.Add(toggle);
             }
             if(p.Tasks.Count==0)peekTasks.Children.Add(UI.Text(Localization.Text("No tasks yet. Add one in Tools → Tasks."),11,UI.Muted));
         }

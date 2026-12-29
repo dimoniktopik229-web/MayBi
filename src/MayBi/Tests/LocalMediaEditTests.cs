@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -9,6 +10,48 @@ namespace MayBi;
 
 internal static class LocalMediaEditTests
 {
+    // The brightness of a black and white picture, one byte a pixel.
+    private static byte[] Pixels(BitmapSource image)
+    {
+        var converted = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0); var pixels = new byte[converted.PixelWidth * converted.PixelHeight * 4];
+        converted.CopyPixels(pixels, converted.PixelWidth * 4, 0); return pixels.Where((_, index) => index % 4 == 0).ToArray();
+    }
+
+    private static void SavesPart(int turn)
+    {
+        var folder = Directory.CreateTempSubdirectory("maybi-photo-");
+        try
+        {
+            foreach (var (width, height) in new[] { (1000, 1000), (9000, 8000), (17000, 200) })
+            {
+                string path = Path.Combine(folder.FullName, width + ".png");
+                // One bit per pixel; a pixel is white where its 50-pixel cells make a chessboard with a shift per row.
+                static bool White(int x, int y) => (x / 50 * 3 + y / 50) % 5 < 2;
+                int stride = (width + 7) / 8; var bits = new byte[stride * height];
+                for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) if (White(x, y)) bits[y * stride + x / 8] |= (byte)(128 >> x % 8);
+                var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.BlackWhite, null, bits, stride)));
+                using (var stream = File.Create(path)) encoder.Save(stream);
+                byte[] before = File.ReadAllBytes(path);
+                int shownWidth = turn == 0 ? width : height, shownHeight = turn == 0 ? height : width;
+                int left = shownWidth / 2 / 8 * 8, top = shownHeight / 2 / 8 * 8, wide = Math.Min(1000, shownWidth - left), high = Math.Min(1000, shownHeight - top);
+                string copy = Path.Combine(folder.FullName, width + "-" + turn + ".png");
+                LocalPhotoEdits.WriteCopy(path, copy, turn, new((double)left / shownWidth, (double)top / shownHeight, (double)wide / shownWidth, (double)high / shownHeight), 0, 0);
+                var saved = ScreenshotImage.Open(copy);
+                if (saved.PixelWidth != wide || saved.PixelHeight != high) throw new Exception($"{width} × {height}, turn {turn}: saved as {saved.PixelWidth} × {saved.PixelHeight}.");
+                var pixels = Pixels(saved);
+                for (int y = 0; y < high; y += 7) for (int x = 0; x < wide; x += 7)
+                    if (pixels[y * wide + x] > 127 != (turn == 0 ? White(left + x, top + y) : White(top + y, height - 1 - left - x))) throw new Exception($"{width} × {height}, turn {turn}: wrong pixel at {x}, {y}.");
+                if (!before.SequenceEqual(File.ReadAllBytes(path))) throw new Exception("The original changed.");
+            }
+            // Saving all of a 72-megapixel photo still is not possible, and the reason names its size.
+            string whole = Path.Combine(folder.FullName, "whole.png");
+            try { LocalPhotoEdits.WriteCopy(Path.Combine(folder.FullName, "9000.png"), whole, 0, LocalPhotoRegion.Full, 0, 0); throw new Exception("Too large a copy was written."); }
+            catch (LocalPhotoEdits.SizeLimitException error) { if (!error.Message.Contains("9000 × 8000") || File.Exists(whole)) throw new Exception("The reason is not exact: " + error.Message); }
+            if (LocalPhotoEdits.SizeLimit(17000, 200) != null || LocalPhotoEdits.SizeLimit(8000, 8000) != null || LocalPhotoEdits.SizeLimit(70000, 10) == null) throw new Exception("The limit belongs to the copy, not to the photo.");
+        }
+        finally { folder.Delete(true); }
+    }
+
     internal static void Run(Action<string, Action> test)
     {
         test("Local media grows below the preview and restores the same bounds on collapse", () =>
@@ -71,6 +114,30 @@ internal static class LocalMediaEditTests
             if (pixels[3] != 65 || pixels[7] != 64 || pixels[2] <= 150 || pixels[6] <= 100)
                 throw new Exception("Rotation, brightness, or alpha in the output differs.");
         });
+
+        test("Local media photo crop maps every turn back to the pixels of the file", () =>
+        {
+            const int width = 7, height = 5;
+            foreach (int turn in new[] { 0, 90, 180, 270 })
+                foreach (var crop in new[] { LocalPhotoRegion.Full, new(0, 0, .4, .3), new(.5, .2, .25, .6), new(.8, .8, .2, .2) })
+                {
+                    // The pixel of the file under a point of a picture turned clockwise.
+                    static (int X, int Y) Under(int turn, int x, int y, int width, int height) =>
+                        turn switch { 90 => (y, height - 1 - x), 180 => (width - 1 - x, height - 1 - y), 270 => (width - 1 - y, x), _ => (x, y) };
+                    var shown = turn % 180 == 0 ? crop.Bounds(width, height) : crop.Bounds(height, width);
+                    var part = LocalPhotoEdits.SourceBounds(crop, turn, width, height);
+                    if ((turn % 180 == 0 ? (part.Width, part.Height) : (part.Height, part.Width)) != (shown.Width, shown.Height)) throw new Exception($"Turn {turn}, crop {crop}: another size.");
+                    for (int y = 0; y < shown.Height; y++) for (int x = 0; x < shown.Width; x++)
+                    {
+                        var (px, py) = Under(turn, x, y, part.Width, part.Height);
+                        if ((part.X + px, part.Y + py) != Under(turn, shown.X + x, shown.Y + y, width, height)) throw new Exception($"Turn {turn}, crop {crop}: another part of the file.");
+                    }
+                }
+            if (LocalPhotoEdits.SourceBounds(new(0, 0, .5, .1), 90, 17000, 200) != new Int32Rect(0, 100, 1700, 100))
+                throw new Exception("The turned panorama is cut in the wrong place.");
+        });
+        test("Local media saves a small part of a turned photo too large to save whole", () => SavesPart(90));
+        test("Local media saves a small part of a photo too large to save whole", () => SavesPart(0));
 
         test("Local media viewport crop is composed with the current crop", () =>
         {
