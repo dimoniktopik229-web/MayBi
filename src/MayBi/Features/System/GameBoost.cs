@@ -45,7 +45,8 @@ internal interface IGameBoostSystem
     bool SetPowerScheme(string scheme);
     bool ServiceRunning(string name);
     bool StopService(string name);
-    void StartService(string name);
+    // True once the service runs again or has nothing to come back to; false or an exception leaves it for the next try.
+    bool StartService(string name);
     IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names);
     bool CloseApp(string name);
     void OpenApp(string path,string arguments="");
@@ -73,6 +74,11 @@ internal sealed class GameBoost:IDisposable
     private readonly Func<GameBoostJournal?> load;
     private readonly Action<GameBoostJournal?> save;
     private GameBoostJournal? journal;
+    // What earlier sessions changed and Windows has not confirmed as put back yet. It stays in the file next to
+    // the running session's journal until then, so quitting, a crash or a new game never loses it.
+    private GameBoostJournal owed=new();
+    // Slow steps finish on a worker and strike their own entry off, also while the interface waits in Settle.
+    private readonly object gate=new();
     internal bool Active=>journal!=null;
     // How many things the running session changed, counted from its journal.
     internal int Changes=>journal is {} j?j.Registry.Count+j.StoppedServices.Count+j.ClosedApps.Count+(j.PowerScheme!=null?1:0)
@@ -96,7 +102,7 @@ internal sealed class GameBoost:IDisposable
     // Runs a slow Windows step after the ones queued before it, then reports back where the GameBoost lives.
     private void Slow(Func<bool> work,Action<bool>? done=null)
     {
-        bool Run(){try{return work();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);return false;}}
+        bool Run()=>Attempt(work);
         if(!background){bool ok=Run();done?.Invoke(ok);return;}
         slow=slow.ContinueWith(previous=>
         {
@@ -105,6 +111,9 @@ internal sealed class GameBoost:IDisposable
             if(home!=null)home.Post(state=>done(ok),null);else done(ok);
         },CancellationToken.None,TaskContinuationOptions.None,TaskScheduler.Default);
     }
+
+    private static bool Attempt(Func<bool> step){try{return step();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);return false;}}
+    private static bool Attempt(Action step)=>Attempt(()=>{step();return true;});
 
     // Waits for queued service steps, so services stopped for a game are started again before MayBi exits.
     internal bool Settle(TimeSpan limit)
@@ -115,8 +124,8 @@ internal sealed class GameBoost:IDisposable
     // A journal left by a session that never ended (crash, power cut) is played back first.
     internal void Recover()
     {
-        if(load() is {} left&&!left.Empty){journal=left;Restore();}
-        else save(null);
+        if(load() is {} left)owed=left;
+        PutBack();
     }
 
     internal void Begin(Settings s,int gameProcess)
@@ -131,17 +140,17 @@ internal sealed class GameBoost:IDisposable
         if(s.GameBoostNoTransparency)
         {
             Set(ThemeKey,"EnableTransparency",0);
-            journal.ClientAnimation=system.ClientAnimation;journal.WindowAnimation=system.WindowAnimation;Persist();
+            Write(()=>{journal.ClientAnimation=system.ClientAnimation;journal.WindowAnimation=system.WindowAnimation;});
             system.ClientAnimation=false;system.WindowAnimation=0;system.BroadcastTheme();
         }
         if(s.GameBoostNoPointerPrecision&&system.Mouse is {Length:3} mouse&&mouse[2]!=0)
         {
-            journal.Mouse=mouse;Persist();system.Mouse=[0,0,0];
+            Write(()=>journal.Mouse=mouse);system.Mouse=[0,0,0];
         }
         if(s.GameBoostHighPerformancePower&&system.ActivePowerScheme() is {} scheme&&!scheme.Equals(HighPerformance,StringComparison.OrdinalIgnoreCase))
         {
-            journal.PowerScheme=scheme;Persist();
-            if(!system.SetPowerScheme(HighPerformance)){journal.PowerScheme=null;Persist();notes.Add("This PC has no High performance power plan.");}
+            Write(()=>journal.PowerScheme=scheme);
+            if(!system.SetPowerScheme(HighPerformance)){Write(()=>journal.PowerScheme=null);notes.Add("This PC has no High performance power plan.");}
         }
         if(s.GameBoostHighPriority&&gameProcess>0)
         {
@@ -150,7 +159,7 @@ internal sealed class GameBoost:IDisposable
             {
                 if(priority<HighPriority)
                 {
-                    journal.GameProcess=gameProcess;journal.GameStarted=system.Started(gameProcess);journal.GamePriority=priority;Persist();
+                    Write(()=>{journal.GameProcess=gameProcess;journal.GameStarted=system.Started(gameProcess);journal.GamePriority=priority;});
                     system.SetPriority(gameProcess,journal.GameStarted,HighPriority);
                 }
             }
@@ -160,7 +169,7 @@ internal sealed class GameBoost:IDisposable
         if(s.GameBoostPauseUpdates)Stop("wuauserv");
         if(s.GameBoostPauseOneDrive&&system.OneDrive() is {} oneDrive)
         {
-            journal.OneDrivePath=oneDrive;Persist();system.StopOneDrive(oneDrive);
+            Write(()=>journal.OneDrivePath=oneDrive);system.StopOneDrive(oneDrive);
         }
         if(s.GameBoostCloseApps)
         {
@@ -169,11 +178,11 @@ internal sealed class GameBoost:IDisposable
             {
                 // An app with unsaved work asks its own question and stays open: it is not closed, and a second copy must not start later.
                 var session=journal;var open=stayedOpen;
-                session.ClosedApps.Add(path);Persist();
+                Write(()=>session.ClosedApps.Add(path));
                 Slow(()=>{if(system.CloseApp(name))return true;open[path]=true;return false;},ok=>
                 {
                     if(ok||journal!=session)return;
-                    session.ClosedApps.Remove(path);Persist();
+                    Write(()=>session.ClosedApps.Remove(path));
                     if(!notes.Contains(StillOpen))notes.Add(StillOpen);
                 });
             }
@@ -200,7 +209,7 @@ internal sealed class GameBoost:IDisposable
     {
         int? was=system.ReadDword(key,name);
         if(was==value)return;
-        journal!.Registry.Add(new(key,name,was));Persist();
+        Write(()=>journal!.Registry.Add(new(key,name,was)));
         system.WriteDword(key,name,value);
     }
 
@@ -211,11 +220,12 @@ internal sealed class GameBoost:IDisposable
         if(!system.Elevated){notes.Add(search?"Pausing search indexing needs administrator rights.":"Pausing Windows Update needs administrator rights.");return;}
         // Written down before the stop is asked for, so a crash mid-stop still starts the service again.
         var session=journal!;
-        session.StoppedServices.Add(service);Persist();
-        Slow(()=>system.StopService(service),ok=>
+        Write(()=>session.StoppedServices.Add(service));
+        // A stop that ran out of time is still on its way in Windows: a service that no longer runs counts as stopped, so it is started again.
+        Slow(()=>Attempt(()=>system.StopService(service))||!system.ServiceRunning(service),ok=>
         {
             if(ok||journal!=session)return;
-            session.StoppedServices.Remove(service);Persist();
+            Write(()=>session.StoppedServices.Remove(service));
             notes.Add(search?"Could not pause search indexing.":"Could not pause Windows Update.");
         });
     }
@@ -224,26 +234,69 @@ internal sealed class GameBoost:IDisposable
     internal void Restore()
     {
         if(journal is not {} done)return;
-        void Try(Action step){try{step();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);}}
-        // Opening waits behind a close still in progress.
-        var open=stayedOpen;
-        foreach(string path in Enumerable.Reverse(done.ClosedApps).ToArray())Slow(()=>{if(!open.ContainsKey(path))system.OpenApp(path);return true;});
-        if(done.OneDrivePath is {} oneDrive)Try(()=>system.OpenApp(oneDrive,"/background"));
-        // Starting waits behind any stop still in progress, so a short game never leaves a service off.
-        foreach(string service in Enumerable.Reverse(done.StoppedServices))Slow(()=>{system.StartService(service);return true;});
-        if(done.GamePriority is {} priority)Try(()=>system.SetPriority(done.GameProcess,done.GameStarted,priority));
-        if(done.PowerScheme is {} scheme)Try(()=>system.SetPowerScheme(scheme));
-        if(done.Mouse is {} mouse)Try(()=>system.Mouse=mouse);
-        bool theme=done.Registry.Any(r=>r.Key==ThemeKey)||done.ClientAnimation!=null||done.WindowAnimation!=null;
-        if(done.ClientAnimation is {} client)Try(()=>system.ClientAnimation=client);
-        if(done.WindowAnimation is {} window)Try(()=>system.WindowAnimation=window);
-        foreach(var value in Enumerable.Reverse(done.Registry))Try(()=>system.WriteDword(value.Key,value.Name,value.Value));
-        if(theme)Try(system.BroadcastTheme);
-        journal=null;
-        save(null);
+        lock(gate){owed=Merge(owed,done);journal=null;}
+        PutBack();
     }
 
-    private void Persist()=>save(journal);
+    // Works through what is owed. Only a confirmed step is struck off and saved; the rest stays for the next try.
+    private void PutBack()
+    {
+        GameBoostJournal left;lock(gate)left=Merge(owed,new());
+        // Opening waits behind a close still in progress.
+        var open=stayedOpen;
+        foreach(string path in Enumerable.Reverse(left.ClosedApps))Slow(()=>
+        {
+            lock(gate)if(!owed.ClosedApps.Contains(path))return true;   // an earlier try has opened it meanwhile
+            // An app that is on the screen again needs no second copy.
+            if(!open.ContainsKey(path)&&!system.RunningApps([Path.GetFileNameWithoutExtension(path)]).Any(app=>app.Path.Equals(path,StringComparison.OrdinalIgnoreCase)))system.OpenApp(path);
+            Write(()=>owed.ClosedApps.Remove(path));return true;
+        });
+        bool oneDrive=left.OneDrivePath is not {} client||Attempt(()=>system.OpenApp(client,"/background"));
+        // Starting waits behind any stop still in progress, so a short game never leaves a service off.
+        foreach(string service in Enumerable.Reverse(left.StoppedServices))Slow(()=>
+        {
+            lock(gate)if(!owed.StoppedServices.Contains(service))return true;
+            if(!system.StartService(service))return false;
+            Write(()=>owed.StoppedServices.Remove(service));return true;
+        });
+        if(left.GamePriority is {} priority)Attempt(()=>system.SetPriority(left.GameProcess,left.GameStarted,priority));
+        bool power=left.PowerScheme is not {} scheme||Attempt(()=>system.SetPowerScheme(scheme));
+        bool mouse=left.Mouse is not {} pointer||Attempt(()=>system.Mouse=pointer);
+        bool theme=left.Registry.Any(r=>r.Key==ThemeKey)||left.ClientAnimation!=null||left.WindowAnimation!=null;
+        bool clientAnimation=left.ClientAnimation is not {} controls||Attempt(()=>system.ClientAnimation=controls);
+        bool windowAnimation=left.WindowAnimation is not {} windows||Attempt(()=>system.WindowAnimation=windows);
+        var values=Enumerable.Reverse(left.Registry).Where(value=>Attempt(()=>system.WriteDword(value.Key,value.Name,value.Value))).ToArray();
+        if(theme)Attempt(system.BroadcastTheme);
+        Write(()=>
+        {
+            owed.GamePriority=null;   // a priority ends with its game, there is nothing to try again later
+            if(oneDrive)owed.OneDrivePath=null;
+            if(power)owed.PowerScheme=null;
+            if(mouse)owed.Mouse=null;
+            if(clientAnimation)owed.ClientAnimation=null;
+            if(windowAnimation)owed.WindowAnimation=null;
+            owed.Registry.RemoveAll(values.Contains);
+        });
+    }
+
+    // What two sessions leave to put back, the older one first. A value the newer session wrote down is how things
+    // stood before its game, so it wins; only the animations are written down without a look at who switched them off.
+    private static GameBoostJournal Merge(GameBoostJournal older,GameBoostJournal newer)
+    {
+        var game=newer.GamePriority!=null?newer:older;
+        return new()
+        {
+            Registry=[..older.Registry.Where(o=>!newer.Registry.Any(n=>n.Key==o.Key&&n.Name==o.Name)),..newer.Registry],
+            StoppedServices=[..older.StoppedServices.Union(newer.StoppedServices)],
+            ClosedApps=[..older.ClosedApps.Where(path=>!newer.ClosedApps.Contains(path)),..newer.ClosedApps],
+            PowerScheme=newer.PowerScheme??older.PowerScheme,OneDrivePath=newer.OneDrivePath??older.OneDrivePath,Mouse=newer.Mouse??older.Mouse,
+            ClientAnimation=older.ClientAnimation??newer.ClientAnimation,WindowAnimation=older.WindowAnimation??newer.WindowAnimation,
+            GameProcess=game.GameProcess,GameStarted=game.GameStarted,GamePriority=game.GamePriority
+        };
+    }
+
+    private void Write(Action change){lock(gate){change();Persist();}}
+    private void Persist(){lock(gate){var all=Merge(owed,journal??new());save(journal==null&&all.Empty?null:all);}}
 
     public void Dispose()=>Restore();
 }
@@ -484,10 +537,20 @@ internal sealed class WindowsGameBoostSystem:IGameBoostSystem
         catch(Exception ex) when(ex is InvalidOperationException or Win32Exception or System.ServiceProcess.TimeoutException){return false;}
     }
 
-    public void StartService(string name)
+    public bool StartService(string name)
     {
+        var limit=TimeSpan.FromSeconds(10);
         using var service=new ServiceController(name);
-        if(service.Status is ServiceControllerStatus.Stopped or ServiceControllerStatus.StopPending)service.Start();
+        try
+        {
+            if(service.StartType==ServiceStartMode.Disabled)return true;   // switched off by the person meanwhile
+            // Windows refuses to start a service that is still on its way down.
+            if(service.Status==ServiceControllerStatus.StopPending)service.WaitForStatus(ServiceControllerStatus.Stopped,limit);
+            if(service.Status==ServiceControllerStatus.Stopped)service.Start();
+            service.WaitForStatus(ServiceControllerStatus.Running,limit);
+            return true;
+        }
+        catch(InvalidOperationException ex) when(ex.InnerException is Win32Exception{NativeErrorCode:1060}){return true;}   // no such service any more
     }
 
     public IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names)
@@ -527,7 +590,8 @@ internal sealed class WindowsGameBoostSystem:IGameBoostSystem
     public void OpenApp(string path,string arguments="")
     {
         if(!File.Exists(path))return;
-        Process.Start(new ProcessStartInfo(path,arguments){UseShellExecute=true})?.Dispose();
+        try{Process.Start(new ProcessStartInfo(path,arguments){UseShellExecute=true})?.Dispose();}
+        catch(Win32Exception ex) when(ex.NativeErrorCode==1223){}   // the person said no to the Windows prompt: do not ask again at every start
     }
 
     public string? OneDrive()

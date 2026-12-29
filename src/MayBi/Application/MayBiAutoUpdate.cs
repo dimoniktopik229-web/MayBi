@@ -22,7 +22,9 @@ internal static class MayBiAutoUpdate
     internal static readonly TimeSpan DownloadRetryDelay=TimeSpan.FromHours(6);
     // The installer already downloaded and verified in this session for the release on offer, if any.
     internal static UpdateHandoff.StagedSetup? Ready(App app)
-        =>staged is {} setup && app.ReleaseFeed.Available is {} release && setup.Version==release.Version && setup.Hash==release.Installer?.Hash && File.Exists(setup.Path)?setup:null;
+        =>staged is {} setup && Offered(app.ReleaseFeed.Available,setup) && File.Exists(setup.Path)?setup:null;
+    // Whether this setup is still the release on offer in the chosen channel: a download outlives a change of channel.
+    internal static bool Offered(MayBiRelease? offer,UpdateHandoff.StagedSetup setup)=>offer!=null && setup.Version==offer.Version && setup.Hash==offer.Installer?.Hash;
     internal static async Task<UpdateHandoff.StagedSetup?> Stage(App app,IProgress<int>? progress=null,CancellationToken token=default)
     {
         var feed=app.ReleaseFeed;var release=feed.Available;
@@ -71,15 +73,17 @@ internal static class MayBiAutoUpdate
             try{setup=await Stage(app);}
             catch(Exception){Mark(DownloadFailurePath(app),release.Version);throw;}
             if(setup==null)return;
-            if(!app.Settings.AutoInstallMayBiUpdates || app.Quitting || setup.Version!=app.ReleaseFeed.Available?.Version) return;
+            if(!app.Settings.AutoInstallMayBiUpdates || app.Quitting || !Offered(app.ReleaseFeed.Available,setup))return;
             // Restarting in the middle of a game or with unsaved settings would interrupt the person.
             // The verified installer stays ready; the next hourly check tries again.
             if(app.GameForegroundPaused || app.ActiveSettingsWindow?.HasUnappliedChanges==true)return;
             string installed=Environment.ProcessPath!;
             if(!await Task.Run(()=>CanStart(LocalMediaRegistration.WindowOpen(installed),InstallPaths.NeedsElevation(Installer.InstallDirectory),IdleTime())))return;
+            if(!app.Settings.AutoInstallMayBiUpdates || !Offered(app.ReleaseFeed.Available,setup))return;
             if(!Mark(AttemptPath(app),setup.Version))return;   // without the marker a failing installer could loop
             await await app.Dispatcher.InvokeAsync(()=>UpdateHandoff.Prepare(app,false,setup));
         }
+        catch(UpdateHandoff.OfferChangedException){}   // the other channel was chosen meanwhile: nothing failed
         catch(Exception ex)
         {
             app.Store.Log(ex);

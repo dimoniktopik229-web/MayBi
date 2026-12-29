@@ -23,7 +23,9 @@ internal sealed record CaptureRecordingOptions(bool Limit720p, int Fps, bool Sys
     // A GIF has no sound, keeps to 720 lines and takes its frames from the video that is written beside it.
     internal CaptureRecordingOptions Ready() => GifRate <= 0 ? this : this with { Limit720p = true, Fps = GifRate <= 10 ? 24 : 30, SystemAudio = false, Microphone = false, Codec = "H264" };
 }
-internal sealed record CaptureRecordingResult(string Path, string? Error);
+// Path is where the file really lies. HasVideo is true only for a finished new recording, also when it kept its temporary name.
+internal sealed record CaptureRecordingResult(string Path, string? Error, bool HasVideo = false);
+internal enum RecordingKept { Nothing, Temporary, Published }
 
 // Native Media Foundation owns capture, composition and encoding on its worker threads.
 // Each source is created only after the user has chosen it and pressed Record.
@@ -40,6 +42,9 @@ internal sealed class ScreenRecordingService : IDisposable
     internal string WritingPath { get; private set; } = "";
     private bool recorded;
     private string? finalizeError;
+    // The outcome once the file is closed and named; the recorder's own report knows nothing of the name.
+    private CaptureRecordingResult? settled;
+    private static string NotFinalized => Localization.Text("The video could not be finalized. Try recording again.");
     private TaskCompletionSource<CaptureRecordingResult>? completion;
     private readonly Stopwatch clock = new();
     private CaptureAudioSource? microphone;
@@ -127,7 +132,7 @@ internal sealed class ScreenRecordingService : IDisposable
             // The library's filename overload fails on existing files without
             // checking SHCreateStreamOnFileEx's HRESULT. Own a checked stream so
             // both Save dialog overwrite and a compatibility retry are reliable.
-            outputPath = path; finalizeError = null; recorded = false;
+            outputPath = path; finalizeError = null; settled = null; recorded = false;
             WritingPath = UnfinishedPath(path);
             output = new FileStream(WritingPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
             current.Record(output);
@@ -250,8 +255,7 @@ internal sealed class ScreenRecordingService : IDisposable
             // Stop is also used after a terminal callback and may be repeated.
             // Preserve its result after cleanup instead of turning a failed
             // recording into a successful save on the next Stop.
-            if (recorder == null) return finalizeError != null ? new(outputPath, finalizeError) : completion?.Task is { IsCompletedSuccessfully: true } finished
-                ? finished.Result : new(outputPath, null);
+            if (recorder == null) return settled ?? (completion?.Task is { IsCompletedSuccessfully: true } finished ? finished.Result : new(outputPath, NotFinalized));
             await Task.Run(() => recorder.Stop()); clock.Stop();
             // A timeout cannot interrupt native finalization. Disposing an
             // active native manager suppresses its terminal callback while
@@ -261,12 +265,12 @@ internal sealed class ScreenRecordingService : IDisposable
             // must not leave Stop/Pause/Start waiting on this gate forever.
             var completed = Finished;
             if (await Task.WhenAny(completed, Task.Delay(TimeSpan.FromMinutes(2))) != completed)
-                return new(outputPath, finalizeError = "The video could not be finalized. Try recording again.");
+                return new(outputPath, finalizeError = NotFinalized);
             result = await completed;
         }
         finally { try { await Release(); } finally { commands.Release(); } }
         // Release names the file, which can fail after the recorder itself succeeded.
-        return finalizeError != null ? new(outputPath, finalizeError) : result;
+        return settled ?? result;
     }
     private async Task Release()
     {
@@ -278,24 +282,27 @@ internal sealed class ScreenRecordingService : IDisposable
         {
             if (stream != null)
             {
-                bool saved = finalizeError == null && completion?.Task is { IsCompletedSuccessfully: true } done && done.Result.Error == null;
+                string? failure = finalizeError ?? (completion?.Task is { IsCompletedSuccessfully: true } done ? done.Result.Error : NotFinalized);
+                bool saved = failure == null;
                 string written = WritingPath, target = outputPath;
                 if (gif is { } picture)
                 {
                     gif = null;
-                    bool whole = await FinishGif(picture, clock.Elapsed);
+                    bool whole = await FinishGif(picture, clock.Elapsed) && new FileInfo(picture.WritingPath) is { Exists: true, Length: > 0 };
                     // The video is only the source of the GIF. It stays when the GIF did not work out.
                     if (whole) { DeleteQuietly(WritingPath); written = picture.WritingPath; }
                     else
                     {
                         DeleteQuietly(picture.WritingPath);
                         target = Path.ChangeExtension(outputPath, ".mp4");
-                        finalizeError ??= Localization.Text("The GIF could not be made, the video is in the recordings folder.");
+                        failure ??= Localization.Text("The GIF could not be made, the video is in the recordings folder.");
                     }
                 }
                 // A name nobody chose must not replace a video that is already there.
-                string? kept = KeepRecording(written, target, recorded, saved && target == outputPath);
-                if (kept != null && saved) finalizeError = Localization.Text("The video could not take the chosen name. It is saved here:") + " " + kept;
+                var kept = KeepRecording(written, target, recorded, saved && target == outputPath);
+                if (saved && kept.State == RecordingKept.Nothing) failure = NotFinalized;
+                else if (saved && kept.State == RecordingKept.Temporary) failure = Localization.Text("The video could not take the chosen name. It is saved here:") + " " + kept.Path;
+                settled = new(kept.Path, finalizeError = failure, saved && kept.State != RecordingKept.Nothing);
             }
             else if (gif is { } unused) { gif = null; await FinishGif(unused, default); DeleteQuietly(unused.WritingPath); }
         }
@@ -309,20 +316,20 @@ internal sealed class ScreenRecordingService : IDisposable
     private static void DeleteQuietly(string path) { try { File.Delete(path); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { /* An unfinished file is left behind. */ } }
     internal static string UnfinishedPath(string path) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
         Path.GetFileNameWithoutExtension(path) + ".unfinished-" + Guid.NewGuid().ToString("N")[..8] + ".mp4");
-    // Returns where the video still lies when it did not get the chosen name, otherwise null.
+    // Says whether the file got the chosen name, still lies under its temporary one, or holds nothing new, and where it is.
     // A broken recording never replaces a video that was already there.
-    internal static string? KeepRecording(string written, string path, bool recorded, bool saved)
+    internal static (RecordingKept State, string Path) KeepRecording(string written, string path, bool recorded, bool saved)
     {
         try
         {
             var file = new FileInfo(written);
-            if (!file.Exists) return null;
-            if (!recorded || file.Length == 0) { file.Delete(); return null; }
-            if (!saved && File.Exists(path)) return written;
+            if (!file.Exists) return (RecordingKept.Nothing, path);
+            if (!recorded || file.Length == 0) { DeleteQuietly(written); return (RecordingKept.Nothing, path); }
+            if (!saved && File.Exists(path)) return (RecordingKept.Temporary, written);
             File.Move(written, path, true);
-            return null;
+            return (RecordingKept.Published, path);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return File.Exists(written) ? written : null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return File.Exists(written) ? (RecordingKept.Temporary, written) : (RecordingKept.Nothing, path); }
     }
     // Native failure must never leave a video locked or an activity running.
     internal static async Task ReleaseResources(Func<Task> releaseRecorder,Stream? stream,Action reset)

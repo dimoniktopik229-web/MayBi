@@ -20,13 +20,20 @@ internal static class GameBoostTests
         public string? ActivePowerScheme()=>Scheme;
         public bool SetPowerScheme(string scheme){Scheme=scheme;return true;}
         public bool ServiceRunning(string name)=>Running.Contains(name);
-        internal bool StopFails,PriorityHidden;
-        public bool StopService(string name)=>!StopFails&&Running.Remove(name);
-        public void StartService(string name)=>Running.Add(name);
+        internal bool StopFails,PriorityHidden,StopsLate,StartFails,StartTimesOut,OpenFails;
+        internal readonly List<string> Starts=new();
+        // Holds a start back until the check lets it go.
+        internal System.Threading.ManualResetEventSlim? StartGate;
+        public bool StopService(string name){if(StopFails)return false;lock(Running)return Running.Remove(name)&&!StopsLate;}
+        public bool StartService(string name)
+        {
+            StartGate?.Wait(TimeSpan.FromSeconds(10));if(StartFails)throw new InvalidOperationException("Synthetic start failure");if(StartTimesOut)return false;
+            lock(Running)if(Running.Add(name))Starts.Add(name);return true;
+        }
         public IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names)=>names.Where(Apps.Contains).Select(n=>(n,@"C:\Apps\"+n+".exe")).ToList();
         internal bool Unsaved;
         public bool CloseApp(string name)=>!Unsaved&&Apps.Remove(name);
-        public void OpenApp(string path,string arguments="")=>Opened.Add(path+arguments);
+        public void OpenApp(string path,string arguments=""){if(OpenFails)throw new System.ComponentModel.Win32Exception(5);Opened.Add(path+arguments);Apps.Add(System.IO.Path.GetFileNameWithoutExtension(path));}
         public string? OneDrive()=>null;
         public void StopOneDrive(string path){}
         public int? Priority(int process,long started)=>PriorityHidden?null:GamePriority;
@@ -80,6 +87,7 @@ internal static class GameBoostTests
         admin.Begin(new Settings{GameBoostEnabled=true,GameBoostHighPriority=true},4242);
         check("Game mode says why an administrator game keeps its priority",admin.Notes.Count==1&&admin.Notes[0].Contains("administrator")&&guarded.GamePriority==32);
         admin.Restore();
+        Unfinished(check);
         check("Game mode explains anti-cheat recognition",GameBoostRuntime.Explain("Anti-cheat")=="Protected by anti-cheat");
         check("Game mode app list accepts names and paths",GameBoostPolicy.Parse("Discord.exe, \"C:\\Steam\\steam.exe\";;spotify").SequenceEqual(new[]{"Discord","steam","spotify"}));
         var rule=new Settings{GameBoostEnabled=true,GameBoostGames=["Witcher3"]};
@@ -102,5 +110,63 @@ internal static class GameBoostTests
         check("A preset names the areas it changes and nothing when it matches",
             SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(SettingsPresetPolicy.Capture(new Settings{Width=200}))!).SequenceEqual(new[]{"Island","Performance"})&&
             SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(presets.Presets[0].Snapshot)!).Count==0);
+    }
+
+    // The restore journal keeps every step until Windows has confirmed it.
+    private static void Unfinished(Action<string,bool> check)
+    {
+        const string discord=@"C:\Apps\Discord.exe";
+        var pause=new Settings{GameBoostEnabled=true,GameBoostPauseIndexing=true};
+        var both=new Settings{GameBoostEnabled=true,GameBoostPauseIndexing=true,GameBoostCloseApps=true,GameBoostApps=["Discord"]};
+        string? file=null;
+        GameBoostJournal? Read()=>file is {} text?System.Text.Json.JsonSerializer.Deserialize<GameBoostJournal>(text):null;
+        GameBoost Boost(FakeSystem fake,bool background=false)=>new(fake,Read,j=>file=j==null?null:System.Text.Json.JsonSerializer.Serialize(j),background);
+        bool Holds(string service)=>Read() is {} left&&left.StoppedServices.Contains(service);
+
+        // Quitting while the start is still on its way.
+        file=null;var held=new FakeSystem{StartGate=new(false)};var closing=Boost(held,true);
+        closing.Begin(pause,0);bool settled=closing.Settle(TimeSpan.FromSeconds(5));
+        closing.Restore();bool waiting=!closing.Settle(TimeSpan.FromMilliseconds(200)),noted=Holds("WSearch")&&!closing.Active;
+        held.StartGate.Set();closing.Settle(TimeSpan.FromSeconds(5));
+        check("Game mode forgets a stopped service only after it runs again",settled&&waiting&&noted&&held.Running.Contains("WSearch")&&file==null);
+
+        // The start fails or times out; the next MayBi repeats that step alone.
+        foreach(bool timeout in new[]{false,true})
+        {
+            file=null;var failing=new FakeSystem{StartFails=!timeout,StartTimesOut=timeout};var first=Boost(failing);
+            first.Begin(both,0);first.Restore();
+            bool kept=Holds("WSearch")&&Read() is {ClosedApps.Count:0,Registry.Count:0,PowerScheme:null}&&failing.Opened.SequenceEqual(new[]{discord});
+            failing.StartFails=failing.StartTimesOut=false;failing.Values[(GameBoost.GameBarKey,"AutoGameModeEnabled")]=7;
+            Boost(failing).Recover();
+            check(timeout?"Game mode repeats only a service start that ran out of time":"Game mode repeats only a service start that failed",
+                kept&&failing.Running.Contains("WSearch")&&failing.Starts.Count==1&&failing.Opened.Count==1&&failing.Values[(GameBoost.GameBarKey,"AutoGameModeEnabled")]==7&&file==null);
+        }
+
+        // Windows took the stop, but it outlasted the wait.
+        file=null;var late=new FakeSystem{StopsLate=true};var slow=Boost(late);
+        slow.Begin(pause,0);bool owned=Holds("WSearch")&&slow.Notes.Count==0;slow.Restore();
+        check("Game mode starts a service again whose stop outlasted the wait",owned&&late.Running.Contains("WSearch")&&file==null);
+
+        // A new game begins while the last one is still being put back, and MayBi is gone before either ends.
+        file=null;var busy=new FakeSystem{StartGate=new(false)};var next=Boost(busy,true);
+        next.Begin(pause,0);next.Settle(TimeSpan.FromSeconds(5));next.Restore();
+        next.Begin(new Settings{GameBoostEnabled=true},0);
+        bool merged=Holds("WSearch")&&next.Active&&Read()!.PowerScheme=="balanced";
+        string crash=file!;busy.StartGate.Set();next.Settle(TimeSpan.FromSeconds(5));
+        bool onlyNew=Read() is {StoppedServices.Count:0,PowerScheme:"balanced"};
+        next.Restore();next.Settle(TimeSpan.FromSeconds(5));
+        check("A new game keeps what the last one still has to put back",merged&&onlyNew&&busy.Running.Contains("WSearch")&&busy.Scheme=="balanced"&&file==null);
+        file=crash;var gone=new FakeSystem{Scheme=GameBoost.HighPerformance};gone.Running.Clear();
+        Boost(gone).Recover();
+        check("After a crash both games are put back",gone.Running.Contains("WSearch")&&gone.Scheme=="balanced"&&file==null);
+
+        // Files of earlier versions name steps that may be done already.
+        file=System.Text.Json.JsonSerializer.Serialize(new GameBoostJournal{StoppedServices=["WSearch"],ClosedApps=[discord]});
+        var done=new FakeSystem();Boost(done).Recover();
+        check("Game mode opens no second copy of an app that is already back",done.Opened.Count==0&&done.Starts.Count==0&&file==null);
+        file=null;var refused=new FakeSystem{OpenFails=true};var opener=Boost(refused);
+        opener.Begin(both,0);opener.Restore();bool owes=Read() is {ClosedApps.Count:1,StoppedServices.Count:0};
+        refused.OpenFails=false;Boost(refused).Recover();Boost(refused).Recover();
+        check("An app that did not open is opened once at the next start",owes&&refused.Opened.SequenceEqual(new[]{discord})&&file==null);
     }
 }

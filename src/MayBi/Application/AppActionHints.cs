@@ -24,8 +24,8 @@ public partial class App
     {
         if(diagnosticMode)return;
         StallWatch.Start(Dispatcher,()=>overlay is {IsVisible:true}?"island "+(int)overlay.ActualWidth+"x"+(int)overlay.ActualHeight+(overlay.IsMouseOver?", pointer on it":""):"island hidden",Store.Note);
-        ReleaseFeed.UpdateAvailable+=_=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
-        ReleaseFeed.BackgroundReleaseChecked+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
+        // Changed also covers an offer that went away because the other channel was chosen.
+        ReleaseFeed.Changed+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(EvaluateUpdateHint);
         SettingsChanged+=EvaluateWallpaperHints;
         EvaluateUpdateHint();_=EvaluateServiceHint();EvaluateWallpaperHints();

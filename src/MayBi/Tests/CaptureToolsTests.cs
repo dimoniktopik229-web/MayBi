@@ -71,11 +71,52 @@ internal static class CaptureToolsTests
                 string Written(string content){string written=ScreenRecordingService.UnfinishedPath(path);File.WriteAllText(written,content);return written;}
                 void Need(bool value,string what){if(!value)throw new Exception(what);}
                 string failedStart=Written("partial");
-                Need(ScreenRecordingService.KeepRecording(failedStart,path,false,false)==null&&!File.Exists(failedStart)&&File.ReadAllText(path)=="old","A failed start touched the old video.");
+                Need(ScreenRecordingService.KeepRecording(failedStart,path,false,false)==(RecordingKept.Nothing,path)&&!File.Exists(failedStart)&&File.ReadAllText(path)=="old","A failed start touched the old video.");
                 string broken=Written("broken");
-                Need(ScreenRecordingService.KeepRecording(broken,path,true,false)==broken&&File.ReadAllText(path)=="old"&&File.ReadAllText(broken)=="broken","A broken recording replaced the old video.");
+                Need(ScreenRecordingService.KeepRecording(broken,path,true,false)==(RecordingKept.Temporary,broken)&&File.ReadAllText(path)=="old"&&File.ReadAllText(broken)=="broken","A broken recording replaced the old video.");
                 string good=Written("new");
-                Need(ScreenRecordingService.KeepRecording(good,path,true,true)==null&&!File.Exists(good)&&File.ReadAllText(path)=="new","The finished video did not get its name.");
+                Need(ScreenRecordingService.KeepRecording(good,path,true,true)==(RecordingKept.Published,path)&&!File.Exists(good)&&File.ReadAllText(path)=="new","The finished video did not get its name.");
+            }
+            finally{Directory.Delete(root,true);}
+        });
+        test("A recording without new content is an error and leaves the old video and its bookmarks alone",()=>
+        {
+            void Need(bool value,string what){if(!value)throw new Exception(what);}
+            // Everything Stop does after the recorder reported success, with the recorder itself left out.
+            (CaptureRecordingResult Result,string Written) Finish(string path,string? content,bool openTarget=false,string? recorderError=null)
+            {
+                using var service=new ScreenRecordingService();string written=ScreenRecordingService.UnfinishedPath(path);
+                void Set(string field,object? value)=>typeof(ScreenRecordingService).GetField(field,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(service,value);
+                var stream=new FileStream(written,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.ReadWrite|FileShare.Delete);
+                if(content!=null)stream.Write(System.Text.Encoding.UTF8.GetBytes(content));
+                var completed=new TaskCompletionSource<CaptureRecordingResult>();completed.SetResult(new(path,recorderError));
+                Set("output",stream);Set("completion",completed);Set("outputPath",path);Set("recorded",true);
+                typeof(ScreenRecordingService).GetProperty("WritingPath",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(service,written);
+                if(content==null){stream.Dispose();File.Delete(written);}
+                using(openTarget?new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read):null)
+                    ((Task)typeof(ScreenRecordingService).GetMethod("Release",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(service,null)!).GetAwaiter().GetResult();
+                var result=service.Stop().GetAwaiter().GetResult();
+                Need(service.Stop().GetAwaiter().GetResult()==result,"A second Stop told something else.");
+                return (result,written);
+            }
+            string root=Path.Combine(Path.GetTempPath(),"MayBi-recording-result-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+            try
+            {
+                string path=Path.Combine(root,"video.mp4");File.WriteAllText(path,"old");RecordingBookmarks.Save(path,[new(100,"Old")]);
+                byte[] marks=File.ReadAllBytes(RecordingBookmarks.Sidecar(path));
+                void OldKept(string what)=>Need(File.ReadAllText(path)=="old"&&File.ReadAllBytes(RecordingBookmarks.Sidecar(path)).AsSpan().SequenceEqual(marks),what);
+                var (gone,goneFile)=Finish(path,null);
+                Need(gone.Error?.Length>0&&!gone.HasVideo&&!File.Exists(goneFile),"A missing recording counted as saved.");OldKept("A missing recording touched the old video.");
+                var (empty,emptyFile)=Finish(path,"");
+                Need(empty.Error?.Length>0&&!empty.HasVideo&&!File.Exists(emptyFile),"An empty recording counted as saved.");OldKept("An empty recording touched the old video.");
+                var (failed,failedFile)=Finish(path,"broken",recorderError:"Synthetic encoder failure");
+                Need(failed.Error=="Synthetic encoder failure"&&!failed.HasVideo&&failed.Path==failedFile&&File.ReadAllText(failedFile)=="broken","A failed recording lost its reason or its file.");OldKept("A failed recording touched the old video.");
+                var (held,heldFile)=Finish(path,"held",openTarget:true);
+                Need(held.HasVideo&&held.Path==heldFile&&held.Error!.EndsWith(heldFile,StringComparison.Ordinal)&&File.ReadAllText(heldFile)=="held","A video that could not take its name was not named with its real path.");OldKept("A refused name touched the old video.");
+                var (good,goodFile)=Finish(path,"new");
+                Need(good is {Error:null,HasVideo:true}&&good.Path==path&&!File.Exists(goodFile)&&File.ReadAllText(path)=="new","A finished recording was not published.");
+                using var unused=new ScreenRecordingService();var none=unused.Stop().GetAwaiter().GetResult();
+                Need(none.Error?.Length>0&&!none.HasVideo,"A service that never recorded reported a saved video.");
             }
             finally{Directory.Delete(root,true);}
         });

@@ -38,6 +38,7 @@ internal static class UpdateHandoff
     internal sealed class RecoveryBlockedException(string message):IOException(message);
     // MayBi photo, video and library windows run from the same MayBi.exe, so setup cannot replace it while one is open.
     internal sealed class MediaWindowsOpenException():IOException(Text){internal const string Text="Close the MayBi photo, video and media library windows, then try again.";}
+    internal sealed class OfferChangedException():IOException("The release on offer changed before the installation started.");
     // Setup may download missing Windows components first (InstallPrerequisites.Limit) and then copies hundreds of MB.
     internal static readonly TimeSpan SetupLimit=InstallPrerequisites.Limit+TimeSpan.FromMinutes(5);
     // MayBi's own companions leave within seconds of MayBi; the taskbar guard may need up to ten.
@@ -76,13 +77,15 @@ internal static class UpdateHandoff
                     OfficialUpdates.InspectSetup(setup,staged.Version);
                 });
             }
-            Flush(()=>app.FlushPreferenceEditors(),()=>app.Store.Save("preference-backup",app.Settings),()=>app.Store.Save("settings",app.Settings),()=>app.Store.Save("session",app.Session));
             Directory.CreateDirectory(Folder);
+            string helper=Path.Combine(Folder,"MayBi-UpdateHelper.exe");
+            await System.Threading.Tasks.Task.Run(()=>File.Copy(installed,helper,true));
+            // The copies take a while. From here nothing waits until the helper is started.
+            if(!restore && !MayBiAutoUpdate.Offered(app.ReleaseFeed.Available,staged!))throw new OfferChangedException();
+            Flush(()=>app.FlushPreferenceEditors(),()=>app.Store.Save("preference-backup",app.Settings),()=>app.Store.Save("settings",app.Settings),()=>app.Store.Save("session",app.Session));
             using var process=Process.GetCurrentProcess();
             var data=new UpdateHandoffData{ProcessId=process.Id,StartedUtcTicks=process.StartTime.ToUniversalTime().Ticks,InstalledPath=installed,ProfileDirectory=profile,RestoreId=restoreId??"",Hash=restore?"":staged!.Hash,Version=restore?"":staged!.Version.ToString(3)};
             File.WriteAllText(Path.Combine(Folder,"handoff.json"),JsonSerializer.Serialize(data));
-            string helper=Path.Combine(Folder,"MayBi-UpdateHelper.exe");
-            await System.Threading.Tasks.Task.Run(()=>File.Copy(installed,helper,true));
             using var ready=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,"Local\\MayBi.UpdateReady."+process.Id);
             _=Process.Start(new ProcessStartInfo(helper){UseShellExecute=false,CreateNoWindow=true,ArgumentList={"--update-handoff"}})??throw new IOException("Could not start updater helper.");
             if(!await System.Threading.Tasks.Task.Run(()=>ready.WaitOne(15000)))throw new IOException("Updater did not confirm process identity. Your app remains open.");
