@@ -23,7 +23,7 @@ internal sealed partial class MayFinderWindow
         internal MayFinderStrip.Faces Faces=new();
         internal StripBackdrop? Behind;
         internal bool Covered,Hidden,OverLeft,OverRight,Reading;
-        internal double Span;
+        internal double Span,Destination=double.NaN;
         internal long ReadAt;
         internal bool Owns(Window? window)=>window!=null&&(window==Left||window==Right);
         internal StripChip? Chip(string id)=>LeftSide?.Chip(id)??RightSide?.Chip(id);
@@ -210,10 +210,11 @@ internal sealed partial class MayFinderWindow
             bool engaged=snapshot.FullscreenRevealed&&snapshot.Monitor==screen.Name||screen.Left.IsMouseOver||screen.Right.IsMouseOver||page.Length>0&&screen.Owns(sourceHost)||
                 screen.Chips.Contains(pressedChip)&&(app.StartMenu?.IsOpen==true||app.Find?.IsOpen==true);
             screen.Hidden=!engaged&&(MayFinderLayout.Look(app.Settings).Hide||snapshot.Covers(monitor,app.Settings.HideFullscreen,app.Settings.HideMaximized));
+            // Both sides are equally tall, so one way out serves them both.
+            double destination=MayFinderHidePolicy.Offset(Math.Max(screen.LeftSide.Box.Y+screen.LeftSide.Box.Height,screen.RightSide.Box.Y+screen.RightSide.Box.Height),screen.Hidden);bool turned=screen.Destination!=destination;screen.Destination=destination;
             foreach(var (side,slide) in new[]{(screen.LeftSide,screen.LeftSlide),(screen.RightSide,screen.RightSlide)})
             {
-                double destination=MayFinderHidePolicy.Offset(side.Box.Y+side.Box.Height,screen.Hidden);
-                if(!VisibilityTransition.CanKeepDestination(slide.Y,destination,VisibilityTransition.IsActive(slide,TranslateTransform.YProperty),Motion.Enabled))
+                if(turned||!VisibilityTransition.CanKeepDestination(slide.Y,destination,VisibilityTransition.IsActive(slide,TranslateTransform.YProperty),Motion.Enabled))
                     VisibilityTransition.Go(slide,TranslateTransform.YProperty,destination,app.Settings);
                 if(screen.Hidden?side.Surface.Opacity>.5:side.Surface.Opacity<.5)Motion.Fade(side.Surface,screen.Hidden?.02:1,screen.Hidden?260:120);
             }
