@@ -24,6 +24,41 @@ internal static class ControllerTests
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string reason){if(!value)throw new Exception(reason);}
+        test("Desktop effects come back when high contrast ends, once and only if they are switched on",()=>
+        {
+            bool contrast=Accessibility.HighContrast;double text=Accessibility.TextScale;
+            // Paused for a game, so the effect's windows exist but are never shown.
+            var app=BareApp(new Settings{DesktopEffect="Snow",DesktopEffectPauseGames=true,DesktopEffectPauseBattery=false,DesktopEffectSettle=false});
+            typeof(App).GetProperty(nameof(App.GameForegroundPaused),Hidden)!.SetValue(app,true);
+            // What WPF does when Windows says that the contrast changed.
+            void Contrast(bool on)
+            {
+                Accessibility.Configure(new Settings{AccessibilityHighContrast=on,AccessibilityTextScale=text});
+                var changed=(System.ComponentModel.PropertyChangedEventHandler?)typeof(SystemParameters).GetField("StaticPropertyChanged",Hidden)!.GetValue(null);
+                changed?.Invoke(null,new(nameof(SystemParameters.HighContrast)));Settle();
+            }
+            try
+            {
+                var effects=new DesktopEffectsController(app,new WallpaperTests.FakeDesktop());
+                try
+                {
+                    Assert(effects.WindowCount==2,"The effect did not start.");
+                    for(int round=0;round<2;round++)
+                    {
+                        Contrast(true);Assert(effects.WindowCount==0&&!Timer(effects,"timer").IsEnabled,"The effect goes on in high contrast.");
+                        Contrast(false);Assert(effects.WindowCount==2&&Timer(effects,"timer").IsEnabled&&effects.Kind=="Snow","The effect stayed away after high contrast.");
+                        var windows=effects.Windows.ToArray();Contrast(false);
+                        Assert(effects.Windows.SequenceEqual(windows)&&windows.All(window=>!window.IsVisible),"The effect was opened twice.");
+                    }
+                    Contrast(true);app.Settings.DesktopEffect="None";effects.SettingsChanged();
+                    Contrast(false);Assert(effects.WindowCount==0,"High contrast switched on an effect that the person switched off.");
+                    app.Settings.DesktopEffect="Snow";Contrast(true);
+                }
+                finally{effects.Dispose();}
+                Contrast(false);Assert(effects.WindowCount==0,"A closed controller still listens.");
+            }
+            finally{Accessibility.Configure(new Settings{AccessibilityHighContrast=contrast,AccessibilityTextScale=text});}
+        });
         test("A desktop widget that comes back shows what changed while it was hidden",()=>
         {
             string folder=Path.Combine(Path.GetTempPath(),"MayBi-widget-"+Guid.NewGuid().ToString("N"));
