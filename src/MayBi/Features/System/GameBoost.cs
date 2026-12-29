@@ -21,7 +21,10 @@ public sealed class GameBoostJournal
     public List<GameBoostRegistryValue> Registry {get;set;}=new();
     public string? PowerScheme {get;set;}
     public List<string> StoppedServices {get;set;}=new();
+    // One entry for every copy that closed, so a program that ran twice stands here twice.
     public List<string> ClosedApps {get;set;}=new();
+    // Copies of those programs that asked about unsaved work and kept running; files of earlier versions have none.
+    public List<GameBoostApp> StayedApps {get;set;}=new();
     public string? OneDrivePath {get;set;}
     public int GameProcess {get;set;}
     public long GameStarted {get;set;}
@@ -36,6 +39,9 @@ public sealed class GameBoostJournal
 // One registry value as it was: Value null means it did not exist and is deleted again.
 public sealed record GameBoostRegistryValue(string Key,string Name,int? Value);
 
+// One running copy of a program. The start time tells it from a later process with the same id.
+public sealed record GameBoostApp(string Name,string Path,int Id,long Started);
+
 // The Windows side of game mode, kept behind an interface so checks never touch the real system.
 internal interface IGameBoostSystem
 {
@@ -47,8 +53,10 @@ internal interface IGameBoostSystem
     bool StopService(string name);
     // True once the service runs again or has nothing to come back to; false or an exception leaves it for the next try.
     bool StartService(string name);
-    IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names);
-    bool CloseApp(string name);
+    // Every copy with a window, each on its own.
+    IReadOnlyList<GameBoostApp> RunningApps(IEnumerable<string> names);
+    // True once this copy is off the screen, false when it asks something and stays, null when it was gone before it was asked.
+    bool? CloseApp(GameBoostApp app);
     void OpenApp(string path,string arguments="");
     string? OneDrive();
     void StopOneDrive(string path);
@@ -132,7 +140,7 @@ internal sealed class GameBoost:IDisposable
     {
         if(journal!=null)return;
         notes.Clear();
-        journal=new GameBoostJournal();stayedOpen=new();
+        journal=new GameBoostJournal();
         Persist();
         if(s.GameBoostWindowsGameMode)Set(GameBarKey,"AutoGameModeEnabled",1);
         if(s.GameBoostNoBackgroundRecording){Set(GameConfigKey,"GameDVR_Enabled",0);Set(CaptureKey,"AppCaptureEnabled",0);}
@@ -175,17 +183,26 @@ internal sealed class GameBoost:IDisposable
         if(s.GameBoostCloseApps)
         {
             string? game=gameProcess>0?GameName(gameProcess):null;
-            foreach(var (name,path) in system.RunningApps(s.GameBoostApps.Where(n=>GameBoostPolicy.MayClose(n,game))))
+            foreach(var app in system.RunningApps(s.GameBoostApps.Where(n=>GameBoostPolicy.MayClose(n,game))))
             {
-                // An app with unsaved work asks its own question and stays open: it is not closed, and a second copy must not start later.
-                var session=journal;var open=stayedOpen;
-                Write(()=>session.ClosedApps.Add(path));
-                Slow(()=>{if(system.CloseApp(name))return true;open[path]=true;return false;},ok=>
+                // A copy with unsaved work asks its own question and stays open: it is not closed, and nothing is opened for it later.
+                var session=journal;
+                Write(()=>session.ClosedApps.Add(app.Path));
+                Slow(()=>
                 {
-                    if(ok||journal!=session)return;
-                    Write(()=>session.ClosedApps.Remove(path));
-                    if(!notes.Contains(StillOpen))notes.Add(StillOpen);
-                });
+                    bool? closed=false;
+                    try{closed=system.CloseApp(app);}
+                    finally
+                    {
+                        // The game may be over by now; what its session closed is then owed.
+                        if(closed!=true)Write(()=>
+                        {
+                            var held=journal==session?session:owed;
+                            held.ClosedApps.Remove(app.Path);if(closed==false)held.StayedApps.Add(app);
+                        });
+                    }
+                    return closed!=false;
+                },ok=>{if(!ok&&journal==session&&!notes.Contains(StillOpen))notes.Add(StillOpen);});
             }
         }
         if(s.GameBoostTrimStandby)
@@ -200,8 +217,6 @@ internal sealed class GameBoost:IDisposable
     // Windows' codes for these classes do not rise with the class (BelowNormal is 16384), so they are named, never compared.
     internal static bool BelowHigh(int priority)=>(ProcessPriorityClass)priority is ProcessPriorityClass.Idle or ProcessPriorityClass.BelowNormal or ProcessPriorityClass.Normal or ProcessPriorityClass.AboveNormal;
     internal const string StillOpen="An app asks about unsaved work, so it stays open.";
-    // Apps of this session that did not close, known before the report reaches the interface.
-    private System.Collections.Concurrent.ConcurrentDictionary<string,bool> stayedOpen=new();
 
     private static string? GameName(int process)
     {
@@ -246,13 +261,20 @@ internal sealed class GameBoost:IDisposable
     {
         GameBoostJournal left;lock(gate)left=Merge(owed,new());
         // Opening waits behind a close still in progress.
-        var open=stayedOpen;
-        foreach(string path in Enumerable.Reverse(left.ClosedApps))Slow(()=>
+        foreach(string path in Enumerable.Reverse(left.ClosedApps).Distinct(StringComparer.OrdinalIgnoreCase))Slow(()=>
         {
-            lock(gate)if(!owed.ClosedApps.Contains(path))return true;   // an earlier try has opened it meanwhile
-            // An app that is on the screen again needs no second copy.
-            if(!open.ContainsKey(path)&&!system.RunningApps([Path.GetFileNameWithoutExtension(path)]).Any(app=>app.Path.Equals(path,StringComparison.OrdinalIgnoreCase)))system.OpenApp(path);
-            Write(()=>owed.ClosedApps.Remove(path));return true;
+            bool Same(string other)=>other.Equals(path,StringComparison.OrdinalIgnoreCase);
+            int closed;lock(gate)closed=owed.ClosedApps.Count(Same);
+            if(closed==0)return true;   // an earlier try has opened it meanwhile
+            var running=system.RunningApps([Path.GetFileNameWithoutExtension(path)]);
+            // Copies that are on the screen again need no other one. A copy that never closed is not one of those.
+            int missing;lock(gate)missing=closed-running.Count(app=>Same(app.Path)&&!owed.StayedApps.Any(stayed=>stayed.Id==app.Id&&stayed.Started==app.Started));
+            for(int count=closed;count>0;count--)
+            {
+                if(count<=missing)system.OpenApp(path);
+                Write(()=>owed.ClosedApps.RemoveAt(owed.ClosedApps.FindIndex(Same)));
+            }
+            return true;
         });
         bool oneDrive=left.OneDrivePath is not {} client||Attempt(()=>system.OpenApp(client,"/background"));
         // Starting waits behind any stop still in progress, so a short game never leaves a service off.
@@ -287,11 +309,13 @@ internal sealed class GameBoost:IDisposable
     private static GameBoostJournal Merge(GameBoostJournal older,GameBoostJournal newer)
     {
         var game=newer.GamePriority!=null?newer:older;
+        var again=newer.ClosedApps.ToList();
+        List<string> closed=[..older.ClosedApps.Where(path=>!again.Remove(path)),..newer.ClosedApps];
         return new()
         {
             Registry=[..older.Registry.Where(o=>!newer.Registry.Any(n=>n.Key==o.Key&&n.Name==o.Name)),..newer.Registry],
             StoppedServices=[..older.StoppedServices.Union(newer.StoppedServices)],
-            ClosedApps=[..older.ClosedApps.Where(path=>!newer.ClosedApps.Contains(path)),..newer.ClosedApps],
+            ClosedApps=closed,StayedApps=[..older.StayedApps.Union(newer.StayedApps).Where(app=>closed.Contains(app.Path))],
             PowerScheme=newer.PowerScheme??older.PowerScheme,OneDrivePath=newer.OneDrivePath??older.OneDrivePath,Mouse=newer.Mouse??older.Mouse,
             ClientAnimation=older.ClientAnimation??newer.ClientAnimation,WindowAnimation=older.WindowAnimation??newer.WindowAnimation,
             GameProcess=game.GameProcess,GameStarted=game.GameStarted,GamePriority=game.GamePriority
@@ -556,14 +580,14 @@ internal sealed class WindowsGameBoostSystem:IGameBoostSystem
         catch(InvalidOperationException ex) when(ex.InnerException is Win32Exception{NativeErrorCode:1060}){return true;}   // no such service any more
     }
 
-    public IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names)
+    public IReadOnlyList<GameBoostApp> RunningApps(IEnumerable<string> names)
     {
-        var found=new List<(string,string)>();
+        var found=new List<GameBoostApp>();
         foreach(string name in names)
             foreach(var process in Process.GetProcessesByName(name))
                 using(process)
                 {
-                    try{if(process.MainWindowHandle!=IntPtr.Zero&&process.MainModule?.FileName is {} path){found.Add((name,path));break;}}
+                    try{if(process.MainWindowHandle!=IntPtr.Zero&&process.MainModule?.FileName is {} path)found.Add(new(name,path,process.Id,process.StartTime.ToFileTimeUtc()));}
                     catch(Exception ex) when(ex is Win32Exception or InvalidOperationException){}
                 }
         return found;
@@ -571,23 +595,19 @@ internal sealed class WindowsGameBoostSystem:IGameBoostSystem
 
     // Closing asks the app to close its window, as the user would; nothing is killed.
     // True only when the window is really gone: closed, or hidden to the tray.
-    public bool CloseApp(string name)
+    public bool? CloseApp(GameBoostApp app)
     {
         const int CloseWaitMs=5000;
-        bool closed=false,asking=false;
-        foreach(var process in Process.GetProcessesByName(name))
-            using(process)
-            {
-                try
-                {
-                    if(process.MainWindowHandle==IntPtr.Zero||!process.CloseMainWindow())continue;
-                    bool gone=process.WaitForExit(CloseWaitMs);
-                    if(!gone){process.Refresh();gone=process.MainWindowHandle==IntPtr.Zero;}
-                    if(gone)closed=true;else asking=true;
-                }
-                catch(Exception ex) when(ex is InvalidOperationException or Win32Exception){}
-            }
-        return closed&&!asking;
+        try
+        {
+            using var process=Process.GetProcessById(app.Id);
+            if(process.StartTime.ToFileTimeUtc()!=app.Started||process.MainWindowHandle==IntPtr.Zero)return null;
+            if(!process.CloseMainWindow())return false;
+            if(process.WaitForExit(CloseWaitMs))return true;
+            process.Refresh();return process.MainWindowHandle==IntPtr.Zero;
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException){return null;}   // no such process any more
+        catch(Win32Exception){return false;}
     }
 
     public void OpenApp(string path,string arguments="")

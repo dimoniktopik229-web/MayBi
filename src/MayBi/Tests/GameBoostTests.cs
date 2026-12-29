@@ -13,7 +13,10 @@ internal static class GameBoostTests
         internal string Scheme="balanced";
         internal readonly HashSet<string> Running=new(){"WSearch"};
         internal readonly List<string> Opened=new();
-        internal readonly HashSet<string> Apps=new(StringComparer.OrdinalIgnoreCase){"Discord"};
+        // Every running copy of a program, and those of them that hold unsaved work.
+        internal readonly List<GameBoostApp> Copies=[new("Discord",@"C:\Apps\Discord.exe",1,1)];
+        internal readonly HashSet<int> Asking=new();
+        internal IEnumerable<string> Apps=>Copies.Select(app=>app.Name);
         internal int GamePriority=32;
         internal long GameStarted=1;
         public int? ReadDword(string key,string name)=>Values.TryGetValue((key,name),out int v)?v:null;
@@ -31,10 +34,11 @@ internal static class GameBoostTests
             StartGate?.Wait(TimeSpan.FromSeconds(10));if(StartFails)throw new InvalidOperationException("Synthetic start failure");if(StartTimesOut)return false;
             lock(Running)if(Running.Add(name))Starts.Add(name);return true;
         }
-        public IReadOnlyList<(string Name,string Path)> RunningApps(IEnumerable<string> names)=>names.Where(Apps.Contains).Select(n=>(n,@"C:\Apps\"+n+".exe")).ToList();
+        public IReadOnlyList<GameBoostApp> RunningApps(IEnumerable<string> names)=>names.SelectMany(n=>Copies.Where(app=>app.Name.Equals(n,StringComparison.OrdinalIgnoreCase))).ToList();
         internal bool Unsaved;
-        public bool CloseApp(string name)=>!Unsaved&&Apps.Remove(name);
-        public void OpenApp(string path,string arguments=""){if(OpenFails)throw new System.ComponentModel.Win32Exception(5);Opened.Add(path+arguments);Apps.Add(System.IO.Path.GetFileNameWithoutExtension(path));}
+        private int copies=100;
+        public bool? CloseApp(GameBoostApp app)=>Copies.Contains(app)?!Unsaved&&!Asking.Contains(app.Id)&&Copies.Remove(app):null;
+        public void OpenApp(string path,string arguments=""){if(OpenFails)throw new System.ComponentModel.Win32Exception(5);Opened.Add(path+arguments);Copies.Add(new(System.IO.Path.GetFileNameWithoutExtension(path),path,++copies,copies));}
         public string? OneDrive()=>null;
         public void StopOneDrive(string path){}
         public int? Priority(int process,long started)=>PriorityHidden||started!=GameStarted?null:GamePriority;
@@ -90,6 +94,7 @@ internal static class GameBoostTests
         admin.Restore();
         Priorities(check);
         Unfinished(check);
+        Copies(check);
         check("Game mode explains anti-cheat recognition",GameBoostRuntime.Explain("Anti-cheat")=="Protected by anti-cheat");
         check("Game mode app list accepts names and paths",GameBoostPolicy.Parse("Discord.exe, \"C:\\Steam\\steam.exe\";;spotify").SequenceEqual(new[]{"Discord","steam","spotify"}));
         var rule=new Settings{GameBoostEnabled=true,GameBoostGames=["Witcher3"]};
@@ -128,6 +133,43 @@ internal static class GameBoostTests
         var reused=new FakeSystem{GamePriority=16384};var first=new GameBoost(reused,()=>null,_=>{});
         first.Begin(high,4242);reused.GameStarted=2;reused.GamePriority=32;first.Restore();
         check("A later process with the game's id keeps its own priority",reused.GamePriority==32);
+    }
+
+    // Two copies of one program, and two programs that only share a name.
+    private static void Copies(Action<string,bool> check)
+    {
+        const string here=@"C:\Apps\Editor.exe",there=@"D:\Other\Editor.exe";
+        var close=new Settings{GameBoostEnabled=true,GameBoostCloseApps=true,GameBoostApps=["Editor"]};
+        string? file=null;
+        GameBoostJournal? Read()=>file is {} text?System.Text.Json.JsonSerializer.Deserialize<GameBoostJournal>(text):null;
+        GameBoost Boost(FakeSystem fake)=>new(fake,Read,j=>file=j==null?null:System.Text.Json.JsonSerializer.Serialize(j));
+        FakeSystem Running(params string[] paths){file=null;var fake=new FakeSystem();for(int i=0;i<paths.Length;i++)fake.Copies.Add(new("Editor",paths[i],10+i,1));return fake;}
+
+        foreach(int asks in new[]{10,11})
+        {
+            var fake=Running(here,here);fake.Asking.Add(asks);var boost=Boost(fake);boost.Begin(close,0);
+            bool one=Read()!.ClosedApps.SequenceEqual(new[]{here})&&fake.Copies.Count(app=>app.Name=="Editor")==1&&boost.Notes.Contains(GameBoost.StillOpen);
+            string crash=file!;boost.Restore();
+            check(asks==10?"The copy that closed comes back while the first one asks about unsaved work":"The copy that closed comes back while the second one asks about unsaved work",
+                one&&fake.Opened.SequenceEqual(new[]{here})&&fake.Copies.Any(app=>app.Id==asks)&&file==null);
+            // The same after a crash: the file tells the copy that stayed from one that came back.
+            file=crash;fake.Opened.Clear();fake.Copies.RemoveAll(app=>app.Id>100);
+            Boost(fake).Recover();bool back=fake.Opened.Count==1&&file==null;
+            file=crash;Boost(fake).Recover();
+            check(asks==10?"After a crash a closed copy comes back once":"After a crash the other closed copy comes back once",back&&fake.Opened.Count==1&&file==null);
+        }
+        var both=Running(here,here);var two=Boost(both);two.Begin(close,0);bool counted=Read()!.ClosedApps.Count==2&&two.Changes>=2;two.Restore();
+        check("Two closed copies of one program both come back",counted&&both.Opened.SequenceEqual(new[]{here,here})&&file==null);
+        both=Running(here,here);two=Boost(both);two.Begin(close,0);both.Copies.Add(new("Editor",here,50,1));two.Restore();
+        check("A copy opened again during the game is not opened twice",both.Opened.SequenceEqual(new[]{here})&&file==null);
+        var apart=Running(here,there);apart.Asking.Add(10);var names=Boost(apart);names.Begin(close,0);bool other=Read()!.ClosedApps.SequenceEqual(new[]{there});names.Restore();
+        check("Programs with one name in different folders are kept apart",other&&apart.Opened.SequenceEqual(new[]{there})&&file==null);
+        var refused=Running(here,here);refused.OpenFails=true;var opener=Boost(refused);opener.Begin(close,0);opener.Restore();bool owes=Read()!.ClosedApps.Count==2;
+        refused.OpenFails=false;Boost(refused).Recover();
+        check("Copies that did not open are all opened at the next start",owes&&refused.Opened.Count==2&&file==null);
+        file="{\"Registry\":[],\"StoppedServices\":[],\"ClosedApps\":[\"C:\\\\Apps\\\\Editor.exe\"],\"GameProcess\":0,\"GameStarted\":0}";
+        var old=new FakeSystem();Boost(old).Recover();
+        check("A restore file of an earlier version still opens its app",old.Opened.SequenceEqual(new[]{here})&&file==null);
     }
 
     // The restore journal keeps every step until Windows has confirmed it.
