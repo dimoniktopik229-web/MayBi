@@ -703,6 +703,7 @@ public sealed partial class App : Application
         // Each step is isolated: one failing Dispose must not skip the tray
         // icon removal, taskbar restore or the single-instance mutex release.
         void Safe(Action step){try{step();}catch(Exception ex){try{Store?.Log(ex);}catch{}}}
+        Safe(UpdateHandoff.Withdraw);
         Safe(()=>presetScheduleTimer?.Stop());
         Safe(()=>{if(settingsSoon?.IsEnabled!=true)return;settingsSoon.Stop();Store.Save("settings",Settings);});
         Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});

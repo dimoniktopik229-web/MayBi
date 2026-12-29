@@ -99,6 +99,7 @@ public sealed partial class SettingsWindow
         async System.Threading.Tasks.Task GetInstaller(bool apply)
         {
             if(working || (apply && !ConfirmDiscardUnapplied()))return;
+            var mayRestart=ConfirmLaterChanges();
             working=true;actionStatus="Downloading and verifying the MayBi installer…";downloadPercent=-1;
             using var cancel=new System.Threading.CancellationTokenSource();downloading=cancel;
             progressBar.Value=0;progressBar.Visibility=Visibility.Visible;Refresh();
@@ -112,13 +113,14 @@ public sealed partial class SettingsWindow
                 {
                     installing=true;downloading=null;
                     actionStatus="Installing the update and restarting MayBi…";Refresh();
-                    await UpdateHandoff.Prepare(app,false,downloaded);
+                    await UpdateHandoff.Prepare(app,mayRestart,false,downloaded);
                 }
             }
             catch(Exception error)
             {
-                if(error is not OperationCanceledException)app.Store.Log(error);
-                actionStatus=error is UpdateHandoff.MediaWindowsOpenException?UpdateHandoff.MediaWindowsOpenException.Text:installing?"The update could not be installed. Your app is unchanged.":MayBiReleaseDownload.Describe(error);
+                if(error is not (OperationCanceledException or UpdateHandoff.PostponedException))app.Store.Log(error);
+                // Kept open by the person's own answer: the installer simply stays ready.
+                actionStatus=error.GetType()==typeof(UpdateHandoff.PostponedException)?"MayBi installer downloaded and verified.":error is UpdateHandoff.MediaWindowsOpenException?UpdateHandoff.MediaWindowsOpenException.Text:installing?"The update could not be installed. Your app is unchanged.":MayBiReleaseDownload.Describe(error);
             }
             finally{working=false;downloading=null;downloadPercent=-1;progressBar.Visibility=Visibility.Collapsed;Refresh();}
         }
@@ -224,8 +226,9 @@ public sealed partial class SettingsWindow
             var back=PagePill("Go back¦updates",async()=>
             {
                 if(app.DiagnosticMode || !ConfirmDiscardUnapplied())return;
+                var mayRestart=ConfirmLaterChanges();
                 if(MessageBox.Show(this,Localization.Format("Go back to MayBi {0}? Settings return to how they were then.",saved.Version),Title,MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK)return;
-                try{await UpdateHandoff.Prepare(app,true);}
+                try{await UpdateHandoff.Prepare(app,mayRestart,true);}
                 catch(Exception error){app.Store.Log(error);status.Text=Localization.Text("Could not go back. Your app is unchanged.");}
             });
             AutomationProperties.SetAutomationId(back,"updates-go-back");

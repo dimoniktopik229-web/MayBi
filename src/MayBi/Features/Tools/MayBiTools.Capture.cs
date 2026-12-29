@@ -273,6 +273,8 @@ internal sealed partial class MayBiTools
         await StopRecording(refreshPage: false);
     }
     private void CaptureTick(object? sender, EventArgs e){UpdateCaptureState();_ = SampleRecordingSpace();}
+    // From the countdown until the file is saved.
+    internal bool RecordingBusy => captureBusy || captureStopping || captureRecorder?.IsRecording == true;
     // Null when nothing is being recorded and MayBi can close at once.
     internal Task? FinishRecordingForExit()
     {
