@@ -28,8 +28,9 @@ internal static class SettingsPresetPolicy
     internal const int Limit=24;
     internal const int NameLimit=48;
     internal static StringComparer NameComparer=>StringComparer.CurrentCultureIgnoreCase;
-    // The preset scheduler and machine-specific choices belong to the current profile.
-    private static readonly HashSet<string> Kept=new(StringComparer.Ordinal){"AutoStart","StartupMode","UiLanguage","SettingsShowAll","HomePinnedSettings",
+    // The preset scheduler and machine-specific choices belong to the current profile. So do the clipboard rules:
+    // switching the history off or lowering its limit deletes saved items, pinned ones too.
+    private static readonly HashSet<string> Kept=new(PreferenceReset.Categories["Clipboard"],StringComparer.Ordinal){"AutoStart","StartupMode","UiLanguage","SettingsShowAll","HomePinnedSettings",
         nameof(Settings.PresetScheduleEnabled),nameof(Settings.PresetScheduleRules),nameof(Settings.PresetScheduleLastAppliedRule)};
 
     internal static string Capture(Settings s)=>JsonSerializer.Serialize(s);

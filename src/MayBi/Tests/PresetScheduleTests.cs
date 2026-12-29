@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 
@@ -46,6 +47,32 @@ internal static class PresetScheduleTests
             Assert(settings.PresetScheduleRules[0] == day, "Expected the first rule at 08:00.");
             var defaults = FactoryDefaults.Create();
             Assert(!defaults.PresetScheduleEnabled && defaults.PresetScheduleRules.Count == 0, "Scheduling should be off with no factory rules.");
+        });
+
+        test("A preset never changes the clipboard history or its rules", () =>
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "MayBi-preset-clipboard-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var current = new Settings { ClipboardHistory = true, ClipboardKeepCount = 100, ClipboardExcludedApps = ["synthetic-vault.exe"], ClipboardTemporaryMinutes = 30 };
+                var preset = new Settings { Width = 333, ClipboardHistory = false, ClipboardKeepCount = 5, ClipboardKeepImages = false, ClipboardSkipPasswords = false, ClipboardTemporaryClearOnLock = false };
+                preset.Normalize(); current.Normalize();
+                Assert(SettingsPresetPolicy.Changes(preset, current).SequenceEqual(["Island"]) && SettingsPresetPolicy.ChangeCount(preset, current) == 1, "The card announces clipboard changes.");
+                using (var service = new ProductivityService(new Store(folder), _ => { }, false))
+                {
+                    service.ApplyClipboardSettings(current); service.SetClipboardEnabled(current.ClipboardHistory);
+                    for (int i = 0; i < 81; i++) Assert(service.IngestText("synthetic item " + i), "Could not fill the history.");
+                    service.ToggleClipPin(service.Clips[^1].Id);
+                    Assert(SettingsPresetPolicy.Apply(SettingsPresetPolicy.Capture(preset), current) && current.Width == 333, "The preset was not applied.");
+                    service.ApplyClipboardSettings(current); service.SetClipboardEnabled(current.ClipboardHistory);
+                }
+                Assert(current.ClipboardHistory && current.ClipboardKeepCount == 100 && current.ClipboardKeepImages && current.ClipboardSkipPasswords && current.ClipboardTemporaryClearOnLock &&
+                    current.ClipboardTemporaryMinutes == 30 && current.ClipboardExcludedApps.SequenceEqual(["synthetic-vault.exe"]), "The preset changed a clipboard rule.");
+                using var reopened = new ProductivityService(new Store(folder), _ => { }, false);
+                Assert(reopened.Clips.Count == 81 && reopened.Clips.Count(clip => clip.Pinned) == 1, "The preset deleted saved items.");
+            }
+            finally { Directory.Delete(folder, true); }
         });
 
         test("Preset schedule remembers the last applied rule across settings reload and restore", () =>
