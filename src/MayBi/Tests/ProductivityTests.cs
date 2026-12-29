@@ -361,5 +361,37 @@ public static class ProductivityTests
             Assert(errors==0 && changes==1); service.Note="editable despite disk error"; Assert(changes==1); Assert(!service.Save());
             Assert(errors==1 && changes==1 && service.Note=="editable despite disk error" && !string.IsNullOrEmpty(service.LastError));
         });
+        Check("Productivity: closing the island writes only what was changed, and a failed write is made good",root=>
+        {
+            string file=Path.Combine(root,"productivity.json");
+            using(var seeded=Service(root)){seeded.SetClipboardEnabled(true);seeded.Note="first";seeded.AddTask("call");seeded.AddFiles(new[]{root});seeded.IngestText("copied");seeded.IngestImage(Png());}
+            using(var service=Service(root))
+            {
+                service.SetClipboardEnabled(true);
+                var old=new DateTime(2020,1,1,0,0,0,DateTimeKind.Utc);
+                bool Written(){bool changed=File.GetLastWriteTimeUtc(file)!=old;File.SetLastWriteTimeUtc(file,old);return changed;}
+                _=Written();
+                for(int i=0;i<10;i++)Assert(service.SaveChanges() && !Written());
+                service.Note="second";Assert(service.SaveChanges() && Written() && service.SaveChanges() && !Written());
+                // The task views change a task in place, without telling the service.
+                service.Tasks[0].Done=true;Assert(service.SaveChanges() && Written());
+                service.Tasks[0].Text="call back";Assert(service.SaveChanges() && Written());
+                service.Shelf.Clear();Assert(service.SaveChanges() && Written());
+                service.Clips[0].Pinned=true;Assert(service.SaveChanges() && Written());
+                service.Clips.RemoveAt(1);Assert(service.SaveChanges() && Written() && !Written());
+                service.Note="third";
+                using(var locked=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read))Assert(!service.SaveChanges() && !service.SaveChanges());
+                Assert(service.SaveChanges() && Written() && service.SaveChanges() && !Written());
+                var read=new Store(root).Load<ProductivityData>("productivity");
+                Assert(read.Note=="third" && read.Tasks.Single() is {Done:true,Text:"call back"} && read.Shelf.Count==0 && read.Clips.Single().Pinned);
+            }
+        });
+        Check("Productivity: readable clipboard text of an older version is still protected without an edit",root=>
+        {
+            string file=Path.Combine(root,"productivity.json");
+            File.WriteAllText(file,System.Text.Json.JsonSerializer.Serialize(new ProductivityData{Clips=new(){new(){Text="readable-synthetic"}}}));
+            using var service=Service(root);service.SaveChanges();
+            Assert(!File.ReadAllText(file).Contains("readable-synthetic") && service.Clips.Single().Text=="readable-synthetic");
+        });
     }
 }

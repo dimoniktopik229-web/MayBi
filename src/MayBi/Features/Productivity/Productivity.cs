@@ -99,7 +99,10 @@ public sealed partial class ProductivityService : IDisposable
         var data=store.Load<ProductivityData>("productivity");
         _note=Bound(data.Note,50000);
         Tasks.AddRange(data.Tasks ?? new()); Shelf.AddRange(data.Shelf ?? new()); Clips.AddRange(data.Clips ?? new());
+        // Text that an older version left readable on disk still has to be written once, protected.
+        bool readable=Clips.Any(c=>c is {Kind:"text",Text.Length:>0} && string.IsNullOrEmpty(c.Enc));
         _ui=System.Windows.Threading.Dispatcher.CurrentDispatcher; DecryptClips();
+        if(!readable && data.Note==_note && !Clips.Contains(null!) && !Tasks.Contains(null!) && !Shelf.Contains(null!))_saved=Content();
         // The chosen limit arrives with ApplyClipboardSettings; until then a longer saved history must survive.
         clipLimit=Settings.ClipboardKeepMaximum;Normalize();clipLimit=30;
         PurgeOrphanImages();
@@ -154,8 +157,28 @@ public sealed partial class ProductivityService : IDisposable
     public bool Save()
     {
         if(_disposed)return false;
-        try { Normalize(); foreach(var clip in Clips)if(clip.Kind=="image"&&!IsTemporaryClip(clip))EncryptImageInPlace(clip.ImagePath); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).Select(ProtectedCopy).ToList()}); return true; }
+        try { Normalize(); EncryptImages(); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).Select(ProtectedCopy).ToList()}); _saved=Content(); return true; }
         catch(Exception ex) { ReportError(ex); return false; }
+    }
+    /// <summary>Writes the document only when something in it differs from what is on disk, as after a failed write.</summary>
+    public bool SaveChanges()
+    {
+        if(_disposed)return false;
+        if(_saved==null || !_saved.SequenceEqual(Content()))return Save();
+        try { EncryptImages(); return true; }
+        catch(Exception ex) { ReportError(ex); return false; }
+    }
+    private void EncryptImages() { foreach(var clip in Clips)if(clip.Kind=="image"&&!IsTemporaryClip(clip))EncryptImageInPlace(clip.ImagePath); }
+    // What the last load or write left on disk; null when that is not known. Tasks are changed in place by their views,
+    // so the values are compared, not a mark that every view would have to set. Texts are shared, not copied.
+    private List<object>? _saved;
+    private List<object> Content()
+    {
+        var all=new List<object>{_note};
+        foreach(var task in Tasks)all.Add((task.Id,task.Text,task.Done));
+        foreach(var file in Shelf)all.Add(file.Path);
+        foreach(var clip in Clips)if(!IsTemporaryClip(clip))all.Add((clip.Id,clip.Kind,clip.Text,clip.ImagePath,clip.Pinned,clip.Category,clip.Timestamp));
+        return all;
     }
 
     public bool AddTask(string text)
