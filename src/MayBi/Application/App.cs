@@ -399,7 +399,7 @@ public sealed partial class App : Application
     {Session.Focus.Start(Settings.FocusMinutes*60,DateTimeOffset.UtcNow,"work");SaveSession();PublishUpdate(RuntimeChange.Countdown);}
     public void CheckCountdowns()
     {
-        var now=DateTimeOffset.UtcNow;Productivity?.TickTemporaryClipboard(now);bool changed=CompleteTimers(now);
+        var now=DateTimeOffset.UtcNow;Productivity?.TickTemporaryClipboard(now);bool changed=CompleteTimers(now);RetryTimerReminders(now);
         double worked=Session.Focus.DurationSeconds;
         if(EventReminders.Due(Calendar.Events,now) is {} soon)
             PostNotice(new("event",Localization.Format("{0} in {1}",soon.Title,ProgressText.TimeWords((soon.Start-now).TotalSeconds)),soon.Start.ToLocalTime().ToString(Settings.Clock24Hour?"HH:mm":"h:mm tt",Localization.DisplayCulture),null,"MayBi",Reason:"event:"+soon.Id));
@@ -428,12 +428,12 @@ public sealed partial class App : Application
         if(quitting||PowerTimer.Due==Session.PowerTimer?.Due)return;
         Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());PersistSessionData();
     }
-    private bool PersistSessionData()
+    private bool PersistSessionData(bool again=false)
     {
         try{Session.Stopwatch.Checkpoint();Store.Save("session",Session);return true;}
         catch(Exception error)
         {
-            Store.Log(error);Notify(Localization.Text("Not saved yet"),Localization.Text("Could not save the timer state."));
+            Store.Log(error);if(!again)Notify(Localization.Text("Not saved yet"),Localization.Text("Could not save the timer state."));
             return false;
         }
     }
