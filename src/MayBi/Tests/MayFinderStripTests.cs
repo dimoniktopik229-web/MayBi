@@ -13,7 +13,7 @@ internal static class MayFinderStripTests
         test("The strip keeps every item once and returns what an edited list lost",()=>
         {
             string order=MayFinderLayout.NormalizeOrder("Tray,Network,Tray,Nonsense|App");
-            Assert(order=="Start,Tray,Network|App,Language,Control,Notifications",order);
+            Assert(order=="Start,Find,Tray,Network|App,Language,Control,Notifications",order);
             Assert(MayFinderLayout.NormalizeOrder(null)==MayFinderLayout.DefaultOrder,"The usual order changed.");
             Assert(MayFinderLayout.NormalizeItems("Tray, App,Clock")=="App,Tray","Unknown items were kept.");
             var s=new Settings{MayFinderLayout="Ceiling",MayFinderStripItems="",MayFinderCapsuleTransparency=300,MayFinderStrips=new(){["Line"]=new(){Height=90,Transparency=-4},["Capsules"]=new(),["Roof"]=new()}};s.Normalize();
@@ -23,9 +23,9 @@ internal static class MayFinderStripTests
         test("An item moves to the place where it was let go, past the hidden ones",()=>
         {
             var s=new Settings{MayFinderLayout="Plates",MayFinderStripItems="App,Language,Tray,Control"};s.Normalize();
-            Assert(MayFinderLayout.Move(s,"App",false,1)=="Start,Network|Language,App,Tray,Control,Notifications",MayFinderLayout.Move(s,"App",false,1));
-            Assert(MayFinderLayout.Move(s,"Control",true,0)=="Start,Control,App,Network|Language,Tray,Notifications",MayFinderLayout.Move(s,"Control",true,0));
-            Assert(MayFinderLayout.Move(s,"Language",false,9)=="Start,App,Network|Tray,Control,Notifications,Language",MayFinderLayout.Move(s,"Language",false,9));
+            Assert(MayFinderLayout.Move(s,"App",false,1)=="Start,Find,Network|Language,App,Tray,Control,Notifications",MayFinderLayout.Move(s,"App",false,1));
+            Assert(MayFinderLayout.Move(s,"Control",true,0)=="Start,Find,Control,App,Network|Language,Tray,Notifications",MayFinderLayout.Move(s,"Control",true,0));
+            Assert(MayFinderLayout.Move(s,"Language",false,9)=="Start,Find,App,Network|Tray,Control,Notifications,Language",MayFinderLayout.Move(s,"Language",false,9));
         });
         test("Every strip style keeps its own look",()=>
         {
@@ -76,7 +76,7 @@ internal static class MayFinderStripTests
         });
         test("MayFinder strip settings travel with profiles, resets and backups",()=>SettingPathTests.Follow(
             (nameof(Settings.MayFinderLayout),"Wings"),(nameof(Settings.MayFinderCapsuleTransparency),40),(nameof(Settings.MayFinderStrips),new Dictionary<string,MayFinderStripLook>{["Line"]=new(){Transparency=55,Height=34,Hide=true,Reserve=false}}),
-            (nameof(Settings.MayFinderStripItems),"App,Tray"),(nameof(Settings.MayFinderStripOrder),"Start,Network|App,Language,Tray,Control,Notifications"),
+            (nameof(Settings.MayFinderStripItems),"App,Tray"),(nameof(Settings.MayFinderStripOrder),"Start,Find,Network|App,Language,Tray,Control,Notifications"),
             (nameof(Settings.MayFinderWingsGrow),false),(nameof(Settings.MayFinderPlatesJoin),false),(nameof(Settings.StartMenuIconBefore),"WindowsBlue"),(nameof(Settings.StartPlace),"Finder")));
     }
 }

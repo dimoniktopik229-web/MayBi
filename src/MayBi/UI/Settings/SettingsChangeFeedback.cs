@@ -18,7 +18,7 @@ internal static class SettingsChangeFeedback
         [nameof(Settings.TwoStageHover)]="Two-stage reveal",
         [nameof(Settings.HoverDelayMs)]="Hover delay",
         [nameof(Settings.HideMaximized)]="Tuck above maximized apps",
-        [nameof(Settings.StartPlace)]="Where Start opens",[nameof(Settings.StartMenuIconBefore)]="Start icon before the white one",
+        [nameof(Settings.StartPlace)]="Where Start opens",[nameof(Settings.StartSearchBeside)]="Search beside the Start icon",[nameof(Settings.StartMenuIconBefore)]="Start icon before the white one",
         [nameof(Settings.MayFinderLayout)]="MayFinder style",[nameof(Settings.MayFinderCapsuleTransparency)]="Capsule transparency",[nameof(Settings.MayFinderStrips)]="MayFinder strips",[nameof(Settings.MayFinderStripItems)]="MayFinder strip items",
         [nameof(Settings.MayFinderStripOrder)]="MayFinder strip order",[nameof(Settings.MayFinderWingsGrow)]="Unfold the wings under the pointer",[nameof(Settings.MayFinderPlatesJoin)]="Join the plates into a line",
         [nameof(Settings.StartNameLines)]="Long names",

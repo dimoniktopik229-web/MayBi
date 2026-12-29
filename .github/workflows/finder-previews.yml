@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'src/MayBi/Features/MayFinder/**'
+      - 'src/MayBi/Features/Search/**'
       - 'src/MayBi/Diagnostics/MayFinderStripDiagnostics.cs'
       - '.github/workflows/finder-previews.yml'
   # Also by hand, to look at the combined build.

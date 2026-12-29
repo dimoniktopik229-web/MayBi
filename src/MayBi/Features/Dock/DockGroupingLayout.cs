@@ -23,11 +23,13 @@ internal static class DockGroupingLayout
     }
     // Where the MayBi buttons at the start end and those at the end begin.
     // -1 when there are none, or no apps between them.
-    internal static (int Leading,int Trailing) UtilityEdges(IReadOnlyList<string> ordered)
+    internal static (int Leading,int Trailing) UtilityEdges(IReadOnlyList<string> ordered,bool startApart=false)
     {
         static bool Utility(string id)=>id.StartsWith("utility:",StringComparison.OrdinalIgnoreCase);
         int first=0,last=ordered.Count;
-        while(first<ordered.Count&&Utility(ordered[first]))first++;
+        // With Start in the dock its icon and the search are a section of their own, and the line stands right after them.
+        if(startApart)while(first<ordered.Count&&(ordered[first].Equals(DockLayoutPolicy.Start,StringComparison.OrdinalIgnoreCase)||ordered[first].Equals(DockLayoutPolicy.Search,StringComparison.OrdinalIgnoreCase)))first++;
+        if(first==0)while(first<ordered.Count&&Utility(ordered[first]))first++;
         if(first==ordered.Count)return (-1,-1);
         while(last>0&&Utility(ordered[last-1]))last--;
         return (first>0?first:-1,last<ordered.Count?last:-1);

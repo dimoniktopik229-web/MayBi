@@ -28,7 +28,7 @@ public sealed partial class Settings
 
 internal static class DockPersonalization
 {
-    internal static bool Utility(string? id)=>id is "utility:start" or "utility:library" or "utility:add" or "utility:recycle" or "utility:settings" or "utility:recent";
+    internal static bool Utility(string? id)=>id is "utility:start" or "utility:search" or "utility:library" or "utility:add" or "utility:recycle" or "utility:settings" or "utility:recent";
     internal static bool ValidId(string? id)
     {
         if(string.IsNullOrWhiteSpace(id)||id.Length>32768||id.Any(char.IsControl))return false;
