@@ -285,7 +285,17 @@ internal sealed partial class MayBiTools
         if (captureBusy) { captureCountdown?.Cancel(); return; }
         if (captureRecorder == null || captureStopping) return;
         captureStopping = true; bool picture = captureRecorder.IsGif; captureStatus = picture ? "Saving GIF…" : "Saving video…"; UpdateCaptureState();
-        try { var result = await captureRecorder.Stop(); captureStatus = result.Error == null ? (picture ? "GIF saved" : "Video saved.") : Localization.Text("Recording failed:") + " " + result.Error; if (result.Error == null) { captureLastFile = result.Path; if (picture) GifReady(result.Path); try{RecordingBookmarks.Save(result.Path,captureBookmarks);}catch(Exception ex){App.Store.Log(ex);captureStatus="Video saved, but bookmarks could not be saved.";} RecordLocalActivity("recording-saved"); } }
+        try
+        {
+            var result = await captureRecorder.Stop(); captureStatus = result.Error == null ? (picture ? "GIF saved" : "Video saved.") : Localization.Text("Recording failed:") + " " + result.Error;
+            // Bookmarks go only to a finished new video, to the file it really has: one that lies under the chosen name from before keeps its own.
+            if (result.HasVideo)
+            {
+                captureLastFile = result.Path; if (picture && result.Error == null) GifReady(result.Path);
+                try { RecordingBookmarks.Save(result.Path, captureBookmarks); } catch (Exception ex) { App.Store.Log(ex); if (result.Error == null) captureStatus = "Video saved, but bookmarks could not be saved."; }
+                if (result.Error == null) RecordLocalActivity("recording-saved");
+            }
+        }
         catch (Exception ex) { captureStatus = CaptureError(ex); }
         finally { captureStopping = false; captureTimer?.Stop(); EndRecordingSpace(); RemoveActivity("record"); UpdateCaptureState(); RaiseChanged(); if (refreshPage) Navigate(navigation, "tools-record"); }
     }
