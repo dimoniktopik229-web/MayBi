@@ -108,6 +108,7 @@ public sealed partial class SettingsWindow
         paste.ToolTip=Localization.Text("Open a MayBi setup link someone sent you");
         var saveRow=new WrapPanel{Margin=new(0,0,0,22),Children={name,save,import,paste,status}};
         var grid=new WrapPanel();
+        var now=library.Presets.Count==0?[]:SettingsPresetPolicy.Values(Draft);
         foreach(var preset in library.Presets)
         {
             var chosen=preset;
@@ -130,11 +131,11 @@ public sealed partial class SettingsWindow
                 ((FrameworkElement)((Border)picture).Child).HorizontalAlignment=HorizontalAlignment.Center;((FrameworkElement)((Border)picture).Child).VerticalAlignment=VerticalAlignment.Center;
             }
             var areas=new WrapPanel{Margin=new(0,10,0,0)};
-            var changes=stored==null?[]:SettingsPresetPolicy.Changes(stored,Draft);
+            var (changes,changed)=stored==null?([],0):SettingsPresetPolicy.Compare(stored,now);
             if(changes.Count==0)areas.Children.Add(UI.Caption("Same as your current settings",11,SettingsTheme.Quiet));
             else
             {
-                var count=UI.Caption(Localization.Format("Changes: {0}",SettingsPresetPolicy.ChangeCount(stored!,Draft)),11,SettingsTheme.Quiet);
+                var count=UI.Caption(Localization.Format("Changes: {0}",changed),11,SettingsTheme.Quiet);
                 count.Width=244;count.Margin=new(0,0,0,6);areas.Children.Add(count);
             }
             foreach(var area in changes.Take(5))

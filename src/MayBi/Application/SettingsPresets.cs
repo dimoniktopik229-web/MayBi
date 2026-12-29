@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 
 namespace MayBi;
@@ -70,25 +71,29 @@ internal static class SettingsPresetPolicy
         ("Game mode",["GameBoost","Gaming"]),("Performance",["Eco","Interface"]),
     ];
 
-    internal static List<string> Changes(Settings preset,Settings current)
+    private static readonly PropertyInfo[] Compared=typeof(Settings).GetProperties().Where(property=>
+        property.CanRead&&property.CanWrite&&property.GetIndexParameters().Length==0&&!Kept.Contains(property.Name)).ToArray();
+
+    // The settings a preset is compared with, ready for several presets. It is a copy: take it again after a change.
+    internal static string[] Values(Settings current)=>Compared.Select(property=>JsonSerializer.Serialize(property.GetValue(current))).ToArray();
+
+    // The areas, and how many individual settings the preset would change.
+    internal static (List<string> Areas,int Count) Compare(Settings preset,string[] current)
     {
-        var areas=new List<string>();bool other=false;
-        foreach(var property in typeof(Settings).GetProperties())
+        var areas=new List<string>();bool other=false;int count=0;
+        for(int i=0;i<Compared.Length;i++)
         {
-            if(!property.CanRead||!property.CanWrite||property.GetIndexParameters().Length>0||Kept.Contains(property.Name))continue;
-            if(JsonSerializer.Serialize(property.GetValue(preset))==JsonSerializer.Serialize(property.GetValue(current)))continue;
-            var area=Areas.FirstOrDefault(a=>a.Prefixes.Any(prefix=>property.Name.StartsWith(prefix,StringComparison.Ordinal))).Area;
+            if(JsonSerializer.Serialize(Compared[i].GetValue(preset))==current[i])continue;
+            count++;
+            var area=Areas.FirstOrDefault(a=>a.Prefixes.Any(prefix=>Compared[i].Name.StartsWith(prefix,StringComparison.Ordinal))).Area;
             if(area==null)other=true;else if(!areas.Contains(area))areas.Add(area);
         }
         areas.Sort((x,y)=>Array.FindIndex(Areas,a=>a.Area==x).CompareTo(Array.FindIndex(Areas,a=>a.Area==y)));
         if(other)areas.Add("Other");
-        return areas;
+        return (areas,count);
     }
-
-    // How many individual settings the preset would change.
-    internal static int ChangeCount(Settings preset,Settings current)=>typeof(Settings).GetProperties().Count(property=>
-        property.CanRead&&property.CanWrite&&property.GetIndexParameters().Length==0&&!Kept.Contains(property.Name)&&
-        JsonSerializer.Serialize(property.GetValue(preset))!=JsonSerializer.Serialize(property.GetValue(current)));
+    internal static List<string> Changes(Settings preset,Settings current)=>Compare(preset,Values(current)).Areas;
+    internal static int ChangeCount(Settings preset,Settings current)=>Compare(preset,Values(current)).Count;
 
     // A click on a preset changes only the draft: its Apply keeps the preset and the way back, Cancel forgets both.
     internal static bool PutInDraft(SettingsPreset preset,SettingsDraft draft)
