@@ -82,7 +82,6 @@ internal sealed partial class MayFinderWindow
     }
     private void FillScreen(ScreenStrip screen)
     {
-        // An open panel keeps its last place when its item goes away, but not when the whole strip does.
         screen.LeftSide=New(true,screen.Left,screen.LeftSlide);screen.RightSide=New(false,screen.Right,screen.RightSlide);
         screen.Faces=new(){Pressed=PressWindowButton};
         FillStrip(screen.LeftSide,true,screen.Faces,false);FillStrip(screen.RightSide,false,screen.Faces,false);
@@ -214,7 +213,7 @@ internal sealed partial class MayFinderWindow
             foreach(var (side,slide) in new[]{(screen.LeftSide,screen.LeftSlide),(screen.RightSide,screen.RightSlide)})
             {
                 double destination=MayFinderHidePolicy.Offset(side.Box.Y+side.Box.Height,screen.Hidden);
-                if(!VisibilityTransition.CanKeepDestination(slide.Y,destination,VisibilityTransition.IsActive(slide,TranslateTransform.YProperty),Motion.Enabled)||screen.Hidden!=side.Surface.Opacity<.5)
+                if(!VisibilityTransition.CanKeepDestination(slide.Y,destination,VisibilityTransition.IsActive(slide,TranslateTransform.YProperty),Motion.Enabled))
                     VisibilityTransition.Go(slide,TranslateTransform.YProperty,destination,app.Settings);
                 if(screen.Hidden?side.Surface.Opacity>.5:side.Surface.Opacity<.5)Motion.Fade(side.Surface,screen.Hidden?.02:1,screen.Hidden?260:120);
             }
