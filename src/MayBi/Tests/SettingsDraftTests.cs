@@ -367,6 +367,34 @@ internal static class SettingsDraftTests
             Assert(draft.ApplyTo(live) && live.Width == 333 && !draft.IsDirty, "Retry did not publish the draft.");
         });
 
+        test("An item removed while Settings are open stays removed when its old draft edit is applied",()=>
+        {
+            Shortcut Pin(string name)=>new(){Name=name,Target=@"C:\Samples\"+name+".exe"};
+            var live=new Settings{Shortcuts=[Pin("One"),Pin("Two"),Pin("Three"),Pin("Four")],
+                MayDockPins=[Pin("Dock"),Pin("Kept")],MayDockDisplayProfiles=[new(){MonitorId="first"},new(){MonitorId="second"}],
+                LocalModeRules=[new(){Id="work",Name="Work"},new(){Id="home",Name="Home"}],
+                LocalAudioProfiles=[new(){Id="desk",Name="Desk"}]};
+            foreach(string id in new[]{"sunrise","forest"})live.WallpaperLibrary.Add(new WallpaperEntry{Id=id,Name=id,Path=@"C:\Wallpapers\"+id+".jpg"});
+            live.WallpaperAssignments=[new(){Monitor="DISPLAY1",EntryId="sunrise"},new(){Monitor="DISPLAY2",EntryId="sunrise"}];
+            live.Normalize();
+            var draft=new SettingsDraft(live);var edited=draft.Working;
+            // Moved into a folder, renamed and dragged to the front; a new pin beside them.
+            edited.Shortcuts[1].Folder="Work";edited.Shortcuts[2].Name="Renamed";
+            var moved=edited.Shortcuts[2];edited.Shortcuts.RemoveAt(2);edited.Shortcuts.Insert(0,moved);
+            edited.Shortcuts.Insert(3,Pin("New"));
+            edited.MayDockPins[0].Name="Dock 2";edited.MayDockDisplayProfiles[1].MayDockIconSize=60;edited.LocalModeRules[0].Name="Office";edited.LocalAudioProfiles[0].Name="Table";
+            edited.WallpaperAssignments[0].Brightness=.5;edited.WallpaperAssignments[1].EntryId="forest";
+            // Meanwhile each of them is removed where it lives.
+            live.Shortcuts.RemoveAll(item=>item.Name is "Two" or "Three");live.Shortcuts.Add(Pin("Later"));
+            live.MayDockPins.RemoveAt(0);live.MayDockDisplayProfiles.RemoveAt(1);live.LocalModeRules.RemoveAt(0);live.LocalAudioProfiles.Clear();live.WallpaperAssignments.Clear();
+            Assert(draft.ApplyTo(live),"There was nothing to apply.");
+            string pins=string.Join(" ",live.Shortcuts.Select(item=>item.Name));
+            Assert(pins=="One New Four Later","A removed pin came back or its neighbours were lost: "+pins);
+            Assert(live.MayDockPins.Single().Name=="Kept" && live.MayDockDisplayProfiles.Single().MonitorId=="first" && live.LocalModeRules.Single().Id=="home" && live.LocalAudioProfiles.Count==0,"A removed dock item, display, rule or audio profile came back.");
+            Assert(live.WallpaperAssignments.Single() is {Monitor:"DISPLAY2",EntryId:"forest"},"A stopped wallpaper came back, or the newly chosen one was lost.");
+            Assert(!draft.IsDirty && draft.Working.Shortcuts.Count==4,"The draft was not brought up to date.");
+        });
+
         test("Dragging a slider there and back compares the draft once per frame and ends at zero",()=>
         {
             var live=new Settings();live.Normalize();var draft=new SettingsDraft(live);double start=live.Width;

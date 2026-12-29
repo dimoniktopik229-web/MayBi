@@ -201,6 +201,9 @@ internal sealed class SettingsDraft
         {
             before.TryGetValue(id, out var original);
             if (JsonNode.DeepEquals(original, edited)) continue;
+            // Unpinned, deleted or stopped while the draft was open: an edit of that item must not bring it back.
+            // A wallpaper is listed by its screen, so another wallpaper chosen for the screen is a new choice, not an edit.
+            if (original != null && !live.ContainsKey(id) && JsonNode.DeepEquals(original["EntryId"], edited["EntryId"])) continue;
             merged[id] = (JsonObject)MergeValue(live.GetValueOrDefault(id), original, edited)!;
         }
 
