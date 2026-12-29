@@ -228,6 +228,33 @@ internal static class PersistenceTests
             }
             Assert(store.Flush(Store.WaitLimit) && new Store(root).Load<Settings>("settings").Width==310);
         });
+        Fixture("A settings file is saved only when it can be loaded again, and a failed save keeps the last copy",root=>
+        {
+            string path=Path.Combine(root,"copy"+SettingsBackupFile.Extension);
+            // JSON writes a Cyrillic letter as six ASCII characters, so the size is known only from the finished file.
+            Settings Sized(int bytes)
+            {
+                var settings=new Settings{WeatherCity=new string('Ж',1000)};
+                int missing=bytes-System.Text.Encoding.UTF8.GetByteCount(SettingsBackupFile.Export(settings,"Weather"));
+                settings.WeatherCity+=new string('Ж',missing/6)+new string('x',missing%6);return settings;
+            }
+            foreach(int size in new[]{SettingsBackupFile.MaxBytes-1,SettingsBackupFile.MaxBytes})
+            {
+                var fits=Sized(size);SettingsBackupFile.Write(path,fits,"Weather");
+                Assert(new FileInfo(path).Length==size);
+                Assert(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Read(path),new Settings(),out _).WeatherCity.Length>0);
+            }
+            var last=File.ReadAllBytes(path);string message="";
+            try{SettingsBackupFile.Write(path,Sized(SettingsBackupFile.MaxBytes+1),"Weather");}catch(InvalidDataException error){message=error.Message;}
+            Assert(message.Contains(4.1.ToString("0.0",Localization.DisplayCulture)) && File.ReadAllBytes(path).AsSpan().SequenceEqual(last));
+            Assert(Directory.GetFiles(root).Length==1);
+            // A file made elsewhere may hold the letters themselves: two bytes each.
+            string Raw(int bytes){string head="{\"format\":\"maybi.backup.v1\",\"note\":\"",tail="\",\"values\":{\"WeatherCity\":\"Paris\"}}";int rest=bytes-head.Length-tail.Length;return head+new string('Ж',rest/2)+new string('x',rest%2)+tail;}
+            bool Loads(string json){try{SettingsBackupFile.ImportCandidate(json,new Settings(),out _);return true;}catch(InvalidDataException){return false;}}
+            bool Opens(string json){File.WriteAllText(path,json);try{SettingsBackupFile.Read(path);return true;}catch(InvalidDataException){return false;}}
+            foreach(var (size,fits) in new[]{(SettingsBackupFile.MaxBytes-1,true),(SettingsBackupFile.MaxBytes,true),(SettingsBackupFile.MaxBytes+1,false)})
+                Assert(Loads(Raw(size))==fits && Opens(Raw(size))==fits);
+        });
         test("Tuck defaults bounds profile and all shortcut conflicts",()=>
         {
             var s=new Settings();Assert(!s.AlwaysTucked && s.TuckEdge==6 && s.HideFullscreen && !s.HideMaximized && s.TuckHotkeyKey=="T");

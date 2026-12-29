@@ -36,7 +36,7 @@ public sealed partial class SettingsWindow
         try
         {
             FlushPreferenceChanges();
-            File.WriteAllText(dialog.FileName, SettingsBackupFile.Export(Draft, category));
+            SettingsBackupFile.Write(dialog.FileName, Draft, category);
             status.Text = Localization.Text("Settings saved to a file.");
         }
         catch (Exception ex) { status.Text = Localization.Text("Saving settings failed: ") + ex.Message; app.Store.Log(ex); }
@@ -53,8 +53,7 @@ public sealed partial class SettingsWindow
         try
         {
             FlushPreferenceChanges();
-            if (new FileInfo(dialog.FileName).Length > SettingsBackupFile.MaxBytes) throw new InvalidDataException("The backup file is too large.");
-            var candidate = SettingsBackupFile.ImportCandidate(File.ReadAllText(dialog.FileName), Draft, out int applied);
+            var candidate = SettingsBackupFile.ImportCandidate(SettingsBackupFile.Read(dialog.FileName), Draft, out int applied);
             settingsDraft.Stage(candidate);
             Navigate(current); Save();
             status.Text = Localization.Format("Apply to load {0} settings from the file.", applied);

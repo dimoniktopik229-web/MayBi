@@ -333,8 +333,7 @@ public sealed partial class SettingsWindow
             try
             {
                 FlushPreferenceChanges();
-                if(new FileInfo(dialog.FileName).Length>SettingsBackupFile.MaxBytes)throw new InvalidDataException("The backup file is too large.");
-                var loaded=SettingsBackupFile.ImportCandidate(File.ReadAllText(dialog.FileName),Draft,out _);
+                var loaded=SettingsBackupFile.ImportCandidate(SettingsBackupFile.Read(dialog.FileName),Draft,out _);
                 changed.Clear();
                 var before=JsonSerializer.SerializeToElement(Draft);var after=JsonSerializer.SerializeToElement(loaded);
                 var seen=new HashSet<string>(StringComparer.Ordinal);

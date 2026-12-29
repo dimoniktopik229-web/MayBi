@@ -342,16 +342,9 @@ public sealed partial class ProductivityService : IDisposable
         {
             var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using var encoded=new MemoryStream();encoder.Save(encoded);encoded.Position=0;
-            ReplaceFile(encoded,destination,path=>FreshTempFile.Open(path,4096,FileOptions.WriteThrough)); LastError=null; return true;
+            FreshTempFile.Replace(encoded,destination); LastError=null; return true;
         }
         catch(Exception ex) { ReportError(ex); return false; }
-    }
-    // A file already there is replaced only by a complete new one. Tests open a stream that fails halfway.
-    internal static void ReplaceFile(Stream content,string destination,Func<string,Stream> open)
-    {
-        string temp=destination+"."+Guid.NewGuid().ToString("N")+".tmp";
-        try{using(var output=open(temp))content.CopyTo(output);File.Move(temp,destination,true);}
-        catch{try{File.Delete(temp);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}throw;}
     }
 
     public void SetClipCategory(string id,string category)

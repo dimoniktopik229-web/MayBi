@@ -132,7 +132,7 @@ public static class ProductivityTests
         {
             string target=Path.Combine(root,"Clipboard image.png"),other=target+".tmp";var old=Png(3,2);var fresh=Png(40,30);
             File.WriteAllBytes(target,old);File.WriteAllText(other,"not ours");
-            void Save(string path,Func<string,Stream> open)=>ProductivityService.ReplaceFile(new MemoryStream(fresh),path,open);
+            void Save(string path,Func<string,Stream> open)=>FreshTempFile.Replace(new MemoryStream(fresh),path,open);
             bool Failed(string path,Func<string,Stream> open){try{Save(path,open);return false;}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){return true;}}
             void OldStays()=>Assert(File.ReadAllBytes(target).SequenceEqual(old)&&Directory.GetFiles(root).Length==2&&File.ReadAllText(other)=="not ours");
             // The disk runs out after a part of the picture is written.

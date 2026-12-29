@@ -14252,5 +14252,6 @@
   "Dark¦theme": "Тёмная",
   "Light¦theme": "Светлая",
   "Go¦jump": "Перейти",
-  "What to show in the island and what in a capsule": "Что показывать в острове, а что в капсуле"
+  "What to show in the island and what in a capsule": "Что показывать в острове, а что в капсуле",
+  "The settings file takes {0} MB. MayBi reads files up to {1} MB.": "Файл настроек занимает {0} МБ. MayBi читает файлы до {1} МБ."
 }
