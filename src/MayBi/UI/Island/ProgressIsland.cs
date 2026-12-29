@@ -206,7 +206,7 @@ public sealed partial class OverlayWindow
     {
         if(app.Settings.ProgressTiles==tiles)return;
         app.Settings.ProgressTiles=tiles;
-        if(!DiagnosticRun)try{app.Store.Save("settings",app.Settings);}catch(Exception ex){app.Store.Log(ex);}
+        if(!DiagnosticRun)app.SaveSettings(quiet:true);
         UpdateProgressPeek();FitProgressDeck();
     }
     private void UpdateProgressPeek()

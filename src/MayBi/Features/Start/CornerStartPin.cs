@@ -12,7 +12,7 @@ internal sealed partial class CornerStartWindow
     private void ToggleStartPin()
     {
         app.Settings.StartMenuKeepOpen=!app.Settings.StartMenuKeepOpen;
-        if(!diagnostic)app.Store.Save("settings",app.Settings);
+        if(!diagnostic)app.SaveSettings();
         RefreshPinButton();
     }
 

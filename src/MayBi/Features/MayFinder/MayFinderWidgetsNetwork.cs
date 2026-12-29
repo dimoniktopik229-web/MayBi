@@ -323,7 +323,7 @@ internal sealed partial class MayFinderWidgets
             var result=await (remove?counterAccess.RequestRemove():counterAccess.RequestSetup());
             if(!disposed&&result.Success)
             {
-                serviceChanged=true;app.Settings.NetworkCountersAutomatic=!remove;app.ChangeSettings();
+                serviceChanged=true;app.Settings.NetworkCountersAutomatic=!remove;app.ChangeSettingsNow();
                 if(!app.SettingsSaveSucceeded)NetworkServiceFailure=NetworkServiceSaveFailure(remove);
             }
             else if(!disposed)NetworkServiceFailure=result.Status;

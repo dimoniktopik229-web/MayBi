@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 
 namespace MayBi;
@@ -40,10 +41,50 @@ internal static class SettingsBackupFile
         },Pretty);
     }
 
+    // Nothing is written that this version could not read back; a copy already there goes only after a complete new one.
+    internal static void Write(string path,Settings settings,string? category)
+    {
+        string json=Export(settings,category);
+        _=ImportCandidate(json,settings,out _);
+        FreshTempFile.Replace(new MemoryStream(Encoding.UTF8.GetBytes(json),false),path);
+    }
+
+    internal static string Read(string path)
+    {
+        using var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+        RequireSize(file.Length);
+        using var text=new StreamReader(file);
+        return text.ReadToEnd();
+    }
+
+    private static void RequireSize(long bytes)
+    {
+        const double Megabyte=1024*1024;
+        if(bytes>MaxBytes)throw new InvalidDataException(Localization.Format("The settings file takes {0} MB. MayBi reads files up to {1} MB.",
+            (Math.Ceiling(bytes/Megabyte*10)/10).ToString("0.0",Localization.DisplayCulture),MaxBytes/Megabyte));
+    }
+
+    // The per-display panels belong to MayDock and MayStage alike, so they are no part of either section.
+    internal const string DisplaysTitle="Independent displays";
+    private static bool Imported(string key)=>!LocalHistory.Contains(key)&&typeof(Settings).GetProperty(key) is {CanRead:true,CanWrite:true}&&
+        // MayBi finds these programs itself; a file never chooses them.
+        key is not (nameof(Settings.WallpaperEnginePath) or nameof(Settings.WallpaperSceneHostPath) or nameof(Settings.StartEverythingPath));
+
+    // What loading the candidate would change, by the keys that a file can carry. The category is a section, or DisplaysTitle.
+    internal static List<(string Category,string Key)> Differences(Settings current,Settings candidate)
+    {
+        // The candidate is normalized, so that alone must not look like a change from the file.
+        var before=PreferenceReset.CloneOf(current);before.Normalize();
+        var sections=PreferenceReset.Categories.SelectMany(pair=>pair.Value.Select(key=>(Category:pair.Key,Key:key)))
+            .Concat(PreferenceReset.KeysFor(null).Select(key=>(Category:DisplaysTitle,Key:key)));
+        return sections.DistinctBy(item=>item.Key).Where(item=>Imported(item.Key)&&Value(before,item.Key)!=Value(candidate,item.Key)).ToList();
+        static string Value(Settings settings,string key){var property=typeof(Settings).GetProperty(key)!;return JsonSerializer.Serialize(property.GetValue(settings),property.PropertyType);}
+    }
+
     // Returns a changed copy; nothing is applied until the owner reviews it and presses Apply.
     internal static Settings ImportCandidate(string json,Settings target,out int applied)
     {
-        if(json.Length>MaxBytes)throw new InvalidDataException("The backup file is too large.");
+        RequireSize(Encoding.UTF8.GetByteCount(json));
         using var document=JsonDocument.Parse(json);
         var root=document.RootElement;
         if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("format",out var format)||format.GetString()!=Format

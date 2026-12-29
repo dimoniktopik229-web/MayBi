@@ -15,6 +15,32 @@ internal static class SettingsUxTests
             Assert(paths.Count>=150 && paths.Values.Distinct(StringComparer.Ordinal).Count()==paths.Count);
             foreach(var path in paths.Values)Assert(!Geometry.Parse(path).Bounds.IsEmpty);
         });
+        test("One turn of the wheel always moves a slider that snaps to ticks",()=>
+        {
+            double? Turn(double value,double small,double tick,int direction,bool big=false,double large=1,double minimum=0,double maximum=100)=>
+                SettingsSliderWheel.Next(value,minimum,maximum,small,large,tick,direction,big);
+            Assert(Turn(50,.1,1,1)==51 && Turn(50,.1,1,-1)==49 && Turn(50,.1,5,1)==55 && Turn(50,.5,1,1)==51 && Turn(51,.5,1,-1)==50);
+            Assert(Math.Abs(Turn(.5,.1,.05,1,maximum:1)!.Value-.6)<1e-9 && Math.Abs(Turn(.5,.01,.05,1,maximum:1)!.Value-.55)<1e-9 && Math.Abs(Turn(.5,.01,.05,-1,maximum:1)!.Value-.45)<1e-9);
+            Assert(Turn(50,2,0,1)==52 && Turn(50,.1,0,1)==50.1 && Turn(50,0,0,1)==51);
+            Assert(Turn(50,1,1,1,big:true,large:10)==60 && Turn(50,1,1,1,big:true)==55 && Turn(50,.1,5,-1,big:true)==45);
+            Assert(Turn(100,.1,1,1)==100 && Turn(0,.1,1,-1)==0 && Turn(99.5,.1,1,1)==100 && Turn(3,.1,1,-1,minimum:3,maximum:9)==3);
+            Assert(Turn(5,0,0,1,minimum:5,maximum:5)==null);
+        });
+        test("The file manager comparison names what really opens folders",()=>
+        {
+            string Opens(string provider,bool replaced,params string[] installed)=>ExplorerLaunch.OpensFolders(new Settings{FileManagerProvider=provider,ExplorerReplacementEnabled=replaced},
+                name=>name=="Explorer"||installed.Contains(name));
+            foreach(string provider in new[]{"MayFiles","Files","Explorer"})
+                Assert(Opens(provider,true,"MayFiles","Files")==provider && Opens(provider,false,"MayFiles","Files")=="Explorer" && Opens(provider,true)=="Explorer");
+            Assert(Opens("Files",true,"MayFiles")=="Explorer" && Opens("unknown",true,"MayFiles")=="MayFiles" && Opens("unknown",true)=="Explorer");
+            // The same choice as the opening itself.
+            foreach(string provider in new[]{"MayFiles","Files","Explorer"})
+            {
+                bool available=ExplorerLaunch.IsProviderAvailable(provider);System.Diagnostics.ProcessStartInfo? started=null;
+                ExplorerShellCommand.DispatchProvider(provider,available&&provider!="Explorer"?"synthetic.exe":null,null,false,command=>{started=command;return true;});
+                Assert(started!.FileName.EndsWith("explorer.exe",StringComparison.OrdinalIgnoreCase)==(ExplorerLaunch.Opens(provider,ExplorerLaunch.IsProviderAvailable)=="Explorer"));
+            }
+        });
         test("The settings shortcut gives way to the person's own shortcut",()=>
         {
             var settings=new Settings();

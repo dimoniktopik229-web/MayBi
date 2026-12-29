@@ -366,6 +366,64 @@ internal static class SettingsDraftTests
             Assert(live.Width == 228 && draft.IsDirty && draft.Working.Width == 333, "The failed write changed live values or lost the edit.");
             Assert(draft.ApplyTo(live) && live.Width == 333 && !draft.IsDirty, "Retry did not publish the draft.");
         });
+
+        test("An item removed while Settings are open stays removed when its old draft edit is applied",()=>
+        {
+            Shortcut Pin(string name)=>new(){Name=name,Target=@"C:\Samples\"+name+".exe"};
+            var live=new Settings{Shortcuts=[Pin("One"),Pin("Two"),Pin("Three"),Pin("Four")],
+                MayDockPins=[Pin("Dock"),Pin("Kept")],MayDockDisplayProfiles=[new(){MonitorId="first"},new(){MonitorId="second"}],
+                LocalModeRules=[new(){Id="work",Name="Work"},new(){Id="home",Name="Home"}],
+                LocalAudioProfiles=[new(){Id="desk",Name="Desk"}]};
+            foreach(string id in new[]{"sunrise","forest"})live.WallpaperLibrary.Add(new WallpaperEntry{Id=id,Name=id,Path=@"C:\Wallpapers\"+id+".jpg"});
+            live.WallpaperAssignments=[new(){Monitor="DISPLAY1",EntryId="sunrise"},new(){Monitor="DISPLAY2",EntryId="sunrise"}];
+            live.Normalize();
+            var draft=new SettingsDraft(live);var edited=draft.Working;
+            // Moved into a folder, renamed and dragged to the front; a new pin beside them.
+            edited.Shortcuts[1].Folder="Work";edited.Shortcuts[2].Name="Renamed";
+            var moved=edited.Shortcuts[2];edited.Shortcuts.RemoveAt(2);edited.Shortcuts.Insert(0,moved);
+            edited.Shortcuts.Insert(3,Pin("New"));
+            edited.MayDockPins[0].Name="Dock 2";edited.MayDockDisplayProfiles[1].MayDockIconSize=60;edited.LocalModeRules[0].Name="Office";edited.LocalAudioProfiles[0].Name="Table";
+            edited.WallpaperAssignments[0].Brightness=.5;edited.WallpaperAssignments[1].EntryId="forest";
+            // Meanwhile each of them is removed where it lives.
+            live.Shortcuts.RemoveAll(item=>item.Name is "Two" or "Three");live.Shortcuts.Add(Pin("Later"));
+            live.MayDockPins.RemoveAt(0);live.MayDockDisplayProfiles.RemoveAt(1);live.LocalModeRules.RemoveAt(0);live.LocalAudioProfiles.Clear();live.WallpaperAssignments.Clear();
+            Assert(draft.ApplyTo(live),"There was nothing to apply.");
+            string pins=string.Join(" ",live.Shortcuts.Select(item=>item.Name));
+            Assert(pins=="One New Four Later","A removed pin came back or its neighbours were lost: "+pins);
+            Assert(live.MayDockPins.Single().Name=="Kept" && live.MayDockDisplayProfiles.Single().MonitorId=="first" && live.LocalModeRules.Single().Id=="home" && live.LocalAudioProfiles.Count==0,"A removed dock item, display, rule or audio profile came back.");
+            Assert(live.WallpaperAssignments.Single() is {Monitor:"DISPLAY2",EntryId:"forest"},"A stopped wallpaper came back, or the newly chosen one was lost.");
+            Assert(!draft.IsDirty && draft.Working.Shortcuts.Count==4,"The draft was not brought up to date.");
+        });
+
+        test("Dragging a slider there and back compares the draft once per frame and ends at zero",()=>
+        {
+            var live=new Settings();live.Normalize();var draft=new SettingsDraft(live);double start=live.Width;
+            int checks=0,count=-1;
+            var check=new DraftCheck(()=>{checks++;count=draft.Changes().Count();});
+            int before=draft.Readings;var clock=System.Diagnostics.Stopwatch.StartNew();int reports=0;
+            void Frame(int milliseconds)
+            {
+                var frame=new System.Windows.Threading.DispatcherFrame();
+                var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(milliseconds)};
+                timer.Tick+=(_,_)=>{timer.Stop();frame.Continue=false;};timer.Start();System.Windows.Threading.Dispatcher.PushFrame(frame);
+            }
+            draft.Working.Width=start+1;bool atOnce=check.Request();
+            Assert(atOnce&&count==1,"The first change was not counted at once.");reports++;
+            for(int step=2;step<=180;step++)
+            {
+                draft.Working.Width=start+(step<=90?step:180-step);check.Request();reports++;
+                if(step%6==0)Frame(1);
+            }
+            double lasted=clock.Elapsed.TotalMilliseconds;
+            Frame(120);
+            Console.WriteLine($"{reports} reports, {checks} checks, {draft.Readings-before} readings in {lasted:0} ms");
+            Assert(checks==draft.Readings-before,"One check read the draft more than once.");
+            Assert(checks<=lasted/16+3&&checks<reports/2,"The draft was compared more than once per frame: "+checks);
+            Assert(count==0&&!draft.IsDirty,"The counter stayed after the slider went back.");
+            // Apply does not wait for the end of the frame.
+            draft.Working.Width=start+5;check.Request();draft.Working.Width=start+6;Assert(!check.Request(),"The second report was not put off.");
+            draft.Working.Width=start;check.Finish();Assert(count==0,"Apply went on with an outdated count.");
+        });
     }
     private sealed class UnavailableStartupRegistration:IStartupRegistration
     {
