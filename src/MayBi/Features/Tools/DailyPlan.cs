@@ -35,6 +35,12 @@ public sealed class DailyPlanDocument
         if(today.SequenceEqual(Today)&&carry.SequenceEqual(ToCarry))return false;
         Today=today;ToCarry=carry;return true;
     }
+    // Tasks that could not be read are not deleted ones: then only the day moves on.
+    internal bool Follow(ProductivityService service,DateTime local)
+    {
+        var tasks=service.TasksKnown?service.Tasks:null;
+        return (tasks!=null&&Sync(tasks))|Advance(local,tasks);
+    }
     internal bool Advance(DateTime local,IReadOnlyCollection<TaskItem>? tasks=null)
     {
         var next=DateOnly.FromDateTime(local.AddHours(-ChangeHour));
@@ -85,7 +91,7 @@ internal sealed partial class MayBiTools
         // A task may be finished, renamed or deleted on the island, in a widget or here; the plan's own changes find nothing left to do.
         void Refresh()
         {
-            bool changed=plan.Sync(App.Productivity.Tasks)|plan.Advance(DateTime.Now,App.Productivity.Tasks);
+            bool changed=plan.Follow(App.Productivity,DateTime.Now);
             if(changed)Save();
             if(changed||!Offer().Select(task=>(task.Id,task.Text)).SequenceEqual(offered))Draw();
         }

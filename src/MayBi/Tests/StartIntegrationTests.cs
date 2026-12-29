@@ -410,6 +410,12 @@ internal static class StartIntegrationTests
                 var next=store.Load<DailyPlanDocument>("daily-plan");next.Normalize();
                 Assert(next.Advance(new DateTime(2026,11,30,1,0,0),service.Tasks)&&next.Today.Count==0&&next.ToCarry.Select(item=>item.Text).SequenceEqual(["New name"]),"A finished or deleted task was offered for the next day.");
                 service.SetTaskDone(tasks[1].Id,true);Assert(next.Sync(service.Tasks)&&next.ToCarry.Count==0,"An offer stays after its task was finished.");
+                // A task list that cannot be read says nothing about the plan: only the day moves on.
+                File.WriteAllText(Path.Combine(root,"productivity.json"),"{bad json");
+                using var unread=new ProductivityService(new Store(root),_=>{},false);
+                var kept=new DailyPlanDocument{Day=new(2026,11,29),Today=[new("a","Kept",false)],ToCarry=[new("b","Offered",false)]};
+                Assert(!kept.Follow(unread,new DateTime(2026,11,29,12,0,0))&&kept.Today.Count==1&&kept.ToCarry.Count==1,"An unreadable task list changed the plan.");
+                Assert(kept.Follow(unread,new DateTime(2026,11,30,12,0,0))&&kept.ToCarry.Single().Text=="Kept","An unreadable task list lost the unfinished entry.");
             }
             finally{if(Directory.Exists(root))Directory.Delete(root,true);}
         });
