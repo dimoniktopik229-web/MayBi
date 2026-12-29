@@ -62,5 +62,44 @@ internal static class MediaWorkspaceTests
             for (int i = 0; i < 29; i++) { next = order.Next(next, true, Any); Check(next != null && round.Add(next) && next != current, "A round repeats a track."); }
             order.Shuffle(false, next); Check(order.Next("t0", false, Any) == "t1", "Switching shuffle off does not return to the list.");
         });
+        test("Starting a track never waits for a busy media library file and no edit is lost", () =>
+        {
+            var root = Directory.CreateTempSubdirectory("maybi-played-");
+            try
+            {
+                string profile = Path.Combine(root.FullName, "profile"), a = Path.Combine(root.FullName, "a.mp3"), b = Path.Combine(root.FullName, "b.mp3");
+                File.WriteAllText(a, "a"); File.WriteAllText(b, "b");
+                var catalog = new MediaLibraryCatalog(profile); catalog.Add([a, b]); var second = new MediaLibraryCatalog(profile);
+                DateTimeOffset? Played(MediaLibraryCatalog from, string path) => from.Items.Single(item => item.Path == path).PlayedAt;
+                Task[] writes;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                using (new FileStream(Path.Combine(profile, ".media-library.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                {
+                    writes = [catalog.MarkPlayed(a), catalog.MarkPlayed(a), catalog.MarkPlayed(b), catalog.MarkPlayed(a)];
+                    Check(Played(catalog, a) > Played(catalog, b) && catalog.Queue.Count == 0, "The last play does not count at once.");
+                    Thread.Sleep(100); _ = catalog.Items;
+                    Check(clock.ElapsedMilliseconds < 700, "Starting a track waited " + clock.ElapsedMilliseconds + " ms.");
+                    Thread.Sleep(1400);
+                    Check(!writes[^1].IsCompleted, "A busy file ended the attempt.");
+                }
+                // The second window writes meanwhile, and this one edits while a play may still be waiting.
+                second.SetQueue([b]); catalog.CreatePlaylist("Mine");
+                Task.WhenAll(writes).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+                var saved = new MediaLibraryCatalog(profile);
+                Check(Played(saved, a) == Played(catalog, a) && Played(saved, b) == Played(catalog, b) && saved.Queue.SequenceEqual([b]) && saved.Playlists.Count == 1, "A play or an edit was lost.");
+                // Closing takes along what is still waiting, and a file removed from the library does not come back.
+                using (new FileStream(Path.Combine(profile, ".media-library.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)) _ = catalog.MarkPlayed(b);
+                catalog.FinishPlayed(); Check(Played(new MediaLibraryCatalog(profile), b) == Played(catalog, b), "Closing lost the last play.");
+                using (new FileStream(Path.Combine(profile, ".media-library.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)) _ = catalog.MarkPlayed(b);
+                catalog.Remove(b); Check(new MediaLibraryCatalog(profile).Items.Single().Path == a, "A removed file came back.");
+                // A damaged file is reported after the patience, stays untouched, and the play waits for a better time.
+                string document = Path.Combine(profile, "media-library.json"), good = File.ReadAllText(document);
+                catalog.PlayedPatience = TimeSpan.FromMilliseconds(300); File.WriteAllText(document, "{");
+                bool failed = false; try { catalog.MarkPlayed(a).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(); } catch (IOException) { failed = true; }
+                Check(failed && File.ReadAllText(document) == "{", "A final failure is not reported.");
+                File.WriteAllText(document, good); catalog.FinishPlayed(); Check(Played(new MediaLibraryCatalog(profile), a) == Played(catalog, a), "The play was dropped with the failure.");
+            }
+            finally { root.Delete(true); }
+        });
     }
 }

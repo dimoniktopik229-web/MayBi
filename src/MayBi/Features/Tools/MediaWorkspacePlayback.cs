@@ -243,10 +243,10 @@ internal sealed partial class MediaWorkspaceWindow
         if (first != null) LoadMedia(first, true);
     }
 
-    private void MarkPlayback(string path)
+    private async void MarkPlayback(string path)
     {
-        try { catalog.MarkPlayed(path); }
-        catch (Exception error) when (StorageError(error)) { ShowStorageError(); }
+        try { await catalog.MarkPlayed(path); }
+        catch (Exception error) when (StorageError(error)) { if (!closed) ShowStorageError(); }
     }
 
     private void StartPlayback()

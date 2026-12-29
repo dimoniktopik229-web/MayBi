@@ -119,6 +119,9 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
             lifetime.Cancel();
             DisposePlayback();
             lifetime.Dispose();
+            // The library runs in a process of its own that ends with this window.
+            try { catalog.FinishPlayed(); }
+            catch (Exception error) when (StorageError(error)) { (Application.Current as App)?.Store?.Log(error); }
         };
         AllowDrop = true;
         DragOver += (_, e) =>
