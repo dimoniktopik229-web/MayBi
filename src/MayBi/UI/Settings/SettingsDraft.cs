@@ -23,6 +23,9 @@ internal sealed class SettingsDraft
     internal Settings Working { get; }
     internal bool IsDirty => !JsonNode.DeepEquals(baseline, Snapshot(Working));
     internal bool BackupOnApply { get; private set; }
+    // What "Back to before" will hold once this draft is applied; null leaves the saved one alone. Only an apply
+    // writes it, so Cancel and a failed apply keep the saved return point.
+    internal SettingsReturnPoint? ReturnPoint { get; set; }
     internal readonly record struct Change(string Key, string? MonitorId = null, bool Reordered = false);
     private const string Profiles = nameof(Settings.MayDockDisplayProfiles);
 
@@ -87,7 +90,7 @@ internal sealed class SettingsDraft
     {
         baseline = Snapshot(live);
         CopyValues(baseline.Deserialize<Settings>()!, Working);
-        BackupOnApply = false;
+        BackupOnApply = false; ReturnPoint = null;
     }
 
     internal void AcceptExplorerStyleDisabled()
@@ -126,7 +129,7 @@ internal sealed class SettingsDraft
         CopyValues(candidate, live, current, committed);
         baseline = committed;
         CopyValues(rebased, Working);
-        BackupOnApply = false;
+        BackupOnApply = false; ReturnPoint = null;
         return true;
     }
 

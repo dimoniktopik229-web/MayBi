@@ -460,15 +460,8 @@ public sealed partial class App : Application
             draft.Working.ExplorerReplacementEnabled=Settings.ExplorerReplacementEnabled;
             draft.Working.MayFilesOperationStyleEnabled=Settings.MayFilesOperationStyleEnabled;
             draft.Working.LocalMediaRegistrationEnabled=Settings.LocalMediaRegistrationEnabled;
-
-            var previousBefore=library.Before;
-            library.Before=SettingsPresetPolicy.Capture(Settings);
-            Store.Save(SettingsPresetPolicy.Document,library);
-            if(!ApplySettingsDraft(draft))
-            {
-                library.Before=previousBefore;
-                Store.Save(SettingsPresetPolicy.Document,library);
-            }
+            draft.ReturnPoint=new(SettingsPresetPolicy.Capture(Settings));
+            ApplySettingsDraft(draft);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Store.Log(ex);}
     }
@@ -502,7 +495,7 @@ public sealed partial class App : Application
             changed=draft.ApplyTo(Settings,candidate=>
             {
                 if(draft.BackupOnApply)Store.Save("preference-backup",Settings);
-                PersistExplorerRouting(candidate, () =>
+                SettingsPresetPolicy.CommitReturnPoint(Store,draft.ReturnPoint,()=>PersistExplorerRouting(candidate, () =>
                 {
                     void PersistSettings()
                     {
@@ -514,7 +507,7 @@ public sealed partial class App : Application
                     if(!diagnosticMode && candidate.MayFilesOperationStyleEnabled!=Settings.MayFilesOperationStyleEnabled)
                         FileOperationStyleRegistration.Persist(candidate.MayFilesOperationStyleEnabled,PersistSettings);
                     else PersistSettings();
-                });
+                }));
             });
             SettingsSaveSucceeded=true;
         }

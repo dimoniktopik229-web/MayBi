@@ -163,7 +163,7 @@ public sealed partial class SettingsWindow
             empty.Margin=new(2,6,0,0);list=empty;
         }
         var body=new StackPanel{Margin=new(36,26,28,28),Children={head,hint,saveRow,PresetScheduleCard(library),list}};
-        if(library.Before!=null)
+        if(SettingsPresetPolicy.ReturnPoint(library,settingsDraft)!=null)
         {
             var back=UI.CaptionButton("Back to before",()=>{ClosePresets();RestoreBeforePreset();});
             back.HorizontalAlignment=HorizontalAlignment.Left;back.Margin=new(0,12,0,0);

@@ -315,7 +315,7 @@ public sealed partial class SettingsWindow : StableWindow
         ShortcutDraftChanged?.Invoke();
         if(!settingsDraft.IsDirty)
         {
-            draftPending=false;
+            draftPending=false;settingsDraft.ReturnPoint=null;
             UpdateDraftActions();
             SetSaveFeedback("No unapplied changes");
             return;

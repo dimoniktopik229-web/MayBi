@@ -35,6 +35,49 @@ internal static class SettingsDraftTests
             Assert(second.ApplyTo(live)&&live.WallpaperAssignments.Single().EntryId=="ocean"&&live.WallpaperAssignments.Single().Brightness==.5,
                 "Editing a screen's brightness reverted the rotated wallpaper.");
         });
+        test("Trying a preset or going back changes the saved return point only together with an apply",()=>
+        {
+            string folder=Path.Combine(Path.GetTempPath(),"MayBi-return-point-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store=new Store(folder);const string document=SettingsPresetPolicy.Document;
+                string settingsFile=Path.Combine(folder,"settings.json"),presetsFile=Path.Combine(folder,document+".json");
+                var live=new Settings{Width=300};live.Normalize();store.Save("settings",live);
+                var night=new Settings{Width=340};night.Normalize();var oldest=new Settings{Width=260};oldest.Normalize();
+                var preset=new SettingsPreset{Name="Night",Snapshot=SettingsPresetPolicy.Capture(night)};
+                store.Save(document,new SettingsPresetLibrary{Presets=[preset],Before=SettingsPresetPolicy.Capture(oldest)});
+                string settingsBefore=File.ReadAllText(settingsFile),presetsBefore=File.ReadAllText(presetsFile);
+                var draft=new SettingsDraft(live);
+                SettingsPresetLibrary Saved()=>SettingsPresetPolicy.Normalize(new Store(folder).Load<SettingsPresetLibrary>(document));
+                int? Back(SettingsPresetLibrary library)=>SettingsPresetPolicy.ReturnPoint(library,draft) is {} snapshot?(int)SettingsPresetPolicy.Read(snapshot)!.Width:null;
+                bool Apply(Action? save=null)=>draft.ApplyTo(live,candidate=>SettingsPresetPolicy.CommitReturnPoint(store,draft.ReturnPoint,save??(()=>store.Save("settings",candidate))));
+                bool Refused(Action? save=null){try{Apply(save);return false;}catch(IOException){return true;}catch(UnauthorizedAccessException){return true;}}
+                void Same(string step)=>Assert(File.ReadAllText(settingsFile)==settingsBefore&&File.ReadAllText(presetsFile)==presetsBefore&&live.Width==300,"The saved documents changed: "+step);
+
+                Assert(SettingsPresetPolicy.PutInDraft(preset,draft)&&draft.Working.Width==340&&Back(Saved())==300,"The preset or the way back is missing in the draft.");Same("a preset was tried");
+                draft.ResetFrom(live);Same("Cancel after a preset");Assert(Back(Saved())==260,"Cancel lost the saved return point.");
+                Assert(SettingsPresetPolicy.PutBackInDraft(Saved(),draft)&&draft.Working.Width==260&&Back(Saved())==null,"Back to before did not reach the draft.");Same("back was tried");
+                draft.ResetFrom(live);Same("Cancel after back");Assert(Back(Saved())==260,"Cancel after going back lost the saved return point.");
+
+                // Either write can fail; both documents stay, and so does the draft with its way back.
+                SettingsPresetPolicy.PutInDraft(preset,draft);
+                foreach(string held in new[]{settingsFile,presetsFile})
+                    using(new FileStream(held,FileMode.Open,FileAccess.Read,FileShare.Read))Assert(Refused(),"A refused write was reported as an apply.");
+                Same("a write was refused");Assert(draft.Working.Width==340&&Back(Saved())==300,"A failed apply lost the draft.");
+                // Even the way back cannot be restored: the first error is the one that is reported.
+                FileStream? stuck=null;string reason="";
+                try{Apply(()=>{stuck=new FileStream(presetsFile,FileMode.Open,FileAccess.Read,FileShare.Read);throw new IOException("synthetic refusal");});}
+                catch(IOException error){reason=error.Message;}finally{stuck?.Dispose();}
+                Assert(reason=="synthetic refusal"&&live.Width==300,"The reason of the failure was replaced.");
+                File.WriteAllText(presetsFile,presetsBefore);
+
+                Assert(Apply()&&live.Width==340&&new Store(folder).Load<Settings>("settings").Width==340&&draft.ReturnPoint==null&&Back(Saved())==300&&Saved().Presets.Count==1,"Apply did not save the preset with its return point.");
+                Assert(SettingsPresetPolicy.PutBackInDraft(Saved(),draft)&&Apply()&&live.Width==300&&Back(Saved())==null,"Applying the way back did not use it up.");
+                draft.Working.Width=310;string untouched=File.ReadAllText(presetsFile);
+                Assert(Apply()&&File.ReadAllText(presetsFile)==untouched,"An ordinary apply rewrote the presets.");
+            }
+            finally{Directory.Delete(folder,true);}
+        });
         test("Settings content scale clamps finite values and resets non-finite values",()=>
         {
             var settings=new Settings();

@@ -22,6 +22,9 @@ public sealed class SettingsPresetLibrary
     public string? Before {get;set;}
 }
 
+// A new value for SettingsPresetLibrary.Before; without a snapshot there is nothing to go back to.
+internal readonly record struct SettingsReturnPoint(string? Snapshot);
+
 internal static class SettingsPresetPolicy
 {
     internal const string Document="settings-presets";
@@ -86,6 +89,40 @@ internal static class SettingsPresetPolicy
     internal static int ChangeCount(Settings preset,Settings current)=>typeof(Settings).GetProperties().Count(property=>
         property.CanRead&&property.CanWrite&&property.GetIndexParameters().Length==0&&!Kept.Contains(property.Name)&&
         JsonSerializer.Serialize(property.GetValue(preset))!=JsonSerializer.Serialize(property.GetValue(current)));
+
+    // A click on a preset changes only the draft: its Apply keeps the preset and the way back, Cancel forgets both.
+    internal static bool PutInDraft(SettingsPreset preset,SettingsDraft draft)
+    {
+        var before=new SettingsReturnPoint(Capture(draft.Working));
+        if(!Apply(Snapshot(preset,draft.Working),draft.Working))return false;
+        draft.ReturnPoint=before;return true;
+    }
+
+    // Where "Back to before" leads: to the draft before the preset tried in it, otherwise to the settings before the last applied one.
+    internal static string? ReturnPoint(SettingsPresetLibrary library,SettingsDraft draft)=>draft.ReturnPoint is {} proposed?proposed.Snapshot:library.Before;
+
+    internal static bool PutBackInDraft(SettingsPresetLibrary library,SettingsDraft draft)
+    {
+        if(ReturnPoint(library,draft) is not {} before||!Apply(before,draft.Working))return false;
+        draft.ReturnPoint=new(null);return true;
+    }
+
+    // Two documents, one step: the return point is written first and put back when the settings are refused.
+    internal static void CommitReturnPoint(Store store,SettingsReturnPoint? next,Action saveSettings)
+    {
+        if(next is not {} point){saveSettings();return;}
+        var library=Normalize(store.Load<SettingsPresetLibrary>(Document));
+        var saved=library.Before;
+        if(saved==point.Snapshot){saveSettings();return;}
+        library.Before=point.Snapshot;store.Save(Document,library);
+        try{saveSettings();}
+        catch
+        {
+            library.Before=saved;
+            try{store.Save(Document,library);}catch(Exception error){store.Log(error);}
+            throw;
+        }
+    }
 
     internal static SettingsPresetLibrary Normalize(SettingsPresetLibrary? library)
     {
