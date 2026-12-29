@@ -87,7 +87,7 @@ internal sealed partial class MayBiTools
     internal bool ApplyModeProfile(string id,bool manual=true)
     {
         var s=App.Settings;var profile=s.ModeProfiles.FirstOrDefault(p=>p.Id==id);if(profile==null)return false;
-        profile.Values.ApplyWithUndo(s);s.ActiveModeProfile=id;
+        profile.TurnOn(s,manual);
         if(manual)ManualModeOverride();App.ChangeSettings();modeStatus=Localization.Text("Profile applied")+": "+Localization.Text(id);RecordLocalActivity("profile-applied");RaiseChanged();return true;
     }
     internal bool SetVideoMode(bool enabled,bool manual=true)
@@ -163,7 +163,7 @@ internal sealed partial class MayBiTools
         group.Children.Add(SecondaryRow(compact,2,150,
             SecondaryField("Ambient motion",ModeChoice("Ambient motion",["Still","Breathe","Drift"],["No light movement","Breathing light","Drifting light"],v.AmbientMotion,x=>{v.AmbientMotion=x;ModeSave(s,stage);})),
             SecondaryField("Performance",ModeChoice("Performance",["Auto","Hemat","Maksimal"],["Auto","Power saving","Maximum"],v.Performance,x=>{v.Performance=x;ModeSave(s,stage);}))));
-        group.Children.Add(SecondaryRow(compact,ToolButton("Apply profile",()=>{if(draft==null)ApplyModeProfile(profile.Id);else{profile.Values.ApplyWithUndo(s);s.ActiveModeProfile=profile.Id;PauseRules(s);ModeSave(s,stage);}Navigate(navigation,"tools-profiles");}),
+        group.Children.Add(SecondaryRow(compact,ToolButton("Apply profile",()=>{if(draft==null)ApplyModeProfile(profile.Id);else{profile.TurnOn(s);PauseRules(s);ModeSave(s,stage);}Navigate(navigation,"tools-profiles");}),
             ToolButton("Save current settings to this profile",()=>{profile.Values=ModeSnapshot.Capture(s);ModeSave(s,stage);Navigate(navigation,"tools-profiles");})));p.Children.Add(group);
         if(s.PreviousModeSnapshot is {} previous)p.Children.Add(ToolButton("Restore previous settings",()=>{var current=ModeSnapshot.Capture(s);previous.Apply(s);s.PreviousModeSnapshot=current;s.ActiveModeProfile="";PauseRules(s);ModeSave(s,stage);Navigate(navigation,"tools-profiles");}));
         p.Children.Add(ModeLabel("Manual changes pause local rules for 30 minutes.",true));ModeStatus(p);return p;

@@ -72,6 +72,19 @@ public sealed class ModeProfile
     // Which set of starting values this profile was saved with; 0 is the first one.
     public int Revision {get;set;}
     internal static readonly string[] Ids=["Normal","Work","Game","Rest"];
+    // The profile that is on: the one turned on last, or "Normal" when there was none, and only while the settings really look like it.
+    internal static string Active(Settings s)
+    {
+        string id=s.ActiveModeProfile.Length>0?s.ActiveModeProfile:"Normal";
+        return s.ModeProfiles.FirstOrDefault(profile=>profile.Id==id)?.Values.Same(ModeSnapshot.Capture(s))==true?id:"";
+    }
+    // Turned on by hand once more (after an edit), the same profile keeps the way back to how things stood before it.
+    // A rule runs unasked, so what it replaces can always be returned.
+    internal void TurnOn(Settings s,bool manual=true)
+    {
+        var before=manual&&s.ActiveModeProfile==Id?s.PreviousModeSnapshot:null;
+        Values.ApplyWithUndo(s);s.PreviousModeSnapshot=before??s.PreviousModeSnapshot;s.ActiveModeProfile=Id;
+    }
     internal static List<ModeProfile> Defaults()=>new(){new(){Id="Normal",Revision=1},new(){Id="Work",Revision=1,Values=new(){AmbientMotion="Still",Quiet=true,ClockSeconds=true}},new(){Id="Game",Revision=1,Values=new(){AmbientMotion="Still",Quiet=true,ReduceMotion=true,Performance="Hemat"}},new(){Id="Rest",Revision=1,Values=new(){Performance="Maksimal"}}};
     // «Работа» and «Отдых» got new starting values (mockup mk35-34-bit). A profile still holding the old ones follows; an edited one stays.
     internal void Refresh()

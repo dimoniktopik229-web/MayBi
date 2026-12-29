@@ -21,21 +21,23 @@ public sealed partial class SettingsWindow
         var s=Draft;
         if(!ModeProfile.Ids.Contains(profileShown))profileShown=ModeProfile.Ids.Contains(s.ActiveModeProfile)?s.ActiveModeProfile:"Normal";
         var profile=s.ModeProfiles.First(item=>item.Id==profileShown);var values=profile.Values;
-        // With nothing applied by hand or by a rule, "Normal" is on only while the settings still look like it.
-        string active=s.ActiveModeProfile.Length>0?s.ActiveModeProfile:
-            SameMode(ModeSnapshot.Capture(s),s.ModeProfiles.First(item=>item.Id=="Normal").Values)?"Normal":"";
-
         var tiles=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
-        foreach(string id in ModeProfile.Ids)tiles.Children.Add(ProfileTile(s.ModeProfiles.First(item=>item.Id==id),id==active,id==profileShown));
+        // Drawn again after every edit of a profile: the one that was on may no longer be what is set.
+        void ShowTiles()
+        {
+            tiles.Children.Clear();string active=ModeProfile.Active(s);
+            foreach(string id in ModeProfile.Ids)tiles.Children.Add(ProfileTile(s.ModeProfiles.First(item=>item.Id==id),id==active,id==profileShown));
+        }
+        ShowTiles();
 
         CheckBox Switch(string name,bool value,Action<bool> change)
         {
-            var check=GeneralSwitch(value,change);
+            var check=GeneralSwitch(value,on=>{change(on);ShowTiles();});
             UI.LocalizedName(check,name);return check;
         }
         ComboBox Choice(string name,string[] ids,string[] labels,string value,Action<string> change)
         {
-            var choice=StartChoice(name,labels,Math.Max(0,Array.IndexOf(ids,value)),index=>change(ids[index]));
+            var choice=StartChoice(name,labels,Math.Max(0,Array.IndexOf(ids,value)),index=>{change(ids[index]);ShowTiles();});
             return choice;
         }
         Border Row(string name,string help,FrameworkElement control)=>CardRow(name,help,control,true);
@@ -75,9 +77,6 @@ public sealed partial class SettingsWindow
         page.Children.Add(TabPart("Profiles and local rules",
             PageCard("Profiles",tiles),changes,PageCard("Turn on by itself",rules.ToArray())));
     }
-
-    private static bool SameMode(ModeSnapshot a,ModeSnapshot b)
-        =>a.ReduceMotion==b.ReduceMotion&&a.Quiet==b.Quiet&&a.HideFullscreen==b.HideFullscreen&&a.ClockSeconds==b.ClockSeconds&&a.AmbientMotion==b.AmbientMotion&&a.Performance==b.Performance;
 
     private static string ProfileName(string id)=>id=="Game"?"Game¦profile":id;
 
@@ -131,7 +130,7 @@ public sealed partial class SettingsWindow
         {
             var apply=PrimaryPill("Apply profile",()=>
             {
-                profile.Values.ApplyWithUndo(Draft);Draft.ActiveModeProfile=profile.Id;profileShown=profile.Id;
+                profile.TurnOn(Draft);profileShown=profile.Id;
                 Draft.LocalRulesPausedUntil=DateTimeOffset.UtcNow.AddMinutes(30);Save();Navigate(current);
             });
             apply.Content=Localization.Text("Turn on¦profile");apply.HorizontalAlignment=HorizontalAlignment.Left;
