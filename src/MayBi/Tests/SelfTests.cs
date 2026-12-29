@@ -60,6 +60,7 @@ internal static class SelfTests
         WallpaperTests.Run(Test);
         WorkshopSceneRendererTests.Run(Test);
         SceneInputTests.Run(Test);
+        ControllerTests.Run(Test);
         SteamWorkshopPublicCatalogTests.Run(Test);
         SteamExplorerLibraryTests.Run(Test);
         LocalMediaPortableTests.Run(Test);

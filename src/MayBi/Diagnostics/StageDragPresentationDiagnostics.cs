@@ -23,6 +23,7 @@ internal static class StageDragPresentationDiagnostics
             diagnosticPointer:()=>new Native.Point{X=Volatile.Read(ref x),Y=Volatile.Read(ref y)},
             diagnosticFrame:(time,point,hwnd)=>frames.Enqueue((time,point,hwnd))))
         {
+            if(ghost!=null)await Task.WhenAny(ghost.Ready,Task.Delay(2000));
             check("Stage drag creates a native DWM presentation for a synthetic source",ghost!=null&&ghost.Handle!=IntPtr.Zero);
             if(ghost==null)return;
             var first=frames.First();var expected=DockDragGeometry.Position(initial.X,initial.Y,160,90,grip);
@@ -38,13 +39,20 @@ internal static class StageDragPresentationDiagnostics
             Native.GetWindowRect(ghost.Handle,out var previewBounds);var last=samples.Last();
             check("Stage drag native destination reaches the physical cursor grab position",previewBounds.Left==last.Point.X&&previewBounds.Top==last.Point.Y&&previewBounds.Right-previewBounds.Left==160);
         }
-        int finalCount=frames.Count;await Task.Delay(45);
+        await Task.Delay(45);int finalCount=frames.Count;await Task.Delay(45);
         check("Stage drag disposes its destination and stops all gesture frame work",frames.Count==finalCount&&frames.All(f=>!DockWindowCatalog.Valid(source with{Handle=f.Hwnd})));
+        // A slow graphics driver: the start takes half a second and the button is up long before that.
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        var slow=NativeStageDragGhost.Start(source,width,height,grip,screens,initial,diagnosticPointer:()=>{Thread.Sleep(500);return initial;});
+        slow?.Dispose();
+        check("Stage drag neither starts nor ends by waiting for a slow live preview",slow!=null&&clock.ElapsedMilliseconds<150);
+        check("A Stage live preview that comes after the release is never shown",slow!=null&&!await slow.Ready&&slow.Handle==IntPtr.Zero);
         int boundary=monitor.WorkingArea.Left+420;
         screens=[new(new System.Drawing.Rectangle(boundary-500,monitor.Bounds.Top,500,monitor.Bounds.Height),1,120),new(new System.Drawing.Rectangle(boundary,monitor.Bounds.Top,500,monitor.Bounds.Height),2,120)];
         x=boundary-5;y=monitor.WorkingArea.Top+190;
         using(var scaled=NativeStageDragGhost.Start(source,width,height,grip,screens,new(){X=x,Y=y},diagnosticPointer:()=>new Native.Point{X=Volatile.Read(ref x),Y=Volatile.Read(ref y)}))
         {
+            if(scaled!=null)await Task.WhenAny(scaled.Ready,Task.Delay(2000));
             Volatile.Write(ref x,boundary+45);await Task.Delay(70);
             if(scaled!=null)
             {
@@ -59,6 +67,7 @@ internal static class StageDragPresentationDiagnostics
         var cancelled=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using(var vanished=NativeStageDragGhost.Start(closingEntry,width,height,grip,screens,new(){X=x,Y=y},cancelled:()=>cancelled.TrySetResult(true),diagnosticPointer:()=>new Native.Point{X=x,Y=y}))
         {
+            if(vanished!=null)await Task.WhenAny(vanished.Ready,Task.Delay(2000));
             closing.Close();
             check("Stage drag cancels and destroys its destination when its exact source closes",vanished!=null&&await Task.WhenAny(cancelled.Task,Task.Delay(500))==cancelled.Task);
             await Task.Delay(30);

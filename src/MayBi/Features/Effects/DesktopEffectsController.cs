@@ -28,6 +28,7 @@ internal sealed class DesktopEffectsController:IDisposable
         this.app=app;this.desktop=desktop??new WallpaperDesktop();
         timer.Tick+=(_,_)=>Tick();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplaysChanged;
+        SystemParameters.StaticPropertyChanged+=ContrastChanged;
         SettingsChanged();
     }
 
@@ -49,6 +50,10 @@ internal sealed class DesktopEffectsController:IDisposable
     private DesktopEffectLayer.Look Look()=>DesktopEffectLayer.Look.From(app.Settings) with {Kind=Kind};
 
     private void DisplaysChanged(object? sender,EventArgs e)=>app.Dispatcher.BeginInvoke(()=>{if(disposed||windows.Count==0)return;Close();SettingsChanged();});
+
+    // In high contrast nothing is left running that could notice its end.
+    private void ContrastChanged(object? sender,System.ComponentModel.PropertyChangedEventArgs e)
+    {if(e.PropertyName==nameof(SystemParameters.HighContrast))app.Dispatcher.BeginInvoke(SettingsChanged);}
 
     private void Build()
     {
@@ -110,6 +115,7 @@ internal sealed class DesktopEffectsController:IDisposable
     {
         if(disposed)return;disposed=true;
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
+        SystemParameters.StaticPropertyChanged-=ContrastChanged;
         Close();
     }
 }

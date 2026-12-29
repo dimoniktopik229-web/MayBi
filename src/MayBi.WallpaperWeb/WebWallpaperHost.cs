@@ -324,14 +324,20 @@ public sealed class WebWallpaperHost:IDisposable
     (()=>{
       let paused=false,volume=0,veil=null;
       const media=()=>document.querySelectorAll('audio,video');
-      const sync=()=>media().forEach(m=>{m.volume=volume;m.muted=volume===0;if(paused)m.pause();});
+      // The page's animations that MayBi stopped. Those its author paused, ended or cancelled are not ours to start.
+      const stopped=new Set(),still=()=>{if(paused)document.getAnimations().forEach(a=>{if(a.playState==='running'){a.pause();stopped.add(a);}});};
+      const sync=()=>{media().forEach(m=>{m.volume=volume;m.muted=volume===0;if(paused)m.pause();});still();};
       const observer=new MutationObserver(sync);
       document.addEventListener('DOMContentLoaded',()=>{observer.observe(document.documentElement,{childList:true,subtree:true});sync();});
+      // Animations that begin during a pause. The page's own script goes first: it may pause its new animation itself.
+      for(const begun of ['animationstart','transitionrun'])document.addEventListener(begun,still,true);
+      const animate=Element.prototype.animate;
+      Element.prototype.animate=function(...options){const animation=animate.apply(this,options);if(paused)queueMicrotask(still);return animation;};
       const raf=window.requestAnimationFrame.bind(window),pending=new Map();let ticket=0;
       window.requestAnimationFrame=callback=>{const id=++ticket;const run=t=>{if(!pending.has(id))return;if(paused){pending.set(id,callback);return;}pending.delete(id);callback(t);};pending.set(id,callback);raf(run);return id;};
       window.cancelAnimationFrame=id=>pending.delete(id);
       Object.defineProperty(globalThis,'__maybiWallpaperControl',{value:Object.freeze({
-        pause(value){const before=paused;paused=!!value;document.getAnimations().forEach(a=>{if(paused)a.pause();else a.play();});media().forEach(m=>{if(paused){if(!before)m.dataset.maybiResume=String(!m.paused);m.pause();}else if(m.dataset.maybiResume==='true')m.play().catch(()=>{});});if(!paused){const jobs=[...pending];pending.clear();jobs.forEach(([id,cb])=>{pending.set(id,cb);raf(t=>{if(pending.delete(id))cb(t);});});}try{window.wallpaperPropertyListener?.setPaused?.(paused);}catch{};document.dispatchEvent(new CustomEvent('maybi-pause',{detail:paused}));},
+        pause(value){const before=paused;paused=!!value;if(paused)still();else{stopped.forEach(a=>{if(a.playState==='paused')a.play();});stopped.clear();}media().forEach(m=>{if(paused){if(!before)m.dataset.maybiResume=String(!m.paused);m.pause();}else if(before&&m.dataset.maybiResume==='true')m.play().catch(()=>{});});if(!paused){const jobs=[...pending];pending.clear();jobs.forEach(([id,cb])=>{pending.set(id,cb);raf(t=>{if(pending.delete(id))cb(t);});});}try{window.wallpaperPropertyListener?.setPaused?.(paused);}catch{};document.dispatchEvent(new CustomEvent('maybi-pause',{detail:paused}));},
         volume(value){volume=value;sync();try{window.wallpaperPropertyListener?.setVolume?.(value*100);}catch{};},
         // A sheet over the page, so neither its own styles nor its content policy get in the way.
         look(brightness,blur,placement){

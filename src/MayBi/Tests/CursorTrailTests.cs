@@ -18,6 +18,25 @@ internal static class CursorTrailTests
             Assert(odd.CursorTrailPreset=="Neon"&&odd.CursorTrailColor==""&&odd.CursorTrailLength==300&&odd.CursorTrailSize==50&&odd.CursorTrailOpacity==20&&odd.CursorTrailDensity==200&&odd.CursorTrailClick=="Preset"&&odd.CursorTrailFrameRate==120,"normalize");
             var hex=new Settings{CursorTrailColor=" #ff00aa "};hex.Normalize();Assert(hex.CursorTrailColor=="#ff00aa","hex color kept");
         });
+        test("The cursor trail looks around only while it is on, also when it is paused",()=>
+        {
+            bool contrast=Accessibility.HighContrast;double text=Accessibility.TextScale;
+            var app=ControllerTests.BareApp(new Settings{CursorTrailEnabled=true,AccessibilityHighContrast=true});
+            Accessibility.Configure(app.Settings);
+            try
+            {
+                using var trail=new CursorTrailController(app);
+                var policy=ControllerTests.Timer(trail,"policy");
+                for(int round=0;round<3;round++)
+                {
+                    app.Settings.CursorTrailEnabled=true;trail.SettingsChanged();
+                    Assert(policy.IsEnabled&&trail.PauseReason=="Contrast"&&trail.WindowCount==0,"a paused trail stopped watching for the end of its pause");
+                    app.Settings.CursorTrailEnabled=false;trail.SettingsChanged();
+                    Assert(!policy.IsEnabled&&trail.PauseReason=="Off","a trail that is off still looks around every second");
+                }
+            }
+            finally{Accessibility.Configure(new Settings{AccessibilityHighContrast=contrast,AccessibilityTextScale=text});}
+        });
         test("Cursor trail presets are distinct and each one draws",()=>
         {
             Assert(CursorTrailPresets.All.Length>=20,"many presets");

@@ -26,6 +26,8 @@ internal sealed class NativeStageDragGhost:IDisposable
     private int disposed;
     private long handle;
     internal IntPtr Handle=>new(Interlocked.Read(ref handle));
+    // True once the live picture is on the screen, false when it could not be made.
+    internal Task<bool> Ready=>ready.Task;
     private NativeStageDragGhost(DockWindow source,double width,double height,Point grip,DockDragScreen[] screens,Native.Point initial,
         Action? cancelled,Func<Native.Point?>? diagnosticPointer,Action<long,Native.Point,IntPtr>? diagnosticFrame)
     {
@@ -39,14 +41,13 @@ internal sealed class NativeStageDragGhost:IDisposable
         if(width<1||height<1||!DockWindowCatalog.Valid(source))return null;
         if((diagnosticPointer!=null||diagnosticFrame!=null)&&!Environment.GetCommandLineArgs().Contains("--isolated-diagnostics"))throw new InvalidOperationException("Synthetic Stage drag requires isolated diagnostics.");
         var ghost=new NativeStageDragGhost(source,width,height,grip,screens,initial,cancelled,diagnosticPointer,diagnosticFrame);
-        bool started=false;
-        try{ghost.worker.Start();started=ghost.ready.Task.Wait(350)&&ghost.ready.Task.Result;}catch{}
-        if(started)return ghost;ghost.Dispose();return null;
+        // The caller is the interface thread in the middle of a gesture: it shows a simple picture until Ready.
+        try{ghost.worker.Start();return ghost;}catch{ghost.Dispose();return null;}
     }
     public void Dispose()
     {
         if(Interlocked.Exchange(ref disposed,1)!=0)return;stop.Set();
-        if(worker.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)||worker.Join(200)){stop.Dispose();return;}
+        if(worker.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)||worker.Join(0)){stop.Dispose();return;}
         ThreadPool.QueueUserWorkItem(_=>{worker.Join();stop.Dispose();});
     }
     private Native.Point? Pointer()=>diagnosticPointer!=null?diagnosticPointer():Native.GetCursorPos(out var p)?p:null;
@@ -85,7 +86,7 @@ internal sealed class NativeStageDragGhost:IDisposable
                 }
                 lastX=pos.X;lastY=pos.Y;lastW=w;lastH=h;diagnosticFrame?.Invoke(Stopwatch.GetTimestamp(),pos,hwnd);return true;
             }
-            if(stop.WaitOne(0)||!Present(Pointer()??initial))return;
+            if(stop.WaitOne(0)||!Present(Pointer()??initial)||stop.WaitOne(0))return;
             Interlocked.Exchange(ref handle,hwnd.ToInt64());ShowWindow(hwnd,4);ready.TrySetResult(true);
             long next=Stopwatch.GetTimestamp();long releasedAt=0;
             while(!stop.WaitOne(0))

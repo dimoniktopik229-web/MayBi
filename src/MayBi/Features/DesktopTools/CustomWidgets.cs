@@ -302,7 +302,12 @@ internal sealed class CustomWidgetWindow : StableWindow
         bool covered = card.AutoHide && !library && state.Covers(screen, app.Settings.HideFullscreen, app.Settings.HideMaximized);
         bool hide = CustomWidgetVisibility.HiddenReason(card, library, external, covered, state.GameOn(screen)) != CustomWidgetHiddenReason.None;
         if (hide) { if (IsVisible) Hide(); }
-        else { if (!IsVisible) { Show(); Place(); } }
+        else if (!IsVisible)
+        {
+            // Nothing is read for a hidden card, so what changed meanwhile is read now, before it is seen.
+            if (view?.Details.Visibility == Visibility.Visible) UpdateValues();
+            Show(); Place();
+        }
     }
 }
 

@@ -61,7 +61,7 @@ public sealed partial class OverlayWindow
         bool mic=app.Settings.PrivacyDotMicrophone;
         try
         {
-            var users=await Task.Run(()=>PrivacyDotPolicy.Active(DeviceSamples(mic),mic));
+            var users=await Task.Run(()=>PrivacyDotPolicy.Active(DeviceSamples(mic),mic,DeviceProcesses.Alive));
             if(version==privacyVersion&&!deviceUsers.SequenceEqual(users))ShowDevices(users,false);
         }
         finally{samplingDevices=false;}
