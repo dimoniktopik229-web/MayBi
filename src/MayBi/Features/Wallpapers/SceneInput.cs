@@ -9,7 +9,8 @@ using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
-// What a scene may react to. Quiet is for the lock screen and games: nothing at all is sent then.
+// What a scene may react to. Quiet is for the lock screen and games: the scene is told once to let go of
+// the buttons and the song, then nothing at all.
 internal readonly record struct SceneReactions(bool Mouse, bool Music, bool Quiet = false);
 
 internal sealed record SceneSong(bool Playing, string Title, string Artist, string Album, string AlbumArtist, BitmapSource? Cover);
@@ -94,10 +95,11 @@ internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<ScenePointer,
         SceneSong? playing;
         string picture;
         lock (sync) (now, playing, picture) = (reactions, song, cover);
-        if (channel == null || now.Quiet) { Hold(); return; }
-        if (channel.TakesMouse) SendMouse(channel, now.Mouse);
-        if (channel.TakesMedia) SendSong(channel, now.Music ? playing : null, now.Music ? picture : "cover none");
-        if (now.Music && channel.WantsSound)
+        if (channel == null) { Hold(); return; }
+        bool mouse = now.Mouse && !now.Quiet, music = now.Music && !now.Quiet;
+        if (channel.TakesMouse) SendMouse(channel, mouse);
+        if (channel.TakesMedia) SendSong(channel, music ? playing : null, music ? picture : "cover none");
+        if (music && channel.WantsSound)
         {
             sound ??= listen();
             if (sound.Next() is { } chunk) channel.TrySendInput("audio " + chunk);

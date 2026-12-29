@@ -175,6 +175,29 @@ internal static class SceneInputTests
             bench.Later.SetResult(true);
             Assert(bench.Frame().Length == 0, "An old click arrived when Explorer came back.");
         });
+        test("Going quiet lets go of the button, the song and the cover once, also behind a busy renderer", () =>
+        {
+            string[] rest = ["mouse 0.5 0.5 0 0", "media {\"state\":\"stopped\"}", "cover none"];
+            foreach (bool busy in new[] { false, true })
+            {
+                var bench = new Bench(New);
+                var cover = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgra32, null, new byte[16], 8); cover.Freeze();
+                var song = new SceneSong(true, "Private song", "", "", "", cover);
+                bench.Input.SetSong(song); bench.Frame();
+                bench.Pointer = new(.2, .3, true, 1, 1);
+                Assert(bench.Frame().SequenceEqual(["mouse 0.2 0.3 1 1"]), "The press did not reach the scene.");
+                if (busy) bench.Block();
+                bench.Input.React(new(true, true, Quiet: true));
+                bench.Input.SetSong(song with { Title = "Another private song" });
+                if (busy) { Assert(bench.Frame().Length == 0, "A busy renderer got more lines."); bench.Unblock(); }
+                Assert(bench.Frame().SequenceEqual(rest), "The scene kept the button or the song in a game.");
+                bench.Pointer = new(.6, .3, true, 0, 0);
+                Assert(bench.Frame().Length == 0 && bench.Frame().Length == 0, "A quiet scene was told more.");
+                bench.Input.React(new(true, true));
+                var fresh = bench.Frame();
+                Assert(fresh.Length == 3 && fresh[0] == "mouse 0.6 0.3 1 0" && fresh[1].Contains("Another private song") && fresh[2].StartsWith("cover 2 2 "), "The scene did not catch up after the game.");
+            }
+        });
         test("A scene gets the song and its cover once and forgets them when music is off", () =>
         {
             var bench = new Bench(New); bench.Input.React(new(false, true));
