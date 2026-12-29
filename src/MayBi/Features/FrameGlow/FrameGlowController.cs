@@ -57,7 +57,7 @@ internal sealed class FrameGlowController:IDisposable
     internal void SettingsChanged()
     {
         if(disposed)return;
-        if(!app.Settings.FrameGlowEnabled){Listen(false);Stop("Off");Close();return;}
+        if(!app.Settings.FrameGlowEnabled){policy.Stop();watch.Stop();Listen(false);Stop("Off");Close();return;}
         Listen(true);
         look=Look();dirty=true;shapeKey="";
         window?.HideFromCapture(app.Settings.FrameGlowHideFromCapture);
