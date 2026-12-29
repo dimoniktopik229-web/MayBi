@@ -222,6 +222,9 @@ public sealed partial class Store
         older?.Done(null);
     }
 
+    // The last load could not read the document, so its values are defaults and not what the person chose.
+    internal bool FellBack(string name){lock(DocumentGate)return fallbackLoads.Contains(name);}
+
     private void RequireTrustedLoad(string name)
     {
         // Revalidating disk cannot make values returned by a failed Load trustworthy.

@@ -210,6 +210,10 @@ public sealed partial class ProductivityService : IDisposable
         if(full!=null && Shelf.RemoveAll(s=>string.Equals(s.Path,full,StringComparison.OrdinalIgnoreCase))>0)Commit();
     }
 
+    // False when the saved settings could not be read: their defaults must not cut or clear the history that is on disk.
+    internal bool SettingsKnown {get;init;}=true;
+    // Whether Tasks are the saved ones; a document that could not be read says nothing about them.
+    internal bool TasksKnown=>!_store.FellBack("productivity");
     private int clipLimit;
     private bool keepImages=true,skipPasswords=true;
     private IReadOnlyCollection<string> excludedClipApps=Array.Empty<string>();
@@ -218,8 +222,9 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed)return;
         keepImages=settings.ClipboardKeepImages;skipPasswords=settings.ClipboardSkipPasswords;
         excludedClipApps=settings.ClipboardExcludedApps.ToArray();
-        if(clipLimit==settings.ClipboardKeepCount)return;
-        clipLimit=settings.ClipboardKeepCount;
+        int limit=SettingsKnown?settings.ClipboardKeepCount:Settings.ClipboardKeepMaximum;
+        if(clipLimit==limit)return;
+        clipLimit=limit;
         int before=Clips.Count;TrimClips();if(Clips.Count!=before)Commit();
     }
     // The program that put the data there, or the one in front when Windows does not name an owner.
@@ -236,7 +241,7 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed)return;
         if(!enabled)
         {
-            if(clipboardConfigured && !ClipboardEnabled && !_paused && Clips.Count==0)return;
+            if(clipboardConfigured && !ClipboardEnabled && !_paused && Clips.Count==0 || !SettingsKnown && !ClipboardEnabled && !_paused)return;
             EndTemporaryClipboard(DateTimeOffset.UtcNow);
             DetachListener(); ClipboardEnabled=false; captureGeneration++; _paused=false; ClearClips();clipboardConfigured=true; Changed?.Invoke(); return;
         }

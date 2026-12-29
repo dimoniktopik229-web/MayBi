@@ -317,6 +317,28 @@ public static class ProductivityTests
             Assert(!restored.IngestText("no capture")); restored.SetClipboardEnabled(false);
             Assert(restored.Clips.Count==0 && Directory.GetFiles(Path.Combine(root,"clipboard-images")).Length==0);
         });
+        Check("Productivity: settings that cannot be read neither clear nor cut the saved clipboard history",root=>
+        {
+            using(var service=Service(root))
+            {
+                service.ApplyClipboardSettings(new Settings{ClipboardKeepCount=100});service.SetClipboardEnabled(true);
+                for(int i=0;i<60;i++)service.IngestText("synthetic item "+i);
+                service.ToggleClipPin(service.Clips[^1].Id);
+            }
+            File.WriteAllText(Path.Combine(root,"settings.json"),"{bad json");
+            var store=new Store(root);var settings=store.Load<Settings>("settings");
+            Assert(store.FellBack("settings")&&!store.FellBack("productivity")&&!settings.ClipboardHistory);
+            // The start of MayBi, and every settings change after it.
+            using(var service=new ProductivityService(store,_=>{},false){SettingsKnown=!store.FellBack("settings")})
+                for(int round=0;round<2;round++)
+                {
+                    service.ApplyClipboardSettings(settings);service.SetClipboardEnabled(settings.ClipboardHistory);
+                    Assert(!service.ClipboardEnabled&&service.Clips.Count==60);
+                }
+            using(var service=Service(root))Assert(service.Clips.Count==60&&service.Clips.Count(c=>c.Pinned)==1);
+            // Switched on and off again by the person, it is cleared as always.
+            using(var service=new ProductivityService(new Store(root),_=>{},false){SettingsKnown=false}){service.SetClipboardEnabled(true);service.SetClipboardEnabled(false);Assert(service.Clips.Count==0);}
+        });
         Check("Productivity: malformed JSON recovers through Store with a backup",root=>
         {
             File.WriteAllText(Path.Combine(root,"productivity.json"),"{bad json");
