@@ -218,7 +218,7 @@ internal sealed partial class MayBiTools
         if(!compact)body.Children.Add(privacy);
         body.Children.Add(DesktopCheck("Enable microphone ducking",App.Settings.MusicDuckingEnabled,v=>{App.Settings.MusicDuckingEnabled=v;DesktopSaveSettings();}));
         var level=DesktopCaption("Music volume during speech",12);body.Children.Add(level);var slider=new Slider{Minimum=0,Maximum=100,TickFrequency=1,IsSnapToTickEnabled=true,Value=App.Settings.MusicDuckingPercent,Margin=new(0,8,0,6)};UI.LocalizedName(slider,"Music volume during speech");
-        var amount=UI.Text(App.Settings.MusicDuckingPercent+"%",12,MayFinderAppearance.Muted);slider.ValueChanged+=(_,_)=>{App.Settings.MusicDuckingPercent=(int)slider.Value;amount.Text=(int)slider.Value+"%";DesktopSaveSettings();};
+        var amount=UI.Text(App.Settings.MusicDuckingPercent+"%",12,MayFinderAppearance.Muted);slider.ValueChanged+=(_,_)=>{App.Settings.MusicDuckingPercent=(int)slider.Value;amount.Text=(int)slider.Value+"%";App.Settings.NormalizeDesktopTools();App.ChangeSettingsSoon();};
         if(compact)
         {
             var volumeRow=new DockPanel();amount.Margin=new(8,0,0,0);amount.MinWidth=34;amount.TextAlignment=TextAlignment.Right;DockPanel.SetDock(amount,Dock.Right);volumeRow.Children.Add(amount);volumeRow.Children.Add(slider);body.Children.Add(volumeRow);
