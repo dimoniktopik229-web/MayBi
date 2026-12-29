@@ -1,64 +1,90 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
 namespace MayBi;
 
+// The level the widget shows. The device is slow, so its answers are matched to the change they were asked after:
+// one that was asked before the last change says nothing about it.
+internal sealed class BrightnessLevel(Func<int?> read,Action<int> write,TimeSpan settle)
+{
+    private readonly object gate=new();
+    private int? level,pending;
+    private bool? supported;
+    private DateTime checkedAt;
+    private bool reading,writing;
+    private int version;
+
+    internal string Value()
+    {
+        lock(gate)
+        {
+            if(!reading && !writing && DateTime.UtcNow-checkedAt>TimeSpan.FromSeconds(20))
+            {
+                reading=true;int asked=version;
+                Task.Run(()=>
+                {
+                    int? now=Read();
+                    lock(gate){reading=false;if(asked==version){level=now;supported=now!=null;checkedAt=DateTime.UtcNow;}}
+                });
+            }
+            return supported==false?DisplayBrightness.Unsupported:level?.ToString()??"";
+        }
+    }
+
+    internal void Set(int percent)
+    {
+        percent=Math.Clamp(percent,0,100);
+        lock(gate)
+        {
+            level=percent;pending=percent;version++;
+            if(writing)return;
+            writing=true;
+        }
+        Task.Run(Write);
+    }
+
+    private async Task Write()
+    {
+        int asked;
+        while(true)
+        {
+            int next;
+            lock(gate)
+            {
+                if(pending==null){writing=false;checkedAt=DateTime.UtcNow;asked=version;break;}
+                next=pending.Value;pending=null;
+            }
+            try{write(next);}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);}   // the read below tells whether the device is still there
+        }
+        await Task.Delay(settle);
+        lock(gate)if(asked!=version)return;
+        int? now=Read();
+        lock(gate)
+        {
+            if(asked!=version)return;
+            supported=now!=null;checkedAt=DateTime.UtcNow;
+            // A monitor may still be on its way and name the old level or one between: the chosen one stays, and the next ordinary read has the last word.
+            if(now is {} real && Math.Abs(real-level!.Value)<=1)level=real;
+        }
+    }
+
+    private int? Read(){try{return read();}catch(Exception ex) when(ex is not OutOfMemoryException){Trace.WriteLine(ex);return null;}}
+}
+
 // Reads and sets screen brightness for the brightness widget: WMI for built-in
 // panels, DDC/CI for external monitors. Both are slow, so all work is off the UI thread.
 internal static class DisplayBrightness
 {
     internal const string Unsupported="none";
-    private static readonly object Gate=new();
-    private static int? level;
-    private static bool? supported;
-    private static DateTime read;
-    private static bool reading,writing;
-    private static int? pending;
+    private static readonly BrightnessLevel Screen=new(()=>ReadWmi()??Monitors(null),percent=>{WriteWmi(percent);Monitors(percent);},TimeSpan.FromSeconds(1));
 
     // "" while the first read runs, "none" when no display can be controlled.
-    internal static string Value()
-    {
-        lock(Gate)
-        {
-            if(!reading && !writing && DateTime.UtcNow-read>TimeSpan.FromSeconds(20))
-            {
-                reading=true;
-                Task.Run(()=>
-                {
-                    int? now=ReadWmi()??Monitors(null);
-                    lock(Gate){level=now;supported=now!=null;read=DateTime.UtcNow;reading=false;}
-                });
-            }
-            return supported==false?Unsupported:level?.ToString()??"";
-        }
-    }
-
-    internal static void Set(int percent)
-    {
-        percent=Math.Clamp(percent,0,100);
-        lock(Gate)
-        {
-            level=percent;pending=percent;
-            if(writing)return;
-            writing=true;
-        }
-        Task.Run(()=>
-        {
-            while(true)
-            {
-                int next;
-                lock(Gate)
-                {
-                    if(pending==null){writing=false;read=DateTime.UtcNow;return;}
-                    next=pending.Value;pending=null;
-                }
-                WriteWmi(next);Monitors(next);
-            }
-        });
-    }
+    internal static string Value()=>Screen.Value();
+    internal static void Set(int percent)=>Screen.Set(percent);
 
     internal static int ToPercent(uint minimum,uint current,uint maximum)=>maximum<=minimum?0:(int)Math.Clamp(Math.Round((current-(double)minimum)*100/(maximum-minimum)),0,100);
     internal static uint FromPercent(uint minimum,int percent,uint maximum)=>maximum<=minimum?minimum:minimum+(uint)Math.Round((maximum-minimum)*Math.Clamp(percent,0,100)/100d);
