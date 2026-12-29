@@ -58,6 +58,21 @@ internal static class MayFinderStripDiagnostics
                     check("Plates: an item pulled down leaves the strip",!MayFinderLayout.Shows(s,"Network"));
                     s.MayFinderStripItems=MayFinderLayout.DefaultItems;s.MayFinderStripOrder=MayFinderLayout.DefaultOrder;await Apply();
                 }
+                // The ideas: glass under a maximized window, its buttons, and the empty place.
+                s.MayFinderWindowButtons=true;MayFinderLayout.Edit(s).Transparency=100;finder.DiagnosticStripCovered=true;app.ChangeSettings();finder.DiagnosticPositionCapsules();finder.DiagnosticEnvironment();await Settle(500);
+                check(layout+": under a maximized window a clear strip is glass again",finder.StripClear()==0);
+                var buttons=Diagnostics.Descendants(finder.TrafficWindow).Concat(Diagnostics.Descendants(finder.ToolsWindow)).OfType<Button>().Where(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith("strip-window-",StringComparison.Ordinal)&&b.IsVisible).ToArray();
+                check(layout+": the three window buttons stand beside the name",buttons.Length==3);Scene("window-buttons",new(.2,.03),0);
+                s.MayFinderSmartClear=false;app.ChangeSettings();check(layout+": without the switch only an uncovered strip stays clear",(finder.StripClear()==1)==(layout!=MayFinderLayout.Wings));
+                s.MayFinderSmartClear=true;s.MayFinderWindowButtons=false;MayFinderLayout.Edit(s).Transparency=0;finder.DiagnosticStripCovered=false;finder.DiagnosticEnvironment();await Apply();
+                var pressed=new System.Collections.Generic.List<ushort[]>();var keys=finder.StripKeys;finder.StripKeys=pressed.Add;
+                try
+                {
+                    check(layout+": a double click on an empty place shows the desktop, on an item it does not",finder.StripDoubleClick(finder.StripLeft!.Surface)&&!finder.StripDoubleClick(finder.StripRight!.Chip("Control"))&&pressed.Count==1&&pressed[0].SequenceEqual(new ushort[]{0x5B,0x44}));
+                    check(layout+": the wheel turns one desktop at a time",finder.StripWheel(-120)&&finder.StripWheel(-120)&&pressed.Count==2&&pressed[1][^1]==0x27);
+                    s.MayFinderGestures=false;check(layout+": switched off, the empty place does nothing",!finder.StripDoubleClick(finder.StripLeft.Surface)&&!finder.StripWheel(120));s.MayFinderGestures=true;await Settle(420);
+                }
+                finally{finder.StripKeys=keys;}
                 s.MayFinderStyle="Light";await Apply();Scene("white-look",new(.2,.03),0);
                 if(layout!=MayFinderLayout.Wings)check(layout+": every item is as wide as what it shows",new[]{finder.StripLeft!,finder.StripRight!}.All(side=>side.Chips.All(chip=>chip.Absent||Math.Abs(chip.Width-chip.Wanted(true))<.5)));
                 s.MayFinderStyle="Dark";await Apply();Scene("black-look",new(.82,.04),0);s.MayFinderStyle="Glass";await Apply();

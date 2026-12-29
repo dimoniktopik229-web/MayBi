@@ -55,6 +55,18 @@ internal static class QuickFindTests
             var top=StartDockLayout.Place(work,1,new(new(40,0,30,30),new(40,0,30,30),"Top","A"),"Top",size:new(480,700),lead:68);
             Assert(top.Pane.X==StartDockLayout.Edge&&top.Pane.Y==30+StartDockLayout.Gap,top.Pane.ToString());
         });
-        test("Search beside Start travels with profiles, resets and backups",()=>SettingPathTests.Follow((nameof(Settings.StartSearchBeside),false)));
+        test("Search beside Start finds copied texts and puts a question to May Ai first",()=>
+        {
+            var s=new Settings{StartSearchWeb=true,StartSearchAi=true};s.Normalize();
+            ClipItem[] clips=[new(){Text="Meeting with\r\nthe designer",Timestamp=DateTimeOffset.UtcNow.AddMinutes(-3)},new(){Kind="image",ImagePath="x"},new(){Text="Colour #F2A07C"}];
+            var copied=QuickFind.Find("designer",QuickFind.All,s,[],[],[],clips).Single(g=>g.Title=="You copied¦find").Rows;
+            Assert(copied.Length==1&&copied[0].Name=="Meeting with  the designer"&&ReferenceEquals(copied[0].Target,clips[0]),"The copied text is not found, or runs over several lines.");
+            Assert(QuickFind.Copied(clips).Length==2&&QuickFind.Copied(null).Length==0,"The latest copies are wrong.");
+            Assert(QuickFind.Find("how to take a screenshot",QuickFind.All,s,[],[],[],clips)[0].Title=="May Ai","A question does not come first.");
+            var plain=QuickFind.Find("designer",QuickFind.All,s,[],[],[],clips);Assert(plain[^1].Title=="Internet"&&plain[^2].Title=="May Ai","An ordinary word lost its order.");
+            s.StartSearchAi=false;Assert(QuickFind.Find("how to",QuickFind.All,s,[],[],[]).All(g=>g.Title!="May Ai"),"May Ai is offered although it is off.");
+            Assert(QuickFind.Question("когда выйдет фильм")&&QuickFind.Question("погода?")&&!QuickFind.Question("как")&&!QuickFind.Question("каталог фото"),"Questions are told apart wrongly.");
+        });
+        test("Search beside Start travels with profiles, resets and backups",()=>SettingPathTests.Follow((nameof(Settings.StartSearchBeside),false),(nameof(Settings.StartSearchClips),false),(nameof(Settings.StartSearchAi),false)));
     }
 }

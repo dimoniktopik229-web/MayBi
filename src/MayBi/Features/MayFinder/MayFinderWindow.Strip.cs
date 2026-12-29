@@ -34,6 +34,8 @@ internal sealed partial class MayFinderWindow
     {
         foreach(var side in new[]{traffic,tools})
         {
+            side.MouseLeftButtonDown+=(_,e)=>{if(e.ClickCount==2&&StripDoubleClick(e.OriginalSource))e.Handled=true;};
+            side.PreviewMouseWheel+=(_,e)=>{if(StripWheel(e.Delta))e.Handled=true;};
             side.MouseEnter+=(_,_)=>StripHover(side,true);side.MouseLeave+=(_,_)=>StripHover(side,false);
         }
     }
@@ -57,7 +59,7 @@ internal sealed partial class MayFinderWindow
             {
                 stripLeft=New(true,traffic);stripRight=New(false,tools);
             }
-            stripFaces=new();stripFaces.Language.Text=language.Text.Length>0?language.Text:"…";language=stripFaces.Language;stripProgramFor=new(-1);
+            stripFaces=new();stripFaces.Language.Text=language.Text.Length>0?language.Text:"…";language=stripFaces.Language;stripProgramFor=new(-1);stripFaces.Pressed=PressWindowButton;
             sources.Clear();
             Fill(stripLeft!,true);Fill(stripRight!,false);
         }
@@ -139,11 +141,11 @@ internal sealed partial class MayFinderWindow
 
     internal double StripClear()
     {
-        if(!Strip)return app.Settings.MayFinderCapsuleTransparency/100d;
+        bool smart=stripCovered&&app.Settings.MayFinderSmartClear;if(!Strip)return smart?0:app.Settings.MayFinderCapsuleTransparency/100d;
         var look=MayFinderLayout.Look(app.Settings);
         // Over a large window clear items could not be read, so there the strip is always glass.
         bool under=stripCovered&&(app.Settings.MayFinderLayout==MayFinderLayout.Wings||!look.Reserve||look.Hide);
-        return under?0:look.Transparency/100d;
+        return under||smart?0:look.Transparency/100d;
     }
     private void ApplyStripClear()
     {
@@ -179,10 +181,11 @@ internal sealed partial class MayFinderWindow
             (leftBehind,rightBehind)=next;ApplyStripClear();
         }),TaskScheduler.Default);
     }
+    internal void DiagnosticEnvironment(){if(!diagnostics)throw new InvalidOperationException("Strip fixtures require isolated diagnostics.");StripEnvironment(VisibilityCoordinator.For(app).Current,StripScreen());}
     private void StripEnvironment(VisibilitySnapshot snapshot,System.Windows.Forms.Screen screen)
     {
         bool covered=DiagnosticStripCovered??snapshot.Covers(screen,false,true);
-        if(covered!=stripCovered){stripCovered=covered;ArrangeStrip(true);ApplyStripClear();}
+        if(covered!=stripCovered){stripCovered=covered;ShowWindowButtons();ArrangeStrip(true);ApplyStripClear();}
         else QueueBehind();
     }
 
@@ -239,7 +242,49 @@ internal sealed partial class MayFinderWindow
         // With no window there is no item, as when everything is minimised.
         var chip=stripLeft?.Chip(MayFinderLayout.App)??stripRight?.Chip(MayFinderLayout.App);
         if(chip!=null)chip.Absent=name.Length==0;
+        ShowWindowButtons();
         if(renamed)ArrangeStrip(true);
+    }
+
+    // Only a maximized window has them: any other keeps its own title bar in plain sight.
+    private void ShowWindowButtons()
+    {
+        bool shown=app.Settings.MayFinderWindowButtons&&stripCovered&&(stripProgram!=null||diagnostics);
+        stripFaces.Buttons.Visibility=shown?Visibility.Visible:Visibility.Collapsed;
+    }
+    private void PressWindowButton(string id)
+    {
+        HidePanel();if(diagnostics||stripProgram is not {} window)return;
+        bool done=id switch{"minimize"=>DockWindowCatalog.Minimize(window),"close"=>DockWindowCatalog.Close(window),_=>Restore()};
+        if(!done)app.Notify(Localization.Text("Window"),Localization.Text("Could not change this window."));
+        bool Restore()
+        {
+            var actions=new MayFinderWindowActions(false);var target=actions.Capture(window.Handle);
+            return target!=null&&actions.Apply(target,MayFinderWindowAction.Restore).EndsWith("изменено",StringComparison.Ordinal);
+        }
+    }
+
+    // ---- An empty place of the strip
+
+    private long wheelAt;
+    internal Action<ushort[]> StripKeys {get;set;}=keys=>KeyChord.Press(keys);
+    private bool Gestures=>Strip&&app.Settings.MayFinderGestures&&app.Find?.IsOpen!=true;
+    private static bool OnItem(object? source)
+    {
+        for(var at=source as DependencyObject;at!=null;at=at is Visual?VisualTreeHelper.GetParent(at):LogicalTreeHelper.GetParent(at))if(at is Button)return true;
+        return false;
+    }
+    internal bool StripDoubleClick(object? source)
+    {
+        if(!Gestures||OnItem(source))return false;
+        HidePanel();StripKeys([0x5B,0x44]);return true;
+    }
+    internal bool StripWheel(int delta)
+    {
+        if(!Gestures||delta==0)return false;
+        // One turn of the wheel sends several notches; one desktop at a time is enough.
+        if(Environment.TickCount64-wheelAt<400)return true;
+        wheelAt=Environment.TickCount64;HidePanel();StripKeys([0x11,0x5B,(ushort)(delta<0?0x27:0x25)]);return true;
     }
 
     // ---- Panels

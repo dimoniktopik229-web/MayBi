@@ -93,6 +93,7 @@ internal sealed partial class MayFinderWindow
         var snapshot=visibility.Current;if(snapshot.ExternalForeground!=IntPtr.Zero)lastExternal=snapshot.ExternalForeground;
         var foreground=snapshot.RuleWindow;var frame=snapshot.Frame;
         if(Strip){HideStrip(snapshot);return;}
+        if(app.Settings.MayFinderCapsuleTransparency>0)StripEnvironment(snapshot,StripScreen());
         foreach(var capsule in new[]{traffic,tools})
         {
             if(!capsule.IsLoaded||capsule.Content is not FrameworkElement surface)continue;
