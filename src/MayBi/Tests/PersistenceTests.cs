@@ -123,6 +123,10 @@ internal static class PersistenceTests
             Assert(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(settings,null),new Settings(),out _).ClipboardKeepCount==100);
             PreferenceReset.Reset(store,settings,"Clipboard");Assert(settings.ClipboardKeepCount==50 && settings.ClipboardExcludedApps.Count==0 && settings.ClipboardTemporaryMinutes==10);
             PreferenceReset.Restore(store,settings);Assert(settings.ClipboardKeepCount==100 && settings.ClipboardExcludedApps.Count==1);
+            // An older backup deletes nothing from the history and records nothing that is kept out of it now.
+            store.Save("preference-backup",new Settings{Width=333,ClipboardKeepCount=50,ClipboardSkipPasswords=false});settings.ClipboardSkipPasswords=true;
+            PreferenceReset.Restore(store,settings);
+            Assert(settings.Width==333 && settings.ClipboardKeepCount==100 && settings.ClipboardSkipPasswords && settings.ClipboardExcludedApps.SequenceEqual(new[]{"synthetic-vault.exe"}));
             Assert(!PreferenceReset.Summary(null).Contains("Clipboard: ",StringComparison.Ordinal) && PreferenceReset.Summary(null).Contains("clipboard capture/history",StringComparison.Ordinal));
         });
         test("Reset category map covers all resettable preferences exactly once",()=>

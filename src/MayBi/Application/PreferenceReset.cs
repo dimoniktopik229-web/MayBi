@@ -182,6 +182,9 @@ internal static class PreferenceReset
         // A setting the backup doesn't know keeps its present value. Only the
         // window material differs: a backup without it is from the time of the solid window.
         foreach(string key in Keys(null))if(key==nameof(Settings.SettingsMaterial)||json.RootElement.TryGetProperty(key,out _))Copy(restored,candidate,key);
+        // The clipboard history is not in the backup, so an older choice must not delete from it or record what is kept out of it now.
+        candidate.ClipboardKeepCount=Math.Max(candidate.ClipboardKeepCount,target.ClipboardKeepCount);candidate.ClipboardSkipPasswords|=target.ClipboardSkipPasswords;
+        candidate.ClipboardExcludedApps=candidate.ClipboardExcludedApps.Union(target.ClipboardExcludedApps,StringComparer.OrdinalIgnoreCase).ToList();
         candidate.SurfaceAccents=restored.SurfaceAccents;candidate.ThemeMigrated=restored.ThemeMigrated;
         candidate.Normalize();return candidate;
     }
