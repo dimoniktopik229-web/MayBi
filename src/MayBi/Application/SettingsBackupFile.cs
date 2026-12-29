@@ -15,12 +15,20 @@ internal static class SettingsBackupFile
     internal const int MaxBytes=4*1024*1024;
     private const string Format="maybi.backup.v1";
     private static readonly JsonSerializerOptions Pretty=new(){WriteIndented=true};
+    // Written by MayBi while it is used, not chosen: what was opened, shown or picked and when, and the dock layouts
+    // that were replaced, with the apps in them. Such records stay on the computer they come from; a file made by
+    // an older version may still hold them.
+    private static readonly HashSet<string> LocalHistory=new(StringComparer.Ordinal)
+    {
+        nameof(Settings.MayDockLibraryUsage),nameof(Settings.MayDockLibraryAddedAt),nameof(Settings.WallpaperRecent),nameof(Settings.RecentColors),
+        nameof(Settings.PresetScheduleLastAppliedRule),nameof(Settings.MayDockPreviousLayout),nameof(Settings.MayDockPreviousLibraryLayout),nameof(Settings.MayDockLibraryIconImportUndo),
+    };
 
     internal static string Export(Settings settings,string? category)
     {
         if(category!=null&&!PreferenceReset.Categories.ContainsKey(category))throw new ArgumentException("Unknown settings section.",nameof(category));
         var values=new SortedDictionary<string,JsonElement>(StringComparer.Ordinal);
-        foreach(string key in PreferenceReset.KeysFor(category))
+        foreach(string key in PreferenceReset.KeysFor(category).Where(key=>!LocalHistory.Contains(key)))
         {
             var property=typeof(Settings).GetProperty(key);
             if(property==null||!property.CanRead)continue;
@@ -46,7 +54,7 @@ internal static class SettingsBackupFile
         applied=0;
         foreach(var entry in values.EnumerateObject())
         {
-            if(!allowed.Contains(entry.Name))continue;
+            if(!allowed.Contains(entry.Name)||LocalHistory.Contains(entry.Name))continue;
             var property=typeof(Settings).GetProperty(entry.Name);
             if(property==null||!property.CanWrite)continue;
             object? value;
