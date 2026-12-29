@@ -10,8 +10,21 @@ using System.Windows.Input;
 
 namespace MayBi;
 
+// The searches that are switched on. An open search asks again as soon as they change.
+internal readonly record struct StartSearchSources(bool Apps,bool Files)
+{
+    internal static StartSearchSources Of(Settings settings)=>new(settings.StartSearchApps,settings.StartSearchEverything);
+}
 internal static class StartAppSearch
 {
+    // The programs known from before answer at once, however old they are; installs and uninstalls since then
+    // arrive with the background read. With programs switched off nobody asks the shared list from here.
+    internal static async Task Load(SharedAppCatalog catalog,Func<bool> wanted,Action<IReadOnlyList<InstalledApp>> show,CancellationToken token)
+    {
+        if(!wanted())return;
+        if(catalog.Known is {} known)show(known);
+        show(await catalog.FreshAsync(token));
+    }
     internal static InstalledApp[] Match(IEnumerable<InstalledApp> apps,string query)=>Match(apps,new StartSearchQuery(query));
     internal static InstalledApp[] Match(IEnumerable<InstalledApp> apps,StartSearchQuery query,IReadOnlyDictionary<string,string>? preferred=null)
     {
@@ -35,7 +48,7 @@ internal sealed partial class CornerStartWindow
     private IReadOnlyList<InstalledApp> installedApps=Array.Empty<InstalledApp>();
     private string[] fileResults=Array.Empty<string>();
     private string fileQuery="",fileStatus="";
-    private bool searchEverythingEnabled;
+    private StartSearchSources searchSources;
     private Action? firstSearchAction;
     private readonly List<(string Identity,Button Button)> searchRows=new();
     private string renderedQuery="";
@@ -50,11 +63,11 @@ internal sealed partial class CornerStartWindow
     }
     private void RefreshSearchSettings()
     {
-        if(opened && search.Text.Trim().Length>0 && searchEverythingEnabled!=app.Settings.StartSearchEverything)QueueSearch();
+        if(opened && search.Text.Trim().Length>0 && searchSources!=StartSearchSources.Of(app.Settings))QueueSearch();
     }
     private void QueueSearch()
     {
-        CancelSearchRequest();searchEverythingEnabled=app.Settings.StartSearchEverything;
+        CancelSearchRequest();searchSources=StartSearchSources.Of(app.Settings);
         // A new request must not display file paths/status left by an earlier visit to the same query.
         fileQuery=fileStatus="";fileResults=Array.Empty<string>();
         string query=search.Text.Trim();if(query.Length==0 || !opened)return;
@@ -77,18 +90,13 @@ internal sealed partial class CornerStartWindow
     private async Task LoadAppResults(string query,CancellationToken token)
     {
         if(diagnostic)return;
-        // The programs known from before answer at once, however old they are. Installs and uninstalls
-        // since then arrive with the background read, and only a real difference draws the rows again.
-        var catalog=SharedAppCatalog.Current;
-        Show(catalog.Known);
-        IReadOnlyList<InstalledApp> found;
-        try{found=await catalog.FreshAsync(token);}
+        try{await StartAppSearch.Load(SharedAppCatalog.Current,()=>app.Settings.StartSearchApps,Show,token);}
         catch(OperationCanceledException){throw;}
-        catch(Exception ex){if(!disposed)app.Store.Log(ex);return;}
-        Show(found);
-        void Show(IReadOnlyList<InstalledApp>? apps)
+        catch(Exception ex){if(!disposed)app.Store.Log(ex);}
+        // Only a real difference draws the rows again.
+        void Show(IReadOnlyList<InstalledApp> apps)
         {
-            if(apps==null || !CurrentSearch(query,token) || SharedAppCatalog.Same(installedApps,apps))return;
+            if(!CurrentSearch(query,token) || SharedAppCatalog.Same(installedApps,apps))return;
             installedApps=apps;RenderEntries();
         }
     }
