@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 
 namespace MayBi;
@@ -20,10 +21,17 @@ internal sealed record MediaTimelineItem(Guid Id, string Path, MediaTimelineKind
     internal double PlaybackSeconds => DurationSeconds / (Effects?.Speed ?? 1);
 }
 
+// The message is the English key of the status line.
+internal sealed class MediaTimelineLimitException(string message) : InvalidOperationException(message);
+
 internal sealed class MediaTimelineProject
 {
     internal const double MinimumDuration = .1;
+    // The number of clips keeps drawing, preview and export quick, so it bounds what can be added. The size
+    // bounds the file. Older versions could save more clips within that size, and those files must still open.
+    internal const int MaximumItems = 1000, MaximumBytes = 2 * 1024 * 1024;
     private MediaTimelineItem[] items = [];
+    private string? serialized;
     private readonly Stack<MediaTimelineItem[]> undo = new(), redo = new();
     internal IReadOnlyList<MediaTimelineItem> Items => Array.AsReadOnly(items);
     internal bool CanUndo => undo.Count > 0;
@@ -148,21 +156,23 @@ internal sealed class MediaTimelineProject
     internal bool Undo()
     {
         if (!CanUndo) return false;
-        redo.Push(items); items = undo.Pop(); Changed?.Invoke(); return true;
+        redo.Push(items); items = undo.Pop(); serialized = null; Changed?.Invoke(); return true;
     }
     internal bool Redo()
     {
         if (!CanRedo) return false;
-        undo.Push(items); items = redo.Pop(); Changed?.Invoke(); return true;
+        undo.Push(items); items = redo.Pop(); serialized = null; Changed?.Invoke(); return true;
     }
 
-    internal string Snapshot() => JsonSerializer.Serialize(items);
+    internal string Snapshot() => serialized ??= JsonSerializer.Serialize(items);
+    internal static bool Fits(string document) => Encoding.UTF8.GetByteCount(document) <= MaximumBytes;
+    // Null when the text is not a list of valid clips with their own identities. Files and snapshots are read by this one rule.
+    internal static MediaTimelineItem[]? Read(string document) =>
+        JsonSerializer.Deserialize<MediaTimelineItem[]>(document) is { } read && read.All(i => i != null && IsValid(i)) &&
+        read.Select(i => i.Id).Distinct().Count() == read.Length ? read : null;
     internal bool Restore(string snapshot, bool clearHistory = false)
     {
-        var next = JsonSerializer.Deserialize<MediaTimelineItem[]>(snapshot) ?? throw new ArgumentException("Empty timeline snapshot.");
-        if (next.Length > 1000 || next.Any(i => i == null || !IsValid(i)) || next.Select(i => i.Id).Distinct().Count() != next.Length)
-            throw new ArgumentException("Invalid timeline snapshot.");
-        Commit(next, clearHistory); return true;
+        Commit(Read(snapshot) ?? throw new ArgumentException("Invalid timeline snapshot."), clearHistory, limited: false); return true;
     }
     internal static bool IsValid(MediaTimelineItem i) => Enum.IsDefined(i.Kind) && i.Id != Guid.Empty &&
         double.IsFinite(i.SourceSeconds) && double.IsFinite(i.InSeconds) && double.IsFinite(i.OutSeconds) &&
@@ -190,8 +200,11 @@ internal sealed class MediaTimelineProject
         if (items[index] == item) return false;
         var next = (MediaTimelineItem[])items.Clone(); next[index] = item; Commit(next); return true;
     }
-    private void Commit(MediaTimelineItem[] next, bool clearHistory = false)
+    private void Commit(MediaTimelineItem[] next, bool clearHistory = false, bool limited = true)
     {
+        // Checked before anything changes: a refused edit leaves the project and its undo steps as they were.
+        if (limited && next.Length > items.Length && next.Length > MaximumItems)
+            throw new MediaTimelineLimitException("A timeline holds up to 1000 clips. Remove some of them first.");
         int[] videoPositions = next.Select((item, index) => (item, index)).Where(p => p.item.Kind == MediaTimelineKind.Video).Select(p => p.index).ToArray();
         double offset = 0;
         for (int video = 0; video < videoPositions.Length; video++)
@@ -210,8 +223,12 @@ internal sealed class MediaTimelineProject
         }
         if (next.Any(i => !double.IsFinite(i.OffsetSeconds + i.PlaybackSeconds)))
             throw new ArgumentException("The timeline duration is outside the supported range.");
+        string document = JsonSerializer.Serialize(next);
+        // An edit that makes an oversized project smaller stays possible.
+        if (limited && !Fits(document) && document.Length > Snapshot().Length)
+            throw new MediaTimelineLimitException("This project exceeds the 2 MiB project limit.");
         if (clearHistory) undo.Clear();
         else undo.Push(items);
-        redo.Clear(); items = next; Changed?.Invoke();
+        redo.Clear(); items = next; serialized = document; Changed?.Invoke();
     }
 }

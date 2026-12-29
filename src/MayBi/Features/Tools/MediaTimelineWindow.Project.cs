@@ -12,7 +12,6 @@ namespace MayBi;
 
 internal sealed partial class MediaTimelineWindow
 {
-    internal const int MaximumProjectBytes = 2 * 1024 * 1024;
     private string savedProjectSnapshot = "[]";
     private string? projectPath;
     private bool projectFileBusy;
@@ -27,10 +26,8 @@ internal sealed partial class MediaTimelineWindow
 
     internal static MediaTimelineItem[] ValidateProjectDocument(string json)
     {
-        if (Encoding.UTF8.GetByteCount(json) > MaximumProjectBytes) throw new InvalidDataException();
-        var items = JsonSerializer.Deserialize<MediaTimelineItem[]>(json) ?? throw new InvalidDataException();
-        if (items.Length > 1000 || items.Any(i => i == null || !MediaTimelineProject.IsValid(i)) || items.Select(i => i.Id).Distinct().Count() != items.Length)
-            throw new InvalidDataException();
+        if (!MediaTimelineProject.Fits(json)) throw new InvalidDataException();
+        var items = MediaTimelineProject.Read(json) ?? throw new InvalidDataException();
         foreach (var item in items.Where(i => i.Kind != MediaTimelineKind.Text))
             if (!Path.IsPathFullyQualified(item.Path) || item.Path.StartsWith("\\\\", StringComparison.Ordinal) || item.Path.StartsWith("//", StringComparison.Ordinal))
                 throw new InvalidDataException();
@@ -51,7 +48,7 @@ internal sealed partial class MediaTimelineWindow
             string json;
             using (var stream = new FileStream(picker.FileName, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous))
             {
-                if (stream.Length > MaximumProjectBytes) throw new InvalidDataException();
+                if (stream.Length > MediaTimelineProject.MaximumBytes) throw new InvalidDataException();
                 using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                 json = await reader.ReadToEndAsync(token);
             }
@@ -104,7 +101,7 @@ internal sealed partial class MediaTimelineWindow
             status.Text = string.Format(Localization.DisplayCulture, Localization.Text("Project opened. Missing source files: {0}."), missing); status.Foreground = Muted;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or JsonException or NotSupportedException or FormatException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException or JsonException or NotSupportedException or FormatException)
         { if (!closed) SetStatus("Could not open this project. Choose a valid local project under 2 MiB.", true); }
         finally { projectFileBusy = false; importing = false; }
     }
@@ -122,7 +119,10 @@ internal sealed partial class MediaTimelineWindow
         if (!string.Equals(Path.GetExtension(picker.FileName), ".maybi-timeline", StringComparison.OrdinalIgnoreCase))
         { SetStatus("Choose a .maybi-timeline project file.", true); return; }
         string snapshot = project.Snapshot();
-        if (Encoding.UTF8.GetByteCount(snapshot) > MaximumProjectBytes) { SetStatus("This project exceeds the 2 MiB project limit.", true); return; }
+        if (!MediaTimelineProject.Fits(snapshot)) { SetStatus("This project exceeds the 2 MiB project limit.", true); return; }
+        // A file is written only when opening it again would accept it.
+        try { ValidateProjectDocument(snapshot); }
+        catch (InvalidDataException) { SetStatus("Could not save this project. Choose a writable folder and a new file name.", true); return; }
         string destination = Path.GetFullPath(picker.FileName);
         string temporary = Path.Combine(Path.GetDirectoryName(destination)!, ".maybi-project-" + Guid.NewGuid().ToString("N") + ".tmp");
         projectFileBusy = true; bool created = false;

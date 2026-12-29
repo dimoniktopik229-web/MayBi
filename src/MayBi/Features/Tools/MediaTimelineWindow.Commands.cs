@@ -31,7 +31,7 @@ internal sealed partial class MediaTimelineWindow
         importing = true;
         var token = lifetime.Token;
         StopPlayback(); SetStatus("Reading media…");
-        int added = 0, rejected = 0;
+        int added = 0, rejected = 0; string? limit = null;
         try
         {
             foreach (var rawPath in paths.Take(100))
@@ -73,11 +73,13 @@ internal sealed partial class MediaTimelineWindow
                     selectedId = id; added++;
                 }
                 catch (OperationCanceledException) { throw; }
+                catch (MediaTimelineLimitException ex) { limit = ex.Message; break; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or FormatException or System.Runtime.InteropServices.COMException)
                 { rejected++; }
             }
             if (closed) return;
             RenderBin(); RenderInspector(); RenderTimeline();
+            if (limit != null) { SetStatus(limit, true); return; }
             status.Text = string.Format(Localization.DisplayCulture, Localization.Text("Imported: {0}. Unsupported or unavailable: {1}."), added, rejected);
             status.Foreground = rejected > 0 && added == 0 ? MediaPalette.Error : Muted;
         }
@@ -125,6 +127,7 @@ internal sealed partial class MediaTimelineWindow
             Guid id = project.Add(asset.Path, asset.Kind, asset.Seconds, asset.Kind == MediaTimelineKind.Audio ? playhead : 0);
             Select(id); SetStatus("Media inserted into the timeline.");
         }
+        catch (MediaTimelineLimitException ex) { SetStatus(ex.Message, true); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         { SetStatus("Could not insert this media.", true); }
     }
@@ -176,7 +179,9 @@ internal sealed partial class MediaTimelineWindow
 
     private void AddText()
     {
-        var id = project.AddText(Localization.Text("Your title"), playhead, 4);
+        Guid id;
+        try { id = project.AddText(Localization.Text("Your title"), playhead, 4); }
+        catch (MediaTimelineLimitException ex) { SetStatus(ex.Message, true); return; }
         Select(id); clipTitle.Focus(); clipTitle.SelectAll(); SetStatus("Text added. Edit its caption in Clip properties.");
     }
 
@@ -193,6 +198,7 @@ internal sealed partial class MediaTimelineWindow
     {
         snapshot ??= project.Items.ToArray();
         if (exportCancellation != null || closed || snapshot.Length == 0) return;
+        if (snapshot.Length > MediaTimelineProject.MaximumItems) { SetStatus("A timeline holds up to 1000 clips. Remove some of them first.", true); return; }
         bool editRender = NeedsRenderedTimeline(snapshot);
         if (File.Exists(destination)) { SetStatus("Choose a new file name to save a copy.", true); return; }
         StopPlayback();

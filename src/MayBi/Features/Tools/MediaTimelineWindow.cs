@@ -227,6 +227,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
             if (action()) SetStatus(success);
             else SetStatus("This change is not available for the selected clip.", true);
         }
+        catch (MediaTimelineLimitException ex) { SetStatus(ex.Message, true); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         { SetStatus("The clip settings are invalid. Check the time range and try again.", true); }
     }

@@ -6,8 +6,41 @@ namespace MayBi;
 
 internal static class MediaTimelineProjectTests
 {
+    private static void Assert(bool condition, string reason) { if (!condition) throw new Exception(reason); }
+    private static string Captions(int count) => JsonSerializer.Serialize(Enumerable.Range(0, count).Select(i =>
+        new MediaTimelineItem(Guid.NewGuid(), "", MediaTimelineKind.Text, 2, 0, 2, i, "Caption " + i)));
+    private static bool Refused(Action edit) { try { edit(); return false; } catch (InvalidOperationException) { return true; } }
+
     internal static void Run(Action<string, Action> test)
     {
+        test("A timeline refuses the clip that would make its project file unreadable and keeps the project and undo", () =>
+        {
+            var project = new MediaTimelineProject(); project.Restore(Captions(998), clearHistory: true);
+            var audio = project.Add("C:\\synthetic.wav", MediaTimelineKind.Audio, 5);
+            Assert(MediaTimelineWindow.ValidateProjectDocument(project.Snapshot()).Length == 999, "999 clips did not reopen.");
+            project.AddText("The last one", 0, 2); string full = project.Snapshot(); int changes = 0; project.Changed += () => changes++;
+            Assert(MediaTimelineWindow.ValidateProjectDocument(full).Length == 1000, "1000 clips did not reopen.");
+            Assert(Refused(() => project.AddText("One more", 0, 2)) && Refused(() => project.Add("C:\\b.mp4", MediaTimelineKind.Video, 5)) && Refused(() => project.Split(audio, 2)), "Clip 1001 was accepted.");
+            Assert(project.Snapshot() == full && changes == 0 && project.CanUndo && !project.CanRedo, "A refused clip changed the project.");
+            Assert(project.Undo() && project.Items.Count == 999 && project.Undo() && project.Items.Count == 998 && project.Redo() && project.Redo() && project.Snapshot() == full, "Undo was lost after a refusal.");
+            Assert(project.Change(audio, 3, .5) && project.Remove(audio) && project.AddText("Again", 0, 2) != Guid.Empty, "A full project cannot be edited.");
+        });
+        test("A timeline refuses an edit that would push its project file over 2 MiB", () =>
+        {
+            var project = new MediaTimelineProject(); var first = project.AddText("x", 0, 2); var second = project.AddText("y", 0, 2);
+            string Title(int extra) => new('x', MediaTimelineProject.MaximumBytes - project.Snapshot().Length + project.Items[0].Title.Length + extra);
+            string exact = Title(0), over = Title(1);
+            Assert(project.Change(first, 0, 1, exact) && project.Snapshot().Length == MediaTimelineProject.MaximumBytes && MediaTimelineWindow.ValidateProjectDocument(project.Snapshot()).Length == 2, "A project of exactly 2 MiB did not reopen.");
+            string full = project.Snapshot();
+            Assert(Refused(() => project.Change(first, 0, 1, over)) && Refused(() => project.AddText("z", 0, 2)) && project.Snapshot() == full, "A project over 2 MiB was accepted.");
+            Assert(project.Change(first, 0, 1, "short") && project.Undo() && project.Snapshot() == full, "A project at the limit cannot be made smaller.");
+        });
+        test("A timeline project saved by an older version with more than 1000 clips opens with every clip", () =>
+        {
+            string old = Captions(1200); var project = new MediaTimelineProject();
+            Assert(MediaTimelineWindow.ValidateProjectDocument(old).Length == 1200 && project.Restore(old, clearHistory: true) && project.Items.Count == 1200 && project.Snapshot() == old, "Clips of an older project were lost.");
+            Assert(Refused(() => project.AddText("More", 0, 2)) && project.Change(project.Items[5].Id, 9, 1, "Edited") && project.Remove(project.Items[0].Id) && MediaTimelineWindow.ValidateProjectDocument(project.Snapshot()).Length == 1199, "An older project cannot be edited and saved again.");
+        });
         test("Media timeline edits effects and crop without touching the source and undoes each edit", () =>
         {
             var project = new MediaTimelineProject();

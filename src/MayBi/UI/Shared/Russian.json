@@ -9917,6 +9917,7 @@
   "This timeline has unsaved changes. Open another project and replace them?": "В проекте есть несохранённые изменения. Открыть другой проект?",
   "Project opened. Missing source files: {0}.": "Проект открыт. Отсутствует исходных файлов: {0}.",
   "Could not open this project. Choose a valid local project under 2 MiB.": "Не удалось открыть проект. Выберите файл проекта размером до 2 МиБ.",
+  "A timeline holds up to 1000 clips. Remove some of them first.": "В проекте может быть не больше 1000 клипов. Сначала удалите лишние.",
   "This project exceeds the 2 MiB project limit.": "Размер проекта превышает 2 МиБ.",
   "Project saved as a new copy. Source media files were not changed.": "Проект сохранён в новую копию. Исходные медиафайлы сохранены.",
   "Could not save this project. Choose a writable folder and a new file name.": "Не удалось сохранить проект. Выберите доступную папку и новое имя.",
