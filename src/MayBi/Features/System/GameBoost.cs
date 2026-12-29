@@ -155,12 +155,13 @@ internal sealed class GameBoost:IDisposable
         if(s.GameBoostHighPriority&&gameProcess>0)
         {
             // A game started as administrator (often one with anti-cheat) cannot be read or changed from a normal-rights MayBi.
-            if(system.Priority(gameProcess,system.Started(gameProcess)) is {} priority)
+            long started=system.Started(gameProcess);
+            if(system.Priority(gameProcess,started) is {} priority)
             {
-                if(priority<HighPriority)
+                if(BelowHigh(priority))
                 {
-                    Write(()=>{journal.GameProcess=gameProcess;journal.GameStarted=system.Started(gameProcess);journal.GamePriority=priority;});
-                    system.SetPriority(gameProcess,journal.GameStarted,HighPriority);
+                    Write(()=>{journal.GameProcess=gameProcess;journal.GameStarted=started;journal.GamePriority=priority;});
+                    system.SetPriority(gameProcess,started,HighPriority);
                 }
             }
             else if(!system.Elevated)notes.Add("The game runs as administrator, so its priority needs administrator rights too.");
@@ -195,7 +196,9 @@ internal sealed class GameBoost:IDisposable
         Persist();
     }
 
-    internal const int HighPriority=128;
+    internal const int HighPriority=(int)ProcessPriorityClass.High;
+    // Windows' codes for these classes do not rise with the class (BelowNormal is 16384), so they are named, never compared.
+    internal static bool BelowHigh(int priority)=>(ProcessPriorityClass)priority is ProcessPriorityClass.Idle or ProcessPriorityClass.BelowNormal or ProcessPriorityClass.Normal or ProcessPriorityClass.AboveNormal;
     internal const string StillOpen="An app asks about unsaved work, so it stays open.";
     // Apps of this session that did not close, known before the report reaches the interface.
     private System.Collections.Concurrent.ConcurrentDictionary<string,bool> stayedOpen=new();
@@ -616,13 +619,13 @@ internal sealed class WindowsGameBoostSystem:IGameBoostSystem
     // The process must be the same one that started the session, not a later one with a reused id.
     public int? Priority(int process,long started)
     {
-        try{using var p=Process.GetProcessById(process);return started!=0&&p.StartTime.ToFileTimeUtc()!=started?null:(int)p.PriorityClass;}
+        try{using var p=Process.GetProcessById(process);return started==0||p.StartTime.ToFileTimeUtc()!=started?null:(int)p.PriorityClass;}
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or Win32Exception){return null;}
     }
 
     public void SetPriority(int process,long started,int priority)
     {
-        try{using var p=Process.GetProcessById(process);if(started==0||p.StartTime.ToFileTimeUtc()==started)p.PriorityClass=(ProcessPriorityClass)priority;}
+        try{using var p=Process.GetProcessById(process);if(started!=0&&p.StartTime.ToFileTimeUtc()==started)p.PriorityClass=(ProcessPriorityClass)priority;}
         catch(Exception ex) when(ex is ArgumentException or InvalidOperationException or Win32Exception){}
     }
 

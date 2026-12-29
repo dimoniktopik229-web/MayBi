@@ -15,6 +15,7 @@ internal static class GameBoostTests
         internal readonly List<string> Opened=new();
         internal readonly HashSet<string> Apps=new(StringComparer.OrdinalIgnoreCase){"Discord"};
         internal int GamePriority=32;
+        internal long GameStarted=1;
         public int? ReadDword(string key,string name)=>Values.TryGetValue((key,name),out int v)?v:null;
         public void WriteDword(string key,string name,int? value){if(value is {} v)Values[(key,name)]=v;else Values.Remove((key,name));}
         public string? ActivePowerScheme()=>Scheme;
@@ -36,9 +37,9 @@ internal static class GameBoostTests
         public void OpenApp(string path,string arguments=""){if(OpenFails)throw new System.ComponentModel.Win32Exception(5);Opened.Add(path+arguments);Apps.Add(System.IO.Path.GetFileNameWithoutExtension(path));}
         public string? OneDrive()=>null;
         public void StopOneDrive(string path){}
-        public int? Priority(int process,long started)=>PriorityHidden?null:GamePriority;
-        public void SetPriority(int process,long started,int priority)=>GamePriority=priority;
-        public long Started(int process)=>1;
+        public int? Priority(int process,long started)=>PriorityHidden||started!=GameStarted?null:GamePriority;
+        public void SetPriority(int process,long started,int priority){if(started==GameStarted)GamePriority=priority;}
+        public long Started(int process)=>GameStarted;
         public bool TrimStandby()=>Elevated;
         public bool? ClientAnimation {get;set;}=true;
         public int? WindowAnimation {get;set;}=1;
@@ -87,6 +88,7 @@ internal static class GameBoostTests
         admin.Begin(new Settings{GameBoostEnabled=true,GameBoostHighPriority=true},4242);
         check("Game mode says why an administrator game keeps its priority",admin.Notes.Count==1&&admin.Notes[0].Contains("administrator")&&guarded.GamePriority==32);
         admin.Restore();
+        Priorities(check);
         Unfinished(check);
         check("Game mode explains anti-cheat recognition",GameBoostRuntime.Explain("Anti-cheat")=="Protected by anti-cheat");
         check("Game mode app list accepts names and paths",GameBoostPolicy.Parse("Discord.exe, \"C:\\Steam\\steam.exe\";;spotify").SequenceEqual(new[]{"Discord","steam","spotify"}));
@@ -110,6 +112,22 @@ internal static class GameBoostTests
         check("A preset names the areas it changes and nothing when it matches",
             SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(SettingsPresetPolicy.Capture(new Settings{Width=200}))!).SequenceEqual(new[]{"Island","Performance"})&&
             SettingsPresetPolicy.Changes(saved,SettingsPresetPolicy.Read(presets.Presets[0].Snapshot)!).Count==0);
+    }
+
+    private static void Priorities(Action<string,bool> check)
+    {
+        var high=new Settings{GameBoostEnabled=true,GameBoostHighPriority=true};
+        bool raised=true,left=true;
+        foreach(var (own,playing) in new[]{(64,128),(16384,128),(32,128),(32768,128),(128,128),(256,256)})
+        {
+            var fake=new FakeSystem{GamePriority=own};var boost=new GameBoost(fake,()=>null,_=>{});
+            boost.Begin(high,4242);raised&=fake.GamePriority==playing;boost.Restore();left&=fake.GamePriority==own;
+        }
+        check("Game mode raises every class below High and leaves High and Realtime alone",raised);
+        check("Each game gets its own priority class back",left);
+        var reused=new FakeSystem{GamePriority=16384};var first=new GameBoost(reused,()=>null,_=>{});
+        first.Begin(high,4242);reused.GameStarted=2;reused.GamePriority=32;first.Restore();
+        check("A later process with the game's id keeps its own priority",reused.GamePriority==32);
     }
 
     // The restore journal keeps every step until Windows has confirmed it.
