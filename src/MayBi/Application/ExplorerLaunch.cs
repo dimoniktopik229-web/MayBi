@@ -32,9 +32,20 @@ internal static class ExplorerLaunch
         return provider == "Explorer" || ProviderExecutable(provider) != null;
     }
 
-    private static bool Dispatch(string provider, string? target, bool reveal)
+    // What really opens: a file manager that is not installed any more hands over to Windows Explorer.
+    internal static string Opens(string? provider, Func<string, bool> available)
     {
         provider = ExplorerShellCommand.NormalizeProvider(provider);
+        return available(provider) ? provider : "Explorer";
+    }
+
+    // What opens folders in Windows with these settings.
+    internal static string OpensFolders(Settings settings, Func<string, bool> available) =>
+        settings.ExplorerReplacementEnabled ? Opens(settings.FileManagerProvider, available) : "Explorer";
+
+    private static bool Dispatch(string provider, string? target, bool reveal)
+    {
+        provider = Opens(provider, IsProviderAvailable);
         if (target != null && ExplorerShellCommand.IsFileSystemPath(target) &&
             (reveal ? !File.Exists(target) && !Directory.Exists(target) : !Directory.Exists(target))) return false;
         return ExplorerShellCommand.DispatchProvider(provider, ProviderExecutable(provider), target, reveal, ExplorerShellCommand.TryStart);
