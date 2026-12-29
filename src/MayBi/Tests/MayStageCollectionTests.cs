@@ -8,6 +8,7 @@ namespace MayBi;
 
 internal static class MayStageCollectionTests
 {
+    private sealed class StageGhost:IDisposable{internal int Ended;public void Dispose()=>Ended++;}
     internal static void Run(Action<string,Action> test)
     {
         static void Assert(bool value,string message){if(!value)throw new Exception(message);}
@@ -70,6 +71,24 @@ internal static class MayStageCollectionTests
                 var card=MayStageWindow.CardLayout.Create(200,left,1600,1000,600,true) with{Stack=true,StackCount=count};var rear=card.Layers;
                 Assert(rear.Length==Math.Min(2,count-1)&&rear.All(r=>r.Size==card.Frame.Size&&r.Left>=0&&r.Right<=card.Width+.001&&r.Top>=0),"The windows behind leave the card.");
                 Assert(rear[^1].Top<card.Frame.Top&&(left?rear[^1].Right>card.Frame.Right:rear[^1].Left<card.Frame.Left),"The window behind does not stick out up and to the side.");
+            }
+        });
+        test("A Stage drag shows a simple picture at once and changes to the live one only while it goes on",()=>
+        {
+            foreach(string end in new[]{"ready","failed","released","prompt"})
+            {
+                var ready=new System.Threading.Tasks.TaskCompletionSource<bool>();var live=new StageGhost();int simple=0,shown=0;
+                var posted=new System.Collections.Concurrent.BlockingCollection<Action>();
+                if(end=="prompt")ready.SetResult(true);
+                var clock=System.Diagnostics.Stopwatch.StartNew();var drag=new StageDragPresentation(live,ready.Task,posted.Add);
+                drag.ShowSimple(()=>{shown++;simple++;return ()=>simple--;});
+                Assert(clock.ElapsedMilliseconds<200,"The interface waited for the live picture.");
+                Assert(shown==(end=="prompt"?0:1)&&drag.Live==(end=="prompt"),"The picture did not appear at once, or twice.");
+                if(end=="released"){drag.Dispose();Assert(live.Ended==1&&simple==0,"A release left a picture behind.");}
+                if(end!="prompt")ready.SetResult(end!="failed");
+                Assert(posted.TryTake(out var change,5000),"The change never came to the interface.");change!();
+                Assert(end switch{"failed"=>simple==1&&live.Ended==1&&!drag.Live,"released"=>simple==0&&live.Ended==1&&!drag.Live,_=>simple==0&&live.Ended==0&&drag.Live},"The wrong picture stayed: "+end);
+                drag.Dispose();drag.Dispose();Assert(simple==0&&live.Ended==1&&shown<=1,"The end of the drag left a picture behind: "+end);
             }
         });
         test("MayStage adaptive sizes shrink with window count and compact layer geometry fits the card",()=>
