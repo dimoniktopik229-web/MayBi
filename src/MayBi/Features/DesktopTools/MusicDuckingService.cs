@@ -39,7 +39,15 @@ internal sealed class CoreDuckingAudio:IDuckingAudio,IDisposable
 internal sealed class DuckingPolicy
 {
     internal sealed class State(double volume)
-    {internal double Base=volume,Last=volume,Factor=1;internal double? ManualTarget;}
+    {
+        internal double Base=volume,Last=volume,Factor=1;internal double? ManualTarget;
+        // What the last failed write asked for: Windows may have taken it all the same.
+        internal (double Volume,double Factor)? Sent;
+        // Passes in a row in which the session could not be read or written.
+        internal int Misses;
+    }
+    // A session is remembered through this many failed passes (30 seconds of listening), then it is given up.
+    internal const int MissLimit=300;
     private readonly Dictionary<MixerTarget,State> states=[];
     private long lastVoice=long.MinValue;
     internal int HeldSessions=>states.Count;
@@ -58,10 +66,7 @@ internal sealed class DuckingPolicy
             bool chosen=selected.Contains(AppKey(item),StringComparer.OrdinalIgnoreCase);
             if(!chosen&&!states.ContainsKey(item.Target))continue;
             if(!states.TryGetValue(item.Target,out var state))states[item.Target]=state=new(item.Volume);
-            // A user or another mixer changed this session between our writes.
-            // Rebase proportionally instead of overwriting their adjustment.
-            if(Math.Abs(item.Volume-state.Last)>.018)
-            {state.Base=state.Factor>.04?Math.Clamp(item.Volume/state.Factor,0,1):item.Volume;state.ManualTarget=item.Volume;}
+            Accept(state,item.Volume);
             if(!voice)state.ManualTarget=null;
             // The slider is an absolute session-volume ceiling. Music already
             // below it stays at its original level. A manual mixer adjustment
@@ -69,24 +74,49 @@ internal sealed class DuckingPolicy
             // restoration proportionally, instead of fighting the user's edit.
             double target=chosen&&voice&&state.Base>0?Math.Clamp((state.ManualTarget??duck)/state.Base,0,1):1;
             double move=Math.Clamp((double)elapsedMs/Math.Max(100,transitionMs),0,1);
+            double before=state.Factor;
             state.Factor+=Math.Clamp(target-state.Factor,-move,move);
             double desired=Math.Clamp(state.Base*state.Factor,0,1);
             if(Math.Abs(desired-item.Volume)>.001)
-            {if(write(item.Target,desired)==null)state.Last=desired;else{states.Remove(item.Target);continue;}}
+            {
+                if(write(item.Target,desired)==null)state.Last=desired;
+                else{state.Sent=(desired,state.Factor);state.Factor=before;state.Last=item.Volume;Miss(item.Target,state);continue;}
+            }
             else state.Last=item.Volume;
-            if(target==1&&state.Factor>=.999)states.Remove(item.Target);
+            state.Misses=0;
+            if(target==1&&state.Factor>=.999&&state.ManualTarget==null)states.Remove(item.Target);
         }
-        foreach(var key in states.Keys.Where(k=>!present.ContainsKey(k)).ToArray())states.Remove(key);
+        foreach(var key in states.Keys.Where(k=>!present.ContainsKey(k)).ToArray())Absent(snapshot,key);
     }
-    internal void Restore(MixerSnapshot snapshot,Func<MixerTarget,double,string?> write)
+    // A user or another mixer changed this session between our writes. Rebase proportionally instead of
+    // overwriting their adjustment. A change made while the session was out of reach is their final level.
+    private static void Accept(State state,double volume)
     {
-        foreach(var item in snapshot.Apps)
+        if(state.Sent is {} sent)
         {
-            if(!states.TryGetValue(item.Target,out var state))continue;
-            if(Math.Abs(item.Volume-state.Last)>.018)state.Base=state.Factor>.04?Math.Clamp(item.Volume/state.Factor,0,1):item.Volume;
-            write(item.Target,state.Base);
+            state.Sent=null;
+            if(Math.Abs(volume-state.Last)>.018&&Math.Abs(volume-sent.Volume)<=.018)(state.Last,state.Factor)=sent;
         }
-        states.Clear();lastVoice=long.MinValue;
+        if(Math.Abs(volume-state.Last)<=.018)return;
+        if(state.Misses>0){state.Base=volume;state.Factor=1;}
+        else state.Base=state.Factor>.04?Math.Clamp(volume/state.Factor,0,1):volume;
+        state.ManualTarget=volume;
+    }
+    private void Miss(MixerTarget target,State state){if(++state.Misses>MissLimit)states.Remove(target);}
+    // Only a complete list proves that a session has ended.
+    private void Absent(MixerSnapshot snapshot,MixerTarget target){if(snapshot.Errors.Count==0)states.Remove(target);else Miss(target,states[target]);}
+    // False while a session could not be put back: its level stays remembered for the next try.
+    internal bool Restore(MixerSnapshot snapshot,Func<MixerTarget,double,string?> write)
+    {
+        lastVoice=long.MinValue;
+        foreach(var (target,state) in states.ToArray())
+        {
+            if(snapshot.Apps.FirstOrDefault(a=>a.Target==target) is not {} item){Absent(snapshot,target);continue;}
+            Accept(state,item.Volume);
+            if(Math.Abs(state.Base-item.Volume)<=.001||write(target,state.Base)==null)states.Remove(target);
+            else{state.Sent=(state.Base,1);Miss(target,state);}
+        }
+        return states.Count==0;
     }
 }
 
@@ -94,6 +124,8 @@ internal sealed class MusicDuckingService:IDisposable
 {
     private CancellationTokenSource? cancel;
     private Task? worker;
+    // Outlives the workers, which run one after another: a level that one could not put back passes to the next.
+    private readonly DuckingPolicy policy=new();
     private string signature="";
     private bool disposed;
     internal string Status {get;private set;}="Microphone ducking is off";
@@ -110,10 +142,11 @@ internal sealed class MusicDuckingService:IDisposable
             if(previous!=null)try{await previous;}catch{}previousCancel?.Dispose();
             if(token.IsCancellationRequested)return;
             Status=enabled?"Listening for microphone activity":"Microphone ducking is off";Changed?.Invoke();
-            if(!enabled)return;
-            using var audio=new CoreDuckingAudio();var policy=new DuckingPolicy();long last=Environment.TickCount64;bool busy=false;
+            if(!enabled&&policy.HeldSessions==0)return;
+            using var audio=new CoreDuckingAudio();long last=Environment.TickCount64;bool busy=false;
             try
             {
+                if(!enabled){while(!policy.Restore(audio.Snapshot(),audio.Set))await Task.Delay(500,token);return;}
                 while(!token.IsCancellationRequested)
                 {
                     try
@@ -136,7 +169,7 @@ internal sealed class MusicDuckingService:IDisposable
             }
             catch(OperationCanceledException){}
             catch{Status="Audio device unavailable";Changed?.Invoke();}
-            finally{try{policy.Restore(audio.Snapshot(),audio.Set);}catch{}}
+            finally{try{for(int i=0;i<8&&policy.HeldSessions>0&&!policy.Restore(audio.Snapshot(),audio.Set);i++)await Task.Delay(150);}catch{}}
         });
     }
     public void Dispose()
