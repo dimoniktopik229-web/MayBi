@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using Windows.UI.Notifications;
 
 namespace MayBi;
 
@@ -39,5 +44,26 @@ internal static class ExternalNotificationDismissTests
         var missingProvenance=new Source(expected);
         check("Incomplete sender or creation provenance never reaches Windows",ExternalNotificationDismiss.Try(expected with{AppId=""},missingProvenance)==ExternalNotificationDismissResult.NotCurrent&&ExternalNotificationDismiss.Try(expected with{CreatedAt=default},missingProvenance)==ExternalNotificationDismissResult.NotCurrent&&missingProvenance.AccessChecks==0);
         check("Disabled notifications never create a Windows listener",ExternalNotificationDismiss.Try(expected,false)==ExternalNotificationDismissResult.AccessDenied);
+        Watching(check);
+    }
+
+    // Windows answers a request for access when it likes; here the check decides when.
+    private static void Watching(Action<string,bool> check)
+    {
+        static void Settle(){for(int i=0;i<3;i++)Dispatcher.CurrentDispatcher.Invoke(()=>{},DispatcherPriority.Background);}
+        foreach(string late in new[]{"refusal","error","list"})
+        {
+            var access=new List<TaskCompletionSource<bool>>();var lists=new List<TaskCompletionSource<IReadOnlyList<UserNotification>>>();var states=new List<string>();int logged=0;
+            using var watcher=new ExternalNotificationWatcher(_=>logged++,()=>{access.Add(new());return access[^1].Task;},()=>{lists.Add(new());return lists[^1].Task;});
+            watcher.StatusChanged+=()=>states.Add(watcher.Status);
+            void Answer(int index){if(late=="refusal")access[index].SetResult(false);else if(late=="error")access[index].SetException(new InvalidOperationException("Synthetic Windows failure"));else lists[index].SetResult([]);Settle();}
+            void Ask(int index){if(late=="list"){access[index].SetResult(true);Settle();}}
+            watcher.Configure(true);Ask(0);watcher.Configure(false);Answer(0);
+            check("A late "+late+" of Windows does not change the status of notifications that were turned off",watcher.Status=="Off"&&states.Count==0&&logged==0&&!watcher.Running);
+            watcher.Configure(true);Ask(1);watcher.Configure(false);watcher.Configure(true);
+            bool asked=access.Count==3;Answer(1);bool quiet=watcher.Status=="Off"&&logged==0;
+            access[2].SetResult(true);Settle();lists[^1].SetResult([]);Settle();
+            check("After off and on again only the new request counts, whatever the "+late+" of the old one says",asked&&quiet&&watcher.Status=="On"&&states.SequenceEqual(new[]{"On"}));
+        }
     }
 }
