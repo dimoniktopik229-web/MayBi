@@ -94,6 +94,39 @@ internal static class RunDialogTests
             // Until the names of programs are known, nothing is offered in place of the typed text.
             Check(RunSuggestions.Complete("note", [], null));
         });
+        test("A command marked with the arrows stays marked when the list of programs arrives", () =>
+        {
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            static RunSuggestions.Catalog Programs(params string[] names) => new(names.ToDictionary(name => name, name => name, StringComparer.OrdinalIgnoreCase), new System.Collections.Generic.HashSet<string>());
+            const string saved = "zeta.exe \"Draft Notes.txt\"";
+            string? started = null;
+            var window = new RunDialogWindow(new RunDialogHistory(null, [saved]), (text, _) => { started = text; return System.Threading.Tasks.Task.FromResult<string?>("Kept open"); }, live: false, Programs("zetb.exe", "zetc.exe"));
+            T Find<T>(string id) where T : System.Windows.DependencyObject => Diagnostics.LogicalDescendants(window).OfType<T>().Single(item => System.Windows.Automation.AutomationProperties.GetAutomationId(item) == id);
+            // The names of programs were read again, as LoadCatalog does it.
+            void Arrive(params string[] names)
+            {
+                typeof(RunDialogWindow).GetField("sampleCatalog", hidden)!.SetValue(window, Programs(names));
+                typeof(RunDialogWindow).GetMethod("Refresh", hidden)!.Invoke(window, null);
+            }
+            var list = Find<System.Windows.Controls.ListBox>("run-dialog-suggestions");
+            string? Marked() => ((list.SelectedItem as System.Windows.Controls.ListBoxItem)?.Tag as RunSuggestion)?.Text;
+            string? Start() { started = null; Find<System.Windows.Controls.Button>("run-dialog-run").RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); return started; }
+            var field = Find<System.Windows.Controls.TextBox>("run-dialog-command");
+            field.Text = "zet";
+            Check(list.Items.Count == 3 && Marked() == saved);
+            list.SelectedIndex = 1;
+            Check(Marked() == "zetb.exe");
+            Arrive("zetaa.exe", "zetb.exe", "zetc.exe");
+            Check(Marked() == "zetb.exe" && list.SelectedIndex == 2 && Start() == "zetb.exe" && Marked() == "zetb.exe");
+            Arrive("zetc.exe");
+            Check(Marked() == null && Start() == "zet");
+            // Taking the mark away is a choice too, and typing marks the first row again.
+            field.Text = "ze"; Check(Marked() == saved);
+            list.SelectedIndex = -1; Arrive("zetb.exe"); Check(Marked() == null);
+            list.SelectedIndex = 0; Arrive("zetc.exe"); Check(Marked() == saved && Start() == saved);
+            field.Text = "zetc"; Check(Marked() == null || Marked() == "zetc.exe");
+            window.Close();
+        });
         test("Run tells folders, links, settings and programs apart without touching the disk", () =>
         {
             Check(RunSuggestions.Kind(@"D:\Notes") == RunKind.Folder && RunSuggestions.Kind("%APPDATA%") == RunKind.Folder && RunSuggestions.Kind("shell:startup") == RunKind.Folder);
