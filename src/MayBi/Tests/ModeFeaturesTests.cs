@@ -25,6 +25,20 @@ internal static class ModeFeaturesTests
         check("Settings changed outside the profile turn it off, and a rule keeps them for the way back",off&&ModeProfile.Active(s)=="Work"&&s.PreviousModeSnapshot!.Same(changed));
         Of("Game").TurnOn(s);check("Another profile returns to the one before it",ModeProfile.Active(s)=="Game"&&s.PreviousModeSnapshot!.Same(Of("Work").Values));
     }
+    private static void RuleTargets(Action<string,bool> check)
+    {
+        LocalModeRule Rule(string action,string target)=>new(){Name=action,Enabled=true,Action=action,Target=target};
+        var s=new Settings{LocalModeRules=[Rule("Audio",""),Rule("Audio","elsewhere"),Rule("Profile","Elsewhere"),Rule("Profile","Game"),Rule("VideoOn","")]};s.NormalizeModeFeatures();
+        check("An imported rule without an existing target stays in the list, switched off",s.LocalModeRules.Count==5&&s.LocalModeRules.Select(r=>r.Enabled).SequenceEqual(new[]{false,false,false,true,true}));
+        check("A rule without a target cannot be switched on and says why",!LocalRulePolicy.Ready(s,s.LocalModeRules[0])&&LocalRulePolicy.MissingTarget(s,s.LocalModeRules[0])=="Save an audio profile first."
+            &&LocalRulePolicy.MissingTarget(s,s.LocalModeRules[2])=="The chosen profile is gone. Choose another one."&&LocalRulePolicy.Ready(s,s.LocalModeRules[3])&&LocalRulePolicy.MissingTarget(s,s.LocalModeRules[4])==null);
+        s=new Settings{LocalAudioProfiles=[new(){Id="desk",Name="Desk"},new(){Id="game",Name="Game"}],LocalModeRules=[Rule("Audio","desk"),Rule("Audio","game")]};s.NormalizeModeFeatures();
+        bool both=s.LocalModeRules.All(r=>r.Enabled);s.LocalAudioProfiles.RemoveAt(0);s.NormalizeModeFeatures();
+        check("Deleting an audio profile switches off only its own rules",both&&!s.LocalModeRules[0].Enabled&&s.LocalModeRules[0].Target=="desk"&&s.LocalModeRules[1].Enabled);
+        s.LocalModeRules[0].Target="game";check("Another audio profile makes the rule ready again",LocalRulePolicy.Ready(s,s.LocalModeRules[0]));
+        var arrived=SettingsPresetPolicy.Read(SettingsPresetPolicy.Capture(new Settings{LocalModeRules=[Rule("Audio","elsewhere")]}))!;
+        check("A settings file cannot bring an enabled rule without its audio profile",arrived.LocalModeRules.Count==1&&!arrived.LocalModeRules[0].Enabled);
+    }
     internal static void Run(Action<string,bool> check)
     {
         var s=new Settings();s.NormalizeModeFeatures();
@@ -61,7 +75,7 @@ internal static class ModeFeaturesTests
         LocalRulePolicy.CollectRisingEdges([first,later],state,"",local.AddMinutes(2),"AC",now.AddMinutes(2));
         var reentered=LocalRulePolicy.CollectRisingEdges([first,later],state,first.ForegroundPath,local.AddMinutes(10),"AC",now.AddMinutes(10));
         check("A lower-priority simultaneous rule cannot fire later without a new condition edge",simultaneous.SequenceEqual(new[]{first,later})&&sustained.Length==0&&reentered.SequenceEqual(new[]{first,later}));
-        ActiveProfile(check);
+        ActiveProfile(check);RuleTargets(check);
         s.LocalRulesEnabled=true;s.LocalRulesPausedUntil=now.AddMinutes(30);check("Manual override blocks automatic decisions until expiry",!LocalRulePolicy.CanEvaluate(s,now)&&LocalRulePolicy.CanEvaluate(s,now.AddMinutes(31)));s.LocalRulesEnabled=false;check("Master switch blocks automatic decisions",!LocalRulePolicy.CanEvaluate(s,now.AddDays(1)));
         s.LocalModeRules=Enumerable.Range(0,24).Select(_=>new LocalModeRule{Id="duplicate",CooldownSeconds=-1}).ToList();
         s.LocalAudioProfiles=[new(){Name="Audio",Apps=[new(){Path=@"C:\Apps\Editor.exe",Volume=double.NaN},new(){Path="script.ps1",Volume=1}]}];s.PetBodyColor="invalid";s.ManualContrastOpacity=double.NaN;s.NormalizeModeFeatures();

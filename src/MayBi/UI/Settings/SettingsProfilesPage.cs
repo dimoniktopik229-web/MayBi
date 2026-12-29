@@ -201,7 +201,7 @@ public sealed partial class SettingsWindow
     private CheckBox RuleSwitch(LocalModeRule rule)
     {
         var enabled=GeneralSwitch(rule.Enabled,on=>rule.Enabled=on);
-        UI.LocalizedName(enabled,"Rule enabled");enabled.IsEnabled=LocalRulePolicy.Valid(rule);
+        UI.LocalizedName(enabled,"Rule enabled");enabled.IsEnabled=LocalRulePolicy.Ready(Draft,rule);
         return enabled;
     }
 
@@ -241,7 +241,7 @@ public sealed partial class SettingsWindow
         TextBox Time(string label,string value,Action<string> change)
         {
             var box=UI.Input(label,value);box.MaxLength=5;box.Width=72;box.TextAlignment=TextAlignment.Center;
-            box.LostKeyboardFocus+=(_,_)=>{if(box.Text==value)return;change(box.Text);if(!LocalRulePolicy.Valid(rule))rule.Enabled=false;Save();Navigate(current);};
+            box.LostKeyboardFocus+=(_,_)=>{if(box.Text==value)return;change(box.Text);if(!LocalRulePolicy.Ready(Draft,rule))rule.Enabled=false;Save();Navigate(current);};
             return box;
         }
         var times=new StackPanel{Orientation=Orientation.Horizontal,Children=
@@ -260,6 +260,7 @@ public sealed partial class SettingsWindow
         {
             if(action.SelectedIndex<0)return;
             rule.Action=actions[action.SelectedIndex];rule.Target=rule.Action=="Audio"?s.LocalAudioProfiles.FirstOrDefault()?.Id??"":"Work";
+            if(!LocalRulePolicy.Ready(s,rule))rule.Enabled=false;
             Save();Navigate(current);
         };
         var doing=new StackPanel{Orientation=Orientation.Horizontal,Children={action}};
@@ -270,7 +271,7 @@ public sealed partial class SettingsWindow
             var labels=sound?s.LocalAudioProfiles.Select(item=>item.Name).ToArray():ModeProfile.Ids.Select(id=>Localization.Text(ProfileName(id))).ToArray();
             var target=new ComboBox{ItemsSource=labels,SelectedIndex=Array.IndexOf(ids,rule.Target),MinWidth=150,Height=34,Margin=new(8,0,0,0)};
             UI.LocalizedName(target,sound?"Audio profile":"Profile");
-            target.SelectionChanged+=(_,_)=>{if(target.SelectedIndex<0)return;rule.Target=ids[target.SelectedIndex];Save();};
+            target.SelectionChanged+=(_,_)=>{if(target.SelectedIndex<0)return;bool missing=!LocalRulePolicy.HasTarget(s,rule);rule.Target=ids[target.SelectedIndex];Save();if(missing)Navigate(current);};
             doing.Children.Add(target);
         }
 
@@ -290,6 +291,7 @@ public sealed partial class SettingsWindow
 
         var body=new StackPanel{Children={top,Line("Program in front",program),Line("Time¦rule",times),Line("Power¦rule",power),Line("What to do",doing),Line("Repeat no more often than",every)}};
         if(!LocalRulePolicy.Valid(rule))body.Children.Add(CardNote("Invalid application path or time. This rule is disabled."));
+        if(LocalRulePolicy.MissingTarget(s,rule) is {} missingTarget)body.Children.Add(CardNote(missingTarget));
         return new Border{CornerRadius=new(12),Padding=new(14,4,14,4),Margin=new(0,0,0,6),Background=SettingsTheme.CardRaised,BorderBrush=SettingsTheme.LineSoft,BorderThickness=new(1),Child=body};
     }
 }

@@ -7031,6 +7031,7 @@
   "Save an audio profile first.": "Сначала сохраните аудиопрофиль.",
   "Cooldown seconds": "Пауза между срабатываниями, с",
   "Invalid application path or time. This rule is disabled.": "Неверный путь к приложению или время. Правило отключено.",
+  "The chosen profile is gone. Choose another one.": "Выбранного профиля больше нет. Выберите другой.",
   "Delete rule": "Удалить правило",
   "Add rule": "Добавить правило",
   "New rule": "Новое правило",

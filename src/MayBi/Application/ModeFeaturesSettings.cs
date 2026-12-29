@@ -43,6 +43,8 @@ public sealed partial class Settings
         var ids=new HashSet<string>();foreach(var r in LocalModeRules)if(!ids.Add(r.Id)){r.Id=Guid.NewGuid().ToString("N");ids.Add(r.Id);}
         LocalAudioProfiles=(LocalAudioProfiles??new()).Where(p=>p!=null).Take(12).ToList();
         ids.Clear();foreach(var p in LocalAudioProfiles){p.Normalize();if(!ids.Add(p.Id)){p.Id=Guid.NewGuid().ToString("N");ids.Add(p.Id);}}
+        // After a deleted profile or an import a rule may have nothing to turn on: it stays in the list, switched off.
+        foreach(var r in LocalModeRules)if(!LocalRulePolicy.HasTarget(this,r))r.Enabled=false;
     }
     internal static bool ValidPetBodyColor(string? color)=>color is {Length:7}&&color[0]=='#'&&uint.TryParse(color.AsSpan(1),NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out _);
 }
@@ -159,6 +161,12 @@ internal static class LocalRulePolicy
     internal static bool ExactPath(string? path)=>!string.IsNullOrWhiteSpace(path)&&path.Length<=32767&&System.IO.Path.IsPathFullyQualified(path)&&path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)&&path.IndexOfAny(['*','?','\0'])<0;
     internal static bool Time(string? value,out TimeSpan result)=>TimeSpan.TryParseExact(value,"hh\\:mm",CultureInfo.InvariantCulture,out result)&&result.TotalHours<24;
     internal static bool Valid(LocalModeRule r)=> (r.ForegroundPath.Length==0||ExactPath(r.ForegroundPath))&&Time(r.StartTime,out _)&&Time(r.EndTime,out _)&&r.Action is "Profile" or "Audio" or "VideoOn" or "VideoOff";
+    internal static bool HasTarget(Settings s,LocalModeRule r)=>r.Action switch{"Profile"=>ModeProfile.Ids.Contains(r.Target),"Audio"=>s.LocalAudioProfiles.Any(p=>p.Id==r.Target),_=>true};
+    // Only a ready rule can be switched on.
+    internal static bool Ready(Settings s,LocalModeRule r)=>Valid(r)&&HasTarget(s,r);
+    // Why a rule has nothing to turn on, or null when it has.
+    internal static string? MissingTarget(Settings s,LocalModeRule r)=>HasTarget(s,r)?null:
+        r.Action=="Audio"&&s.LocalAudioProfiles.Count==0?"Save an audio profile first.":"The chosen profile is gone. Choose another one.";
     internal static bool Matches(LocalModeRule r,string foreground,DateTime now,string power)
     {
         if(!r.Enabled||!Valid(r))return false;
