@@ -22,6 +22,8 @@ public sealed partial class Settings
     public bool MayFinderWindowButtons {get;set;}
     // On the strip: a double click on an empty place shows the desktop, the wheel turns the virtual desktops.
     public bool MayFinderGestures {get;set;}=true;
+    // A strip also on every other monitor, there without the island.
+    public bool MayFinderAllScreens {get;set;}
 }
 
 public sealed class MayFinderStripLook

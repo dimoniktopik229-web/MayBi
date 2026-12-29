@@ -29,7 +29,7 @@ internal sealed partial class MayFinderWindow:IDisposable
   // Button.Click follows mouse-up, while the global outside watcher sees
   // mouse-down. The opener belongs to its panel for that whole gesture.
   if(activitySurface?.ContainsScreenPoint(point)==true)return true;
-  foreach(var capsule in new[]{traffic,tools})
+  foreach(var capsule in new[]{traffic,tools}.Concat(screens.SelectMany(screen=>new[]{screen.Left,screen.Right})))
    if(capsule.IsVisible&&MayFinderGlass.Contains(capsule,capsule.PointFromScreen(point)))return true;
   var bounds=panelInvoker==null?Rect.Empty:ScreenBounds(panelInvoker);
   return !bounds.IsEmpty&&bounds.Contains(point);

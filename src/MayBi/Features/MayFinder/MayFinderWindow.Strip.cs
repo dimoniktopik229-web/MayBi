@@ -32,6 +32,7 @@ internal sealed partial class MayFinderWindow
 
     private void InitializeStrip()
     {
+        InitializeScreens();
         foreach(var side in new[]{traffic,tools})
         {
             side.MouseLeftButtonDown+=(_,e)=>{if(e.ClickCount==2&&StripDoubleClick(e.OriginalSource))e.Handled=true;};
@@ -51,6 +52,7 @@ internal sealed partial class MayFinderWindow
     {
         var s=app.Settings;leftDrag.Off=rightDrag.Off=true;
         var content=(s.MayFinderLayout,s.MayFinderStripItems,s.MayFinderStripOrder,s.StartMenuIconStyle,MayFinderLayout.StartHere(s),s.StartSearchBeside);
+        bool refill=false;
         if(stripLeft==null||stripRight==null||appearanceChanged||stripContent!=content)
         {
             bool fresh=stripLeft==null||stripRight==null||appearanceChanged;
@@ -61,10 +63,11 @@ internal sealed partial class MayFinderWindow
             }
             stripFaces=new();stripFaces.Language.Text=language.Text.Length>0?language.Text:"…";language=stripFaces.Language;stripProgramFor=new(-1);stripFaces.Pressed=PressWindowButton;
             sources.Clear();
-            Fill(stripLeft!,true);Fill(stripRight!,false);
+            FillStrip(stripLeft!,true,stripFaces,true);FillStrip(stripRight!,false,stripFaces,true);refill=true;
         }
         slotSource="Network";WeatherSlotVisibility();
         ArrangeStrip(false);ApplyStripClear();topReserve.Keep(traffic,MayFinderLayout.Reserves(s)&&!diagnostics,MayFinderLayout.Look(s).Height,StripScreen());
+        RebuildScreens(refill);
 
         MayFinderStrip New(bool left,StableWindow window)
         {
@@ -73,32 +76,34 @@ internal sealed partial class MayFinderWindow
             strip.Shaped+=()=>{if(window.IsLoaded)MayFinderGlass.Shape(window);};
             window.Content=strip.Surface;return strip;
         }
-        void Fill(MayFinderStrip strip,bool left)
+    }
+    // The items of the first monitor can be moved by hand and are the usual home of the panels.
+    private void FillStrip(MayFinderStrip strip,bool left,MayFinderStrip.Faces faces,bool home)
+    {
+        var chips=MayFinderLayout.Side(app.Settings,left).Select(id=>strip.Make(id,app.Settings,faces)).ToArray();
+        foreach(var chip in chips)
         {
-            var chips=MayFinderLayout.Side(s,left).Select(id=>strip.Make(id,s,stripFaces)).ToArray();
-            foreach(var chip in chips)
-            {
-                chip.Click+=(_,_)=>OpenChip(chip);AttachStripDrag(chip);
-                // While one panel is open, pointing at another item opens that one, as in a menu.
-                chip.MouseEnter+=(_,_)=>{if(page.Length>0&&draggedChip==null&&!chip.Open&&stripPages.ContainsKey(chip.Id)&&(sourceHost==traffic||sourceHost==tools))OpenChip(chip);};
-                sources[stripPages.GetValueOrDefault(chip.Id,chip.Id==MayFinderLayout.Find?"find":"start")]=chip;
-            }
-            strip.Show(chips);
+            chip.Click+=(_,_)=>OpenChip(chip);
+            // While one panel is open, pointing at another item opens that one, as in a menu.
+            chip.MouseEnter+=(_,_)=>{if(page.Length>0&&draggedChip==null&&!chip.Open&&stripPages.ContainsKey(chip.Id)&&OnStrip(sourceHost))OpenChip(chip);};
+            if(!home)continue;
+            AttachStripDrag(chip);sources[stripPages.GetValueOrDefault(chip.Id,chip.Id==MayFinderLayout.Find?"find":"start")]=chip;
         }
+        strip.Show(chips);
     }
     private void LeaveStrip()
     {
         if(stripLeft==null&&stripRight==null)return;
-        stripLeft=stripRight=null;stripContent=null;sources.Clear();capsuleAppearance=null;slotBody=null;language=new();traffic.Content=tools.Content=null;
+        stripLeft=stripRight=null;stripContent=null;RebuildScreens(false);sources.Clear();capsuleAppearance=null;slotBody=null;language=new();traffic.Content=tools.Content=null;
         topReserve.Keep(traffic,false,0,null);ApplyStripClear();
     }
     private static readonly Dictionary<string,string> stripPages=new(){["Network"]="widget-network",["Language"]="language",["Tray"]="tray",["Control"]="control",["Notifications"]="notifications",[MayFinderLayout.App]="window"};
     private void OpenChip(StripChip chip)
     {
-        string? page=stripPages.GetValueOrDefault(chip.Id);
+        string? page=stripPages.GetValueOrDefault(chip.Id);pressedChip=chip;pressedAt=Environment.TickCount64;
         if(page==null){HidePanel();if(chip.Id==MayFinderLayout.Find)app.ToggleFind(StartAnchor(chip.Id));else app.ToggleStartFromDock();return;}
         // The same item closes what it opened.
-        if(this.page==page)HidePanel();else ShowPanel(page,chip);
+        if(this.page==page&&ScreenOf(sourceHost)==ScreenOf(Window.GetWindow(chip)))HidePanel();else{ShowPanel(page,chip);MarkStrip();}
     }
 
     private StripIsland StripNotch()
@@ -110,7 +115,7 @@ internal sealed partial class MayFinderWindow
     }
     private StripPlace StripPlaceFor(bool left,double span)
     {
-        var look=MayFinderLayout.Look(app.Settings);string? open=page.Length==0?null:Window.GetWindow(panelInvoker??tools)==traffic?"left":"right";
+        var look=MayFinderLayout.Look(app.Settings);string? open=page.Length==0||ScreenOf(sourceHost)!=null?null:Window.GetWindow(panelInvoker??tools)==traffic?"left":"right";
         bool grown=!app.Settings.MayFinderWingsGrow||(left?stripHoverLeft||traffic.IsMouseOver||open=="left":stripHoverRight||tools.IsMouseOver||open=="right");
         return new(app.Settings.MayFinderLayout,span,look.Height,StripNotch(),stripCovered&&app.Settings.MayFinderPlatesJoin,grown);
     }
@@ -139,12 +144,13 @@ internal sealed partial class MayFinderWindow
 
     // ---- Glass, clearness and ink
 
-    internal double StripClear()
+    internal double StripClear()=>StripClear(stripCovered);
+    private double StripClear(bool covered)
     {
         bool smart=stripCovered&&app.Settings.MayFinderSmartClear;if(!Strip)return smart?0:app.Settings.MayFinderCapsuleTransparency/100d;
         var look=MayFinderLayout.Look(app.Settings);
         // Over a large window clear items could not be read, so there the strip is always glass.
-        bool under=stripCovered&&(app.Settings.MayFinderLayout==MayFinderLayout.Wings||!look.Reserve||look.Hide);
+        bool under=covered&&(app.Settings.MayFinderLayout==MayFinderLayout.Wings||!look.Reserve||look.Hide);
         return under||smart?0:look.Transparency/100d;
     }
     private void ApplyStripClear()
@@ -157,6 +163,7 @@ internal sealed partial class MayFinderWindow
             foreach(var (window,ink) in new[]{(traffic,leftInk),(tools,rightInk)})if(window.Content is SurfaceBorder card){card.Material=1-clear;card.Shade=ink.Shade;}
         }
         MayFinderGlass.Opacity(traffic,1-clear);MayFinderGlass.Opacity(tools,1-clear);
+        ClearScreens();
         if(clear>0)QueueBehind();
     }
     // Looks at a thin row right under each side, off the UI thread and seldom: when something moved, never on a timer of its own.
@@ -196,22 +203,26 @@ internal sealed partial class MayFinderWindow
         if(stripLeft==null||stripRight==null)return;
         bool wider=stripFaces.Network.Show(Rate(Widgets.NetworkRates.Download));
         ShowStripProgram();
-        MayFinderStrip.TurnTray(stripFaces,trayView!=null);
-        if(wider)ArrangeStrip(false);
+        MayFinderStrip.TurnTray(stripFaces,trayView!=null&&ScreenOf(sourceHost)==null);
+        if(wider)ArrangeStrip(false);RefreshScreens();
     }
     internal void MarkFind(bool open)
     {
-        if((stripLeft?.Chip(MayFinderLayout.Find)??stripRight?.Chip(MayFinderLayout.Find)) is not {} chip)return;
-        chip.Open=open;MayFinderStrip.TurnFind(chip,open,(stripLeft?.Chip(MayFinderLayout.Find)!=null?stripLeft:stripRight!).Ink);
+        // Only the magnifier that opened the search stays marked.
+        var home=stripLeft?.Chip(MayFinderLayout.Find)??stripRight?.Chip(MayFinderLayout.Find);var asked=Pressed(MayFinderLayout.Find)??home;
+        foreach(var strip in new[]{stripLeft,stripRight}.Concat(screens.SelectMany(screen=>new[]{screen.LeftSide,screen.RightSide})))
+            if(strip?.Chip(MayFinderLayout.Find) is {} chip){chip.Open=open&&chip==asked;MayFinderStrip.TurnFind(chip,chip.Open,strip.Ink);}
     }
     private void MarkStrip()
     {
         stripFaces.Unread.Visibility=app.Notifications.Unread>0&&page!="notifications"?Visibility.Visible:Visibility.Collapsed;
-        MayFinderStrip.TurnTray(stripFaces,trayView!=null);
+        bool here=ScreenOf(sourceHost)==null;MayFinderStrip.TurnTray(stripFaces,here&&trayView!=null);
         foreach(var strip in new[]{stripLeft,stripRight})if(strip!=null)foreach(var chip in strip.Chips)
-            chip.Open=page.Length>0&&chip.Id switch{"Network"=>page=="widget-network","Language"=>page=="language","Tray"=>page=="tray","Control"=>Family(page)=="control","Notifications"=>page=="notifications",MayFinderLayout.App=>page=="window",_=>false}||chip.Id==MayFinderLayout.Find&&app.Find?.IsOpen==true;
+            chip.Open=here&&PageOpens(chip.Id)||chip.Id==MayFinderLayout.Find&&app.Find?.IsOpen==true&&Pressed(chip.Id)==null;
         if(app.Settings.MayFinderLayout==MayFinderLayout.Wings)ArrangeStrip(true);
+        MarkScreens();
     }
+    private bool PageOpens(string item)=>page.Length>0&&item switch{"Network"=>page=="widget-network","Language"=>page=="language","Tray"=>page=="tray","Control"=>Family(page)=="control","Notifications"=>page=="notifications",MayFinderLayout.App=>page=="window",_=>false};
     // The program in front, read again only when another window comes to the front.
     private void ShowStripProgram()
     {
@@ -237,13 +248,13 @@ internal sealed partial class MayFinderWindow
     }
     private void PutProgram(string name,ImageSource? image)
     {
-        var face=stripFaces.Program;bool renamed=face.Name.Text!=name;face.Name.Text=name;
+        stripProgramImage=image;var face=stripFaces.Program;bool renamed=face.Name.Text!=name;face.Name.Text=name;
         face.Icon.Child=image!=null?new Image{Source=image,Stretch=Stretch.Uniform}:name.Length==0?null:Icons.Create("windows",15,(stripLeft!.Chip(MayFinderLayout.App)!=null?stripLeft:stripRight!).Ink.Main);
         // With no window there is no item, as when everything is minimised.
         var chip=stripLeft?.Chip(MayFinderLayout.App)??stripRight?.Chip(MayFinderLayout.App);
         if(chip!=null)chip.Absent=name.Length==0;
         ShowWindowButtons();
-        if(renamed)ArrangeStrip(true);
+        if(renamed)ArrangeStrip(true);RefreshScreens();
     }
 
     // Only a maximized window has them: any other keeps its own title bar in plain sight.
@@ -305,22 +316,25 @@ internal sealed partial class MayFinderWindow
         return row;
     }
     // The panel of a line or a wing hangs straight from the strip; under a plate it stands free.
-    private bool PanelHangs=>Strip&&app.Settings.MayFinderLayout!=MayFinderLayout.Plates&&(sourceHost==traffic||sourceHost==tools);
+    private bool PanelHangs=>Strip&&app.Settings.MayFinderLayout!=MayFinderLayout.Plates&&OnStrip(sourceHost);
     private Rect HangPanel(Rect source,Rect monitor,Size size)
     {
-        var strip=sourceHost==traffic?stripLeft:stripRight;double shoulder=SurfaceBorder.CapsuleShoulderPadding;
+        var other=ScreenOf(sourceHost);bool onLeft=sourceHost==traffic||other!=null&&sourceHost==other.Left;var strip=other==null?onLeft?stripLeft:stripRight:onLeft?other.LeftSide:other.RightSide;double shoulder=SurfaceBorder.CapsuleShoulderPadding;
         double bottom=monitor.Top+(strip==null||strip.Box.Empty?source.Bottom-monitor.Top:strip.Box.Y+strip.Box.Height);
         double x=source.X+source.Width/2-size.Width/2;
         if(app.Settings.MayFinderLayout==MayFinderLayout.Wings&&strip!=null)
-            x=sourceHost==traffic?monitor.Left+strip.Box.X-shoulder:monitor.Right-strip.Box.X+shoulder-size.Width;
+            x=onLeft?monitor.Left+strip.Box.X-shoulder:monitor.Right-strip.Box.X+shoulder-size.Width;
         // Near the screen edge the panel leans on it instead of leaving a sliver.
         double least=monitor.Left-shoulder,most=monitor.Right+shoulder-size.Width;
         if(x<least+40)x=least;else if(x>most-40)x=most;
         return new(x,bottom-1,size.Width,size.Height);
     }
+    // The item on another monitor that was just pressed, or that what is open now came from.
+    private StripChip? Pressed(string id)=>pressedChip is {} chip&&chip.Id==id&&screens.Any(screen=>screen.Chips.Contains(chip))&&
+        (Environment.TickCount64-pressedAt<1000||(id==MayFinderLayout.Find?app.Find?.IsOpen:app.StartMenu?.IsOpen)==true)?chip:null;
     internal StartDockAnchor? StartAnchor(string id=MayFinderLayout.Start)
     {
-        if(!MayFinderLayout.StartHere(app.Settings)||(stripLeft?.Chip(id)??stripRight?.Chip(id)) is not {} chip)return null;
+        if(!MayFinderLayout.StartHere(app.Settings)||(Pressed(id)??stripLeft?.Chip(id)??stripRight?.Chip(id)) is not {} chip)return null;
         var icon=ScreenBounds(chip);if(icon.IsEmpty)return null;
         var screen=System.Windows.Forms.Screen.FromPoint(new((int)(icon.X+icon.Width/2),(int)(icon.Y+icon.Height/2)));
         return new(icon,icon,"Top",screen.DeviceName);
@@ -386,7 +400,7 @@ internal sealed partial class MayFinderWindow
         app.ChangeSettings();
     }
     internal void DiagnosticStripMove(string id,Point at){if(!diagnostics)throw new InvalidOperationException("Strip fixtures require isolated diagnostics.");var chip=stripLeft?.Chip(id)??stripRight?.Chip(id);if(chip==null)return;BeginStripDrag(chip);MoveStripDrag(at);EndStripDrag(true);}
-    private void DisposeStrip(){dragGhost?.Close();topReserve.Dispose();}
+    private void DisposeStrip(){dragGhost?.Close();topReserve.Dispose();CloseScreens();}
 }
 internal sealed partial class MayFinderWindow
 {
@@ -394,6 +408,7 @@ internal sealed partial class MayFinderWindow
     private void HideStrip(VisibilitySnapshot snapshot)
     {
         if(stripLeft==null||stripRight==null)return;
+        HideScreens(snapshot);
         var bounds=ScreenBounds(traffic);if(bounds.IsEmpty)bounds=ScreenBounds(tools);if(bounds.IsEmpty)return;
         var screen=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)(bounds.X+bounds.Width/2),(int)bounds.Y));
         StripEnvironment(snapshot,screen);
