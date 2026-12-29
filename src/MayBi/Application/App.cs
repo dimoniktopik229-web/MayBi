@@ -475,8 +475,16 @@ public sealed partial class App : Application
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Store.Log(ex);}
     }
     internal bool SettingsSaveSucceeded {get;private set;}
+    private DispatcherTimer? settingsSoon;
+    // A dragged slider changes a setting dozens of times a second, and every change applies and saves everything.
+    public void ChangeSettingsSoon()
+    {
+        if(settingsSoon==null){settingsSoon=new(){Interval=TimeSpan.FromMilliseconds(200)};settingsSoon.Tick+=(_,_)=>ChangeSettings();}
+        if(!settingsSoon.IsEnabled)settingsSoon.Start();
+    }
     public void ChangeSettings()
     {
+        settingsSoon?.Stop();
         Settings.Normalize();ConfigureSettingsRuntime();
         SettingsSaveSucceeded=false;
         try { Store.Save("settings",Settings);SettingsSaveSucceeded=true; } catch(Exception ex) { Store.Log(ex);Notify(Localization.Text("Not saved yet"),Localization.Text("These settings will apply until you close the app.")); }
@@ -702,6 +710,7 @@ public sealed partial class App : Application
         // icon removal, taskbar restore or the single-instance mutex release.
         void Safe(Action step){try{step();}catch(Exception ex){try{Store?.Log(ex);}catch{}}}
         Safe(()=>presetScheduleTimer?.Stop());
+        Safe(()=>{if(settingsSoon?.IsEnabled!=true)return;settingsSoon.Stop();Store.Save("settings",Settings);});
         Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
