@@ -21,7 +21,11 @@ internal sealed class SettingsDraft
     }
 
     internal Settings Working { get; }
-    internal bool IsDirty => !JsonNode.DeepEquals(baseline, Snapshot(Working));
+    // Pages change Working in place, so nothing is kept between two questions: each one reads the whole draft again.
+    internal bool IsDirty => !JsonNode.DeepEquals(baseline, Edited());
+    // How many times the whole draft was read, for the checks that a dragged slider stays cheap.
+    internal int Readings { get; private set; }
+    private JsonObject Edited() { Readings++; return Snapshot(Working); }
     internal bool BackupOnApply { get; private set; }
     // What "Back to before" will hold once this draft is applied; null leaves the saved one alone. Only an apply
     // writes it, so Cancel and a failed apply keep the saved return point.
@@ -29,9 +33,10 @@ internal sealed class SettingsDraft
     internal readonly record struct Change(string Key, string? MonitorId = null, bool Reordered = false);
     private const string Profiles = nameof(Settings.MayDockDisplayProfiles);
 
+    // Empty exactly when the draft is not dirty.
     internal IEnumerable<Change> Changes()
     {
-        var edited = Snapshot(Working);
+        var edited = Edited();
         foreach (var (key, value) in edited)
         {
             if (JsonNode.DeepEquals(baseline[key], value)) continue;
@@ -108,7 +113,7 @@ internal sealed class SettingsDraft
 
     internal bool ApplyTo(Settings live, Action<Settings>? persist = null)
     {
-        var edited = Snapshot(Working);
+        var edited = Edited();
         if (JsonNode.DeepEquals(baseline, edited))
         {
             ResetFrom(live);

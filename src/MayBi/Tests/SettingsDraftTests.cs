@@ -366,6 +366,36 @@ internal static class SettingsDraftTests
             Assert(live.Width == 228 && draft.IsDirty && draft.Working.Width == 333, "The failed write changed live values or lost the edit.");
             Assert(draft.ApplyTo(live) && live.Width == 333 && !draft.IsDirty, "Retry did not publish the draft.");
         });
+
+        test("Dragging a slider there and back compares the draft once per frame and ends at zero",()=>
+        {
+            var live=new Settings();live.Normalize();var draft=new SettingsDraft(live);double start=live.Width;
+            int checks=0,count=-1;
+            var check=new DraftCheck(()=>{checks++;count=draft.Changes().Count();});
+            int before=draft.Readings;var clock=System.Diagnostics.Stopwatch.StartNew();int reports=0;
+            void Frame(int milliseconds)
+            {
+                var frame=new System.Windows.Threading.DispatcherFrame();
+                var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(milliseconds)};
+                timer.Tick+=(_,_)=>{timer.Stop();frame.Continue=false;};timer.Start();System.Windows.Threading.Dispatcher.PushFrame(frame);
+            }
+            draft.Working.Width=start+1;bool atOnce=check.Request();
+            Assert(atOnce&&count==1,"The first change was not counted at once.");reports++;
+            for(int step=2;step<=180;step++)
+            {
+                draft.Working.Width=start+(step<=90?step:180-step);check.Request();reports++;
+                if(step%6==0)Frame(1);
+            }
+            double lasted=clock.Elapsed.TotalMilliseconds;
+            Frame(120);
+            Console.WriteLine($"{reports} reports, {checks} checks, {draft.Readings-before} readings in {lasted:0} ms");
+            Assert(checks==draft.Readings-before,"One check read the draft more than once.");
+            Assert(checks<=lasted/16+3&&checks<reports/2,"The draft was compared more than once per frame: "+checks);
+            Assert(count==0&&!draft.IsDirty,"The counter stayed after the slider went back.");
+            // Apply does not wait for the end of the frame.
+            draft.Working.Width=start+5;check.Request();draft.Working.Width=start+6;Assert(!check.Request(),"The second report was not put off.");
+            draft.Working.Width=start;check.Finish();Assert(count==0,"Apply went on with an outdated count.");
+        });
     }
     private sealed class UnavailableStartupRegistration:IStartupRegistration
     {
