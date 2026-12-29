@@ -82,10 +82,15 @@ internal sealed class WindowMotionController:IDisposable
         return !settings.WindowMotionEnabled?"Off":
             Accessibility.HighContrast?"Contrast":
             !Motion.Enabled?"Motion":
-            settings.WindowMotionPauseGames&&(app.GameForegroundPaused||app.GameBoost?.Boost.Active==true)?"Game":
-            settings.WindowMotionPauseFullscreen&&app.GameForegroundPaused?"Fullscreen":
+            Sign(settings,VisibilityCoordinator.For(app).Current is {Eligible:true,Game:true}||app.GameBoost?.Boost.Active==true,
+                FullscreenForeground.Now(),settings.VideoModeEnabled||app.GameBoost?.HoldsMayBiStill==true) is {Length:>0} sign?sign:
             settings.WindowMotionPauseBattery&&SystemParameters.PowerLineStatus==PowerLineStatus.Offline?"Battery":"";
     }
+
+    // Each switch answers to its own sign: a game, also in a window, and a program on the whole screen, also a film.
+    // "still" is the person's wish that MayBi keeps quiet (video mode, a game boost); either switch follows it.
+    internal static string Sign(Settings settings,bool game,bool fullscreen,bool still)=>
+        settings.WindowMotionPauseGames&&(game||still)?"Game":settings.WindowMotionPauseFullscreen&&(fullscreen||still)?"Fullscreen":"";
 
     private void RefreshPause()
     {
