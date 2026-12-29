@@ -5,6 +5,8 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -23,18 +25,23 @@ internal static class SceneInputTests
     // A renderer that takes what "greeting" says, and a pointer and a sound that the test moves itself.
     private sealed class Bench
     {
-        private readonly MemoryStream sent = new();
+        private readonly Pipe sent = new();
         internal readonly WorkshopSceneFrames.LivePropertyChannel Channel;
         internal readonly SceneInput Input;
         internal ScenePointer Pointer = new(.5, .5, true, 0, 0);
         internal bool Empty = true;
+        // The desktop's answer when it does not come at once, how often it was asked, and the time in milliseconds.
+        internal TaskCompletionSource<bool>? Later;
+        internal int Asked;
+        internal long Time;
         internal int Listening, Opened;
 
         internal Bench(string greeting)
         {
             Channel = new(new StreamWriter(sent, new UTF8Encoding(false)) { AutoFlush = true });
             Channel.Read(greeting);
-            Input = new(() => Pointer, () => Empty, () => { Listening++; Opened++; return new Sound(() => Listening--); });
+            Input = new(() => Pointer, _ => { Asked++; return Later?.Task ?? Task.FromResult(Empty); },
+                () => { Listening++; Opened++; return new Sound(() => Listening--); }, () => Time);
             Input.React(new(true, true));
         }
 
@@ -44,6 +51,29 @@ internal static class SceneInputTests
             sent.SetLength(0);
             Input.Pump(Channel);
             return Encoding.UTF8.GetString(sent.ToArray()).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        // A renderer that stops reading: four lines wait, and no more are taken.
+        internal void Block()
+        {
+            sent.Open = new();
+            for (int i = 0; i < 4; i++) Channel.TrySendInput("audio AAAA");
+        }
+
+        internal void Unblock()
+        {
+            sent.Open!.SetResult(); sent.Open = null;
+            Assert(SpinWait.SpinUntil(() => Channel.TrySendInput("audio AAAA"), 5000), "The renderer never caught up.");
+        }
+
+        private sealed class Pipe : MemoryStream
+        {
+            internal TaskCompletionSource? Open;
+            public override async ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellation = default)
+            {
+                if (Open is { } open) await open.Task.ConfigureAwait(false);
+                Write(data.Span);
+            }
         }
     }
 
@@ -96,6 +126,54 @@ internal static class SceneInputTests
             Assert(bench.Frame().SequenceEqual(["mouse 0.5 0.5 1 1"]), "Clicks did not come back after the pause.");
             bench.Input.React(new(false, true));
             Assert(bench.Frame().SequenceEqual(["mouse 0.5 0.5 0 0"]) && bench.Frame().Length == 0, "Turning clicks off left a button down.");
+        });
+        test("A slow desktop answer holds no frame back and the click still lands where it was made", () =>
+        {
+            foreach (bool released in new[] { true, false })
+            {
+                var bench = new Bench(New) { Later = new() };
+                bench.Frame();
+                bench.Pointer = new(.2, .3, true, 1, 1);
+                Assert(bench.Frame().SequenceEqual(["mouse 0.2 0.3 1 0"]), "A press was sent before the desktop answered.");
+                bench.Time = 60; bench.Pointer = new(.4, .3, true, released ? 0 : 1, 0);
+                Assert(bench.Frame().SequenceEqual(["mouse 0.4 0.3 1 0"]) && bench.Frame().Length == 0, "The scene stood still while the desktop thought.");
+                bench.Time = 200; bench.Later.SetResult(true);
+                Assert(bench.Frame().SequenceEqual(["mouse 0.2 0.3 1 1", released ? "mouse 0.4 0.3 1 0" : "mouse 0.4 0.3 1 1"]) && bench.Frame().Length == 0,
+                    "The press moved, was lost or stayed down.");
+                Assert(bench.Asked == 1, "One press asked the desktop more than once.");
+            }
+        });
+        test("Presses are dropped when the desktop says no, answers too late or the scene has moved on", () =>
+        {
+            foreach (string why in new[] { "icon", "late", "failed", "paused", "quiet", "off" })
+            {
+                var bench = new Bench(New) { Later = new() };
+                bench.Frame();
+                bench.Pointer = new(.2, .3, true, 1, 1); bench.Frame();
+                if (why == "paused") bench.Input.Hold();
+                if (why is "quiet" or "off") { bench.Input.React(new(why == "quiet", true, Quiet: why == "quiet")); bench.Frame(); bench.Input.React(new(true, true)); }
+                bench.Time = why == "late" ? 300 : 100;
+                if (why == "failed") bench.Later.SetException(new InvalidOperationException("Explorer is gone")); else bench.Later.SetResult(why != "icon");
+                _ = bench.Later.Task.Exception;
+                Assert(bench.Frame().Concat(bench.Frame()).All(line => line.EndsWith(" 0", StringComparison.Ordinal)), "The scene got a press: " + why);
+                bench.Later = null; bench.Pointer = new(.2, .3, true, 0, 0); bench.Frame();
+                bench.Pointer = new(.2, .3, true, 1, 1);
+                Assert(bench.Frame().SequenceEqual(["mouse 0.2 0.3 1 1"]), "The next press did not come through: " + why);
+            }
+        });
+        test("Clicks made while Explorer hangs ask it once and never arrive afterwards", () =>
+        {
+            var bench = new Bench(New) { Later = new() };
+            bench.Frame();
+            for (int i = 0; i < 20; i++)
+            {
+                bench.Time += 50; bench.Pointer = new(.5, .5, true, 1, 1); bench.Frame();
+                bench.Time += 50; bench.Pointer = new(.5, .5, true, 0, 0);
+                Assert(bench.Frame().Length == 0, "A click went through without an answer.");
+            }
+            Assert(bench.Asked == 1, "Each click left another check waiting for Explorer.");
+            bench.Later.SetResult(true);
+            Assert(bench.Frame().Length == 0, "An old click arrived when Explorer came back.");
         });
         test("A scene gets the song and its cover once and forgets them when music is off", () =>
         {
