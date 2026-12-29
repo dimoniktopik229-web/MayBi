@@ -32,7 +32,16 @@ internal sealed class MediaTimelineProject
     internal const int MaximumItems = 1000, MaximumBytes = 2 * 1024 * 1024;
     private MediaTimelineItem[] items = [];
     private string? serialized;
-    private readonly Stack<MediaTimelineItem[]> undo = new(), redo = new();
+    // Undo is bounded by memory and not by a number of steps. 64 MiB are hundreds of steps even when every one of
+    // 1000 clips moves with each edit, and tens of thousands in a usual project. The oldest steps go first.
+    internal const long MaximumHistoryBytes = 64L * 1024 * 1024;
+    // One clip with its transition; paths, titles and effects are shared by all steps.
+    private const int ItemBytes = 168;
+    internal long HistoryLimit { get; init; } = MaximumHistoryBytes;
+    internal long HistoryBytes { get; private set; }
+    internal int UndoSteps => undo.Count;
+    // Bytes: what a step alone keeps alive, compared with the step next to it.
+    private readonly List<(MediaTimelineItem[] Items, long Bytes)> undo = [], redo = [];
     internal IReadOnlyList<MediaTimelineItem> Items => Array.AsReadOnly(items);
     internal bool CanUndo => undo.Count > 0;
     internal bool CanRedo => redo.Count > 0;
@@ -156,12 +165,17 @@ internal sealed class MediaTimelineProject
     internal bool Undo()
     {
         if (!CanUndo) return false;
-        redo.Push(items); items = undo.Pop(); serialized = null; Changed?.Invoke(); return true;
+        Step(undo, redo); return true;
     }
     internal bool Redo()
     {
         if (!CanRedo) return false;
-        undo.Push(items); items = redo.Pop(); serialized = null; Changed?.Invoke(); return true;
+        Step(redo, undo); return true;
+    }
+    private void Step(List<(MediaTimelineItem[] Items, long Bytes)> from, List<(MediaTimelineItem[] Items, long Bytes)> to)
+    {
+        var step = from[^1]; from.RemoveAt(from.Count - 1);
+        to.Add((items, step.Bytes)); items = step.Items; serialized = null; Changed?.Invoke();
     }
 
     internal string Snapshot() => serialized ??= JsonSerializer.Serialize(items);
@@ -215,10 +229,14 @@ internal sealed class MediaTimelineProject
             if (transition != null)
             {
                 if (video + 1 >= videoPositions.Length || next[videoPositions[video + 1]].Id != transition.NextId) transition = null;
-                else transition = transition with { DurationSeconds = Math.Min(transition.DurationSeconds,
-                    Math.Min(item.PlaybackSeconds, next[videoPositions[video + 1]].PlaybackSeconds) / 2) };
+                else
+                {
+                    double longest = Math.Min(item.PlaybackSeconds, next[videoPositions[video + 1]].PlaybackSeconds) / 2;
+                    if (transition.DurationSeconds > longest) transition = transition with { DurationSeconds = longest };
+                }
             }
-            next[i] = item with { OffsetSeconds = offset, Transition = transition };
+            // A clip that stays the same is the same object in every undo step.
+            if (item.OffsetSeconds != offset || item.Transition != transition) next[i] = item with { OffsetSeconds = offset, Transition = transition };
             offset += item.PlaybackSeconds - (transition?.DurationSeconds ?? 0);
         }
         if (next.Any(i => !double.IsFinite(i.OffsetSeconds + i.PlaybackSeconds)))
@@ -227,8 +245,18 @@ internal sealed class MediaTimelineProject
         // An edit that makes an oversized project smaller stays possible.
         if (limited && !Fits(document) && document.Length > Snapshot().Length)
             throw new MediaTimelineLimitException("This project exceeds the 2 MiB project limit.");
-        if (clearHistory) undo.Clear();
-        else undo.Push(items);
-        redo.Clear(); items = next; serialized = document; Changed?.Invoke();
+        HistoryBytes -= redo.Sum(step => step.Bytes); redo.Clear();
+        if (clearHistory) { undo.Clear(); HistoryBytes = 0; }
+        else Remember(next);
+        items = next; serialized = document; Changed?.Invoke();
+    }
+    private void Remember(MediaTimelineItem[] next)
+    {
+        var kept = new HashSet<MediaTimelineItem>(next, ReferenceEqualityComparer.Instance);
+        long bytes = 24 + (long)IntPtr.Size * items.Length + ItemBytes * (long)items.Count(item => !kept.Contains(item));
+        undo.Add((items, bytes)); HistoryBytes += bytes;
+        int old = 0;
+        while (HistoryBytes > HistoryLimit && old < undo.Count - 1) HistoryBytes -= undo[old++].Bytes;
+        undo.RemoveRange(0, old);
     }
 }
