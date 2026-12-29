@@ -156,13 +156,15 @@ internal sealed partial class MayFinderPanels : IDisposable
 
         var current=Text("",11,true);var modes=MayFinderDevicePicker.Create("Display mode");var orientation=MayFinderDevicePicker.Create("Display orientation");
         orientation.ItemsSource=new[]{Localization.Text("Landscape orientation"),Localization.Text("Portrait · 90°"),Localization.Text("Landscape · 180°"),Localization.Text("Portrait · 270°")};
-        MayFinderDisplayMonitor[] screens=[];int selectionRequest=0,brightnessRequest=0;
+        MayFinderDisplayMonitor[] screens=[];int selectionRequest=0,shownRequest=0,brightnessRequest=0;string shownDevice="";
         Button? confirm=null,revert=null,preview=null,move=null;
         void Pending()
         {
             var visible=display.PreviewActive?Visibility.Visible:Visibility.Collapsed;
             if(confirm!=null)confirm.Visibility=visible;if(revert!=null)revert.Visibility=visible;
         }
+        // Modes and colour belong to one monitor and one answer. Until the answer for the current choice arrives nothing here may act.
+        bool Shown(string device)=>shownRequest==selectionRequest&&(monitors.SelectedItem as MayFinderDisplayMonitor)?.Device==device;
         void Restored(){status.Text=display.LastRestoreStatus;Pending();RefreshSelected();}
         void ReadBrightness(string device)
         {
@@ -186,7 +188,7 @@ internal sealed partial class MayFinderPanels : IDisposable
             if(state.CanChange)
             {
                 var toggle=CompactToggle(caption,state.Enabled,_=>{});bool updating=false;
-                toggle.Click+=(_,_)=>{if(updating)return;toggle.IsEnabled=false;status.Text=display.SetColor(monitor.Device,toggle.IsChecked==true);var actual=display.Color(monitor.Device);updating=true;toggle.IsChecked=actual.Enabled;updating=false;toggle.IsEnabled=actual.CanChange;Pending();RenderColor(monitor,actual);};
+                toggle.Click+=(_,_)=>{if(updating)return;if(!Shown(monitor.Device)){toggle.IsChecked=state.Enabled;return;}toggle.IsEnabled=false;status.Text=display.SetColor(monitor.Device,toggle.IsChecked==true);var actual=display.Color(monitor.Device);updating=true;toggle.IsChecked=actual.Enabled;updating=false;toggle.IsEnabled=actual.CanChange;Pending();RenderColor(monitor,actual);};
                 color.Children.Add(ToggleLine(caption,toggle));
             }
             else color.Children.Add(Text(caption,12));
@@ -197,11 +199,17 @@ internal sealed partial class MayFinderPanels : IDisposable
         var coordinates=Text("",11,true);var placementHelp=Text("",11,true);
         void RefreshSelected()
         {
+            int request=++selectionRequest;modes.IsEnabled=orientation.IsEnabled=color.IsEnabled=false;if(preview!=null)preview.IsEnabled=false;
             if(monitors.SelectedItem is not MayFinderDisplayMonitor monitor)return;
-            int request=++selectionRequest;ReadBrightness(monitor.Device);
+            ReadBrightness(monitor.Device);
+            if(monitor.Device!=shownDevice)
+            {
+                shownDevice="";modes.ItemsSource=null;current.Text=Localization.Text("Checking monitor…");summary.Text=monitor+"\n"+current.Text+"\n"+Localization.Text("Interface scale")+" · "+monitor.Scale.ToString("0")+"%";
+                if(color.Children.Count>0&&color.Children[^1] is TextBlock old)old.Text=current.Text;
+            }
             Run(()=>Task.Run(()=>(display.CurrentMode(monitor.Device),display.Modes(monitor.Device),display.Color(monitor.Device))),result=>
             {
-                if(request!=selectionRequest)return;
+                if(request!=selectionRequest)return;shownRequest=request;shownDevice=monitor.Device;color.IsEnabled=true;
                 var active=result.Item1;current.Text=active?.ToString()??Localization.Text("Mode unavailable");
                 summary.Text=monitor+"\n"+current.Text+"\n"+Localization.Text("Interface scale")+" · "+monitor.Scale.ToString("0")+"%";
                 modes.ItemsSource=result.Item2;modes.SelectedItem=result.Item2.FirstOrDefault(m=>m.ToString()==active?.ToString())??result.Item2.FirstOrDefault();
@@ -216,7 +224,7 @@ internal sealed partial class MayFinderPanels : IDisposable
         }
         preview=Button(Localization.Text("Try this mode for 15 seconds"),()=>
         {
-            if(modes.SelectedItem is not MayFinderDisplayMode mode)return;
+            if(modes.SelectedItem is not MayFinderDisplayMode mode || !Shown(mode.Device))return;
             Run(()=>display.Preview(MayFinderDisplay.Oriented(mode,Math.Max(0,orientation.SelectedIndex)),Restored),message=>{status.Text=message;Pending();},status);
         });preview.IsEnabled=false;
         Add(screen,current,Text(Localization.Text("Resolution and refresh rate"),11,true),modes,Text(Localization.Text("Orientation"),11,true),orientation,preview,
