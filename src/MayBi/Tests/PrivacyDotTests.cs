@@ -18,6 +18,30 @@ internal static class PrivacyDotTests
             Assert(active.Single(x=>x.Name=="Meeting").Executable==null);
             Assert(PrivacyDotPolicy.Active([],true).Length==0);
         });
+        test("An open record of a crashed app does not keep the dot on, and doubt never hides a device",()=>
+        {
+            long second=TimeSpan.TicksPerSecond,boot=1000*second,start=2000*second;
+            DeviceUsage[] data=[new(@"C:#Programs#Call.exe",start,0,true),new(@"C:#Programs#Gone.exe",start,0,false),new(@"C:#Programs#Done.exe",start,start+1,true)];
+            var asked=new System.Collections.Generic.List<string>();
+            Assert(PrivacyDotPolicy.Active(data,true,x=>{asked.Add(x.Key);return x.Key.Contains("Call");}).Single().Name=="Call");
+            Assert(asked.Count==2);
+            Assert(PrivacyDotPolicy.Alive(start,boot,[1500*second])&&PrivacyDotPolicy.Alive(start,boot,[2100*second,1500*second]));
+            Assert(!PrivacyDotPolicy.Alive(start,boot,[])&&!PrivacyDotPolicy.Alive(start,boot,[2100*second]));
+            Assert(PrivacyDotPolicy.Alive(start,boot,null)&&PrivacyDotPolicy.Alive(start,boot,[2100*second,null]));
+            Assert(!PrivacyDotPolicy.Alive(900*second,boot,null)&&PrivacyDotPolicy.Alive(970*second,boot,null));
+        });
+        test("The running program counts as live, a closed one does not, and unknown ones do",()=>
+        {
+            string idle=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-idle-"+Guid.NewGuid().ToString("N")+".exe");System.IO.File.WriteAllText(idle,"");
+            try
+            {
+                long now=DateTime.UtcNow.ToFileTimeUtc();DeviceUsage Record(string path)=>new(path.Replace('\\','#'),now,0,true);
+                Assert(DeviceProcesses.Alive(Record(Environment.ProcessPath!)));
+                Assert(!DeviceProcesses.Alive(Record(idle)));
+                Assert(DeviceProcesses.Alive(Record(idle+".moved.exe"))&&DeviceProcesses.Alive(Record("Vendor.Meeting_1234567890abc"))&&DeviceProcesses.Alive(Record(@"\\Device\Unknown")));
+            }
+            finally{System.IO.File.Delete(idle);}
+        });
         test("Camera is green and microphone orange",()=>
         {
             var green=PrivacyDotPolicy.ColorFor(true);var orange=PrivacyDotPolicy.ColorFor(false);
