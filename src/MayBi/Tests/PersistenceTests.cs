@@ -255,6 +255,24 @@ internal static class PersistenceTests
             foreach(var (size,fits) in new[]{(SettingsBackupFile.MaxBytes-1,true),(SettingsBackupFile.MaxBytes,true),(SettingsBackupFile.MaxBytes+1,false)})
                 Assert(Loads(Raw(size))==fits && Opens(Raw(size))==fits);
         });
+        Fixture("The restore list names exactly the settings a file would change",root=>
+        {
+            var mine=new Settings{WeatherCity="Paris"};mine.Normalize();
+            List<(string Category,string Key)> Listed(Settings source,string? category)=>
+                SettingsBackupFile.Differences(mine,SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(source,category),mine,out _));
+            var other=PreferenceReset.CloneOf(mine);other.MayDockIndependentDisplays=true;
+            // This monitor is not connected here.
+            other.MayDockDisplayProfiles=[new(){MonitorId="TestScreen",MayDockIconSize=59,MayStagePreviewSize=240}];
+            Assert(Listed(other,null).SequenceEqual([(SettingsBackupFile.DisplaysTitle,"MayDockIndependentDisplays"),(SettingsBackupFile.DisplaysTitle,"MayDockDisplayProfiles")]));
+            Assert(Localization.Russian.ContainsKey(SettingsBackupFile.DisplaysTitle));
+            other.Width=mine.Width+7;other.MayDockIconSize=mine.MayDockIconSize+3;other.WeatherCity="Oslo";
+            other.MayDockLibraryUsage[@"D:\Samples\Demo.exe"]=new(){Count=3};
+            var draft=new SettingsDraft(mine);draft.Stage(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(other,null),draft.Working,out _));
+            Assert(Listed(other,null).Select(item=>item.Key).Order().SequenceEqual(draft.Changes().Select(change=>change.MonitorId==null?change.Key:"MayDockDisplayProfiles").Distinct().Order()));
+            Assert(Listed(other,"MayDock").SequenceEqual([("MayDock","MayDockIconSize")]) && Listed(other,"Weather").SequenceEqual([("Weather","WeatherCity")]));
+            // An edit that waits in the draft and is still to be tidied up is no difference from the file.
+            mine.MayDockIconSize=100000;Assert(Listed(mine,"Weather").Count==0);
+        });
         test("Tuck defaults bounds profile and all shortcut conflicts",()=>
         {
             var s=new Settings();Assert(!s.AlwaysTucked && s.TuckEdge==6 && s.HideFullscreen && !s.HideMaximized && s.TuckHotkeyKey=="T");

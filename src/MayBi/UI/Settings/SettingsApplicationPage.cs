@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -295,6 +294,7 @@ public sealed partial class SettingsWindow
         string file="";DateTime saved=default;
         var changed=new List<(string Category,string Key)>();
         bool listed=false;
+        static string SectionTitle(string id)=>id==SettingsBackupFile.DisplaysTitle?Localization.Text(id):CategoryTitle(id);
         Border Number(string text)
         {
             var mark=new Border{Width=30,Height=30,CornerRadius=new(15),Background=UI.Brush("#24FFFFFF"),Margin=new(0,0,14,0),VerticalAlignment=VerticalAlignment.Center,
@@ -310,7 +310,7 @@ public sealed partial class SettingsWindow
                 candidate==null?Localization.Text("A .maybi-backup file saved here or on another PC."):Localization.Format("Saved {0}",saved.ToString("g",Localization.DisplayCulture)),choose));
             if(candidate==null)return;
             if(changed.Count==0){steps.Children.Add(SubRow(Number("2"),Localization.Text("Nothing will change¦app"),Localization.Text("The file matches the current settings."),null));return;}
-            string parts=string.Join(" · ",changed.GroupBy(item=>item.Category).Select(group=>CategoryTitle(group.Key)+" "+group.Count()));
+            string parts=string.Join(" · ",changed.GroupBy(item=>item.Category).Select(group=>SectionTitle(group.Key)+" "+group.Count()));
             var look=PagePill(listed?"Hide¦rare":"Look¦app",()=>{listed=!listed;Show();});
             var apply=PrimaryPill("Restore¦action",()=>
             {
@@ -322,7 +322,7 @@ public sealed partial class SettingsWindow
             if(listed)
                 foreach(var item in changed.Take(80))
                 {
-                    var line=UI.Text(CategoryTitle(item.Category)+" · "+Localization.Text(SettingsChangeFeedback.Label(item.Key)),12,SettingsTheme.Quiet);
+                    var line=UI.Text(SectionTitle(item.Category)+" · "+Localization.Text(SettingsChangeFeedback.Label(item.Key)),12,SettingsTheme.Quiet);
                     line.Margin=new(46,0,0,4);steps.Children.Add(line);
                 }
         }
@@ -334,12 +334,7 @@ public sealed partial class SettingsWindow
             {
                 FlushPreferenceChanges();
                 var loaded=SettingsBackupFile.ImportCandidate(SettingsBackupFile.Read(dialog.FileName),Draft,out _);
-                changed.Clear();
-                var before=JsonSerializer.SerializeToElement(Draft);var after=JsonSerializer.SerializeToElement(loaded);
-                var seen=new HashSet<string>(StringComparer.Ordinal);
-                foreach(var (category,keys) in PreferenceReset.Categories)
-                    foreach(string key in keys)
-                        if(seen.Add(key)&&before.TryGetProperty(key,out var old)&&after.TryGetProperty(key,out var next)&&old.GetRawText()!=next.GetRawText())changed.Add((category,key));
+                changed.Clear();changed.AddRange(SettingsBackupFile.Differences(Draft,loaded));
                 candidate=loaded;file=Path.GetFileName(dialog.FileName);saved=File.GetLastWriteTime(dialog.FileName);listed=false;
                 Show();
             }
