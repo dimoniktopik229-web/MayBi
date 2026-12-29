@@ -102,6 +102,28 @@ internal static class PersistenceTests
             PreferenceReset.Restore(store,settings);
             Assert(!settings.PersistNotificationHistory && settings.NotificationHistoryRetentionDays==15 && !settings.LocalActivityHistory && !settings.LocalAppUsageHistory && settings.LocalActivityRetentionDays==16);
         });
+        Fixture("A reset of all settings keeps the clipboard history and every clipboard choice",root=>
+        {
+            var store=new Store(root);
+            var settings=new Settings{Width=333,ClipboardHistory=true,ClipboardKeepCount=100,ClipboardKeepImages=false,ClipboardSkipPasswords=false,
+                ClipboardExcludedApps=new(){"synthetic-vault.exe"},ClipboardTemporaryMinutes=30,ClipboardTemporaryClearOnLock=false};
+            using(var service=new ProductivityService(store,_=>{},false))
+            {
+                service.ApplyClipboardSettings(settings);service.SetClipboardEnabled(true);
+                for(int i=0;i<81;i++)Assert(service.IngestText("synthetic item "+i));
+                service.ToggleClipPin(service.Clips[^1].Id);
+                PreferenceReset.Reset(store,settings,null);
+                service.ApplyClipboardSettings(settings);service.SetClipboardEnabled(settings.ClipboardHistory);
+            }
+            Assert(settings.Width==400 && settings.ClipboardHistory && settings.ClipboardKeepCount==100 && !settings.ClipboardKeepImages && !settings.ClipboardSkipPasswords &&
+                settings.ClipboardExcludedApps.SequenceEqual(new[]{"synthetic-vault.exe"}) && settings.ClipboardTemporaryMinutes==30 && !settings.ClipboardTemporaryClearOnLock);
+            using(var reopened=new ProductivityService(new Store(root),_=>{},false))Assert(reopened.Clips.Count==81 && reopened.Clips.Count(clip=>clip.Pinned)==1);
+            // A full copy still carries these choices, the last backup still brings them back, and the section can still be reset by itself.
+            Assert(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(settings,null),new Settings(),out _).ClipboardKeepCount==100);
+            PreferenceReset.Reset(store,settings,"Clipboard");Assert(settings.ClipboardKeepCount==50 && settings.ClipboardExcludedApps.Count==0 && settings.ClipboardTemporaryMinutes==10);
+            PreferenceReset.Restore(store,settings);Assert(settings.ClipboardKeepCount==100 && settings.ClipboardExcludedApps.Count==1);
+            Assert(!PreferenceReset.Summary(null).Contains("Clipboard: ",StringComparison.Ordinal) && PreferenceReset.Summary(null).Contains("clipboard capture/history",StringComparison.Ordinal));
+        });
         test("Reset category map covers all resettable preferences exactly once",()=>
         {var excluded=new[]{"AutoStart","StartupMode","ClipboardHistory","CursorOwnFiles","Shortcuts","LocalActivityHistory","LocalAppUsageHistory","LocalActivityRetentionDays","PersistNotificationHistory","NotificationHistoryRetentionDays","MayDockDesignVersion","MayDockLibraryInitialized","MayDockLibraryApps","MayDockLibraryKnownIds","MayDockLibraryPageBreaks","MayDockLibraryCatalog","MayDockLibraryPersonalInitialized","MayDockLibraryLegacyApps","MayDockLibraryLegacyPageBreaks","MayDockLibraryPositions","MayDockCategoryOverrides","MayDockLibraryAllLayoutInitialized","MayDockLibraryClearMigrated"};var keys=PreferenceReset.Categories.Values.SelectMany(v=>v).ToArray();Assert(keys.Distinct().Count()==keys.Length && typeof(Settings).GetProperties().Where(p=>p.CanWrite && !excluded.Contains(p.Name)).All(p=>PreferenceReset.ResettableKeys.Contains(p.Name)));});
         Fixture("Feature settings reset in their owning categories and legacy backups keep newer choices",root=>
