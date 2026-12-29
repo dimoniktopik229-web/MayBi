@@ -9915,6 +9915,7 @@
   "Save project…": "Сохранить проект…",
   "Choose a .maybi-timeline project file.": "Выберите файл проекта .maybi-timeline.",
   "This timeline has unsaved changes. Open another project and replace them?": "В проекте есть несохранённые изменения. Открыть другой проект?",
+  "This timeline has unsaved changes. Save them before closing?": "В проекте есть несохранённые изменения. Сохранить их перед закрытием?",
   "Project opened. Missing source files: {0}.": "Проект открыт. Отсутствует исходных файлов: {0}.",
   "Could not open this project. Choose a valid local project under 2 MiB.": "Не удалось открыть проект. Выберите файл проекта размером до 2 МиБ.",
   "A timeline holds up to 1000 clips. Remove some of them first.": "В проекте может быть не больше 1000 клипов. Сначала удалите лишние.",

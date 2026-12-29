@@ -106,43 +106,57 @@ internal sealed partial class MediaTimelineWindow
         finally { projectFileBusy = false; importing = false; }
     }
 
-    private async Task SaveProjectAsync()
+    internal async Task SaveProjectAsync()
     {
         if (projectFileBusy || closed) return;
+        // Leaving the editor waits for this instead of cutting the file off.
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        projectFileBusy = true; projectSaving = finished.Task;
+        try
+        {
+            if (ChooseProjectFile() is not { } chosen) return;
+            if (File.Exists(chosen)) { SetStatus("Choose a new file name to save a copy.", true); return; }
+            if (!string.Equals(Path.GetExtension(chosen), ".maybi-timeline", StringComparison.OrdinalIgnoreCase))
+            { SetStatus("Choose a .maybi-timeline project file.", true); return; }
+            string snapshot = project.Snapshot();
+            if (!MediaTimelineProject.Fits(snapshot)) { SetStatus("This project exceeds the 2 MiB project limit.", true); return; }
+            // A file is written only when opening it again would accept it.
+            ValidateProjectDocument(snapshot);
+            string destination = Path.GetFullPath(chosen);
+            await WriteProject(destination, snapshot);
+            if (!closed) { projectPath = destination; savedProjectSnapshot = snapshot; UpdateProjectIdentity(); SetStatus("Project saved as a new copy. Source media files were not changed."); }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or InvalidOperationException or JsonException or NotSupportedException)
+        { if (!closed) SetStatus("Could not save this project. Choose a writable folder and a new file name.", true); }
+        finally { projectFileBusy = false; projectSaving = null; finished.SetResult(); }
+    }
+
+    private string? PickProjectFile()
+    {
         var picker = new SaveFileDialog
         {
             Title = Localization.Text("Save project…"), Filter = "MayBi timeline|*.maybi-timeline", DefaultExt = ".maybi-timeline", AddExtension = true,
             OverwritePrompt = false, FileName = projectPath == null ? "MayBi-project.maybi-timeline" : Path.GetFileNameWithoutExtension(projectPath) + "-copy.maybi-timeline"
         };
-        if (picker.ShowDialog(EditorOwner) != true) return;
-        if (File.Exists(picker.FileName)) { SetStatus("Choose a new file name to save a copy.", true); return; }
-        if (!string.Equals(Path.GetExtension(picker.FileName), ".maybi-timeline", StringComparison.OrdinalIgnoreCase))
-        { SetStatus("Choose a .maybi-timeline project file.", true); return; }
-        string snapshot = project.Snapshot();
-        if (!MediaTimelineProject.Fits(snapshot)) { SetStatus("This project exceeds the 2 MiB project limit.", true); return; }
-        // A file is written only when opening it again would accept it.
-        try { ValidateProjectDocument(snapshot); }
-        catch (InvalidDataException) { SetStatus("Could not save this project. Choose a writable folder and a new file name.", true); return; }
-        string destination = Path.GetFullPath(picker.FileName);
+        return picker.ShowDialog(EditorOwner) == true ? picker.FileName : null;
+    }
+
+    // Not tied to the window: once the file is chosen it is written to its end even if the window goes away.
+    private static async Task WriteProjectFile(string destination, string document)
+    {
         string temporary = Path.Combine(Path.GetDirectoryName(destination)!, ".maybi-project-" + Guid.NewGuid().ToString("N") + ".tmp");
-        projectFileBusy = true; bool created = false;
+        bool created = false;
         try
         {
-            var bytes = Encoding.UTF8.GetBytes(snapshot);
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
             {
-                created = true; await stream.WriteAsync(bytes, lifetime.Token); await stream.FlushAsync(lifetime.Token);
+                created = true; await stream.WriteAsync(Encoding.UTF8.GetBytes(document)).ConfigureAwait(false); await stream.FlushAsync().ConfigureAwait(false);
             }
-            lifetime.Token.ThrowIfCancellationRequested(); File.Move(temporary, destination); created = false;
-            if (!closed) { projectPath = destination; savedProjectSnapshot = snapshot; UpdateProjectIdentity(); SetStatus("Project saved as a new copy. Source media files were not changed."); }
+            File.Move(temporary, destination); created = false;
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-        { if (!closed) SetStatus("Could not save this project. Choose a writable folder and a new file name.", true); }
         finally
         {
             if (created) try { File.Delete(temporary); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            projectFileBusy = false;
         }
     }
 }

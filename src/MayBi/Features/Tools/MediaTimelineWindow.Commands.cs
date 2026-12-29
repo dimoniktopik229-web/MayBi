@@ -237,10 +237,14 @@ internal sealed partial class MediaTimelineWindow
         }
     }
 
-    private void OpenExport()
+    private async void OpenExport()
     {
         if (lastExportPath == null || !File.Exists(lastExportPath)) { SetStatus("The exported video is no longer available.", true); return; }
-        if (openHostedVideo != null) { openHostedVideo(lastExportPath); return; }
+        if (openHostedVideo is { } openInPlayer)
+        {
+            if (await ConfirmLeaveAsync() && !closed) openInPlayer(lastExportPath);
+            return;
+        }
         try { new LocalMiniPlayerWindow(lastExportPath, System.Windows.Application.Current is App app ? app.Settings : null).Show(); }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException) { SetStatus("Could not open the exported video.", true); }
     }

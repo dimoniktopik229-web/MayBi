@@ -56,7 +56,7 @@ internal static class UpdateHandoff
         {
             string installed=Environment.ProcessPath!;
             OfficialUpdates.RequireAutomaticInstallPath(installed);
-            if(LocalMediaRegistration.WindowOpen(installed))throw new MediaWindowsOpenException();
+            if(LocalMediaRegistration.WindowOpen(installed) || MediaTimelineWindow.AnyUnsavedChanges)throw new MediaWindowsOpenException();
             string profile=UpdateRecovery.ProfileDirectory(app.Store.DirectoryPath);
             string? restoreId=restore?UpdateRecovery.PreviousId():null;
             if(restore)
