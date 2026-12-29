@@ -64,6 +64,58 @@ internal static class MayBiForkTests
             Assert(feed.Available?.Installer?.Size==42);
             Assert(feed.Status=="Could not check MayBi releases. Try again later.");
         });
+        Fixture("A release check answered after the channel changed offers nothing and asks again for the chosen channel",root=>
+        {
+            var identity=MayBiReleaseIdentity.TryCreate("dimoniktopik229-web/MayBi-Releases")!;
+            var beta=new Version(3,0,1);var stable=new Version(3,0,0);
+            foreach(bool toBeta in new[]{false,true})
+            foreach(bool manual in new[]{false,true})
+            foreach(bool honoursCancel in new[]{false,true})
+            {
+                var network=new ChannelNetwork(identity,honoursCancel);
+                bool trial=!toBeta;
+                using var feed=new MayBiReleaseFeed(identity,new(2,26,1),Path.Combine(root,"channel"),network){Trial=()=>trial};
+                var notices=new System.Collections.Generic.List<Version>();var installs=new System.Collections.Generic.List<Version?>();
+                feed.UpdateAvailable+=release=>notices.Add(release.Version);feed.BackgroundReleaseChecked+=()=>installs.Add(feed.Available?.Version);
+                var late=feed.Check(manual);Assert(feed.Busy && network.Asked.Count==1);
+                trial=toBeta;
+                feed.Check(true).GetAwaiter().GetResult();          // what App does on a new channel
+                network.First.TrySetResult();late.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+                var chosen=toBeta?beta:stable;
+                Assert(network.Asked.Count==2 && network.Asked[1]==(toBeta?identity.HistoryEndpoint:identity.Endpoint));
+                Assert(!feed.Busy && feed.Available?.Version==chosen && feed.LastChecked!=null);
+                Assert(notices.Count==1 && notices[0]==chosen);
+                Assert(manual?installs.Count==0:installs.Count==1 && installs[0]==chosen);
+            }
+        });
+        Fixture("Switching the channel there and back during a check still ends with an answer",root=>
+        {
+            var identity=MayBiReleaseIdentity.TryCreate("dimoniktopik229-web/MayBi-Releases")!;
+            var network=new ChannelNetwork(identity,true);bool trial=true;
+            using var feed=new MayBiReleaseFeed(identity,new(2,26,1),Path.Combine(root,"twice"),network){Trial=()=>trial};
+            var late=feed.Check();
+            foreach(bool next in new[]{false,true}){trial=next;feed.Check(true).GetAwaiter().GetResult();}
+            network.First.TrySetResult();late.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            Assert(!feed.Busy && feed.Available?.Version==new Version(3,0,1) && network.Asked[^1]==identity.HistoryEndpoint);
+        });
+        Fixture("An offer goes away with its channel and a setup of the other channel is not handed over",root=>
+        {
+            var identity=MayBiReleaseIdentity.TryCreate("dimoniktopik229-web/MayBi-Releases")!;
+            foreach(bool toBeta in new[]{false,true})
+            {
+                var network=new ChannelNetwork(identity,false);network.First.SetResult();
+                bool trial=!toBeta;
+                using var feed=new MayBiReleaseFeed(identity,new(2,26,1),Path.Combine(root,"offer"),network){Trial=()=>trial};
+                feed.Check(true).GetAwaiter().GetResult();
+                var old=feed.Available!;var staged=new UpdateHandoff.StagedSetup("setup.exe",old.Installer!.Hash,old.Version);
+                Assert(MayBiAutoUpdate.Offered(feed.Available,staged));
+                Assert(!MayBiAutoUpdate.Offered(old with{Installer=old.Installer with{Hash=new string('C',64)}},staged));   // the same version built again
+                trial=toBeta;
+                Assert(feed.Available==null && !MayBiAutoUpdate.Offered(feed.Available,staged));
+                feed.Check().GetAwaiter().GetResult();               // the answer of the other channel does not hold this one back
+                Assert(network.Asked.Count==2 && feed.Available?.Version==new Version(3,0,toBeta?1:0) && !MayBiAutoUpdate.Offered(feed.Available,staged));
+            }
+        });
         Fixture("MayBi downloads verified bytes and discards a failed installer without replacing the good file",root=>
         {
             var identity=MayBiReleaseIdentity.TryCreate(MayBiReleaseIdentity.DefaultRepository)!;
@@ -141,6 +193,26 @@ internal static class MayBiForkTests
                     tag_name=tag,html_url=page,draft=false,prerelease=false,body="## Wallpapers\n- Fixed rotation.",
                     assets=new[]{new{name=RuntimePlatform.SetupAsset,browser_download_url=url,size=42,digest="sha256:"+new string('a',64)}}
                 }))});
+        }
+    }
+
+    // The list of releases ends with trial 3.0.1, the latest stable one is 3.0.0. The first answer waits.
+    private sealed class ChannelNetwork(MayBiReleaseIdentity identity,bool honoursCancel) : HttpMessageHandler
+    {
+        internal readonly System.Collections.Generic.List<Uri> Asked=new();
+        internal readonly TaskCompletionSource First=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            Asked.Add(request.RequestUri!);
+            if(Asked.Count==1)await (honoursCancel?First.Task.WaitAsync(token):First.Task).ConfigureAwait(false);
+            object Release(string tag,bool prerelease)
+            {
+                string page=identity.LatestPage.AbsoluteUri.Replace("/latest","/tag/"+tag,StringComparison.Ordinal);
+                return new{tag_name=tag,html_url=page,draft=false,prerelease,assets=new[]{new{name=RuntimePlatform.SetupAsset,
+                    browser_download_url=page.Replace("/tag/","/download/",StringComparison.Ordinal)+"/"+RuntimePlatform.SetupAsset,size=42,digest="sha256:"+new string(prerelease?'b':'a',64)}}};
+            }
+            string json=request.RequestUri==identity.HistoryEndpoint?JsonSerializer.Serialize(new[]{Release("v3.0.1",true),Release("v3.0.0",false)}):JsonSerializer.Serialize(Release("v3.0.0",false));
+            return new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)};
         }
     }
 
