@@ -80,6 +80,8 @@ internal static class LinkWallpaperDiagnostics
                 check("Link wallpaper keeps its picture while paused "+colors[0],Near(colors[0],32,64,96));
                 await Task.Delay(4000);page.SetPaused(false);await Task.Delay(500);beats=site.Count("/beat");inner=site.Count("/inner");
                 check("Link wallpaper goes on after the pause and stays on its site",await Until(()=>site.Count("/beat")>beats+5&&site.Count("/inner")>inner+5));
+                int moving=site.Count("/moving");
+                check("Link wallpaper starts again only the animations its pause had stopped",await Until(()=>site.Count("/moving")>moving+3)&&site.Count("/woken")==0);
                 int loads=site.Count("/page");site.Reload=true;await Until(()=>site.Count("/page")>loads);site.Reload=false;await Task.Delay(1500);
                 colors=await Picture(page,"link-5-reloaded");
                 check("Link wallpaper keeps its look when the page reloads itself "+colors[0],Near(colors[0],32,64,96));
@@ -173,6 +175,8 @@ internal static class LinkWallpaperDiagnostics
             setInterval(()=>fetch('/beat').then(r=>r.text()).then(t=>{if(t==='reload')location.reload();}).catch(()=>{}),100);
             fetch('http://127.0.0.1:PORT/secret',{mode:'no-cors'}).catch(()=>{});
             try{new WebSocket('ws://127.0.0.1:PORT/secret');}catch{}
+            const move=()=>document.body.animate([{opacity:1},{opacity:1}],{duration:600000}),live=move(),held=move();held.pause();
+            setInterval(()=>{if(live.playState==='running')fetch('/moving');if(held.playState!=='paused')fetch('/woken');},200);
             const image=new Image();image.src='http://127.0.0.1:PORT/secret';
             fetch('file:///C:/Windows/win.ini').then(()=>fetch('/file')).catch(()=>{});
             setTimeout(()=>{window.open('/popup');alert('stop');},300);
