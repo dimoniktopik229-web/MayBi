@@ -621,6 +621,8 @@ internal sealed class LocalPhotoViewerWindow : StableWindow
         int angle = rotation, request = generation;
         var selection = crop;
         double light = brightness.Value, range = contrast.Value;
+        var kept = LocalPhotoEdits.SourceBounds(selection, angle, originalWidth, originalHeight);
+        if (LocalPhotoEdits.SizeLimit(kept.Width, kept.Height) is { } reason) { editStatus.Text = reason; return; }
         var picker = new SaveFileDialog
         {
             Title = Localization.Text("Save edited copy…"),
@@ -642,7 +644,9 @@ internal sealed class LocalPhotoViewerWindow : StableWindow
             await Task.Run(() => LocalPhotoEdits.WriteCopy(path, picker.FileName, angle, selection, light, range));
             if (!closed && request == generation) editStatus.Text = Localization.Format("Saved copy as {0}.", Path.GetFileName(picker.FileName));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.COMException)
+        // The file was replaced by a larger one since it was opened.
+        catch (LocalPhotoEdits.SizeLimitException ex) { if (!closed && request == generation) editStatus.Text = ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.COMException or FormatException or OverflowException or OutOfMemoryException)
         {
             if (!closed && request == generation) editStatus.Text = Localization.Text("The photo copy could not be saved. Check that the source is readable, the name is new, and the folder is writable.");
         }

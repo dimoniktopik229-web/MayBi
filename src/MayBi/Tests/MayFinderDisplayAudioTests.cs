@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using Windows.Devices.Enumeration;
 
 namespace MayBi;
@@ -81,6 +85,24 @@ internal static class MayFinderDisplayAudioTests
             driver.RestoreResult=-1;display.Revert();Assert(display.PreviewActive && display.LastRestoreStatus.Contains("Не удалось",StringComparison.Ordinal));
             driver.RestoreResult=0;display.Revert();Assert(!display.PreviewActive && driver.Current.PelsWidth==1920);
         });
+        test("Choosing another monitor turns off the mode and HDR controls until its own answer arrives",()=>WithPanel((slow,find,pump)=>
+        {
+            var monitors=find.One<ComboBox>("Display monitor");var modes=find.One<ComboBox>("Display mode");var attempt=find.One<Button>("Try this mode for 15 seconds");CheckBox Hdr()=>find.One<CheckBox>("HDR");
+            void Press(ButtonBase button)=>typeof(ButtonBase).GetMethod("OnClick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(button,null);
+            pump(()=>attempt.IsEnabled);var first=Hdr();var firstModes=modes.Items.Cast<object>().ToArray();
+            Assert(first.IsEnabled && firstModes.Length>0 && firstModes.Cast<MayFinderDisplayMode>().All(m=>m.Device=="A"));
+            slow.Hold("B");monitors.SelectedIndex=1;
+            Assert(!attempt.IsEnabled && !modes.IsEnabled && !first.IsEnabled && !firstModes.Any(modes.Items.Contains));
+            // Even a press that slips through a disabled control must not reach either monitor.
+            Press(attempt);Press(first);Assert(slow.Changed.Count==0 && first.IsChecked==false);
+            // A, B, A again: the late answer about B and an old answer about A enable nothing.
+            slow.Hold("A");monitors.SelectedIndex=0;Assert(!attempt.IsEnabled && !first.IsEnabled);
+            slow.Release("B");pump(null);Assert(!attempt.IsEnabled && !first.IsEnabled && modes.Items.Count==0);
+            Press(attempt);Press(first);Assert(slow.Changed.Count==0);
+            slow.Release("A");pump(()=>attempt.IsEnabled);
+            Assert(modes.Items.Cast<MayFinderDisplayMode>().All(m=>m.Device=="A"));Press(Hdr());Assert(slow.Changed.SequenceEqual(["A"]));
+            monitors.SelectedIndex=1;pump(()=>attempt.IsEnabled);slow.Changed.Clear();Press(attempt);Assert(slow.Changed.Count>0 && slow.Changed.All(device=>device=="B"));
+        }));
         test("MayFinder display interop matches Windows SDK structure sizes",()=>Assert(Marshal.SizeOf<MayFinderDisplay.NativeMode>()==220 && MayFinderDisplay.ColorInteropLayoutValid()));
         test("MayFinder audio balance never amplifies or changes the peak channel",()=>
         {
@@ -101,6 +123,44 @@ internal static class MayFinderDisplayAudioTests
             Assert(MayFinderAudioConfiguration.AccessStatus(DeviceAccessStatus.DeniedByUser).Contains("пользователем",StringComparison.Ordinal));
             Assert(MayFinderAudioConfiguration.AccessStatus(DeviceAccessStatus.Unspecified).Contains("не определено",StringComparison.Ordinal));
         });
+    }
+    private sealed class Finder(FrameworkElement root)
+    {
+        internal T One<T>(string caption) where T:FrameworkElement=>Diagnostics.LogicalDescendants(root).OfType<T>().Single(item=>UI.Identity(item)==caption);
+    }
+    // The real panel on synthetic monitors A and B. Nothing is shown, and the panel's other sources stay in diagnostics mode.
+    private static void WithPanel(Action<SlowDriver,Finder,Action<Func<bool>?>> body)
+    {
+        const System.Reflection.BindingFlags Hidden=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;
+        var before=System.Threading.SynchronizationContext.Current;var driver=new SlowDriver();
+        try
+        {
+            System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            var app=(App)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(App));
+            typeof(App).GetProperty(nameof(App.Settings))!.SetValue(app,new Settings());
+            using var panels=new MayFinderPanels(app,true,_=>{},null!);typeof(MayFinderPanels).GetField("display",Hidden)!.SetValue(panels,new MayFinderDisplay(false,driver));
+            body(driver,new Finder(panels.Build("display")),until=>
+            {
+                var frame=new DispatcherFrame();var clock=System.Diagnostics.Stopwatch.StartNew();var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(10)};
+                timer.Tick+=(_,_)=>{if(until?.Invoke() ?? clock.ElapsedMilliseconds>=200)frame.Continue=false;else if(clock.ElapsedMilliseconds>5000)frame.Continue=false;};
+                timer.Start();Dispatcher.PushFrame(frame);timer.Stop();if(until!=null && !until())throw new TimeoutException("The display panel did not answer.");
+            });
+        }
+        finally{driver.Release("A");driver.Release("B");System.Threading.SynchronizationContext.SetSynchronizationContext(before);}
+    }
+    private sealed class SlowDriver : MayFinderDisplay.IModeApi
+    {
+        private readonly Dictionary<string,System.Threading.ManualResetEventSlim> gates=new(){["A"]=new(true),["B"]=new(true)};
+        internal readonly List<string> Changed=[];
+        internal void Hold(string device)=>gates[device].Reset();
+        internal void Release(string device)=>gates[device].Set();
+        private static MayFinderDisplay.NativeMode Mode(string device)=>new(){PelsWidth=device=="A"?2560:1920,PelsHeight=device=="A"?1440:1080,DisplayFrequency=60,BitsPerPel=32,Fields=0x580080,Size=220,DeviceName="",FormName=""};
+        public MayFinderDisplay.NativeMode? Read(string device)=>Mode(device);
+        public IEnumerable<MayFinderDisplay.NativeMode> Enumerate(string device){gates[device].Wait(10000);return [Mode(device)];}
+        public int Change(string device,MayFinderDisplay.NativeMode mode,int flags){lock(Changed)Changed.Add(device);return 0;}
+        public MayFinderDisplayMonitor[]? Screens()=>[new("A","Screen A",true,0,0,2560,1440,100),new("B","Screen B",false,2560,0,1920,1080,100)];
+        public MayFinderColorState? Color(string device)=>new(true,true,false,true,true,"HDR "+device);
+        public string? SetColor(string device,bool enabled){Changed.Add(device);return "";}
     }
     private sealed class Driver : MayFinderDisplay.IModeApi
     {

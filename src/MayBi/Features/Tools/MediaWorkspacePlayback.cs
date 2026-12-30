@@ -27,8 +27,7 @@ internal sealed partial class MediaWorkspaceWindow
     private Button muteButton = null!;
     private MediaElement? media;
     private string? playingPath;
-    private string[] sequence = Array.Empty<string>();
-    private string[] playbackOrder = Array.Empty<string>();
+    private readonly MediaPlaybackOrder order = new();
     private bool playing;
     private bool opened;
     private bool muted;
@@ -157,35 +156,25 @@ internal sealed partial class MediaWorkspaceWindow
             if (opened) TogglePlayback(); else LoadMedia(path, true);
             return;
         }
-        var paths = VisibleItems().Select(item => item.Path).Where(Supported).ToArray();
-        SetSequence(paths, path);
+        StartVisible(path);
         LoadMedia(path, true);
     }
 
-    private void PlaySequence(IEnumerable<string> paths)
+    // The list on the screen is the one that goes on playing.
+    private void StartVisible(string? first)
     {
-        var playable = paths.Where(Supported).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (playable.Length == 0) return;
-        SetSequence(playable, null);
-        LoadMedia(playbackOrder[0], true);
+        var source = page == Section.Queue ? MediaPlaybackOrder.Source.Queue
+            : page == Section.Playlists && playlistId != null ? MediaPlaybackOrder.Source.Playlist : MediaPlaybackOrder.Source.Page;
+        order.Start(source, playlistId, VisibleItems().Select(item => item.Path), first, part: search.Text.Trim().Length > 0);
     }
 
-    private void SetSequence(IEnumerable<string> paths, string? first)
+    private void PlaySequence(MediaPlaybackOrder.Source source, Guid? id, IReadOnlyList<string> paths)
     {
-        sequence = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        if (first != null && !sequence.Contains(first, StringComparer.OrdinalIgnoreCase)) sequence = [first, .. sequence];
-        UpdatePlaybackOrder(first);
+        if (!paths.Any(Supported)) return;
+        order.Start(source, id, paths, null);
+        PlayFirst();
     }
-
-    private void UpdatePlaybackOrder(string? first)
-    {
-        playbackOrder = sequence.ToArray();
-        if (!shuffle) return;
-        Random.Shared.Shuffle(playbackOrder);
-        if (first == null) return;
-        int index = Array.FindIndex(playbackOrder, item => StringComparer.OrdinalIgnoreCase.Equals(item, first));
-        if (index > 0) (playbackOrder[0], playbackOrder[index]) = (playbackOrder[index], playbackOrder[0]);
-    }
+    private void PlayFirst() { if (order.Next(null, false, Supported) is string first) LoadMedia(first, true); }
 
     private void LoadMedia(string path, bool play)
     {
@@ -193,7 +182,7 @@ internal sealed partial class MediaWorkspaceWindow
         if (!Supported(path)) { status.Text = Localization.Text("This media file is no longer available."); return; }
         DisposePlayback();
         playingPath = path;
-        if (sequence.Length == 0) SetSequence(VisibleItems().Select(item => item.Path), path);
+        if (!order.Started) StartVisible(path);
         elapsed.Text = duration.Text = "0:00";
         progress.IsEnabled = false;
         updatingPosition = true;
@@ -254,10 +243,10 @@ internal sealed partial class MediaWorkspaceWindow
         if (first != null) LoadMedia(first, true);
     }
 
-    private void MarkPlayback(string path)
+    private async void MarkPlayback(string path)
     {
-        try { catalog.MarkPlayed(path); }
-        catch (Exception error) when (StorageError(error)) { ShowStorageError(); }
+        try { await catalog.MarkPlayed(path); }
+        catch (Exception error) when (StorageError(error)) { if (!closed) ShowStorageError(); }
     }
 
     private void StartPlayback()
@@ -287,27 +276,19 @@ internal sealed partial class MediaWorkspaceWindow
     private void PreviousMedia()
     {
         if (opened && media!.Position.TotalSeconds > 3) { Seek(0); return; }
-        int current = Array.FindIndex(playbackOrder, item => StringComparer.OrdinalIgnoreCase.Equals(item, playingPath));
-        if (current > 0)
-        {
-            string? previous = playbackOrder.Take(current).LastOrDefault(Supported);
-            if (previous != null) LoadMedia(previous, true);
-        }
-        else if (repeatMode == 1 && playbackOrder.LastOrDefault(Supported) is string last) LoadMedia(last, true);
+        if (order.Previous(playingPath, repeatMode == 1, Supported) is string previous) LoadMedia(previous, true);
     }
 
     private void Advance(bool manual)
     {
-        if (playbackOrder.Length == 0)
+        if (!order.Started)
         {
-            if (!manual) { PausePlayback(); return; }
-            PlaySequence(VisibleItems().Select(item => item.Path));
+            if (!manual || !VisibleItems().Any(item => Supported(item.Path))) return;
+            StartVisible(null);
+            PlayFirst();
             return;
         }
-        int current = Array.FindIndex(playbackOrder, item => StringComparer.OrdinalIgnoreCase.Equals(item, playingPath));
-        string? next = playbackOrder.Skip(current + 1).FirstOrDefault(Supported);
-        if (next == null && repeatMode == 1) next = playbackOrder.FirstOrDefault(Supported);
-        if (next != null) LoadMedia(next, true);
+        if (order.Next(playingPath, repeatMode == 1, Supported) is string next) LoadMedia(next, true);
         else if (!manual) PausePlayback();
     }
 
@@ -347,7 +328,7 @@ internal sealed partial class MediaWorkspaceWindow
         shuffleButton.Background = shuffle ? Accent : Chip;
         shuffleButton.Foreground = shuffle ? AccentInk : Ink;
         System.Windows.Automation.AutomationProperties.SetItemStatus(shuffleButton, Localization.Text(shuffle ? "On" : "Off"));
-        UpdatePlaybackOrder(playingPath);
+        order.Shuffle(shuffle, playingPath);
     }
 
     private void ToggleRepeat()

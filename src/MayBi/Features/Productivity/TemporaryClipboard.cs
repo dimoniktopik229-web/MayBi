@@ -22,6 +22,8 @@ public sealed partial class ProductivityService
     private readonly Dictionary<string,(byte[] Bytes,string Hash)> temporaryImages=new(StringComparer.Ordinal);
     private bool temporaryClearOnLock;
     private uint temporaryClipboardSequence;
+    // A new number for every session, 0 between them.
+    private int temporarySession,temporarySessions;
     private uint pendingClearSequence;
     private DateTimeOffset pendingClearUntil;
     internal DateTimeOffset? TemporaryClipboardEndsAt {get;private set;}
@@ -32,7 +34,7 @@ public sealed partial class ProductivityService
     {
         if(_disposed||!ClipboardEnabled||_paused||TemporaryClipboardEndsAt.HasValue)return false;
         TemporaryClipboardEndsAt=now.AddMinutes(TemporaryMinutes(minutes));
-        temporaryClearOnLock=clearOnLock;temporaryClipboardSequence=0;
+        temporarySession=++temporarySessions;temporaryClearOnLock=clearOnLock;temporaryClipboardSequence=0;
         Changed?.Invoke();return true;
     }
 
@@ -45,7 +47,7 @@ public sealed partial class ProductivityService
     internal void EndTemporaryClipboard(DateTimeOffset now)
     {
         if(!TemporaryClipboardEndsAt.HasValue)return;
-        TemporaryClipboardEndsAt=null;temporaryClearOnLock=false;
+        TemporaryClipboardEndsAt=null;temporarySession=0;temporaryClearOnLock=false;
         Clips.RemoveAll(IsTemporaryClip);
         foreach(var image in temporaryImages){CryptographicOperations.ZeroMemory(image.Value.Bytes);_clipImageInfo.Remove(image.Key);}
         temporaryImages.Clear();temporaryClipIds.Clear();thumbnails.Clear();
@@ -57,7 +59,7 @@ public sealed partial class ProductivityService
 
     private void TrackTemporaryClipboard(uint sequence)
     {
-        if(TemporaryClipboardEndsAt.HasValue&&sequence!=0&&sequence==GetClipboardSequenceNumber())temporaryClipboardSequence=sequence;
+        if(TemporaryClipboardEndsAt.HasValue&&sequence!=0&&sequence==clipboardSequence())temporaryClipboardSequence=sequence;
     }
 
     // Another part of MayBi borrowed the clipboard and gave the same content back under a new number.
@@ -70,13 +72,14 @@ public sealed partial class ProductivityService
     private void TryClearTemporaryWindowsClipboard(DateTimeOffset now)
     {
         if(pendingClearSequence==0)return;
-        if(!_nativeClipboard||now>pendingClearUntil||!SameTemporaryClipboard(pendingClearSequence,GetClipboardSequenceNumber()))
-        {pendingClearSequence=0;return;}
-        if(!OpenTemporaryClipboard(_source?.Handle??IntPtr.Zero))return;
-        try
-        {
-            if(!SameTemporaryClipboard(pendingClearSequence,GetClipboardSequenceNumber())||EmptyTemporaryClipboard())pendingClearSequence=0;
-        }
+        if(emptyClipboard==null||now>pendingClearUntil||!SameTemporaryClipboard(pendingClearSequence,clipboardSequence())
+            ||emptyClipboard(pendingClearSequence))pendingClearSequence=0;
+    }
+    // False when another program holds the clipboard: the next tick tries again.
+    private bool EmptyWindowsClipboard(uint expected)
+    {
+        if(!OpenTemporaryClipboard(_source?.Handle??IntPtr.Zero))return false;
+        try{return !SameTemporaryClipboard(expected,GetClipboardSequenceNumber())||EmptyTemporaryClipboard();}
         finally{CloseTemporaryClipboard();}
     }
     internal static bool SameTemporaryClipboard(uint expected,uint actual)=>expected!=0&&expected==actual;

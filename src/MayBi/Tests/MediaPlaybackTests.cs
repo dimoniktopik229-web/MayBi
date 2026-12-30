@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace MayBi;
 
@@ -168,6 +170,37 @@ internal static class MediaPlaybackTests
             late.Spend();late.Observe(false,old,old);Assert(late.Wait==null,"The checks must end.");
             late.Observe(true,old,null);Assert(late.Wait==1200,"A track without a picture may still get one.");
             late.Observe(false,null,fresh);Assert(late.Wait==null,"The late picture ends the checks.");
+        });
+        test("Another media source never shows the track or cover of the one before it",()=>
+        {
+            byte[] picture;
+            {
+                var pixels=System.Windows.Media.Imaging.BitmapSource.Create(4,4,96,96,System.Windows.Media.PixelFormats.Gray8,null,new byte[16],4);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(pixels));
+                using var data=new MemoryStream();encoder.Save(data);picture=data.ToArray();
+            }
+            foreach(string answer in new[]{"song","nothing","error"})
+            {
+                using var media=new MediaService(_=>{}){DiagnosticFixture=true};var seen=new List<string>();SceneSong? song=null;media.Changed+=()=>{seen.Add(media.Title);song=media.Song;};
+                var track=new MediaTrack("Song A","Singer A","Album A","",()=>Task.FromResult<Stream?>(new MemoryStream(picture)));
+                Task Ask(string id,Task<MediaTrack?> reply)=>media.ReadTrack(()=>id,()=>reply,()=>{});
+                media.SwitchSource("A");Ask("A",Task.FromResult<MediaTrack?>(track)).GetAwaiter().GetResult();
+                Assert(media.Title=="Song A" && media.Artwork!=null && song is {Title:"Song A"});
+                // The same source keeps everything while it is asked again.
+                var again=new TaskCompletionSource<MediaTrack?>();var refresh=Ask("A",again.Task);
+                Assert(!media.SwitchSource("A") && media.Title=="Song A" && media.Artwork!=null,"The same source blinked.");
+                again.SetResult(track);refresh.GetAwaiter().GetResult();Assert(media.Title=="Song A" && seen.All(title=>title=="Song A"));
+                // An answer and a cover of A are still on their way when B is chosen.
+                var lateCover=new TaskCompletionSource<Stream?>();var late=Ask("A",Task.FromResult<MediaTrack?>(track with{Title="Song A2",Cover=()=>lateCover.Task}));
+                Assert(media.SwitchSource("B"));
+                Assert(media.Title=="" && media.Artist=="" && media.Artwork==null && media.Song==null && !media.Playing && !media.CanToggle && !media.CanNext && !media.CanPrevious && !media.CanSeek,"The old track is still there.");
+                var slow=new TaskCompletionSource<MediaTrack?>();var asked=Ask("B",slow.Task);
+                lateCover.SetResult(new MemoryStream(picture));late.GetAwaiter().GetResult();
+                Assert(media.Title=="" && media.Artwork==null && media.Song==null,"A late cover of the old source came through.");
+                if(answer=="error")slow.SetException(new InvalidOperationException("Synthetic media failure"));else slow.SetResult(answer=="song"?new("Song B","Singer B","",""):null);
+                asked.GetAwaiter().GetResult();
+                Assert(media.Title==(answer=="song"?"Song B":Localization.Text("Untitled media")) && media.Artist==(answer switch{"song"=>"Singer B","nothing"=>"B",_=>"Media session unavailable"}) && media.Artwork==null,answer);
+                Assert(answer=="song"?song is {Title:"Song B",Cover:null}:song==null,"The wallpaper kept the old song.");
+            }
         });
     }
 }

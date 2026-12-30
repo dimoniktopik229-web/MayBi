@@ -13,6 +13,7 @@ internal sealed partial class MayFinderDisplay
     internal MayFinderColorState Color(string device)
     {
         if(diagnostics)return new(true,true,false,true,true,"HDR поддерживается · сейчас SDR · 8 бит на канал");
+        if(api.Color(device) is {} given)return given;
         try
         {
             var target=ColorTarget(device);if(target==null)return new(false,false,false,false,true,"Экран не найден или используется дублирование. Обновите список экранов.");
@@ -36,6 +37,7 @@ internal sealed partial class MayFinderDisplay
         if(diagnostics)return "Диагностика: изменение HDR отключено";
         Revert();if(PreviewActive)return LastRestoreStatus;
         var state=Color(device);if(!state.CanChange)return state.Status;
+        if(api.SetColor(device,enabled) is {} answer)return answer;
         try
         {
             var target=ColorTarget(device);if(target==null)return "Состав экранов изменился. Обновите список экранов.";

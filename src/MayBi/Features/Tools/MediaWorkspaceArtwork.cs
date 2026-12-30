@@ -126,7 +126,7 @@ internal sealed partial class MediaWorkspaceWindow
             })));
         }
         menu.Items.Add(new Separator());
-        menu.Items.Add(MediaMenuItem("Remove from media library", () => RunCatalog(() => catalog.Remove(path))));
+        menu.Items.Add(MediaMenuItem("Remove from media library", () => RunCatalog(() => { catalog.Remove(path); order.Remove(path, playingPath); })));
         MediaPalette.Dress(menu);
         return menu;
     }
@@ -143,8 +143,6 @@ internal sealed partial class MediaWorkspaceWindow
             (paths[index], paths[index + direction]) = (paths[index + direction], paths[index]);
             if (playlist != null) catalog.SetPlaylist(playlist.Id, paths);
             else catalog.SetQueue(paths);
-            if (playingPath != null && playbackOrder.Contains(playingPath, StringComparer.OrdinalIgnoreCase))
-                SetSequence(paths, playingPath);
         });
     }
 

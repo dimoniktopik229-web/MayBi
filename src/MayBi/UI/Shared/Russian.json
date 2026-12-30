@@ -5009,6 +5009,7 @@
   "Navigasi pengaturan": "Навигаси пенгатуран",
   "Network connection lost": "Потеряно сетевое соединение",
   "Network unavailable": "Сеть недоступна",
+  "Provider changed · attached files were removed from the message.": "Сменился провайдер · вложения убраны из сообщения.",
   "New conversation · provider changed.": "Новый разговор · сменился провайдер.",
   "New countdown start changes ownership": "Новое начало обратного отсчета меняет владельца.",
   "Ngobrol dengan May Ai": "Нгоброл с May Ai",
@@ -7030,6 +7031,7 @@
   "Save an audio profile first.": "Сначала сохраните аудиопрофиль.",
   "Cooldown seconds": "Пауза между срабатываниями, с",
   "Invalid application path or time. This rule is disabled.": "Неверный путь к приложению или время. Правило отключено.",
+  "The chosen profile is gone. Choose another one.": "Выбранного профиля больше нет. Выберите другой.",
   "Delete rule": "Удалить правило",
   "Add rule": "Добавить правило",
   "New rule": "Новое правило",
@@ -9710,6 +9712,7 @@
   "Saving edited copy…": "Сохранение копии с правками…",
   "Choose a new file name to save a copy.": "Укажите новое имя файла для копии.",
   "Saved copy as {0}.": "Копия сохранена как {0}.",
+  "The selected part is {0} × {1}. A copy can hold up to 64 megapixels and 65,535 pixels on a side. Select a smaller part.": "Выбранная часть: {0} × {1}. В копию помещается до 64 Мп и до 65 535 пикселей по стороне. Выделите часть поменьше.",
   "The photo copy could not be saved. Check that the source is readable, the name is new, and the folder is writable.": "Не удалось сохранить копию фото. Проверьте, открывается ли исходный файл, свободно ли имя и доступна ли папка для записи.",
   "Audio queue": "Очередь воспроизведения",
   "Queued tracks": "Треки в очереди",
@@ -9914,8 +9917,10 @@
   "Save project…": "Сохранить проект…",
   "Choose a .maybi-timeline project file.": "Выберите файл проекта .maybi-timeline.",
   "This timeline has unsaved changes. Open another project and replace them?": "В проекте есть несохранённые изменения. Открыть другой проект?",
+  "This timeline has unsaved changes. Save them before closing?": "В проекте есть несохранённые изменения. Сохранить их перед закрытием?",
   "Project opened. Missing source files: {0}.": "Проект открыт. Отсутствует исходных файлов: {0}.",
   "Could not open this project. Choose a valid local project under 2 MiB.": "Не удалось открыть проект. Выберите файл проекта размером до 2 МиБ.",
+  "A timeline holds up to 1000 clips. Remove some of them first.": "В проекте может быть не больше 1000 клипов. Сначала удалите лишние.",
   "This project exceeds the 2 MiB project limit.": "Размер проекта превышает 2 МиБ.",
   "Project saved as a new copy. Source media files were not changed.": "Проект сохранён в новую копию. Исходные медиафайлы сохранены.",
   "Could not save this project. Choose a writable folder and a new file name.": "Не удалось сохранить проект. Выберите доступную папку и новое имя.",
@@ -14249,5 +14254,6 @@
   "Dark¦theme": "Тёмная",
   "Light¦theme": "Светлая",
   "Go¦jump": "Перейти",
-  "What to show in the island and what in a capsule": "Что показывать в острове, а что в капсуле"
+  "What to show in the island and what in a capsule": "Что показывать в острове, а что в капсуле",
+  "The settings file takes {0} MB. MayBi reads files up to {1} MB.": "Файл настроек занимает {0} МБ. MayBi читает файлы до {1} МБ."
 }

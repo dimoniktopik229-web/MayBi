@@ -90,7 +90,7 @@ internal static class MayStageCollectionsDiagnostics
             stage.TrackNativePress(from,true);
             check("Stage below-threshold native press keeps click semantics and creates no drag presentation",!stage.NativeDragging&&!stage.DiagnosticDragPresentation);
             stage.TrackNativePress(to,true);bool dragging=stage.NativeDragging;
-            check("Stage native threshold starts an independent live DWM preview",dragging&&stage.DiagnosticDragPresentation&&stage.DiagnosticDragUsesLivePreview);
+            check("Stage native threshold starts an independent live DWM preview",dragging&&stage.DiagnosticDragPresentation&&System.Threading.SpinWait.SpinUntil(()=>stage.DiagnosticDragUsesLivePreview,2000));
             bool up=stage.CaptureMouseUp(surface,to);await Task.Delay(100);
             check("Native Stage press, drag and release form a group without activating or minimizing a source",down&&dragging&&up&&!stage.NativeDragging);
             check("Manual group contains only the dropped exact windows",s.MayStageGroups.Count==1&&s.MayStageGroups[0].Members.Count==2&&stage.VisibleCardCount==2);

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -99,6 +100,35 @@ internal static class UpdateTests
             var away=MayBiAutoUpdate.AwayAfter;
             Assert(MayBiAutoUpdate.CanStart(false,true,TimeSpan.Zero) && !MayBiAutoUpdate.CanStart(false,true,away));
             Assert(MayBiAutoUpdate.CanStart(false,false,TimeSpan.FromDays(2)) && !MayBiAutoUpdate.CanStart(true,false,TimeSpan.Zero));
+        });
+        test("Work that starts during any step of an update keeps MayBi open and ends the helper",()=>
+        {
+            // 0 is before the first step; 4 never comes, so the update goes on.
+            for(int busyAfter=0;busyAfter<=4;busyAfter++)
+            {
+                int done=0,left=0,withdrawn=0,at=busyAfter;var gates=new TaskCompletionSource[]{new(),new(),new()};
+                var steps=gates.Select(gate=>(Func<Task>)(async()=>{await gate.Task;done++;})).ToArray();
+                var run=UpdateHandoff.Steps(()=>{if(done>=at)throw new UpdateHandoff.PostponedException();},()=>left++,()=>withdrawn++,steps);
+                foreach(var gate in gates){Assert(left==0);gate.SetResult();}
+                try{run.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();Assert(at==4);}catch(UpdateHandoff.PostponedException){Assert(at<4);}
+                Assert(done==Math.Min(at,3) && left==(at==4?1:0) && withdrawn==(at==4?0:1));
+            }
+            bool[] free=[true,false,false,false,false,false];bool May(bool[] s)=>MayBiAutoUpdate.MayRestart(s[0],s[1],s[2],s[3],s[4],s[5]);
+            Assert(May(free));
+            for(int i=0;i<free.Length;i++){var busy=free.ToArray();busy[i]=!busy[i];Assert(!May(busy));}
+        });
+        Fixture("An update that was only put off is tried again within the day and a failed one is not",store=>
+        {
+            Directory.CreateDirectory(store.DirectoryPath);string marker=Path.Combine(store.DirectoryPath,"attempt.txt");var version=new Version(2,26,8);
+            bool Counted()=>MayBiAutoUpdate.Recent(marker,version,TimeSpan.FromHours(24),DateTimeOffset.UtcNow);
+            void Attempt(Exception? error)=>MayBiAutoUpdate.Attempt(marker,version,()=>{Assert(Counted());return error==null?Task.CompletedTask:Task.FromException(error);}).GetAwaiter().GetResult();
+            foreach(var later in new Exception[]{new UpdateHandoff.PostponedException(),new UpdateHandoff.OfferChangedException(),new UpdateHandoff.MediaWindowsOpenException()})
+            {Attempt(later);Assert(!File.Exists(marker));}
+            Assert(MayBiAutoUpdate.Mark(marker,new Version(2,26,7)));string before=File.ReadAllText(marker);
+            Attempt(new UpdateHandoff.PostponedException());Assert(File.ReadAllText(marker)==before);
+            try{Attempt(new IOException("copy"));throw new Exception("Failure hidden");}catch(IOException){}
+            Assert(Counted());
+            File.Delete(marker);Attempt(null);Assert(Counted());
         });
         Fixture("An unfinished update is recognised from its handoff and an installed one is not",store=>
         {

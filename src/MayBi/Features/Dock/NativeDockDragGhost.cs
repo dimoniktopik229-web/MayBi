@@ -54,11 +54,14 @@ internal sealed class NativeDockDragGhost:IDisposable
         }
         catch{ghost.Dispose();return null;}
     }
-    public void Dispose()
+    // The dock shows its own icon again right after a drag, so there the picture has to be gone first.
+    public void Dispose()=>Release(200);
+    internal void Release()=>Release(0);
+    private void Release(int wait)
     {
         if(Interlocked.Exchange(ref disposed,1)!=0)return;
         stop.Set();
-        if(worker.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)||worker.Join(200)){stop.Dispose();return;}
+        if(worker.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)||worker.Join(wait)){stop.Dispose();return;}
         // A slow driver may delay a native window call; the stop signal remains
         // alive until the owner thread destroys its own window and GDI objects.
         ThreadPool.QueueUserWorkItem(_=>{worker.Join();stop.Dispose();});

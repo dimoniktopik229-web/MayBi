@@ -28,6 +28,9 @@ internal sealed class MediaSourceSelection
     }
 }
 
+// What a player says about its track; Cover opens the picture and is null when there is none.
+internal sealed record MediaTrack(string? Title,string? Artist,string? Album,string? AlbumArtist,Func<Task<Stream?>>? Cover=null);
+
 public sealed class MediaService : IDisposable
 {
     private GlobalSystemMediaTransportControlsSessionManager? manager;
@@ -37,7 +40,8 @@ public sealed class MediaService : IDisposable
     private bool disposed;
     private int generation,managerGeneration;
     private bool enabled=true,managerInitializing;
-    private string trackKey="";
+    // The source whose track is shown, and that track.
+    private string source="",trackKey="";
     private (string Title,string Artist,string Album,string AlbumArtist) track;
     private MediaCover? cover;
     private readonly LateCoverCheck lateCover=new();
@@ -186,7 +190,20 @@ public sealed class MediaService : IDisposable
         if(selected!=null) { selected.MediaPropertiesChanged-=PropertiesChanged; selected.PlaybackInfoChanged-=PlaybackChanged;selected.TimelinePropertiesChanged-=TimelineChanged; }
         selected=session;timelineStamp=0;timelineClock.Reset();
         if(selected!=null) { selected.MediaPropertiesChanged+=PropertiesChanged; selected.PlaybackInfoChanged+=PlaybackChanged;selected.TimelinePropertiesChanged+=TimelineChanged; }
+        // Playback of the new source is known at once, its track only after an answer that can be slow.
+        if(session!=null && SwitchSource(session.SourceAppUserModelId)){ReadPlayback(session);Changed?.Invoke();}
         _=Refresh();
+    }
+    // Another source: nothing of the old one stays, and its late answers no longer count. The same source keeps its track until the next answer.
+    internal bool SwitchSource(string id)
+    {
+        if(source==id)return false;
+        generation++;ClearTrack();source=id;return true;
+    }
+    private void ClearTrack()
+    {
+        source=trackKey=Title=Artist="";track=default;cover=null;Artwork=null;lateCover.Stop();
+        timelineStamp=0;timelineSample=(0,0);timelineClock.Reset();Playing=CanToggle=CanNext=CanPrevious=CanSeek=false;
     }
     private void PropertiesChanged(GlobalSystemMediaTransportControlsSession sender,MediaPropertiesChangedEventArgs args)=>dispatcher.BeginInvoke(()=>_=Refresh());
     private void PlaybackChanged(GlobalSystemMediaTransportControlsSession sender,PlaybackInfoChangedEventArgs args)=>dispatcher.BeginInvoke(()=>{if(!disposed && selected!=null && sender.SourceAppUserModelId==selected.SourceAppUserModelId){ReadPlayback(selected);Changed?.Invoke();}});
@@ -199,25 +216,39 @@ public sealed class MediaService : IDisposable
         CanToggle=controls?.IsPlayPauseToggleEnabled==true;CanNext=controls?.IsNextEnabled==true;CanPrevious=controls?.IsPreviousEnabled==true;CanSeek=controls?.IsPlaybackPositionEnabled==true;}
         catch(Exception ex){log(ex);Playing=false;CanToggle=CanNext=CanPrevious=CanSeek=false;}
     }
-    public async Task Refresh()
+    public Task Refresh()
     {
-        var version=++generation; var session=selected;
+        if(selected is {} session)return ReadTrack(()=>session.SourceAppUserModelId,()=>AskTrack(session),()=>ReadPlayback(session));
+        generation++;ClearTrack();Title=Localization.Text("Nothing playing");Artist=SourceDisabled?Localization.Text("Media source is set to None"):Localization.Text("Play something in your favorite app");
+        try{Changed?.Invoke();}catch(Exception ex){log(ex);}
+        return Task.CompletedTask;
+    }
+    private static async Task<MediaTrack?> AskTrack(GlobalSystemMediaTransportControlsSession session)
+        =>await session.TryGetMediaPropertiesAsync() is {} p?new(p.Title,p.Artist,p.AlbumTitle,p.AlbumArtist,p.Thumbnail is not {} picture?null:async()=>
+        {
+            var stream=await picture.OpenReadAsync();
+            if(stream.Size>0 && stream.Size<=10*1024*1024)return stream.AsStreamForRead();
+            stream.Dispose();return null;
+        }):null;
+    // Kept apart from the Windows session so checks can answer late, with nothing or with an error.
+    internal async Task ReadTrack(Func<string> player,Func<Task<MediaTrack?>> ask,Action playback)
+    {
+        var version=++generation;
         try
         {
-            if(session==null) { trackKey="";cover=null;lateCover.Stop();timelineStamp=0;timelineSample=(0,0);Title =Localization.Text("Nothing playing");Artist=SourceDisabled?Localization.Text("Media source is set to None"):Localization.Text("Play something in your favorite app");Playing=false;Artwork=null;CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke();return; }
-            var p=await session.TryGetMediaPropertiesAsync();
+            var p=await ask();
             if(disposed || version!=generation)return;
-            if(p==null){Playing=false;CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke();return;}
-            string key=session.SourceAppUserModelId+"\n"+p.Title+"\n"+p.Artist+"\n"+p.AlbumTitle;
+            if(p==null){if(trackKey.Length==0){Title=Localization.Text("Untitled media");Artist=player();}Playing=false;CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke();return;}
+            string id=player(),key=id+"\n"+p.Title+"\n"+p.Artist+"\n"+p.Album;
             bool newTrack=key!=trackKey;MediaCover? next=null;
-            if(p.Thumbnail!=null)
+            if(p.Cover!=null)
             {
                 try
                 {
-                    using var stream=await p.Thumbnail.OpenReadAsync();
-                    if(stream.Size>0 && stream.Size<=10*1024*1024)
+                    using var managed=await p.Cover();
+                    if(managed!=null)
                     {
-                        using var managed=stream.AsStreamForRead();using var data=new MemoryStream();await managed.CopyToAsync(data);
+                        using var data=new MemoryStream();await managed.CopyToAsync(data);
                         if(disposed || version!=generation)return;
                         next=MediaCover.Read(data,cover);
                     }
@@ -228,15 +259,15 @@ public sealed class MediaService : IDisposable
             }
             if(disposed || version!=generation) return;
             Title=string.IsNullOrWhiteSpace(p.Title) ? Localization.Text("Untitled media") : p.Title;
-            Artist=string.IsNullOrWhiteSpace(p.Artist) ? session.SourceAppUserModelId : p.Artist;
-            ReadPlayback(session);
+            Artist=string.IsNullOrWhiteSpace(p.Artist) ? id : p.Artist;
+            playback();
             if(newTrack){timelineClock.Reset();timelineStamp=0;}
             lateCover.Observe(newTrack,cover,next);
-            track=(p.Title??"",p.Artist??"",p.AlbumTitle??"",p.AlbumArtist??"");
+            track=(p.Title??"",p.Artist??"",p.Album??"",p.AlbumArtist??"");
             trackKey=key;cover=next;Artwork=next?.Image;Changed?.Invoke();
             if(lateCover.Wait is int wait)_=RecheckCover(version,wait);
         }
-        catch(Exception ex) { if(disposed || version!=generation)return;log(ex);Artist="Media session unavailable";CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke(); }
+        catch(Exception ex) { if(disposed || version!=generation)return;log(ex);if(trackKey.Length==0)Title=Localization.Text("Untitled media");Artist="Media session unavailable";CanToggle=CanNext=CanPrevious=CanSeek=false;Changed?.Invoke(); }
     }
     private async Task RecheckCover(int version,int wait)
     {

@@ -40,6 +40,7 @@ internal sealed class QuickFindWindow:StableWindow
     private Geometry contour=Geometry.Empty;
     private OutsideClick? outside;
     private CancellationTokenSource? request;
+    private StartSearchSources sources;
     private IReadOnlyList<DockWindow> windows=[];
     private IReadOnlyList<InstalledApp> installed=[];
     private string[] files=[];
@@ -109,7 +110,7 @@ internal sealed class QuickFindWindow:StableWindow
         if(activate){Activate();if(!diagnostic&&Native.GetForegroundWindow()!=hwnd)RunKeyHook.BringForward(hwnd);field.Focus();}
         app.DesktopDock?.RefreshAfterAction();OpenChanged?.Invoke();int round=++opening;
         Run(ProgressProperty,1,StartDockLayout.OpenMs);
-        if(!diagnostic)_=ReadWindows(round);
+        if(!diagnostic){sources=StartSearchSources.Of(app.Settings);_=ReadWindows(round);_=ReadApps(round);}
     }
     internal void Collapse(bool restore)
     {
@@ -147,7 +148,13 @@ internal sealed class QuickFindWindow:StableWindow
 
     // ---- The pane
 
-    private void Restyle(){if(disposed)return;MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);if(opened){Dress();Render();}}
+    private void Restyle()
+    {
+        if(disposed)return;MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);if(!opened)return;Dress();
+        var now=StartSearchSources.Of(app.Settings);
+        if(sources!=now&&!diagnostic){bool programs=now.Apps&&!sources.Apps;sources=now;Ask();if(programs)_=ReadApps(opening);}
+        Render();
+    }
     private void Dress()
     {
         var palette=MayFinderAppearance.Live;CornerStartVisual.Color(skin,palette);
@@ -211,7 +218,7 @@ internal sealed class QuickFindWindow:StableWindow
                 string chosen=id;var chip=Chip(Localization.Text(id),filter==id,()=>{filter=chosen;Render();field.Focus();},palette);
                 AutomationProperties.SetAutomationId(chip,"quick-find-"+id);AutomationProperties.SetItemStatus(chip,filter==id?Localization.Text("Selected"):"");chips.Children.Add(chip);
             }
-            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,filesFor==text?files:[],Clips);
+            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,app.Settings.StartSearchEverything&&filesFor==text?files:[],Clips);
             foreach(var group in groups){Heading(group.Title);foreach(var row in group.Rows)Add(row,text);}
             if(filter==QuickFind.Files&&groups.Length==0&&(!app.Settings.StartSearchEverything||filesNote.Length>0))Note(app.Settings.StartSearchEverything?Localization.Text(filesNote):Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));
             else if(groups.Length==0)Note(Localization.Text("Nothing here. Look in “All”¦find"));
@@ -407,9 +414,16 @@ internal sealed class QuickFindWindow:StableWindow
     {
         try
         {
-            var known=SharedAppCatalog.Current.Known;if(known!=null)installed=known;
             var found=await Task.Run(DockWindowCatalog.Read);if(round!=opening)return;windows=found;Render();
-            var fresh=await SharedAppCatalog.Current.FreshAsync(CancellationToken.None);if(round!=opening||SharedAppCatalog.Same(installed,fresh))return;installed=fresh;Render();
+        }
+        catch(Exception ex){if(!disposed)app.Store.Log(ex);}
+    }
+    private async Task ReadApps(int round)
+    {
+        try
+        {
+            await StartAppSearch.Load(SharedAppCatalog.Current,()=>app.Settings.StartSearchApps,
+                found=>{if(round!=opening||SharedAppCatalog.Same(installed,found))return;installed=found;Render();},CancellationToken.None);
         }
         catch(Exception ex){if(!disposed)app.Store.Log(ex);}
     }

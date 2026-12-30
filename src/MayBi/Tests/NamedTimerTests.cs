@@ -87,6 +87,27 @@ internal static class NamedTimerTests
             Assert(reminder.Length==1&&reminder[0].Name=="Call"&&reminder[0].Deadline==late.Deadline&&!reminder[0].PlaySound);
             Assert(TimerUnlockReminders.TryTake(resumed,()=>true).Length==0);
         });
+        test("Reminders whose queue could not be saved are tried again while Windows stays unlocked and come once",()=>
+        {
+            SessionState Queue(){var waiting=new SessionState();TimerUnlockReminders.TryDefer(waiting,new(Guid.NewGuid(),"Call",now.AddSeconds(60),false),now,true);return waiting;}
+            // One heartbeat a second; the write works from the given attempt on.
+            (int Delivered,int Writes) Beat(TimerReminderDelivery delivery,SessionState session,int from,int seconds,int works,Func<int,bool>? locked=null)
+            {
+                int delivered=0,writes=0;
+                for(int second=from;second<from+seconds;second++)
+                    delivered+=delivery.Take(session,now.AddSeconds(second),()=>locked?.Invoke(second)==true,()=>++writes>=works).Length;
+                return (delivered,writes);
+            }
+            Assert(Beat(new(),Queue(),0,3600,2)==(1,2));                                  // one failure, no new unlock
+            var stuck=Queue();var delivery=new TimerReminderDelivery();
+            Assert(Beat(delivery,stuck,0,7200,int.MaxValue)==(0,1+TimerReminderDelivery.Delays.Length)&&stuck.DeferredTimerReminders.Count==1);
+            delivery.Restart();Assert(Beat(delivery,stuck,7200,60,1)==(1,1));             // the next unlock starts over
+            var paused=Queue();
+            Assert(Beat(new(),paused,0,600,2,second=>second>0)==(0,1)&&paused.DeferredTimerReminders.Count==1);   // locked again before the second try
+            // The file still holds the queue when MayBi starts again.
+            var restarted=JsonSerializer.Deserialize<SessionState>(JsonSerializer.Serialize(paused))!;TimerUnlockReminders.Normalize(restarted);
+            Assert(Beat(new(),restarted,700,60,1)==(1,1));
+        });
         test("Named timer reminders group simultaneous completions with their original times",()=>
         {
             var session=new SessionState();

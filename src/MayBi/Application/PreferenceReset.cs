@@ -89,10 +89,13 @@ internal static class PreferenceReset
             "Application"=>"update checks and automatic downloads, interface language, text size and contrast",
             _=>"update checks, notification delivery and download monitoring"
         };
-        string detail=category==null?string.Join("; ",Categories.Where(pair=>pair.Value.Length>0).Select(pair=>pair.Key+": "+Detail(pair.Key))):Detail(category);
-        return $"Reset {(category??"all preferences")} to defaults ({Keys(category).Length} preferences): {detail}. Startup, clipboard capture/history, local history choices, shortcuts, Notes, Tasks, shelf, calendar and activity targets are kept. A preference backup is saved first.";
+        string detail=category==null?string.Join("; ",Categories.Where(pair=>pair.Value.Length>0&&pair.Key!="Clipboard").Select(pair=>pair.Key+": "+Detail(pair.Key))):Detail(category);
+        return $"Reset {(category??"all preferences")} to defaults ({ResetKeys(category).Length} preferences): {detail}. Startup, clipboard capture/history, local history choices, shortcuts, Notes, Tasks, shelf, calendar and activity targets are kept. A preference backup is saved first.";
     }
     private static string[] Keys(string? category)=>category==null?Categories.Values.SelectMany(v=>v).Concat(SharedDisplayPreferences).Where(key=>key!=nameof(Settings.ClipboardHistory)).Distinct().ToArray():Categories[category];
+    // A general reset keeps every clipboard choice: a smaller limit would delete saved items, and an emptied
+    // exclusion list would start recording the programs in it. Only a reset of the Clipboard section changes them.
+    private static string[] ResetKeys(string? category)=>category==null?Keys(null).Except(Categories["Clipboard"]).ToArray():Keys(category);
     // Added after preference backups were already in use. A backup made before that is still complete:
     // whatever it does not know keeps its present value.
     private static readonly HashSet<string> LaterPreferences=("CaptureFormat CaptureGifFps PetScreenWeather PetScreenForecast PetScreenWeatherOften AlbumCoverBackdrop DeviceFeedback VolumeInIsland ContentPlaces IslandVolumeLook CapsuleAppear CapsuleAppearMs CapsuleShape TimerLook CapsuleWheel CapsuleMove CapsuleSnap CapsuleGap MayStageIncludeOpen MayStageExcludedApps OpenAnimationMs CloseAnimationMs WeatherOnClosed WeatherRainWarning "+
@@ -129,7 +132,7 @@ internal static class PreferenceReset
     {
         var candidate=Clone(target);
         var defaults=FactoryDefaults.Create();
-        var keys=Keys(category).Where(key=>key!=nameof(Settings.MayDockDisplayProfiles)).ToHashSet(StringComparer.Ordinal);
+        var keys=ResetKeys(category).Where(key=>key!=nameof(Settings.MayDockDisplayProfiles)).ToHashSet(StringComparer.Ordinal);
         foreach(string key in keys)Copy(defaults,candidate,key);
         if(category is null or "MayDock" or "MayStage")
         {
@@ -179,6 +182,9 @@ internal static class PreferenceReset
         // A setting the backup doesn't know keeps its present value. Only the
         // window material differs: a backup without it is from the time of the solid window.
         foreach(string key in Keys(null))if(key==nameof(Settings.SettingsMaterial)||json.RootElement.TryGetProperty(key,out _))Copy(restored,candidate,key);
+        // The clipboard history is not in the backup, so an older choice must not delete from it or record what is kept out of it now.
+        candidate.ClipboardKeepCount=Math.Max(candidate.ClipboardKeepCount,target.ClipboardKeepCount);candidate.ClipboardSkipPasswords|=target.ClipboardSkipPasswords;
+        candidate.ClipboardExcludedApps=candidate.ClipboardExcludedApps.Union(target.ClipboardExcludedApps,StringComparer.OrdinalIgnoreCase).ToList();
         candidate.SurfaceAccents=restored.SurfaceAccents;candidate.ThemeMigrated=restored.ThemeMigrated;
         candidate.Normalize();return candidate;
     }

@@ -20,12 +20,12 @@ internal sealed partial class MayStageWindow
     private string pendingCollection="";
     private Point groupDragOrigin;
     private IntPtr groupDragSurface;
-    private IDisposable? groupDragGhost;
+    private StageDragPresentation? groupDragGhost;
     private Point groupDragGrip;
     private double groupDragScaleX=1,groupDragScaleY=1;
     private int groupDragGeneration;
     internal bool DiagnosticDragPresentation=>coordinator.Fixture&&groupDragGhost!=null;
-    internal bool DiagnosticDragUsesLivePreview=>coordinator.Fixture&&groupDragGhost is NativeStageDragGhost;
+    internal bool DiagnosticDragUsesLivePreview=>coordinator.Fixture&&groupDragGhost?.Live==true;
     internal bool NativeDragging=>Dragging;
     internal bool KeepNativePressOnLeave=>Dragging||groupDragSurface!=IntPtr.Zero&&GetCapture()==groupDragSurface;
     internal int DiagnosticGroupCount=>collections.Values.DistinctBy(g=>g.Id).Count(g=>g.Windows.Length>1);
@@ -123,8 +123,9 @@ internal sealed partial class MayStageWindow
             int generation=++groupDragGeneration;
             void Cancel()=>Dispatcher.BeginInvoke(new Action(()=>{if(generation==groupDragGeneration&&Dragging)CancelNativePress();}));
             bool live=SurfaceSettings.MayStageLivePreviews&&!MayStagePolicy.Private(app.Settings,card.Window)&&MayStageLiveSource(card.Window);
-            if(live)groupDragGhost=NativeStageDragGhost.Start(card.Window,width,height,groupDragGrip,screens,initial,coordinator.Fixture?null:Cancel);
-            if(groupDragGhost==null)
+            var preview=live?NativeStageDragGhost.Start(card.Window,width,height,groupDragGrip,screens,initial,coordinator.Fixture?null:Cancel):null;
+            groupDragGhost=new(preview,preview?.Ready,change=>Dispatcher.BeginInvoke(change));
+            if(!groupDragGhost.Live)
             {
                 // Only authored shell and cached app icon are rasterized here.
                 // Never render a source window, card caption or user content.
@@ -132,7 +133,7 @@ internal sealed partial class MayStageWindow
                 int pw=Math.Clamp((int)Math.Ceiling(width*Math.Max(2,groupDragScaleX)),1,768),ph=Math.Clamp((int)Math.Ceiling(height*Math.Max(2,groupDragScaleY)),1,768);
                 var bitmap=new RenderTargetBitmap(pw,ph,pw*96/width,ph*96/height,PixelFormats.Pbgra32);bitmap.Render(artwork);bitmap.Freeze();
                 var pixels=new byte[pw*ph*4];bitmap.CopyPixels(pixels,pw*4,0);
-                groupDragGhost=NativeDockDragGhost.Start(pixels,pw,ph,width,height,groupDragGrip,screens,initial,cancelled:coordinator.Fixture?null:Cancel);
+                groupDragGhost.ShowSimple(()=>NativeDockDragGhost.Start(pixels,pw,ph,width,height,groupDragGrip,screens,initial,cancelled:coordinator.Fixture?null:Cancel) is {} simple?simple.Release:null);
             }
         }
         catch{groupDragGhost?.Dispose();groupDragGhost=null;}

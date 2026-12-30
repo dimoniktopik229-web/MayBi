@@ -242,7 +242,7 @@ public sealed partial class App : Application
         openEvent=new EventWaitHandle(false,EventResetMode.AutoReset,instance+".OpenSettings");
         exitEvent=new EventWaitHandle(false,EventResetMode.AutoReset,instance+".Exit");
         openWait=ThreadPool.RegisterWaitForSingleObject(openEvent,(_,_)=>Dispatcher.BeginInvoke(ShowSettings),null,Timeout.Infinite,false);
-        exitWait=ThreadPool.RegisterWaitForSingleObject(exitEvent,(_,_)=>Dispatcher.BeginInvoke(QuitInterface),null,Timeout.Infinite,false);
+        exitWait=ThreadPool.RegisterWaitForSingleObject(exitEvent,(_,_)=>Dispatcher.BeginInvoke(Quit),null,Timeout.Infinite,false);
         ShutdownMode=ShutdownMode.OnExplicitShutdown;
         Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/MayBi;component/Theme.xaml",UriKind.Relative)});
         var diagnosticIndex=Array.IndexOf(e.Args,"--diagnostics");
@@ -275,7 +275,7 @@ public sealed partial class App : Application
             PowerTimer.Resume(Session.PowerTimer,DateTimeOffset.UtcNow,SessionLockState.LogonTime());RememberPowerTimer();
             PowerTimer.Changed+=RememberPowerTimer;
         }
-        Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null);Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
+        Audio=new(Store.Log){SpectrumEnabled=Settings.WaveformSource=="Spectrum"};Media=new(Store.Log);Productivity=new(Store,Store.Log,diagnosticPath==null){SettingsKnown=!Store.FellBack("settings")};Productivity.ApplyClipboardSettings(Settings);Productivity.SetClipboardEnabled(Settings.ClipboardHistory);
         AmbientAudio=new(this);
         Weather=new(Store,isolatedFixture&&(e.Args.Contains("--island-weather-only")||e.Args.Contains("--caption-preview-only"))?IslandWeatherDiagnostics.Fetch:null);
         Brightness=new();Brightness.Start(diagnosticPath==null && Settings.ReactiveFeedback && Settings.BrightnessFeedback);
@@ -399,7 +399,7 @@ public sealed partial class App : Application
     {Session.Focus.Start(Settings.FocusMinutes*60,DateTimeOffset.UtcNow,"work");SaveSession();PublishUpdate(RuntimeChange.Countdown);}
     public void CheckCountdowns()
     {
-        var now=DateTimeOffset.UtcNow;Productivity?.TickTemporaryClipboard(now);bool changed=CompleteTimers(now);
+        var now=DateTimeOffset.UtcNow;Productivity?.TickTemporaryClipboard(now);bool changed=CompleteTimers(now);RetryTimerReminders(now);
         double worked=Session.Focus.DurationSeconds;
         if(EventReminders.Due(Calendar.Events,now) is {} soon)
             PostNotice(new("event",Localization.Format("{0} in {1}",soon.Title,ProgressText.TimeWords((soon.Start-now).TotalSeconds)),soon.Start.ToLocalTime().ToString(Settings.Clock24Hour?"HH:mm":"h:mm tt",Localization.DisplayCulture),null,"MayBi",Reason:"event:"+soon.Id));
@@ -428,12 +428,12 @@ public sealed partial class App : Application
         if(quitting||PowerTimer.Due==Session.PowerTimer?.Due)return;
         Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());PersistSessionData();
     }
-    private bool PersistSessionData()
+    private bool PersistSessionData(bool again=false)
     {
         try{Session.Stopwatch.Checkpoint();Store.Save("session",Session);return true;}
         catch(Exception error)
         {
-            Store.Log(error);Notify(Localization.Text("Not saved yet"),Localization.Text("Could not save the timer state."));
+            Store.Log(error);if(!again)Notify(Localization.Text("Not saved yet"),Localization.Text("Could not save the timer state."));
             return false;
         }
     }
@@ -462,15 +462,8 @@ public sealed partial class App : Application
             draft.Working.ExplorerReplacementEnabled=Settings.ExplorerReplacementEnabled;
             draft.Working.MayFilesOperationStyleEnabled=Settings.MayFilesOperationStyleEnabled;
             draft.Working.LocalMediaRegistrationEnabled=Settings.LocalMediaRegistrationEnabled;
-
-            var previousBefore=library.Before;
-            library.Before=SettingsPresetPolicy.Capture(Settings);
-            Store.Save(SettingsPresetPolicy.Document,library);
-            if(!ApplySettingsDraft(draft))
-            {
-                library.Before=previousBefore;
-                Store.Save(SettingsPresetPolicy.Document,library);
-            }
+            draft.ReturnPoint=new(SettingsPresetPolicy.Capture(Settings));
+            ApplySettingsDraft(draft);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Store.Log(ex);}
     }
@@ -482,13 +475,48 @@ public sealed partial class App : Application
         if(settingsSoon==null){settingsSoon=new(){Interval=TimeSpan.FromMilliseconds(200)};settingsSoon.Tick+=(_,_)=>ChangeSettings();}
         if(!settingsSoon.IsEnabled)settingsSoon.Start();
     }
-    public void ChangeSettings()
+    public void ChangeSettings()=>ChangeSettings(false);
+    // SettingsSaveSucceeded holds the answer as soon as this returns.
+    internal void ChangeSettingsNow()=>ChangeSettings(true);
+    private void ChangeSettings(bool now)
     {
         settingsSoon?.Stop();
         Settings.Normalize();ConfigureSettingsRuntime();
-        SettingsSaveSucceeded=false;
-        try { Store.Save("settings",Settings);SettingsSaveSucceeded=true; } catch(Exception ex) { Store.Log(ex);Notify(Localization.Text("Not saved yet"),Localization.Text("These settings will apply until you close the app.")); }
+        if(now)SaveSettingsNow();else SaveSettings();
         PublishSettingsUpdate();
+    }
+    private int settingsSave;
+    private bool settingsUnsaved,settingsNotice;
+    // The disk, or another MayBi process that holds the profile, must not hold the interface: the snapshot is taken here
+    // and written in the background. Quiet is for what MayBi records itself; its failure is only logged.
+    internal void SaveSettings(bool quiet=false)
+    {
+        int save=++settingsSave;settingsNotice|=!quiet;SettingsSaveSucceeded=false;
+        try
+        {
+            Store.SaveLater("settings",Settings,error=>
+            {
+                if(error!=null)Store.Log(error);
+                Dispatcher.BeginInvoke(()=>SettingsSaved(save,error));
+            });
+        }
+        catch(Exception ex){Store.Log(ex);SettingsSaved(save,ex);}
+    }
+    // For the few places that go on only after they know the settings are on disk.
+    private void SaveSettingsNow()
+    {
+        int save=++settingsSave;settingsNotice=true;SettingsSaveSucceeded=false;
+        Exception? error=null;
+        try{Store.Save("settings",Settings);}catch(Exception ex){Store.Log(ex);error=ex;}
+        SettingsSaved(save,error);
+    }
+    private void SettingsSaved(int save,Exception? error)
+    {
+        // A newer save answers for itself.
+        if(save!=settingsSave)return;
+        SettingsSaveSucceeded=error==null;settingsUnsaved=error!=null;
+        bool notice=settingsNotice;settingsNotice=false;
+        if(error!=null&&notice)Notify(Localization.Text("Not saved yet"),Localization.Text("These settings will apply until you close the app."));
     }
     internal string SettingsApplyError {get;private set;}="Could not apply changes. Your draft is still available.";
     // "Show on my screen" on the Position and size page; nothing is saved.
@@ -504,7 +532,7 @@ public sealed partial class App : Application
             changed=draft.ApplyTo(Settings,candidate=>
             {
                 if(draft.BackupOnApply)Store.Save("preference-backup",Settings);
-                PersistExplorerRouting(candidate, () =>
+                SettingsPresetPolicy.CommitReturnPoint(Store,draft.ReturnPoint,()=>PersistExplorerRouting(candidate, () =>
                 {
                     void PersistSettings()
                     {
@@ -516,9 +544,9 @@ public sealed partial class App : Application
                     if(!diagnosticMode && candidate.MayFilesOperationStyleEnabled!=Settings.MayFilesOperationStyleEnabled)
                         FileOperationStyleRegistration.Persist(candidate.MayFilesOperationStyleEnabled,PersistSettings);
                     else PersistSettings();
-                });
+                }));
             });
-            SettingsSaveSucceeded=true;
+            SettingsSaveSucceeded=true;if(changed){settingsUnsaved=settingsNotice=false;settingsSave++;}
         }
         catch(Exception ex)
         {
@@ -690,8 +718,9 @@ public sealed partial class App : Application
         }
         return new(now.LocalDateTime,icon,weather,next,music);
     }
-    public void Quit()
-    {QuitInterface();}
+    // An open timeline project is offered for saving first; Cancel keeps MayBi running.
+    public async void Quit()
+    {if(await MediaTimelineWindow.ConfirmLeaveAllAsync())QuitInterface();}
     private bool savingBeforeQuit;
     private async void QuitInterface()
     {
@@ -709,8 +738,15 @@ public sealed partial class App : Application
         // Each step is isolated: one failing Dispose must not skip the tray
         // icon removal, taskbar restore or the single-instance mutex release.
         void Safe(Action step){try{step();}catch(Exception ex){try{Store?.Log(ex);}catch{}}}
+        Safe(UpdateHandoff.Withdraw);
         Safe(()=>presetScheduleTimer?.Stop());
-        Safe(()=>{if(settingsSoon?.IsEnabled!=true)return;settingsSoon.Stop();Store.Save("settings",Settings);});
+        // Windows may end the process before the last step below: what waits for the disk is written first.
+        void WriteSettings()
+        {
+            if(settingsSoon?.IsEnabled==true||settingsUnsaved){settingsSoon?.Stop();settingsUnsaved=false;SaveSettings(quiet:true);}
+            if(Store?.Flush(Store.WaitLimit)==false)Store.Log(new IOException("Settings were still waiting for the disk when MayBi closed."));
+        }
+        Safe(WriteSettings);
         Safe(()=>{volumeKeys?.Dispose();volumeKeys=null;});
         Safe(()=>{desktopContextMenu?.Dispose();desktopContextMenu=null;});
         Safe(()=>WindowsShell?.Dispose());
@@ -740,6 +776,8 @@ public sealed partial class App : Application
         Safe(()=>welcomeWindow?.Close());Safe(()=>tick?.Stop());Safe(()=>Weather?.Dispose());Safe(()=>AmbientAudio?.Dispose());Safe(()=>TrackColors?.Dispose());Safe(Lyrics.Dispose);Safe(CountdownAudio.Dispose);Safe(()=>Progress?.Dispose());Safe(()=>ExternalNotifications?.Dispose());Safe(()=>Updates?.Dispose());Safe(()=>ReleaseFeed?.Dispose());
         Safe(()=>{if(Session!=null) SaveSession();});
         Safe(()=>Previews?.Dispose());Safe(()=>overlay?.Cleanup());Safe(()=>Awake?.Dispose());Safe(()=>Productivity?.Dispose());Safe(()=>Media?.Dispose());Safe(()=>Audio?.Dispose());Safe(()=>Brightness?.Dispose());
+        // Closing the dock may have added its last records.
+        Safe(WriteSettings);
         Safe(()=>
         {
             if(tray==null)return;

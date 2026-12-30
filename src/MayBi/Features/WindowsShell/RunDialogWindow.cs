@@ -29,7 +29,10 @@ internal sealed class RunDialogWindow : StableWindow
     private readonly FrameworkElement suggestionsPanel;
     private readonly RunSuggestions.Catalog? sampleCatalog;
     private RunSuggestions.Catalog? Names => sampleCatalog ?? RunSuggestions.Loaded;
-    private bool showHistory, suggestionsDismissed, launching, closed, chosen;
+    private bool showHistory, suggestionsDismissed, launching, closed, chosen, filling;
+    // The row the person marked, or none on purpose, until they type again. Rows are redrawn when names of programs or folders arrive.
+    private bool marked;
+    private string? markedText;
     private int pathRequest;
     private (string Input, RunSuggestion[] Items) paths = ("", []);
 
@@ -149,6 +152,7 @@ internal sealed class RunDialogWindow : StableWindow
         {
             foreach (var item in e.RemovedItems.OfType<ListBoxItem>()) Badge(item, false);
             foreach (var item in e.AddedItems.OfType<ListBoxItem>()) Badge(item, true);
+            if (!filling) (marked, markedText) = (true, Marked?.Text);
         };
         suggestions.PreviewMouseLeftButtonUp += (_, e) =>
         {
@@ -170,7 +174,7 @@ internal sealed class RunDialogWindow : StableWindow
 
         command.TextChanged += (_, _) =>
         {
-            showHistory = suggestionsDismissed = chosen = false;
+            showHistory = suggestionsDismissed = chosen = marked = false;
             SetStatus(null);
             Refresh();
         };
@@ -378,10 +382,16 @@ internal sealed class RunDialogWindow : StableWindow
         if (path && paths.Input == text)
             available = available.Concat(paths.Items).Where(item => item.Text != text).DistinctBy(item => item.Text, StringComparer.OrdinalIgnoreCase).Take(RunSuggestions.Limit).ToArray();
         string query = showHistory ? "" : text.Trim().TrimStart('"');
+        // The rows go away together with the focus one of them may have; the arrows work from the field as well.
+        if (suggestions.IsKeyboardFocusWithin) command.Focus();
+        filling = true;
         suggestions.Items.Clear();
         foreach (var item in available) suggestions.Items.Add(Row(item, query));
+        // A marked command that is no longer offered leaves nothing marked: Enter must not start another one instead.
+        if (marked) suggestions.SelectedIndex = markedText == null ? -1 : Array.FindIndex(available, item => item.Text == markedText);
         // Enter starts the marked row, so a row is marked only while the typed letters are not a command by themselves.
-        if (available.Length > 0 && !showHistory && !RunSuggestions.Complete(text, history.Commands, Names)) suggestions.SelectedIndex = 0;
+        else if (available.Length > 0 && !showHistory && !RunSuggestions.Complete(text, history.Commands, Names)) suggestions.SelectedIndex = 0;
+        filling = false;
         suggestionsTitle.Text = Localization.Text(showHistory ? "Recent commands" : "Suggestions");
         clear.Visibility = history.Entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         suggestionsPanel.Visibility = available.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -402,6 +412,7 @@ internal sealed class RunDialogWindow : StableWindow
     {
         showHistory = !showHistory;
         suggestionsDismissed = !showHistory;
+        marked = false;
         Refresh();
         FocusCommand();
     }
@@ -409,7 +420,7 @@ internal sealed class RunDialogWindow : StableWindow
     private void ClearHistory()
     {
         if (!history.Update(null)) SetStatus("Could not clear saved command history.");
-        showHistory = false;
+        showHistory = marked = false;
         Refresh();
         FocusCommand();
     }
@@ -417,18 +428,20 @@ internal sealed class RunDialogWindow : StableWindow
     private void Choose(string value)
     {
         command.Text = value;
-        showHistory = false;
+        showHistory = marked = false;
         suggestionsDismissed = chosen = true;
         Refresh();
         command.CaretIndex = value.Length;
         FocusCommand();
     }
 
+    private RunSuggestion? Marked => (suggestions.SelectedItem as ListBoxItem)?.Tag as RunSuggestion;
+
     private void HandleKeyboard(object sender, KeyEventArgs e)
     {
         if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; Close(); return; }
         if (launching || !command.IsKeyboardFocusWithin && !suggestions.IsKeyboardFocusWithin) return;
-        var picked = (suggestions.SelectedItem as ListBoxItem)?.Tag as RunSuggestion;
+        var picked = Marked;
         if (e.Key == System.Windows.Input.Key.Enter && Keyboard.Modifiers is ModifierKeys.None or (ModifierKeys.Control | ModifierKeys.Shift))
         {
             e.Handled = true;
@@ -460,7 +473,7 @@ internal sealed class RunDialogWindow : StableWindow
     private async void Run(bool administrator)
     {
         if (launching) return;
-        string text = (suggestions.SelectedItem as ListBoxItem)?.Tag is RunSuggestion picked ? picked.Text : command.Text.Trim();
+        string text = Marked?.Text ?? command.Text.Trim();
         if (!RunDialogCommand.ValidText(text)) { SetStatus("Enter a command, path, or link."); return; }
         launching = true;
         command.IsReadOnly = true;

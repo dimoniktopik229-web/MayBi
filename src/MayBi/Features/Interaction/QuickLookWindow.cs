@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -29,6 +30,10 @@ internal sealed class QuickLookWindow : Window
     private readonly StackPanel strip = new() { Orientation = Orientation.Horizontal };
     private readonly Dictionary<int, BitmapSource?> small = new();
     private int index, request;
+    // The entry whose content is on the screen; the button and Enter act on nothing else.
+    private int shown = -1;
+    // A file that answers within this time replaces the one before in one go.
+    private static readonly TimeSpan QuickAnswer = TimeSpan.FromMilliseconds(80);
     private bool closed;
 
     internal int Index => index;
@@ -189,18 +194,32 @@ internal sealed class QuickLookWindow : Window
     {
         int mine = ++request;
         var item = items[index];
-        name.Text = item.Name;
-        name.ToolTip = item.Path;
-        detail.Text = Position(index, items.Length, "");
-        act.Content = StartCards.Text(Localization.Text(item.ActName), 13.5, palette.Ink, FontWeights.Bold);
-        UI.LocalizedName(act, item.ActName);
         back.Visibility = index > 0 ? Visibility.Visible : Visibility.Collapsed;
         forward.Visibility = index < items.Length - 1 ? Visibility.Visible : Visibility.Collapsed;
         RenderStrip();
-        QuickLookView view;
-        try { view = await item.Read(); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { view = new(null, null, Localization.Text("This file cannot be shown.")); }
+        async Task<QuickLookView> Read()
+        {
+            try { return await item.Read(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { return new(null, null, Localization.Text("This file cannot be shown.")); }
+        }
+        var reading = Read();
+        if (shown >= 0 && !reading.IsCompleted) await Task.WhenAny(reading, Task.Delay(QuickAnswer));
         if (closed || mine != request) return;
+        // A slow file must not stand under its name with the content of the one before.
+        if (!reading.IsCompleted) { shown = -1; Put(new(null, null, ""), "Loading…"); }
+        var view = await reading;
+        if (closed || mine != request) return;
+        Put(view, "No preview for this file");
+        shown = index;
+        Ready?.Invoke();
+    }
+    private void Put(QuickLookView view, string nothing)
+    {
+        var item = items[index];
+        name.Text = item.Name;
+        name.ToolTip = item.Path;
+        act.Content = StartCards.Text(Localization.Text(item.ActName), 13.5, palette.Ink, FontWeights.Bold);
+        UI.LocalizedName(act, item.ActName);
         detail.Text = Position(index, items.Length, view.Detail);
         bool fills = view.Image is { } image && Fills(image.PixelWidth, image.PixelHeight) && image.PixelWidth >= PaneWidth / 2;
         photo.ImageSource = fills ? view.Image : null;
@@ -210,8 +229,7 @@ internal sealed class QuickLookWindow : Window
         words.Text = view.Text ?? "";
         page.Visibility = view.Text != null ? Visibility.Visible : Visibility.Collapsed;
         page.ScrollToTop();
-        unavailable.Text = view.Image == null && string.IsNullOrEmpty(view.Text) ? Localization.Text("No preview for this file") : "";
-        Ready?.Invoke();
+        unavailable.Text = view.Image == null && string.IsNullOrEmpty(view.Text) ? Localization.Text(nothing) : "";
     }
 
     private async void RenderStrip()
@@ -250,6 +268,7 @@ internal sealed class QuickLookWindow : Window
     }
     private void Act()
     {
+        if (shown != index) return;
         var action = items[index].Act;
         Close();
         if (!live) return;

@@ -46,7 +46,7 @@ internal sealed class CursorTrailController:IDisposable
     internal void SettingsChanged()
     {
         if(disposed)return;
-        if(!app.Settings.CursorTrailEnabled){Stop("Off");Close();return;}
+        if(!app.Settings.CursorTrailEnabled){policy.Stop();Stop("Off");Close();return;}
         engine.Look=Look();
         foreach(var window in windows)window.HideFromCapture(app.Settings.CursorTrailHideFromCapture);
         policy.Start();

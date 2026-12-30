@@ -52,14 +52,24 @@ internal static class SettingsSliderWheel
             lastPageWheel=now;
             return;
         }
-        double step=slider.SmallChange>0?slider.SmallChange:(slider.Maximum-slider.Minimum)/100;
-        if(step<=0)return;
-        if((Keyboard.Modifiers&ModifierKeys.Shift)!=0)step=slider.LargeChange>step?slider.LargeChange:step*5;
-        double next=slider.Value+Math.Sign(e.Delta)*step;
-        if(slider.IsSnapToTickEnabled&&slider.TickFrequency>0)
-            next=slider.Minimum+Math.Round((next-slider.Minimum)/slider.TickFrequency)*slider.TickFrequency;
-        slider.Value=Math.Clamp(next,slider.Minimum,slider.Maximum);
+        double tick=slider.IsSnapToTickEnabled?slider.TickFrequency:0;
+        if(Next(slider.Value,slider.Minimum,slider.Maximum,slider.SmallChange,slider.LargeChange,tick,
+            Math.Sign(e.Delta),(Keyboard.Modifiers&ModifierKeys.Shift)!=0) is not {} next)return;
+        slider.Value=next;
         consumedStamp=e.Timestamp;
         e.Handled=true;
+    }
+
+    // Where one turn leads; null when the slider has nowhere to go. A tick of zero means that it does not snap.
+    internal static double? Next(double value,double minimum,double maximum,double small,double large,double tick,int direction,bool big)
+    {
+        double step=small>0?small:(maximum-minimum)/100;
+        if(step<=0)return null;
+        if(big)step=large>step?large:step*5;
+        // A step below half a tick would be rounded back to where it started.
+        if(tick>0)step=Math.Max(step,tick);
+        double next=value+direction*step;
+        if(tick>0)next=minimum+Math.Round((next-minimum)/tick)*tick;
+        return Math.Clamp(next,minimum,maximum);
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -102,6 +103,32 @@ internal static class PersistenceTests
             PreferenceReset.Restore(store,settings);
             Assert(!settings.PersistNotificationHistory && settings.NotificationHistoryRetentionDays==15 && !settings.LocalActivityHistory && !settings.LocalAppUsageHistory && settings.LocalActivityRetentionDays==16);
         });
+        Fixture("A reset of all settings keeps the clipboard history and every clipboard choice",root=>
+        {
+            var store=new Store(root);
+            var settings=new Settings{Width=333,ClipboardHistory=true,ClipboardKeepCount=100,ClipboardKeepImages=false,ClipboardSkipPasswords=false,
+                ClipboardExcludedApps=new(){"synthetic-vault.exe"},ClipboardTemporaryMinutes=30,ClipboardTemporaryClearOnLock=false};
+            using(var service=new ProductivityService(store,_=>{},false))
+            {
+                service.ApplyClipboardSettings(settings);service.SetClipboardEnabled(true);
+                for(int i=0;i<81;i++)Assert(service.IngestText("synthetic item "+i));
+                service.ToggleClipPin(service.Clips[^1].Id);
+                PreferenceReset.Reset(store,settings,null);
+                service.ApplyClipboardSettings(settings);service.SetClipboardEnabled(settings.ClipboardHistory);
+            }
+            Assert(settings.Width==400 && settings.ClipboardHistory && settings.ClipboardKeepCount==100 && !settings.ClipboardKeepImages && !settings.ClipboardSkipPasswords &&
+                settings.ClipboardExcludedApps.SequenceEqual(new[]{"synthetic-vault.exe"}) && settings.ClipboardTemporaryMinutes==30 && !settings.ClipboardTemporaryClearOnLock);
+            using(var reopened=new ProductivityService(new Store(root),_=>{},false))Assert(reopened.Clips.Count==81 && reopened.Clips.Count(clip=>clip.Pinned)==1);
+            // A full copy still carries these choices, the last backup still brings them back, and the section can still be reset by itself.
+            Assert(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(settings,null),new Settings(),out _).ClipboardKeepCount==100);
+            PreferenceReset.Reset(store,settings,"Clipboard");Assert(settings.ClipboardKeepCount==50 && settings.ClipboardExcludedApps.Count==0 && settings.ClipboardTemporaryMinutes==10);
+            PreferenceReset.Restore(store,settings);Assert(settings.ClipboardKeepCount==100 && settings.ClipboardExcludedApps.Count==1);
+            // An older backup deletes nothing from the history and records nothing that is kept out of it now.
+            store.Save("preference-backup",new Settings{Width=333,ClipboardKeepCount=50,ClipboardSkipPasswords=false});settings.ClipboardSkipPasswords=true;
+            PreferenceReset.Restore(store,settings);
+            Assert(settings.Width==333 && settings.ClipboardKeepCount==100 && settings.ClipboardSkipPasswords && settings.ClipboardExcludedApps.SequenceEqual(new[]{"synthetic-vault.exe"}));
+            Assert(!PreferenceReset.Summary(null).Contains("Clipboard: ",StringComparison.Ordinal) && PreferenceReset.Summary(null).Contains("clipboard capture/history",StringComparison.Ordinal));
+        });
         test("Reset category map covers all resettable preferences exactly once",()=>
         {var excluded=new[]{"AutoStart","StartupMode","ClipboardHistory","CursorOwnFiles","Shortcuts","LocalActivityHistory","LocalAppUsageHistory","LocalActivityRetentionDays","PersistNotificationHistory","NotificationHistoryRetentionDays","MayDockDesignVersion","MayDockLibraryInitialized","MayDockLibraryApps","MayDockLibraryKnownIds","MayDockLibraryPageBreaks","MayDockLibraryCatalog","MayDockLibraryPersonalInitialized","MayDockLibraryLegacyApps","MayDockLibraryLegacyPageBreaks","MayDockLibraryPositions","MayDockCategoryOverrides","MayDockLibraryAllLayoutInitialized","MayDockLibraryClearMigrated"};var keys=PreferenceReset.Categories.Values.SelectMany(v=>v).ToArray();Assert(keys.Distinct().Count()==keys.Length && typeof(Settings).GetProperties().Where(p=>p.CanWrite && !excluded.Contains(p.Name)).All(p=>PreferenceReset.ResettableKeys.Contains(p.Name)));});
         Fixture("Feature settings reset in their owning categories and legacy backups keep newer choices",root=>
@@ -120,6 +147,135 @@ internal static class PersistenceTests
             File.WriteAllText(Path.Combine(root,"preference-backup.json"),old.ToJsonString());
             PreferenceReset.Restore(store,settings);
             Assert(settings.Width==333 && settings.AdaptiveContrast=="Manual" && settings.PetEditorHat && settings.ContextSuggestionsEnabled && settings.VideoModeEnabled && settings.LocalRulesEnabled);
+        });
+        // The caller must never wait for the disk, the lock of another MayBi process or an older write.
+        static FileStream Hold(string root)=>new(Path.Combine(root,".store-write.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+        static double Milliseconds(Action run){var clock=System.Diagnostics.Stopwatch.StartNew();run();return clock.Elapsed.TotalMilliseconds;}
+        Fixture("A busy profile holds neither the interface nor the last settings value",root=>
+        {
+            var store=new Store(root);var settings=new Settings{Width=300};store.Save("settings",settings);
+            var answers=new System.Collections.Concurrent.ConcurrentQueue<(double Width,Exception? Error)>();double worst=0;
+            using(var held=Hold(root))
+            {
+                for(int width=301;width<=315;width++)
+                {
+                    double value=settings.Width=width;
+                    worst=Math.Max(worst,Milliseconds(()=>store.SaveLater("settings",settings,error=>answers.Enqueue((value,error)))));
+                    System.Threading.Thread.Sleep(100);
+                }
+                // What changes after the snapshot is not part of it.
+                settings.Width=399;
+                Assert(File.ReadAllText(Path.Combine(root,"settings.json")).Contains("\"Width\": 300,"));
+            }
+            Assert(store.Flush(Store.WaitLimit));
+            Console.WriteLine("SaveLater under a held lock: worst "+worst.ToString("0.0")+" ms");
+            Assert(worst<250);
+            // Only the newest snapshot is written, and only it answers.
+            Assert(answers.Count==1 && answers.TryPeek(out var answer) && answer==(315,null));
+            Assert(new Store(root).Load<Settings>("settings").Width==315);
+        });
+        Fixture("A direct settings save is never overwritten by an older waiting one",root=>
+        {
+            var store=new Store(root);var settings=new Settings{Width=300};store.Save("settings",settings);
+            Exception? failure=new Exception("no answer");
+            var held=Hold(root);
+            settings.Width=310;store.SaveLater("settings",settings,error=>failure=error);
+            var release=System.Threading.Tasks.Task.Run(async()=>{await System.Threading.Tasks.Task.Delay(300);held.Dispose();});
+            settings.Width=320;store.Save("settings",settings);release.Wait();
+            Assert(store.Flush(Store.WaitLimit) && failure==null && new Store(root).Load<Settings>("settings").Width==320);
+            // Reading waits for the value that was accepted last.
+            settings.Width=330;store.SaveLater("settings",settings,_=>{});
+            Assert(store.Load<Settings>("settings").Width==330);
+        });
+        Fixture("A direct save that fails leaves the accepted value waiting for the disk",root=>
+        {
+            var store=new Store(root);var settings=new Settings{Width=300};store.Save("settings",settings);
+            var held=Hold(root);
+            store.SaveLater("settings",new Settings{Width=310},_=>{});
+            var release=System.Threading.Tasks.Task.Run(async()=>{await System.Threading.Tasks.Task.Delay(300);held.Dispose();});
+            // Not a number: JSON refuses it after the profile was already free.
+            bool rejected=false;try{store.Save("settings",new Settings{Width=double.NaN});}catch(ArgumentException){rejected=true;}
+            release.Wait();
+            Assert(rejected && store.Flush(Store.WaitLimit) && new Store(root).Load<Settings>("settings").Width==310);
+        });
+        Fixture("A background save that fails says so, writes nothing and is made good by the next one",root=>
+        {
+            var store=new Store(root);var settings=new Settings{Width=300};store.Save("settings",settings);
+            Exception? failure=null;int answers=0;
+            using(var held=Hold(root))
+            {
+                settings.Width=310;store.SaveLater("settings",settings,error=>{failure=error;answers++;});
+                Assert(store.Flush(Store.WaitLimit));
+            }
+            Assert(answers==1 && failure is IOException && store.Warning!=null && new Store(root).Load<Settings>("settings").Width==300);
+            settings.Width=311;store.SaveLater("settings",settings,error=>{failure=error;answers++;});
+            Assert(store.Flush(Store.WaitLimit) && answers==2 && failure==null && new Store(root).Load<Settings>("settings").Width==311);
+        });
+        Fixture("Background saves keep unknown fields, the last good copy and the block after a failed load",root=>
+        {
+            string file=Path.Combine(root,"settings.json");
+            var store=new Store(root);store.Save("settings",new Settings{Width=300});
+            var json=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!;json["FutureField"]="kept";File.WriteAllText(file,json.ToJsonString());
+            store.SaveLater("settings",new Settings{Width=310},_=>{});Assert(store.Flush(Store.WaitLimit));
+            Assert(File.ReadAllText(file).Contains("\"FutureField\": \"kept\"") && File.ReadAllText(file+".last-good.bak").Contains("\"Width\":300,"));
+            File.WriteAllText(file,"{broken");var blocked=new Store(root);var fallback=blocked.Load<Settings>("settings");Exception? failure=null;
+            blocked.SaveLater("settings",fallback,error=>failure=error);
+            Assert(blocked.Flush(Store.WaitLimit) && failure is StoreDocumentException && File.ReadAllText(file)=="{broken");
+        });
+        Fixture("Closing waits for the disk no longer than its limit",root=>
+        {
+            var store=new Store(root);
+            using(var held=Hold(root))
+            {
+                store.SaveLater("settings",new Settings{Width=310},_=>{});bool finished=true;
+                Assert(Milliseconds(()=>finished=store.Flush(TimeSpan.FromMilliseconds(200))) is >=150 and <1500 && !finished);
+            }
+            Assert(store.Flush(Store.WaitLimit) && new Store(root).Load<Settings>("settings").Width==310);
+        });
+        Fixture("A settings file is saved only when it can be loaded again, and a failed save keeps the last copy",root=>
+        {
+            string path=Path.Combine(root,"copy"+SettingsBackupFile.Extension);
+            // JSON writes a Cyrillic letter as six ASCII characters, so the size is known only from the finished file.
+            Settings Sized(int bytes)
+            {
+                var settings=new Settings{WeatherCity=new string('Ж',1000)};
+                int missing=bytes-System.Text.Encoding.UTF8.GetByteCount(SettingsBackupFile.Export(settings,"Weather"));
+                settings.WeatherCity+=new string('Ж',missing/6)+new string('x',missing%6);return settings;
+            }
+            foreach(int size in new[]{SettingsBackupFile.MaxBytes-1,SettingsBackupFile.MaxBytes})
+            {
+                var fits=Sized(size);SettingsBackupFile.Write(path,fits,"Weather");
+                Assert(new FileInfo(path).Length==size);
+                Assert(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Read(path),new Settings(),out _).WeatherCity.Length>0);
+            }
+            var last=File.ReadAllBytes(path);string message="";
+            try{SettingsBackupFile.Write(path,Sized(SettingsBackupFile.MaxBytes+1),"Weather");}catch(InvalidDataException error){message=error.Message;}
+            Assert(message.Contains(4.1.ToString("0.0",Localization.DisplayCulture)) && File.ReadAllBytes(path).AsSpan().SequenceEqual(last));
+            Assert(Directory.GetFiles(root).Length==1);
+            // A file made elsewhere may hold the letters themselves: two bytes each.
+            string Raw(int bytes){string head="{\"format\":\"maybi.backup.v1\",\"note\":\"",tail="\",\"values\":{\"WeatherCity\":\"Paris\"}}";int rest=bytes-head.Length-tail.Length;return head+new string('Ж',rest/2)+new string('x',rest%2)+tail;}
+            bool Loads(string json){try{SettingsBackupFile.ImportCandidate(json,new Settings(),out _);return true;}catch(InvalidDataException){return false;}}
+            bool Opens(string json){File.WriteAllText(path,json);try{SettingsBackupFile.Read(path);return true;}catch(InvalidDataException){return false;}}
+            foreach(var (size,fits) in new[]{(SettingsBackupFile.MaxBytes-1,true),(SettingsBackupFile.MaxBytes,true),(SettingsBackupFile.MaxBytes+1,false)})
+                Assert(Loads(Raw(size))==fits && Opens(Raw(size))==fits);
+        });
+        Fixture("The restore list names exactly the settings a file would change",root=>
+        {
+            var mine=new Settings{WeatherCity="Paris"};mine.Normalize();
+            List<(string Category,string Key)> Listed(Settings source,string? category)=>
+                SettingsBackupFile.Differences(mine,SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(source,category),mine,out _));
+            var other=PreferenceReset.CloneOf(mine);other.MayDockIndependentDisplays=true;
+            // This monitor is not connected here.
+            other.MayDockDisplayProfiles=[new(){MonitorId="TestScreen",MayDockIconSize=59,MayStagePreviewSize=240}];
+            Assert(Listed(other,null).SequenceEqual([(SettingsBackupFile.DisplaysTitle,"MayDockIndependentDisplays"),(SettingsBackupFile.DisplaysTitle,"MayDockDisplayProfiles")]));
+            Assert(Localization.Russian.ContainsKey(SettingsBackupFile.DisplaysTitle));
+            other.Width=mine.Width+7;other.MayDockIconSize=mine.MayDockIconSize+3;other.WeatherCity="Oslo";
+            other.MayDockLibraryUsage[@"D:\Samples\Demo.exe"]=new(){Count=3};
+            var draft=new SettingsDraft(mine);draft.Stage(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(other,null),draft.Working,out _));
+            Assert(Listed(other,null).Select(item=>item.Key).Order().SequenceEqual(draft.Changes().Select(change=>change.MonitorId==null?change.Key:"MayDockDisplayProfiles").Distinct().Order()));
+            Assert(Listed(other,"MayDock").SequenceEqual([("MayDock","MayDockIconSize")]) && Listed(other,"Weather").SequenceEqual([("Weather","WeatherCity")]));
+            // An edit that waits in the draft and is still to be tidied up is no difference from the file.
+            mine.MayDockIconSize=100000;Assert(Listed(mine,"Weather").Count==0);
         });
         test("Tuck defaults bounds profile and all shortcut conflicts",()=>
         {

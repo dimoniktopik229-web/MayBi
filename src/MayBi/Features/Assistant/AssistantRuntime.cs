@@ -10,7 +10,7 @@ namespace MayBi;
 internal sealed partial class AssistantRuntime : IDisposable
 {
     private readonly App app;
-    private readonly AssistantTransport transport=new();
+    private readonly AssistantTransport transport;
     internal readonly IAssistantKeys Keys;
     internal readonly AssistantConversation Conversation;
     internal readonly AssistantDesktop Desktop=new();
@@ -26,6 +26,18 @@ internal sealed partial class AssistantRuntime : IDisposable
     private readonly List<AssistantAttachment> draftFiles=new();
     internal IReadOnlyList<AssistantAttachment> DraftFiles=>draftFiles;
     internal bool ImportingFiles {get;private set;}
+    // Attached files belong to the chat connection they were added for: its profile, kind and address.
+    // Without a connection they wait for the first one.
+    private string draftTarget="";
+    private const string FilesRemoved="Provider changed · attached files were removed from the message.";
+    private static string DraftTarget(AssistantProvider? p)=>string.IsNullOrWhiteSpace(p?.BaseUrl)?"":string.Join("\n",p.Id,p.Backend,p.BaseUrl);
+    // True when files meant for another connection were taken out. A preparation still running ends with the conversation it began in.
+    private bool DropForeignFiles()
+    {
+        string now=DraftTarget(Provider);if(draftTarget.Length==0 || draftFiles.Count==0 && !ImportingFiles)draftTarget=now;
+        if(draftTarget==now)return false;
+        draftFiles.Clear();draftTarget=now;return true;
+    }
     internal AssistantOptions Options {get;private set;}
     internal AssistantState State=>state;
     internal string Status {get;private set;}="Configure a provider to begin. Nothing is captured in the background.";
@@ -47,9 +59,9 @@ internal sealed partial class AssistantRuntime : IDisposable
     internal event Action? VisualChanged;
     internal AssistantProvider? Provider=>Options.Providers.FirstOrDefault(p=>p.Id==Options.SelectedProvider);
     internal AssistantProvider? VoiceProvider=>Options.Providers.FirstOrDefault(p=>p.Id==Options.SelectedVoiceProvider)??Provider;
-    internal AssistantRuntime(App app,IAssistantKeys? keys=null)
+    internal AssistantRuntime(App app,IAssistantKeys? keys=null,AssistantTransport? transport=null)
     {
-        this.app=app;Speech=new(app.Store);Keys=keys??new AssistantKeys();Options=app.Store.Load<AssistantOptions>("assistant");
+        this.app=app;transport=this.transport=transport??new();Speech=new(app.Store);Keys=keys??new AssistantKeys();Options=app.Store.Load<AssistantOptions>("assistant");
         Options.Providers=(Options.Providers??new()).Where(p=>p!=null && Guid.TryParseExact(p.Id,"N",out _)).DistinctBy(p=>p.Id).Take(12).ToList();
         Options.MicrophoneId??="";Options.LocalVoice??=new();
         Options.WakeWord??=new();Options.WakeWord.Phrase??="Hey May Ai";Options.WakeWord.RecognizerId??="";if(!double.IsFinite(Options.WakeWord.Confidence))Options.WakeWord.Confidence=.72;
@@ -68,7 +80,7 @@ internal sealed partial class AssistantRuntime : IDisposable
     internal void SetIslandCharacter(bool value)
     {if(!value)StopSession();Options.IslandCharacter=value;app.Store.Save("assistant",Options);Notify();}
     internal void SaveOptions()
-    {StopSession();Conversation.Clear();app.Store.Save("assistant",Options);Status=Options.Enabled?"Ready · choose Chat or start voice.":"AI companion is off.";SetupChanged();}
+    {StopSession();Conversation.Clear();bool removed=DropForeignFiles();app.Store.Save("assistant",Options);Status=removed?FilesRemoved:Options.Enabled?"Ready · choose Chat or start voice.":"AI companion is off.";SetupChanged();}
     internal void UseSpeechPack(SpeechAsrModel asr,SpeechTtsModel tts,bool gpu,string preference="Balanced",string language="en")
     {
         if(!Speech.Installed(asr,tts,gpu))throw new InvalidOperationException("Install the selected speech pack first.");
@@ -90,14 +102,16 @@ internal sealed partial class AssistantRuntime : IDisposable
     }
     internal string SaveProvider(string originalId,AssistantProvider candidate,string replacementKey)
     {
-        StopSession();Conversation.Clear();Options=AssistantProviderPersistence.Save(Options,originalId,candidate,replacementKey,Keys,next=>app.Store.Save("assistant",next));
-        ForgetConnectionCheck(originalId);Status="Provider saved on this device.";SetupChanged();return candidate.Id;
+        StopSession();Conversation.Clear();var before=Provider;Options=AssistantProviderPersistence.Save(Options,originalId,candidate,replacementKey,Keys,next=>app.Store.Save("assistant",next));
+        // A new key gives the same profile a new id; the files still go to the same place.
+        if(before?.Id==originalId && draftTarget==DraftTarget(before) && Provider is { } saved && saved.Backend==before.Backend && saved.BaseUrl==before.BaseUrl)draftTarget=DraftTarget(saved);
+        ForgetConnectionCheck(originalId);Status=DropForeignFiles()?FilesRemoved:"Provider saved on this device.";SetupChanged();return candidate.Id;
     }
-    internal void SelectProvider(string id){StopSession();Conversation.Clear();Options.SelectedProvider=id;app.Store.Save("assistant",Options);Status="New conversation · provider changed.";SetupChanged();}
+    internal void SelectProvider(string id){StopSession();Conversation.Clear();Options.SelectedProvider=id;bool removed=DropForeignFiles();app.Store.Save("assistant",Options);Status=removed?FilesRemoved:"New conversation · provider changed.";SetupChanged();}
     internal void Clear(){StopSession();bool kept=History.Keeping;Conversation.Clear();draftFiles.Clear();Status=kept?"New conversation. The previous one is in the history.":"Conversation cleared from memory.";Notify();}
     internal async Task AttachFiles(IEnumerable<string> paths)
     {
-        if(Busy || ImportingFiles)return;ImportingFiles=true;Status="Preparing attachments…";Notify();int generation=Conversation.Epoch;var token=lifetime.Token;
+        if(Busy || ImportingFiles)return;DropForeignFiles();ImportingFiles=true;Status="Preparing attachments…";Notify();int generation=Conversation.Epoch;var token=lifetime.Token;
         try
         {
             var selected=paths.Take(AssistantAttachments.MaximumFiles+1).ToArray();if(selected.Length+draftFiles.Count>AssistantAttachments.MaximumFiles)throw new InvalidOperationException("Attach up to 6 files per message.");
@@ -118,7 +132,7 @@ internal sealed partial class AssistantRuntime : IDisposable
     private async Task AttachPreparedImage(Func<AssistantAttachment> prepare)
     {
         if(Busy || ImportingFiles){Status="Wait for the current operation before pasting an image.";Notify();return;}
-        ImportingFiles=true;Status="Preparing clipboard image…";Notify();var token=lifetime.Token;int generation=Conversation.Epoch;
+        DropForeignFiles();ImportingFiles=true;Status="Preparing clipboard image…";Notify();var token=lifetime.Token;int generation=Conversation.Epoch;
         try{var file=await Task.Run(prepare,token);token.ThrowIfCancellationRequested();if(generation!=Conversation.Epoch)return;if(draftFiles.Count>=AssistantAttachments.MaximumFiles || draftFiles.Sum(f=>f.Weight)+file.Weight>AssistantAttachments.MaximumPayload)throw new InvalidOperationException("The attachment limit is reached. Remove a file first.");draftFiles.Add(file);Status="Image ready. Press Send to share it.";}
         catch(OperationCanceledException){}
         catch(Exception ex){if(generation==Conversation.Epoch && !token.IsCancellationRequested){state=AssistantState.Error;Status="Could not paste image: "+ex.Message;}}
@@ -154,6 +168,7 @@ internal sealed partial class AssistantRuntime : IDisposable
         LastSendMayHaveAgentWork=false;int generation=sessionVersion;var sendToken=lifetime.Token;
         if(!Options.Enabled){Status="Enable AI companion in provider settings.";Notify();return false;}
         if(draftFiles.Count>0 && VoiceConnected){Status="End the voice conversation before sending chat attachments.";state=AssistantState.Error;Notify();return false;}
+        if(DropForeignFiles()){Status=FilesRemoved;state=AssistantState.Error;Notify();return false;}
         var files=draftFiles.ToArray();if(string.IsNullOrWhiteSpace(text) && files.Length>0)text="Please review the attached files.";
         sending=true;SuspendWake("Wake listening paused while May Ai replies.");voiceActivity.Thinking();state=AssistantState.Thinking;Status="Thinking…";Notify();
         try

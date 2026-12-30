@@ -54,7 +54,7 @@ internal static class SettingsChangeFeedback
         ["AmbientDirection"]="Light direction",["AmbientBalance"]="Two-color balance",["AmbientHeight"]="Light reach",["AmbientSoftness"]="Light softness",
         ["AmbientSpread"]="Light spread",["AmbientAudioResponse"]="React to music",["AmbientSensitivity"]="Light sensitivity",["AmbientMotion"]="Light movement",
         ["WindowsTaskbarHideEnabled"]="Allow hiding Windows taskbars",["MayDockRespectTaskbar"]="Keep clear of Windows taskbar",["StartMenuWinKey"]="Win opens MayBi Start",
-        ["MayDockIconSize"]="Dock icon size",["MayDockSpacing"]="Dock icon spacing",["MayDockDisplayProfiles"]="Independent displays",
+        ["MayDockIconSize"]="Dock icon size",["MayDockSpacing"]="Dock icon spacing",["MayDockDisplayProfiles"]="Independent displays",["MayDockIndependentDisplays"]="Independent panels on every display",
         ["ExplorerStyleEnabled"]="MayBi styling for Windows Explorer",
         ["FileManagerProvider"]="File manager",
         ["ExplorerReplacementEnabled"]="Use the selected file manager in Windows",

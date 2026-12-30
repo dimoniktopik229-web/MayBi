@@ -6,7 +6,26 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 namespace MayBi;
+
+// Comparing the whole draft is heavy, and a dragged slider reports far more often than the screen is drawn. The first
+// report is checked at once, everything that follows within the same frame is checked together at its end.
+internal sealed class DraftCheck
+{
+    private readonly Action check;
+    private readonly DispatcherTimer frame=new(DispatcherPriority.Render){Interval=TimeSpan.FromMilliseconds(16)};
+    private bool pending;
+    internal DraftCheck(Action check){this.check=check;frame.Tick+=(_,_)=>{frame.Stop();if(pending)Request();};}
+    // False when the check waits for the end of the frame.
+    internal bool Request()
+    {
+        if(frame.IsEnabled){pending=true;return false;}
+        frame.Start();pending=false;check();return true;
+    }
+    internal void Finish(){if(!pending)return;pending=false;check();}
+    internal void Cancel()=>pending=false;
+}
 
 public sealed partial class SettingsWindow
 {
@@ -87,10 +106,10 @@ public sealed partial class SettingsWindow
         }
     }
 
-    private void UpdateChangesPill()
+    private void UpdateChangesPill(SettingsDraft.Change[]? known=null)
     {
         if(changesPill==null||changesText==null)return;
-        var changes=draftPending?settingsDraft.Changes().ToArray():[];
+        var changes=draftPending?known??settingsDraft.Changes().ToArray():[];
         int count=changes.Length;
         changesPill.Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
         if(!draftPending)saveFailed=false;

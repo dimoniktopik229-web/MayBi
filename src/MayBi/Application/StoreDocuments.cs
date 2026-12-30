@@ -153,6 +153,7 @@ public sealed partial class Store
     private T LoadDocument<T>(string name) where T:new()
     {
         string file=DocumentPath(name),schema=Path.Combine(DirectoryPath,name+SchemaSidecarSuffix);
+        FinishWaiting(name,WaitLimit);
         lock(DocumentGate)
         {
             try
@@ -198,59 +199,79 @@ public sealed partial class Store
 
     private void SaveDocument<T>(string name,T value)
     {
-        string file=DocumentPath(name),schema=Path.Combine(DirectoryPath,name+SchemaSidecarSuffix);
+        _=DocumentPath(name);
+        var older=Waiting(name);
         lock(DocumentGate)
         {
             try
             {
-                // Revalidating disk cannot make values returned by a failed Load trustworthy.
-                // Keep blocking them even after a transient lock/access error has disappeared.
-                if(fallbackLoads.Contains(name))
-                    throw new StoreDocumentException(documentStates[name]==StoreDocumentState.FutureSchema?
-                        DiagnosticCode.UnsupportedSchema:DiagnosticCode.InvalidDocument);
+                RequireTrustedLoad(name);
                 // Serialize writers across Store instances AND processes using this profile.
                 using var lease=AcquireWriteLease();
-                var metadata=ReadSchema(schema);
-                JsonNode? previous=null,known=null;byte[]? original=null;
-                if(Exists(file))
-                {
-                    original=ReadBounded(file);
-                    previous=MigratePayload<T>(ParsePayload(original),metadata.Version);
-                    // Defaults can never overwrite an unreadable existing payload. The typed projection
-                    // distinguishes unknown model fields from dictionary entries deliberately removed by the user.
-                    known=JsonSerializer.SerializeToNode(DeserializePayload<T>(previous),Options);
-                }
-                var next=JsonSerializer.SerializeToNode(value,Options);
-                if(next is not (JsonObject or JsonArray))throw new StoreDocumentException(DiagnosticCode.InvalidDocument);
-                if(previous!=null && known!=null)next=PreserveUnknown(previous,next,known);
-                byte[] bytes=Encode(next);
-                if(original!=null && metadata.Version==0)PreserveMigrationOriginal(file,original);
-
-                // Write-ahead version barrier. Future implementations MUST publish their target version
-                // here BEFORE changing the payload; older readers then fail closed even after a crash.
-                // With v0/pending1, readers apply the idempotent migration to either old or new payload.
-                metadata.Metadata["PendingSchemaVersion"]=CurrentSchemaVersion;
-                byte[] pendingMetadata=Encode(metadata.Metadata,64*1024);
-                metadata.Metadata["SchemaVersion"]=CurrentSchemaVersion;
-                metadata.Metadata.Remove("PendingSchemaVersion");
-                byte[] committedMetadata=Encode(metadata.Metadata,64*1024);
-                AtomicWrite(schema,pendingMetadata);
-                AtomicWrite(file,bytes);
-                // Payload publication is the caller's commit boundary (including staged credentials).
-                // A pending=current barrier remains readable and can be finalized by a later Save.
-                documentStates[name]=StoreDocumentState.Current;
-                try{AtomicWrite(schema,committedMetadata);}
-                catch(Exception ex) when(IsDocumentFailure(ex))
-                {
-                    Warning="The document was saved. Schema metadata finalization is pending and will be retried on a later save.";
-                    PrivateDiagnostics.Record(DiagnosticStage.StoreSave,DiagnosticCode.SchemaFinalizationPending);
-                }
+                WriteDocument<T>(name,()=>JsonSerializer.SerializeToNode(value,Options));
             }
             catch(Exception ex) when(IsDocumentFailure(ex))
             {
                 Protect(name,ex,DiagnosticStage.StoreSave);
                 throw;
             }
+            // This value is newer than the snapshot that waited for the disk, which must not land on top of it.
+            // After a failure that snapshot stays: it is still the newest accepted value.
+            if(older!=null&&!TakeWaiting(older))older=null;
+        }
+        older?.Done(null);
+    }
+
+    // The last load could not read the document, so its values are defaults and not what the person chose.
+    internal bool FellBack(string name){lock(DocumentGate)return fallbackLoads.Contains(name);}
+
+    private void RequireTrustedLoad(string name)
+    {
+        // Revalidating disk cannot make values returned by a failed Load trustworthy.
+        // Keep blocking them even after a transient lock/access error has disappeared.
+        if(fallbackLoads.Contains(name))
+            throw new StoreDocumentException(documentStates[name]==StoreDocumentState.FutureSchema?
+                DiagnosticCode.UnsupportedSchema:DiagnosticCode.InvalidDocument);
+    }
+
+    // The caller holds DocumentGate and the write lease.
+    private void WriteDocument<T>(string name,Func<JsonNode?> content)
+    {
+        string file=DocumentPath(name),schema=Path.Combine(DirectoryPath,name+SchemaSidecarSuffix);
+        var metadata=ReadSchema(schema);
+        JsonNode? previous=null,known=null;byte[]? original=null;
+        if(Exists(file))
+        {
+            original=ReadBounded(file);
+            previous=MigratePayload<T>(ParsePayload(original),metadata.Version);
+            // Defaults can never overwrite an unreadable existing payload. The typed projection
+            // distinguishes unknown model fields from dictionary entries deliberately removed by the user.
+            known=JsonSerializer.SerializeToNode(DeserializePayload<T>(previous),Options);
+        }
+        var next=content();
+        if(next is not (JsonObject or JsonArray))throw new StoreDocumentException(DiagnosticCode.InvalidDocument);
+        if(previous!=null && known!=null)next=PreserveUnknown(previous,next,known);
+        byte[] bytes=Encode(next);
+        if(original!=null && metadata.Version==0)PreserveMigrationOriginal(file,original);
+
+        // Write-ahead version barrier. Future implementations MUST publish their target version
+        // here BEFORE changing the payload; older readers then fail closed even after a crash.
+        // With v0/pending1, readers apply the idempotent migration to either old or new payload.
+        metadata.Metadata["PendingSchemaVersion"]=CurrentSchemaVersion;
+        byte[] pendingMetadata=Encode(metadata.Metadata,64*1024);
+        metadata.Metadata["SchemaVersion"]=CurrentSchemaVersion;
+        metadata.Metadata.Remove("PendingSchemaVersion");
+        byte[] committedMetadata=Encode(metadata.Metadata,64*1024);
+        AtomicWrite(schema,pendingMetadata);
+        AtomicWrite(file,bytes);
+        // Payload publication is the caller's commit boundary (including staged credentials).
+        // A pending=current barrier remains readable and can be finalized by a later Save.
+        documentStates[name]=StoreDocumentState.Current;
+        try{AtomicWrite(schema,committedMetadata);}
+        catch(Exception ex) when(IsDocumentFailure(ex))
+        {
+            Warning="The document was saved. Schema metadata finalization is pending and will be retried on a later save.";
+            PrivateDiagnostics.Record(DiagnosticStage.StoreSave,DiagnosticCode.SchemaFinalizationPending);
         }
     }
 
@@ -275,18 +296,23 @@ public sealed partial class Store
 
     private FileStream AcquireWriteLease()
     {
-        string file=Path.Combine(DirectoryPath,".store-write.lock");
         var elapsed=Stopwatch.StartNew();
         while(true)
         {
-            try
-            {
-                _=Exists(file);
-                return new FileStream(file,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
-            }
-            catch(IOException ex) when(ex is not StoreDocumentException && elapsed.ElapsedMilliseconds<2000)
-            { Thread.Sleep(25); }
+            if(TryWriteLease(elapsed) is {} lease)return lease;
+            Thread.Sleep(25);
         }
+    }
+    // Null while another writer holds the profile; after two seconds its error is the answer.
+    private FileStream? TryWriteLease(Stopwatch elapsed)
+    {
+        string file=Path.Combine(DirectoryPath,".store-write.lock");
+        try
+        {
+            _=Exists(file);
+            return new FileStream(file,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+        }
+        catch(IOException ex) when(ex is not StoreDocumentException && elapsed.ElapsedMilliseconds<2000){return null;}
     }
 
     private static byte[] Encode(JsonNode value,int limit=MaxDocumentBytes)

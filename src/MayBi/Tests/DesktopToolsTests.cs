@@ -92,9 +92,10 @@ internal static class DesktopToolsTests
     private sealed class FakeAudio:IDuckingAudio
     {
         internal readonly List<MixerItem> Apps=[];internal readonly List<(MixerTarget,double)> Writes=[];
-        public MixerSnapshot Snapshot()=>new([],Apps.ToArray(),[]);
+        internal bool ListFails,WriteFails;
+        public MixerSnapshot Snapshot()=>ListFails?new([],[],["Audio unavailable"]):new([],Apps.ToArray(),[]);
         public double CapturePeak()=>0;
-        public string? Set(MixerTarget target,double volume){int i=Apps.FindIndex(a=>a.Target==target);if(i<0)return "gone";Apps[i]=Apps[i] with{Volume=volume};Writes.Add((target,volume));return null;}
+        public string? Set(MixerTarget target,double volume){if(WriteFails)return "busy";int i=Apps.FindIndex(a=>a.Target==target);if(i<0)return "gone";Apps[i]=Apps[i] with{Volume=volume};Writes.Add((target,volume));return null;}
     }
     private static void Ducking(Action<string,bool> check)
     {
@@ -122,6 +123,42 @@ internal static class DesktopToolsTests
         check("Deselecting app restores only its own session",Math.Abs(fake.Apps[0].Volume-.4)<.001&&fake.Writes.All(w=>w.Item1.Scope==MixerScope.Apps&&w.Item1==music.Target));
         policy.Step(fake.Snapshot(),.1,2300,selected,.2,100,100,fake.Set);fake.Apps.Clear();policy.Restore(fake.Snapshot(),fake.Set);
         check("Device loss or ended session releases ducking state",policy.HeldSessions==0);
+        DuckingErrors(check);
+    }
+    private static void DuckingErrors(Action<string,bool> check)
+    {
+        var music=new MixerItem(new(MixerScope.Apps,"speakers","music"),"Music","Speakers",.8,false,"C:\\fixture\\music.exe");string[] selected=[music.ProcessPath!];
+        long now=0;
+        void Step(DuckingPolicy policy,FakeAudio audio,double peak,int passes=1){for(int n=0;n<passes;n++){now+=100;policy.Step(audio.Snapshot(),peak,now,selected,.2,400,100,audio.Set);}}
+        (DuckingPolicy Policy,FakeAudio Audio) Ducked(){var audio=new FakeAudio();audio.Apps.Add(music);var policy=new DuckingPolicy();now+=5000;Step(policy,audio,.1,5);return (policy,audio);}
+        bool At(FakeAudio audio,double volume)=>Math.Abs(audio.Apps[0].Volume-volume)<.001;
+        var (lost,mixer)=Ducked();bool low=At(mixer,.2);
+        mixer.ListFails=true;Step(lost,mixer,0,20);bool kept=lost.NeedsSessions(0,now+60000);
+        mixer.ListFails=false;Step(lost,mixer,0,20);
+        check("A mixer error does not leave the music quiet",low&&kept&&At(mixer,.8)&&lost.HeldSessions==0);
+        (lost,mixer)=Ducked();mixer.WriteFails=true;Step(lost,mixer,0,20);kept=lost.HeldSessions==1&&At(mixer,.2);
+        mixer.WriteFails=false;Step(lost,mixer,0,20);
+        check("A failed volume write keeps the original level for the next try",kept&&At(mixer,.8)&&lost.HeldSessions==0);
+        (lost,mixer)=Ducked();
+        string? Late(MixerTarget target,double volume){mixer.Set(target,volume);return "busy";}
+        for(int n=0;n<12;n++){now+=100;lost.Step(mixer.Snapshot(),0,now,selected,.2,400,100,Late);}
+        Step(lost,mixer,0,5);
+        check("A write that reports an error but arrives is not taken for a change by the person",At(mixer,.8)&&lost.HeldSessions==0);
+        (lost,mixer)=Ducked();mixer.ListFails=true;bool waits=!lost.Restore(mixer.Snapshot(),mixer.Set)&&At(mixer,.2);
+        mixer.ListFails=false;mixer.WriteFails=true;waits&=!lost.Restore(mixer.Snapshot(),mixer.Set);
+        mixer.WriteFails=false;
+        check("Turning ducking off tries again until the original level is back",waits&&lost.Restore(mixer.Snapshot(),mixer.Set)&&At(mixer,.8)&&lost.HeldSessions==0);
+        (lost,mixer)=Ducked();mixer.ListFails=true;Step(lost,mixer,0,5);mixer.ListFails=false;
+        mixer.Apps[0]=music with{Target=music.Target with{SessionId="music again"},Volume=.3};Step(lost,mixer,0,5);
+        check("A new session never gets the level of the one before it",At(mixer,.3)&&lost.HeldSessions==0);
+        foreach(double chosen in new[]{.5,.8})
+        {
+            (lost,mixer)=Ducked();mixer.ListFails=true;Step(lost,mixer,0,5);mixer.ListFails=false;
+            mixer.Apps[0]=mixer.Apps[0] with{Volume=chosen};Step(lost,mixer,0,5);
+            check("A level the person sets while the mixer is away stays: "+chosen.ToString(System.Globalization.CultureInfo.InvariantCulture),At(mixer,chosen)&&lost.HeldSessions==0);
+        }
+        (lost,mixer)=Ducked();mixer.ListFails=true;Step(lost,mixer,0,DuckingPolicy.MissLimit);bool still=lost.HeldSessions==1;Step(lost,mixer,0);
+        check("A session that stays out of reach is given up after a limit",still&&lost.HeldSessions==0&&!lost.NeedsSessions(0,now+60000));
     }
     private static async Task PhoneLoopback(Action<string,bool> check)
     {
