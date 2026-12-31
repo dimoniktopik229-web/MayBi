@@ -575,7 +575,7 @@ internal sealed partial class MayDockLibraryWindow
     }
     private void UpdateLibraryWidgetDemand()
     {
-        var visible=!closed&&IsVisible?pageWidgets.Where(w=>w.Shell.Visibility==Visibility.Visible&&w.Body.Visibility==Visibility.Visible).Select(w=>w.Widget.Kind).ToArray():[];
+        var visible=!closed&&IsVisible&&widgetLayer.Visibility==Visibility.Visible?pageWidgets.Where(w=>w.Shell.Visibility==Visibility.Visible&&w.Body.Visibility==Visibility.Visible).Select(w=>w.Widget.Kind).ToArray():[];
         app.FinderWidgets?.RegisterLibraryWidgetDemand(visible.Aggregate(MayFinderEdgeDemand.None,(d,id)=>d|LibraryWidgetMetrics.Demand(id)));
         app.Weather?.SetVisible(this,visible.Contains("Weather"));
     }

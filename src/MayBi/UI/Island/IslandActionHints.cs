@@ -64,7 +64,7 @@ public sealed partial class OverlayWindow
     {
         if (!hintReady) return;
         if (hintShown) { hintOpen = false; hintTimer.Stop(); }
-        else { hintOpen = true; hintSeconds = 60; hintTimer.Stop(); }
+        else { hintOpen = true; hintSeconds = 60; hintTimer.Stop(); hintWatch.Start(); }
         UpdateHintCapsule();
     }
 
@@ -73,7 +73,7 @@ public sealed partial class OverlayWindow
     {
         if (!hintReady || app.ActionHints.Count == 0) return;
         assistantHover.Stop();
-        hintOpen = true; hintSeconds = 60; hintTimer.Stop();
+        hintOpen = true; hintSeconds = 60; hintTimer.Stop(); hintWatch.Start();
         UpdateHintCapsule();
         if (hintShown) RestartHintTimer();
     }
@@ -124,6 +124,8 @@ public sealed partial class OverlayWindow
         if (!hintReady || !hintOpen || hints.Count == 0 || !HintCapsuleAllowed || ActionHintIslandRect() is not Rect island)
         {
             if (hintShown) { hintWindow?.Dismiss(); hintShown = false; hintPointerInside = false; }
+            // A closed capsule has nothing to watch for; whatever opens it starts the watch again.
+            if (!hintOpen) hintWatch.Stop();
             return;
         }
         if (hintWindow == null)

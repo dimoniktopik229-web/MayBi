@@ -17,7 +17,7 @@ internal sealed class MayDockLibraryMonitor:IDisposable
     private readonly List<FileSystemWatcher> watchers=[];
     private volatile bool disposed;
     private long lastRecreate=-10000;
-    internal MayDockLibraryMonitor(Dispatcher dispatcher,Action refresh,IReadOnlyList<(string Path,bool Recursive)>? sources=null,TimeSpan? debounceDelay=null,TimeSpan? pollDelay=null,bool initialRefresh=true)
+    internal MayDockLibraryMonitor(Dispatcher dispatcher,Action refresh,IReadOnlyList<(string Path,bool Recursive)>? sources=null,TimeSpan? debounceDelay=null,TimeSpan? pollDelay=null,bool initialRefresh=true,Func<bool>? busy=null)
     {
         this.dispatcher=dispatcher;this.refresh=refresh;
         this.sources=sources?.ToArray()??WindowsAppCatalog.ShortcutSources();
@@ -26,7 +26,8 @@ internal sealed class MayDockLibraryMonitor:IDisposable
         // AppsFolder also changes without shortcut events (Store installation
         // and removal). Its modest shell inventory is the bounded fallback.
         poll=new(DispatcherPriority.Background,dispatcher){Interval=pollDelay??TimeSpan.FromMinutes(5)};
-        poll.Tick+=(_,_)=>{if(!disposed){EnsureWatchers();this.refresh();}};
+        // The fallback waits out a game; a new shortcut still arrives at once.
+        poll.Tick+=(_,_)=>{if(!disposed){EnsureWatchers();if(busy?.Invoke()!=true)this.refresh();}};
         EnsureWatchers();poll.Start();if(initialRefresh)Signal();
     }
     private void EnsureWatchers()

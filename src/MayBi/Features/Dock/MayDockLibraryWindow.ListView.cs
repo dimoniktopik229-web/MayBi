@@ -83,6 +83,7 @@ internal sealed partial class MayDockLibraryWindow
         bool list=ListMode&&count>0;
         var grid=list?Visibility.Hidden:Visibility.Visible;
         tiles.Visibility=widgetLayer.Visibility=decorationLayer.Visibility=grid;
+        UpdateLibraryWidgetDemand();
         pages.Visibility=ListMode?Visibility.Hidden:Visibility.Visible;
         listView.Visibility=list?Visibility.Visible:Visibility.Collapsed;
         if(!list){listSignature="";return;}
