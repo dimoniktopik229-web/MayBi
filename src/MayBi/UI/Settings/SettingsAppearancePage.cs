@@ -359,7 +359,13 @@ public sealed partial class SettingsWindow
         var s=Draft;
         var entries=AppearancePackPolicy.BuiltIn.Select(entry=>new AppearanceSavedPack(Localization.Text(entry.Caption),entry.Pack,false))
             .Concat(s.AppearancePacks.Select(pack=>new AppearanceSavedPack(pack.Name,pack,true))).ToArray();
-        int selectedIndex=Math.Max(0,Array.FindIndex(entries,entry=>entry.Pack.Id==appearanceSelectedPack));
+        // The outlined look is the one the settings have now; none, when the person has a look of their own.
+        static string Look(Settings value){var pack=AppearancePackPolicy.Capture(value);pack.Id="";return System.Text.Json.JsonSerializer.Serialize(pack);}
+        string now=Look(s),saved=System.Text.Json.JsonSerializer.Serialize(s);
+        bool Worn(AppearancePack pack)
+        {var probe=System.Text.Json.JsonSerializer.Deserialize<Settings>(saved)!;AppearancePackPolicy.Apply(probe,pack,false);return Look(probe)==now;}
+        int selectedIndex=Array.FindIndex(entries,entry=>entry.Pack.Id==appearanceSelectedPack&&Worn(entry.Pack));
+        if(selectedIndex<0)selectedIndex=Array.FindIndex(entries,entry=>Worn(entry.Pack));
         var choice=new ComboBox {ItemsSource=entries.Select(entry=>entry.Pack).ToArray(),SelectedIndex=selectedIndex,MaxDropDownHeight=320,
             HorizontalContentAlignment=HorizontalAlignment.Stretch};
         AppearanceSavedPack? Chosen()=>choice.SelectedIndex>=0?entries[choice.SelectedIndex]:null;

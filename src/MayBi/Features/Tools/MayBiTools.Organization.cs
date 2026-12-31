@@ -70,12 +70,13 @@ internal sealed partial class MayBiTools
     }
     private FrameworkElement PcHealthPage(ToolPageNavigation? navigation)
     {
-        var body=new StackPanel();if(navigation==null)body.Children.Add(DesktopCaption("PC status",15));
-        body.Children.Add(DesktopCaption("Uses MayBi's shared monitor. A single sample does not identify the cause of a slowdown. Temperatures depend on available sensors.",11,true));
+        // The panel around this page already says "PC status".
+        var body=new StackPanel();
+        var about=DesktopCaption("Uses MayBi's shared monitor. A single sample does not identify the cause of a slowdown. Temperatures depend on available sensors.",11,true);about.Margin=new(0,3,0,10);body.Children.Add(about);
         if(App.FinderWidgets is {} widgets)
         {
             body.Children.Add(widgets.BuildHealthView());
-            var status=DesktopCaption("Export contains CPU, memory and disk totals only. Process names and personal files are excluded.",11,true);body.Children.Add(status);
+            var status=DesktopCaption("Export contains CPU, memory and disk totals only. Process names and personal files are excluded.",11,true);status.Margin=new(0,10,0,3);body.Children.Add(status);
             body.Children.Add(DesktopButton("Export PC status…",()=>
             {
                 using var lease=navigation?.SuspendForPicker();var picker=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Export PC status"),Filter="JSON|*.json",FileName="MayBi-PC-status.json",DefaultExt=".json",AddExtension=true};

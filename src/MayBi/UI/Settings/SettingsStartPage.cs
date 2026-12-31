@@ -238,8 +238,8 @@ public sealed partial class SettingsWindow
                 StartPhrasesCard(),
                 PageCard("Everything",
                     CardRow("Everything program",s.StartEverythingPath.Length>0?s.StartEverythingPath:"Everything.exe not selected",StartPill("Choose Everything.exe…","Choose…",ChooseEverything)),
-                    CardRow("Run Everything","It finds files only while it is running.",StartPill("Start Everything","Run",RunEverything)),
-                    CardRow("Get Everything","From voidtools.com, free.",StartPill("Download Everything","Download",()=>Process.Start(new ProcessStartInfo("https://www.voidtools.com/downloads/"){UseShellExecute=true})))),
+                    CardRow("Run Everything","It finds files only while it is running.",StartPill("Start Everything","Run¦everything",RunEverything)),
+                    CardRow("Get Everything","From voidtools.com, free.",StartPill("Download Everything","Download¦everything",()=>Process.Start(new ProcessStartInfo("https://www.voidtools.com/downloads/"){UseShellExecute=true})))),
                 PageCard("Browsers",
                     CardRow("Another browser","Adds a program to the browser list.",StartPill("Add browser…","Choose…",AddStartBrowser)),
                     CardRow("Remove the browser","The selected one leaves the list and stays on the PC.",StartPill("Remove selected browser","Remove",()=>

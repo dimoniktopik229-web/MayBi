@@ -134,7 +134,7 @@ public sealed partial class SettingsWindow
         actions.Children.Add(delay);
         AddSlider(actions,"Hover animation duration",s.MayDockHoverAnimationMs,60,500,v=>s.MayDockHoverAnimationMs=(int)v," ms",20);
         AddSlider(actions,"Dock hide animation duration",s.MayDockHideAnimationMs,80,650,v=>s.MayDockHideAnimationMs=(int)v," ms",20);
-        style.Children.Add(RareSettings("Rare dock settings","Rare settings: offsets, sections, indicator and idle icons¦dock",MayDockAdvancedOptions(s),fine));
+        style.Children.Add(RareSettings("Rare dock settings","Rare settings: offsets, sections, indicator and idle icons¦dock",RowsCard(MayDockAdvancedOptions(s)),RowsCard(fine)));
         // The switch in the page header mirrors this one; a second copy on every tab is not shown.
         dock.Children.Add(new StackPanel{Visibility=Visibility.Collapsed,Children={Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v)}});
         page.Children.Add(Section("MayDock",dock));

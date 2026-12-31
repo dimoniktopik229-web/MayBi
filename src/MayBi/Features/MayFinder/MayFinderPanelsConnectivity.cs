@@ -62,7 +62,7 @@ internal sealed partial class MayFinderPanels
         void Refresh()
         {
             if(refresh is not Button button)return;if(!radioEnabled){status.Text="Wi-Fi выключен";return;}scanned=true;button.IsEnabled=false;status.Text="Поиск сетей…";var cancellation=lifetime.Token;
-            Run(async()=>{try{return await system.Wifi(cancellation);}finally{if(!cancellation.IsCancellationRequested)button.IsEnabled=radioEnabled;}},values=>{if(!radioEnabled)return;items=values;status.Text=values.Length+" сетей поблизости";Rows();Current();},status);
+            Run(async()=>{try{return await system.Wifi(cancellation);}finally{if(!cancellation.IsCancellationRequested)button.IsEnabled=radioEnabled;}},values=>{if(!radioEnabled)return;items=values;int n=values.Length,d=n%10,h=n%100;status.Text=n+(d==1&&h!=11?" сеть":d is >=2 and <=4&&(h<12||h>14)?" сети":" сетей")+" поблизости";Rows();Current();},status);
         }
         select=LocalTabs(p,"Сети",overview,networksPage,()=>{if(!scanned)Refresh();});overview.Children.Add(wired);networksPage.Children.Add(toolbar);
         RadioLines(RadioKind.WiFi,status,state=>{radioEnabled=state.Available&&state.Enabled;if(refresh!=null)refresh.IsEnabled=radioEnabled;if(!radioEnabled){scanned=false;items=[];Rows();Current();status.Text=state.Status;}else if(!scanned)Refresh();},overview,networksPage);overview.Children.Add(current);
