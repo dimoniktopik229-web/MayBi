@@ -213,7 +213,7 @@ internal sealed class ProgressActivities : IDisposable
         {
             var reader=steam=new SteamDownloads(current.Steam.Set);
             Start(ProgressSource.Steam,current.Steam,now=>{var operations=reader.Poll(now,out var finished);return(operations,finished);},
-                ()=>reader.Active?1000:Timeout.Infinite,token);
+                ()=>reader.Active?1000:SteamDownloads.IdleLook,token);
         }
         if(browserOn&&downloads.Length>0)
         {

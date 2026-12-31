@@ -426,7 +426,16 @@ public sealed partial class App : Application
     private void RememberPowerTimer()
     {
         if(quitting||PowerTimer.Due==Session.PowerTimer?.Due)return;
-        Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());PersistSessionData();
+        Session.PowerTimer=PowerTimer.Saved(SessionLockState.LogonTime());
+        if(!PersistSessionData())RetryPowerTimerSave();
+    }
+    // A cancelled timer that stays in the file would come back after a crash.
+    private bool powerSaveRetrying;
+    private async void RetryPowerTimerSave()
+    {
+        if(powerSaveRetrying)return;powerSaveRetrying=true;
+        do await System.Threading.Tasks.Task.Delay(5000);while(!quitting&&!PersistSessionData(true));
+        powerSaveRetrying=false;
     }
     private bool PersistSessionData(bool again=false)
     {
