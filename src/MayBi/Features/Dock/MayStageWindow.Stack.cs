@@ -16,8 +16,16 @@ namespace MayBi;
 // shadow, and the live picture in front leaves out its four corners, where the rounded still shows through.
 internal sealed partial class MayStageWindow
 {
-    private const int StillAgeMs=10_000;
-    private sealed class Still{internal uint Pid;internal long Taken;internal ImageBrush? Picture;}
+    private const int StillAgeMs=10_000,CornerStillAgeMs=60_000;
+    private sealed class Still{internal uint Pid;internal long Taken;internal string Title="";internal ImageBrush? Picture;}
+    // Under a live preview only the rounded corners of a still show, so it is taken far less often than the
+    // ones that stick out behind a card. A new title usually means new contents.
+    internal static bool StillDue(long age,bool cornersOnly,bool retitled)=>retitled||age>=(cornersOnly?CornerStillAgeMs:StillAgeMs);
+    // Pointing at a card asks for a current picture of its window.
+    private void RefreshStill(DockWindow window)
+    {
+        if(stills.TryGetValue(window.Handle,out var still)&&Environment.TickCount64-still.Taken>=StillAgeMs){still.Taken=0;TakeStill();}
+    }
     private readonly Dictionary<IntPtr,Still> stills=[];
     private DispatcherTimer? stillTimer;
     private static int stillRunning;
@@ -58,8 +66,9 @@ internal sealed partial class MayStageWindow
     {
         if(closed||!IsVisible||stillTimer?.IsEnabled!=true)return;
         long now=Environment.TickCount64;
-        var next=StillWindows().Where(MayStageLiveSource).Select(w=>(Window:w,Taken:stills.TryGetValue(w.Handle,out var still)&&still.Pid==w.Pid?still.Taken:long.MinValue))
-            .Where(item=>item.Taken==long.MinValue||now-item.Taken>=StillAgeMs).OrderBy(item=>item.Taken).FirstOrDefault().Window;
+        var next=StillWindows().Where(MayStageLiveSource).Select(w=>(Window:w,Known:stills.TryGetValue(w.Handle,out var still)&&still.Pid==w.Pid?still:null))
+            .Where(item=>item.Known==null||StillDue(now-item.Known.Taken,visual.ContainsKey(item.Window.Handle)&&thumbnails.ContainsKey(item.Window.Handle),item.Known.Title!=item.Window.Title))
+            .OrderBy(item=>item.Known?.Taken??long.MinValue).FirstOrDefault().Window;
         if(next==null||Interlocked.CompareExchange(ref stillRunning,1,0)!=0)return;
         try
         {
@@ -68,7 +77,7 @@ internal sealed partial class MayStageWindow
             if(closed||!IsVisible||stillTimer?.IsEnabled!=true)return;
             var old=stills.TryGetValue(next.Handle,out var known)&&known.Pid==next.Pid?known.Picture:null;
             if(image!=null){old=new ImageBrush(image){Stretch=Stretch.UniformToFill,AlignmentY=AlignmentY.Top};old.Freeze();}
-            stills[next.Handle]=new(){Pid=next.Pid,Taken=Environment.TickCount64,Picture=old};
+            stills[next.Handle]=new(){Pid=next.Pid,Taken=Environment.TickCount64,Title=next.Title,Picture=old};
             UpdateStills();
         }
         catch(Exception ex){app.Store.Log(ex);}

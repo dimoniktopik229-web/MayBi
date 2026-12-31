@@ -15,6 +15,12 @@ internal static class MayStageCollectionTests
         var a=new DockWindow(new(101),1,@"C:\Fixture\Writer.exe","Writer","Document A","main",false);
         var b=a with{Handle=new(102),Title="Document B"};
         var c=new DockWindow(new(103),2,@"C:\Fixture\Browser.exe","Browser","Page C","main",false);
+        test("MayStage retakes a still that only shows in the corners far less often than one behind a card",()=>
+        {
+            Assert(!MayStageWindow.StillDue(9_000,false,false)&&MayStageWindow.StillDue(10_000,false,false),"A still behind a card waits ten seconds.");
+            Assert(!MayStageWindow.StillDue(59_000,true,false)&&MayStageWindow.StillDue(60_000,true,false),"A still in the corners waits a minute.");
+            Assert(MayStageWindow.StillDue(1_000,true,true),"A new title asks for a new picture at once.");
+        });
         test("MayStage privacy persists per application through JSON, HWND and caption changes",()=>
         {
             var settings=new Settings();MayStagePolicy.SetPrivate(settings,a,true);
