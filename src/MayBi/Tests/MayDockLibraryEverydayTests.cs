@@ -67,6 +67,35 @@ internal static class MayDockLibraryEverydayTests
             bool rejected=false;try{SettingsBackupFile.ImportCandidate("{\"hello\":1}",new Settings(),out _);}catch(System.IO.InvalidDataException){rejected=true;}
             Assert(rejected,"A foreign file was accepted as a backup.");
         });
+        test("A settings copy carries pins but no launch history or other records of use",()=>
+        {
+            const string opened=@"D:\Samples\SyntheticDemo.exe";
+            Settings Used(string path,string color)
+            {
+                var s=new Settings{RecentColors=[color],WallpaperLibrary=[new(){Id="wall",Path=@"D:\Samples\wall.jpg"}],WallpaperRecent=[new(){EntryId="wall",At=new DateTime(2026,12,1,0,0,0,DateTimeKind.Utc)}],
+                    PresetScheduleEnabled=true,PresetScheduleRules=[new("08:00","Day")],PresetScheduleLastAppliedRule=new("08:00","Day"),
+                    MayDockPreviousLayout=new(){MayDockItemOrder=[path]},MayDockPreviousLibraryLayout=new(){PageBreaks=[path]}};
+                s.MayDockLibraryUsage[path]=new(){Count=3,LastOpened=1700000000000};s.MayDockLibraryAddedAt[path]=1700000000000;s.MayDockLibraryIconImportUndo[path]=null;
+                return s;
+            }
+            var source=Used(opened,"#123456");source.MayDockPins=[new(){Name="Pinned",Target=@"D:\Samples\Pinned.exe"}];
+            string[] records=["MayDockLibraryUsage","MayDockLibraryAddedAt","WallpaperRecent","RecentColors","PresetScheduleLastAppliedRule","MayDockPreviousLayout","MayDockPreviousLibraryLayout","MayDockLibraryIconImportUndo"];
+            foreach(string? scope in PreferenceReset.Categories.Keys.Append(null))
+            {
+                string json=SettingsBackupFile.Export(source,scope);
+                using var document=System.Text.Json.JsonDocument.Parse(json);var values=document.RootElement.GetProperty("values");
+                Assert(!json.Contains("SyntheticDemo",StringComparison.Ordinal)&&!records.Any(key=>values.TryGetProperty(key,out _)),"History left the computer: "+(scope??"All"));
+            }
+            Assert(!SettingsPresetFile.Export("Synthetic",source).Contains("SyntheticDemo",StringComparison.Ordinal)&&!records.Any(CustomizationProfile.Export(source).Contains),"History left in a preset or a layout file.");
+            var loaded=SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(source,"MayDock"),new Settings(),out _);
+            Assert(loaded.MayDockPins.Single().Target==@"D:\Samples\Pinned.exe","A pinned shortcut was lost.");
+            // An older file still holds the records. It loads, and this computer keeps its own.
+            var older=System.Text.Json.Nodes.JsonNode.Parse(SettingsBackupFile.Export(source,null))!;
+            foreach(string key in records)older["values"]![key]=System.Text.Json.JsonSerializer.SerializeToNode(typeof(Settings).GetProperty(key)!.GetValue(source));
+            var mine=Used(@"D:\Samples\Mine.exe","#654321");mine.PresetScheduleLastAppliedRule=null;
+            var kept=SettingsBackupFile.ImportCandidate(older.ToJsonString(),mine,out int count);
+            Assert(count>0&&kept.MayDockPins.Count==1&&kept.MayDockLibraryUsage.Single().Key==@"D:\Samples\Mine.exe"&&kept.RecentColors.Single()=="#654321"&&kept.PresetScheduleLastAppliedRule==null,"An older file replaced this computer's own history.");
+        });
         test("A loaded settings copy cannot choose the programs MayBi starts",()=>
         {
             var foreign=new Settings{WallpaperEnginePath=@"C:\other\wallpaper64.exe",WallpaperSceneHostPath=@"C:\other\host.exe",StartEverythingPath=@"C:\other\Everything.exe",WeatherCity="Paris"};
@@ -141,6 +170,15 @@ internal static class MayDockLibraryEverydayTests
             Assert(MayDockLibraryAppInfo.Command("C:\\Tools\\remove.exe /S") is {File:"C:\\Tools\\remove.exe",Arguments:"/S"},"An unquoted uninstaller lost its arguments.");
             Assert(MayDockLibraryAppInfo.Command("cmd /c del C:\\x")==null&&MayDockLibraryAppInfo.Command("\\\\server\\share\\remove.exe")==null&&MayDockLibraryAppInfo.Command("msiexec /quiet")==null,"An unsafe command was accepted.");
             Assert(MayDockLibraryAppInfo.InstallDate("20261201")==new DateTime(2026,12,1)&&MayDockLibraryAppInfo.InstallDate("bad")==null,"The install date was misread.");
+        });
+        test("A row found for earlier words opens nothing after the words changed",()=>
+        {
+            int revision=1;string done="";
+            var row=new System.Windows.Controls.Button();var open=MayDockLibraryWindow.ForRevision(()=>revision,()=>done+="A");row.Click+=(_,_)=>open();
+            void Press()=>row.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Press();Assert(done=="A","The row of the current words did not open.");
+            revision++;Press();Assert(done=="A","A row of the words before was opened.");
+            MayDockLibraryWindow.ForRevision(()=>revision,()=>done+="B")();Press();Assert(done=="AB","The row of the new words did not open.");
         });
         test("Library search also finds settings and files in the user's folders",()=>
         {

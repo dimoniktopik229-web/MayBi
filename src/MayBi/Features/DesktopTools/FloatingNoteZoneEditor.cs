@@ -86,7 +86,7 @@ internal static class FloatingNoteZoneEditor
         {
             pending=null;
             var previous=app.Settings.FloatingNoteZone;
-            app.Settings.FloatingNoteZone=draft;app.ChangeSettings();
+            app.Settings.FloatingNoteZone=draft;app.ChangeSettingsNow();
             if(!app.SettingsSaveSucceeded)app.Settings.FloatingNoteZone=previous;
             status.Text=Localization.Text(app.SettingsSaveSucceeded?"Note zone saved. Existing notes stayed in place.":"Could not save the floating note zone.");
             Refresh();

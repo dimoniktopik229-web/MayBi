@@ -79,7 +79,7 @@ public sealed partial class ProductivityService : IDisposable
     public bool ClipboardPaused
     {
         get => _paused;
-        set { if(_paused==value || _disposed)return; _paused=value; Changed?.Invoke(); }
+        set { if(_paused==value || _disposed)return; _paused=value; captureGeneration++; Changed?.Invoke(); }
     }
     public string Note
     {
@@ -89,16 +89,20 @@ public sealed partial class ProductivityService : IDisposable
     }
     public ProductivityService(Store store,Action<Exception> log) : this(store,log,true) { }
 
-    // Tests opt out of every native clipboard call, including registration and writes.
-    internal ProductivityService(Store store,Action<Exception> log,bool nativeClipboard)
+    // Tests opt out of every native clipboard call, including registration and writes, and may stand in for the Windows clipboard.
+    internal ProductivityService(Store store,Action<Exception> log,bool nativeClipboard,Func<uint>? sequence=null,Func<uint,bool>? empty=null)
     {
         _store=store; _log=log; _nativeClipboard=nativeClipboard;
+        clipboardSequence=sequence??GetClipboardSequenceNumber; emptyClipboard=nativeClipboard?EmptyWindowsClipboard:empty;
         _cache=System.IO.Path.GetFullPath(System.IO.Path.Combine(store.DirectoryPath,"clipboard-images"));
         _excludedFormats=nativeClipboard ? new[]{RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"),RegisterClipboardFormat("CanIncludeInClipboardHistory"),RegisterClipboardFormat("CanUploadToCloudClipboard")} : Array.Empty<uint>();
         var data=store.Load<ProductivityData>("productivity");
         _note=Bound(data.Note,50000);
         Tasks.AddRange(data.Tasks ?? new()); Shelf.AddRange(data.Shelf ?? new()); Clips.AddRange(data.Clips ?? new());
+        // Text that an older version left readable on disk still has to be written once, protected.
+        bool readable=Clips.Any(c=>c is {Kind:"text",Text.Length:>0} && string.IsNullOrEmpty(c.Enc));
         _ui=System.Windows.Threading.Dispatcher.CurrentDispatcher; DecryptClips();
+        if(!readable && data.Note==_note && !Clips.Contains(null!) && !Tasks.Contains(null!) && !Shelf.Contains(null!))_saved=Content();
         // The chosen limit arrives with ApplyClipboardSettings; until then a longer saved history must survive.
         clipLimit=Settings.ClipboardKeepMaximum;Normalize();clipLimit=30;
         PurgeOrphanImages();
@@ -153,8 +157,28 @@ public sealed partial class ProductivityService : IDisposable
     public bool Save()
     {
         if(_disposed)return false;
-        try { Normalize(); foreach(var clip in Clips)if(clip.Kind=="image"&&!IsTemporaryClip(clip))EncryptImageInPlace(clip.ImagePath); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).Select(ProtectedCopy).ToList()}); return true; }
+        try { Normalize(); EncryptImages(); _store.Save("productivity",new ProductivityData{Note=_note,Tasks=Tasks,Shelf=Shelf,Clips=Clips.Where(c=>!IsTemporaryClip(c)).Select(ProtectedCopy).ToList()}); _saved=Content(); return true; }
         catch(Exception ex) { ReportError(ex); return false; }
+    }
+    /// <summary>Writes the document only when something in it differs from what is on disk, as after a failed write.</summary>
+    public bool SaveChanges()
+    {
+        if(_disposed)return false;
+        if(_saved==null || !_saved.SequenceEqual(Content()))return Save();
+        try { EncryptImages(); return true; }
+        catch(Exception ex) { ReportError(ex); return false; }
+    }
+    private void EncryptImages() { foreach(var clip in Clips)if(clip.Kind=="image"&&!IsTemporaryClip(clip))EncryptImageInPlace(clip.ImagePath); }
+    // What the last load or write left on disk; null when that is not known. Tasks are changed in place by their views,
+    // so the values are compared, not a mark that every view would have to set. Texts are shared, not copied.
+    private List<object>? _saved;
+    private List<object> Content()
+    {
+        var all=new List<object>{_note};
+        foreach(var task in Tasks)all.Add((task.Id,task.Text,task.Done));
+        foreach(var file in Shelf)all.Add(file.Path);
+        foreach(var clip in Clips)if(!IsTemporaryClip(clip))all.Add((clip.Id,clip.Kind,clip.Text,clip.ImagePath,clip.Pinned,clip.Category,clip.Timestamp));
+        return all;
     }
 
     public bool AddTask(string text)
@@ -162,8 +186,9 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed || string.IsNullOrWhiteSpace(text) || Tasks.Count>=100)return false;
         Tasks.Add(new(){Text=Bound(text.Trim(),20000)}); Commit(); return true;
     }
-    public void CompleteTask(string id)
-    {if(!_disposed && Tasks.Find(t=>t.Id==id) is {Done:false} task){task.Done=true;Commit();}}
+    public void CompleteTask(string id)=>SetTaskDone(id,true);
+    internal void SetTaskDone(string id,bool done)
+    {if(!_disposed && Tasks.Find(t=>t.Id==id) is {} task && task.Done!=done){task.Done=done;Commit();}}
     public void RemoveTask(string id) { if(!_disposed && Tasks.RemoveAll(t=>t.Id==id)>0)Commit(); }
     public int AddFiles(IEnumerable<string> paths)
     {
@@ -185,6 +210,10 @@ public sealed partial class ProductivityService : IDisposable
         if(full!=null && Shelf.RemoveAll(s=>string.Equals(s.Path,full,StringComparison.OrdinalIgnoreCase))>0)Commit();
     }
 
+    // False when the saved settings could not be read: their defaults must not cut or clear the history that is on disk.
+    internal bool SettingsKnown {get;init;}=true;
+    // Whether Tasks are the saved ones; a document that could not be read says nothing about them.
+    internal bool TasksKnown=>!_store.FellBack("productivity");
     private int clipLimit;
     private bool keepImages=true,skipPasswords=true;
     private IReadOnlyCollection<string> excludedClipApps=Array.Empty<string>();
@@ -193,8 +222,9 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed)return;
         keepImages=settings.ClipboardKeepImages;skipPasswords=settings.ClipboardSkipPasswords;
         excludedClipApps=settings.ClipboardExcludedApps.ToArray();
-        if(clipLimit==settings.ClipboardKeepCount)return;
-        clipLimit=settings.ClipboardKeepCount;
+        int limit=SettingsKnown?settings.ClipboardKeepCount:Settings.ClipboardKeepMaximum;
+        if(clipLimit==limit)return;
+        clipLimit=limit;
         int before=Clips.Count;TrimClips();if(Clips.Count!=before)Commit();
     }
     // The program that put the data there, or the one in front when Windows does not name an owner.
@@ -211,9 +241,9 @@ public sealed partial class ProductivityService : IDisposable
         if(_disposed)return;
         if(!enabled)
         {
-            if(clipboardConfigured && !ClipboardEnabled && !_paused && Clips.Count==0)return;
+            if(clipboardConfigured && !ClipboardEnabled && !_paused && Clips.Count==0 || !SettingsKnown && !ClipboardEnabled && !_paused)return;
             EndTemporaryClipboard(DateTimeOffset.UtcNow);
-            DetachListener(); ClipboardEnabled=false; _paused=false; ClearClips();clipboardConfigured=true; Changed?.Invoke(); return;
+            DetachListener(); ClipboardEnabled=false; captureGeneration++; _paused=false; ClearClips();clipboardConfigured=true; Changed?.Invoke(); return;
         }
         if(ClipboardEnabled)return;
         try
@@ -252,7 +282,7 @@ public sealed partial class ProductivityService : IDisposable
                 if(bitmap==null)return false;
                 System.Windows.Clipboard.SetImage(bitmap);
             }
-            _lastWriteSequence=GetClipboardSequenceNumber();if(IsTemporaryClip(clip))TrackTemporaryClipboard(_lastWriteSequence);LastError=null; return true;
+            _lastWriteSequence=clipboardSequence();if(IsTemporaryClip(clip))TrackTemporaryClipboard(_lastWriteSequence);LastError=null; return true;
         }
         catch(Exception ex) { ReportError(ex); return false; }
         finally { _writingClipboard=false; }
@@ -316,11 +346,9 @@ public sealed partial class ProductivityService : IDisposable
         if(bitmap==null)return false;
         try
         {
-            // Encode before opening the destination so a decoding failure cannot truncate it.
             var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using var encoded=new MemoryStream();encoder.Save(encoded);
-            using var output=new FileStream(destination,FileMode.Create,FileAccess.Write,FileShare.None);
-            encoded.Position=0;encoded.CopyTo(output); LastError=null; return true;
+            using var encoded=new MemoryStream();encoder.Save(encoded);encoded.Position=0;
+            FreshTempFile.Replace(encoded,destination); LastError=null; return true;
         }
         catch(Exception ex) { ReportError(ex); return false; }
     }
@@ -384,7 +412,7 @@ public sealed partial class ProductivityService : IDisposable
         Clips.Insert(0,item);TrimClips();if(temporary)Changed?.Invoke();else Commit();return true;
     }
     internal bool IngestImage(byte[]? png)=>png!=null && IngestImage(new ArraySegment<byte>(png));
-    internal bool IngestImage(ArraySegment<byte> png)
+    internal bool IngestImage(ArraySegment<byte> png,bool lasting=false)
     {
         if(_disposed || !ClipboardEnabled || _paused || !keepImages || png.Array==null || png.Count==0 || png.Count>MaxImageBytes)return false;
         string? path=null;
@@ -396,7 +424,7 @@ public sealed partial class ProductivityService : IDisposable
                 if(decoder.Frames.Count!=1 || (long)decoder.Frames[0].PixelWidth*decoder.Frames[0].PixelHeight>25000000)return false;
             }
             var hash=Convert.ToHexString(SHA256.HashData(png.AsSpan()));
-            if(TemporaryClipboardEndsAt.HasValue)return AddTemporaryImage(png,hash);
+            if(TemporaryClipboardEndsAt.HasValue&&!lasting)return AddTemporaryImage(png,hash);
             foreach(var clip in Clips.Where(c=>c.Kind=="image"))
             {
                 if(!_imageHashes.TryGetValue(clip.ImagePath,out var existing) && ValidImageFile(clip.ImagePath))
@@ -424,7 +452,8 @@ public sealed partial class ProductivityService : IDisposable
         try
         {
             TickTemporaryClipboard(DateTimeOffset.UtcNow);
-            var sequence=GetClipboardSequenceNumber();
+            var sequence=clipboardSequence();
+            var capture=CopiedNow();
             if(sequence!=0 && sequence==_lastWriteSequence)return IntPtr.Zero;
             if(MarkedPrivate() || CopiedInExcludedApp())return IntPtr.Zero;
             var data=System.Windows.Clipboard.GetDataObject();
@@ -434,35 +463,47 @@ public sealed partial class ProductivityService : IDisposable
             else if(keepImages && data.GetDataPresent(DataFormats.Bitmap) && data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
             {
                 if((long)bitmap.PixelWidth*bitmap.PixelHeight>25000000)return IntPtr.Zero;
-                // PNG encoding and hashing are heavy: freeze the bitmap and finish the capture on a worker thread.
                 if(!bitmap.IsFrozen){if(!bitmap.CanFreeze)return IntPtr.Zero;bitmap.Freeze();}
-                var ui=_ui;
-                System.Threading.Tasks.Task.Run(()=>
-                {
-                    try
-                    {
-                        var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                        using var stream=new MemoryStream(); encoder.Save(stream);
-                        if(stream.Length>MaxImageBytes || !stream.TryGetBuffer(out var buffer))return;
-                        ui.BeginInvoke(new Action(()=>
-                        {
-                            // A newer clipboard change (or a pause/disable) supersedes this capture.
-                            if(_disposed || !ClipboardEnabled || _paused || sequence!=GetClipboardSequenceNumber() || MarkedPrivate())return;
-                            TrackTemporaryClipboard(sequence);IngestImage(buffer);
-                        }));
-                    }
-                    catch(Exception ex) { try{ui.BeginInvoke(new Action(()=>ReportError(ex)));}catch(InvalidOperationException){} }
-                });
+                _=CaptureImage(bitmap,capture);
                 return IntPtr.Zero;
             }
             // Delayed-rendering clipboard owners can change while data is fetched.
             // Reject that notification instead of recording a new owner's protected data.
-            if(sequence!=GetClipboardSequenceNumber() || MarkedPrivate())return IntPtr.Zero;
+            if(!StillWanted(capture) || MarkedPrivate())return IntPtr.Zero;
             if(!string.IsNullOrWhiteSpace(text)){TrackTemporaryClipboard(sequence);IngestText(text);}
             else if(png.Array!=null&&png.Count!=0){TrackTemporaryClipboard(sequence);IngestImage(png);}
         }
         catch(Exception ex) { ReportError(ex); }
         return IntPtr.Zero;
+    }
+
+    // Copied at this clipboard sequence, while capture was on and in this temporary session (0: the lasting history).
+    internal readonly record struct ClipboardCapture(uint Sequence,int Generation,int Session);
+    private int captureGeneration;
+    private readonly Func<uint> clipboardSequence;
+    private readonly Func<uint,bool>? emptyClipboard;
+    internal ClipboardCapture CopiedNow()=>new(clipboardSequence(),captureGeneration,temporarySession);
+    // A newer clipboard change, the end of its temporary session, or capture paused or switched off since makes a capture void.
+    private bool StillWanted(ClipboardCapture capture)=>!_disposed && ClipboardEnabled && !_paused && capture.Generation==captureGeneration
+        && (capture.Session==0 || capture.Session==temporarySession) && capture.Sequence==clipboardSequence();
+    // PNG encoding and hashing are heavy: the frozen bitmap is finished on a worker thread. The session learns the
+    // sequence before that, so that ending it meanwhile still clears the picture from the Windows clipboard.
+    internal System.Threading.Tasks.Task CaptureImage(BitmapSource bitmap,ClipboardCapture capture)
+    {
+        if(!StillWanted(capture))return System.Threading.Tasks.Task.CompletedTask;
+        if(capture.Session!=0)TrackTemporaryClipboard(capture.Sequence);
+        var ui=_ui;
+        return System.Threading.Tasks.Task.Run(()=>
+        {
+            try
+            {
+                var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var stream=new MemoryStream(); encoder.Save(stream);
+                if(stream.Length>MaxImageBytes || !stream.TryGetBuffer(out var buffer))return;
+                ui.BeginInvoke(new Action(()=>{if(StillWanted(capture) && !MarkedPrivate())IngestImage(buffer,capture.Session==0);}));
+            }
+            catch(Exception ex) { try{ui.BeginInvoke(new Action(()=>ReportError(ex)));}catch(InvalidOperationException){} }
+        });
     }
 
     private void Touch(ClipItem item) { item.Timestamp=DateTimeOffset.UtcNow;Clips.Remove(item);Clips.Insert(0,item);if(IsTemporaryClip(item))Changed?.Invoke();else Commit(); }

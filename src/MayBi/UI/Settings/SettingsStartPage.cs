@@ -130,18 +130,22 @@ public sealed partial class SettingsWindow
             s.StartMenuMonitor=monitor.SelectedIndex==0?"":screens[monitor.SelectedIndex-1].DeviceName;Save();
         };
         // Mockup mk61-start: two pictures for the place; the corner waits while Start comes from the dock.
-        var places=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};UI.LocalizedName(places,"Where Start opens");
+        var places=new System.Windows.Controls.Primitives.UniformGrid{Columns=3};UI.LocalizedName(places,"Where Start opens");
         var corner=CardBlock("Screen corner¦start","If “In the corner” is chosen.¦start",StartCornerTiles());
+        var beside=SearchBesideRow(s,"The magnifier stands in the dock or on the strip.");
         var placeTiles=new List<(Button Tile,string Place)>();
         void PaintPlace()
         {
             foreach(var (tile,place) in placeTiles){MarkTile(tile,place==s.StartPlace);AutomationProperties.SetItemStatus(tile,place==s.StartPlace?Localization.Text("Selected"):"");}
-            corner.IsEnabled=s.StartPlace!="Dock";corner.Opacity=corner.IsEnabled?1:.45;
+            corner.IsEnabled=s.StartPlace=="Corner"||s.StartPlace=="Finder"&&!MayFinderLayout.Strip(s);corner.Opacity=corner.IsEnabled?1:.45;
+            beside.Visibility=StartDockLayout.Active(s)?Visibility.Visible:Visibility.Collapsed;
         }
-        foreach(var (place,label,note) in new[]{("Corner","In the corner¦startplace","The menu stands in the chosen corner¦startplace"),("Dock","From the dock¦startplace","Grows from the dock icon, in the middle¦startplace")})
+        foreach(var (place,label,note) in new[]{("Corner","In the corner¦startplace","The menu stands in the chosen corner¦startplace"),("Dock","From the dock¦startplace","Grows from the dock icon, in the middle¦startplace"),
+            ("Finder","In MayFinder¦startplace",MayFinderLayout.Strip(s)?"The icon stands on the strip¦startplace":"Needs the Line, Wings or Plates style¦startplace")})
         {
-            var tile=PetTile(StartPlacePicture(place=="Dock"),label,note,false,()=>{s.StartPlace=place;PaintPlace();Save();},captionLeft:true);
+            var tile=PetTile(StartPlacePicture(place),label,note,false,()=>{s.StartPlace=place;PaintPlace();Save();},captionLeft:true);
             AutomationProperties.SetAutomationId(tile,"start-place-"+place);
+            if(place=="Finder"&&!MayFinderLayout.Strip(s)&&s.StartPlace!="Finder"){tile.IsEnabled=false;tile.Opacity=.5;}
             placeTiles.Add((tile,place));places.Children.Add(tile);
         }
         PaintPlace();
@@ -150,6 +154,7 @@ public sealed partial class SettingsWindow
             PageCard("Where it opens",
                 CardBlock("Where Start opens","",places),
                 corner,
+                beside,
                 CardRow("Screen¦start","",monitor),
                 CardRow("Menu size","Drag the free edges of the open menu.",StartPill("Reset Start size","Reset",()=>{s.StartMenuWidth=s.StartMenuHeight=0;Save();})))
         ];
@@ -167,8 +172,9 @@ public sealed partial class SettingsWindow
             Child=new StackPanel{Children={search,apps}}};
     }
 
-    private static Border StartPlacePicture(bool dock)
+    private static Border StartPlacePicture(string place)
     {
+        bool dock=place=="Dock";
                 Border Square(double size,string color,bool ringed=false)=>new(){Width=size,Height=size,CornerRadius=new(size*.24),Background=UI.Brush(color),Margin=new(2),
             BorderBrush=SettingsTheme.NeutralAccent,BorderThickness=new(ringed?1.5:0)};
         Border Menu(double width,double square)=>StartMenuSketch(width,square);
@@ -180,6 +186,13 @@ public sealed partial class SettingsWindow
             foreach(var (color,ringed) in new[]{("#E0A93E",false),("#2F80D8",false),("#F4EFE8",true),("#22A055",false),("#8A4FD1",false)})icons.Children.Add(Square(12,color,ringed));
             var bar=new Border{Child=icons,Padding=new(4,2,4,2),CornerRadius=new(8),Background=UI.Brush("#E016181D"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,0,4)};
             scene.Children.Add(menu);scene.Children.Add(bar);
+        }
+        else if(place=="Finder")
+        {
+            var strip=new Border{Height=13,VerticalAlignment=VerticalAlignment.Top,Background=UI.Brush("#E016181D")};
+            var icon=Square(8,"#F4EFE8",true);icon.HorizontalAlignment=HorizontalAlignment.Left;icon.VerticalAlignment=VerticalAlignment.Top;icon.Margin=new(10,2.5,0,0);
+            var menu=Menu(82,11);menu.HorizontalAlignment=HorizontalAlignment.Left;menu.VerticalAlignment=VerticalAlignment.Top;menu.Margin=new(8,19,0,0);
+            scene.Children.Add(strip);scene.Children.Add(icon);scene.Children.Add(menu);
         }
         else
         {
@@ -215,6 +228,9 @@ public sealed partial class SettingsWindow
                 StartRow("apps",CardRow("Programs¦start","",GestureSwitch("Search installed programs",s.StartSearchApps,v=>s.StartSearchApps=v))),
                 StartRow("files",CardRow("Files¦start","Through Everything, which must be running.",GestureSwitch("Search files with Everything",s.StartSearchEverything,v=>s.StartSearchEverything=v))),
                 StartRow("web",CardRow("The web¦start","Ctrl + Enter searches in the browser.",GestureSwitch("Search the web",s.StartSearchWeb,v=>s.StartSearchWeb=v)),"Internet¦start")),
+            PageCard("Search beside Start",
+                CardRow("Copied texts¦find","Pressed, the text goes back into your window. Needs the clipboard history.",GestureSwitch("Find copied texts",s.StartSearchClips,v=>s.StartSearchClips=v)),
+                CardRow("Question to May Ai¦find","The answer comes right into the search.",GestureSwitch("Ask May Ai from the search",s.StartSearchAi,v=>s.StartSearchAi=v))),
             PageCard("Internet¦start",
                 StartRow("web",CardRow("Search engine¦start","",engine),"Internet¦start"),
                 StartRow("web",CardRow("Browser¦start","",browser),"Internet¦start")),
@@ -222,8 +238,8 @@ public sealed partial class SettingsWindow
                 StartPhrasesCard(),
                 PageCard("Everything",
                     CardRow("Everything program",s.StartEverythingPath.Length>0?s.StartEverythingPath:"Everything.exe not selected",StartPill("Choose Everything.exe…","Choose…",ChooseEverything)),
-                    CardRow("Run Everything","It finds files only while it is running.",StartPill("Start Everything","Run",RunEverything)),
-                    CardRow("Get Everything","From voidtools.com, free.",StartPill("Download Everything","Download",()=>Process.Start(new ProcessStartInfo("https://www.voidtools.com/downloads/"){UseShellExecute=true})))),
+                    CardRow("Run Everything","It finds files only while it is running.",StartPill("Start Everything","Run¦everything",RunEverything)),
+                    CardRow("Get Everything","From voidtools.com, free.",StartPill("Download Everything","Download¦everything",()=>Process.Start(new ProcessStartInfo("https://www.voidtools.com/downloads/"){UseShellExecute=true})))),
                 PageCard("Browsers",
                     CardRow("Another browser","Adds a program to the browser list.",StartPill("Add browser…","Choose…",AddStartBrowser)),
                     CardRow("Remove the browser","The selected one leaves the list and stays on the PC.",StartPill("Remove selected browser","Remove",()=>

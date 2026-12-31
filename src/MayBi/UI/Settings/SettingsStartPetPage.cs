@@ -51,7 +51,7 @@ public sealed partial class SettingsWindow
             characters.Children.Add(Tile("StartIconOption.Concept10",PetScene(Color.FromRgb(78,82,98),118,(StartIconArt("Concept10",58),0,0)),
                 "MayBi icon","Without a character",style=="Concept10",()=>s.StartMenuIconStyle="Concept10"));
             characters.Children.Add(Tile("StartCharacter.Windows",PetScene(Color.FromRgb(44,82,132),118,(StartIconArt(windows?style:"WindowsBlue",50),0,0)),
-                "Windows icon","Blue, gray or glass",windows,()=>{if(!windows)s.StartMenuIconStyle="WindowsBlue";}));
+                "Windows icon","Blue, gray, glass or white",windows,()=>{if(!windows)s.StartMenuIconStyle="WindowsBlue";}));
 
             var cards=new StackPanel{Children={PageCard("Who sits in Start",CardBlock("Character in the corner","",characters))}};
             if(spark&&!island)
@@ -71,10 +71,10 @@ public sealed partial class SettingsWindow
             }
             if(windows)
             {
-                var colors=new UniformGrid{Columns=3,Margin=new(0,0,-8,0)};
+                var colors=new UniformGrid{Columns=4,Margin=new(0,0,-8,0)};
                 UI.LocalizedName(colors,"Windows icon color");
-                foreach(var (id,title,tint) in new[]{("WindowsBlue","Blue¦icon",Color.FromRgb(44,82,132)),("WindowsGray","Gray¦icon",Color.FromRgb(74,78,86)),("WindowsGlass","Glass¦icon",Color.FromRgb(62,104,116))})
-                    colors.Children.Add(Tile("StartIconOption."+id,PetScene(tint,76,(StartIconArt(id,40),0,0)),title,null,style==id,()=>s.StartMenuIconStyle=id));
+                foreach(var (id,title,tint) in new[]{("WindowsBlue","Blue¦icon",Color.FromRgb(44,82,132)),("WindowsGray","Gray¦icon",Color.FromRgb(74,78,86)),("WindowsGlass","Glass¦icon",Color.FromRgb(62,104,116)),("WindowsWhite","White¦icon",Color.FromRgb(74,78,86))})
+                    colors.Children.Add(Tile("StartIconOption."+id,PetScene(tint,76,(StartIconArt(id,40),0,0)),title,null,style==id,()=>{if(id=="WindowsWhite"&&s.StartMenuIconStyle!=id)s.StartMenuIconBefore=s.StartMenuIconStyle;s.StartMenuIconStyle=id;}));
                 cards.Children.Add(PageCard("Windows icon",CardBlock("Icon color¦start","",colors)));
             }
             who.Child=cards;
@@ -107,6 +107,7 @@ public sealed partial class SettingsWindow
         "WindowsBlue"=>"Windows · blue",
         "WindowsGray"=>"Windows · gray",
         "WindowsGlass"=>"Windows · glass",
+        "WindowsWhite"=>"Windows · white",
         _=>"MayBi · concept 10"
     };
 }

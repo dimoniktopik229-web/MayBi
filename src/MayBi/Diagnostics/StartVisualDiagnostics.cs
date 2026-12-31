@@ -112,7 +112,7 @@ internal static class StartVisualDiagnostics
             await CheckStartAppearanceSettings(app,menu,directory,check);
             await CheckPhonePanel(app,directory,check);
             var all=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="History");all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(50);check("Recent expansion retains extra items",Diagnostics.Descendants(menu).OfType<TextBlock>().Any(t=>t.Text=="Дополнительный документ"));Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Show less").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var power=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Power");var recentTitle=Diagnostics.Descendants(menu).OfType<TextBlock>().First(t=>t.Text==Localization.Text("Recent items"));check("Action icons stay above Recent",power.TranslatePoint(new Point(0,power.ActualHeight),menu).Y<=recentTitle.TranslatePoint(new Point(),menu).Y);
+            var power=Diagnostics.Descendants(menu).OfType<Button>().First(b=>UI.Identity(b)=="Power");var recentTitle=Diagnostics.Descendants(menu).OfType<TextBlock>().First(t=>t.Text==Localization.Text("Recently used"));check("Action icons stay above Recent",power.TranslatePoint(new Point(0,power.ActualHeight),menu).Y<=recentTitle.TranslatePoint(new Point(),menu).Y);
             ExternalAppIcons.DiagnosticIcon("Synthetic.Editor",icon);app.Notifications.ClearHistory();var noticeSettings=new Settings{NotificationDelivery="Notch",ExternalNotifications=true};for(int i=0;i<4;i++)app.Notifications.Post(noticeSettings,new("external","Согласование макета "+i,"Тестовое длинное уведомление. Это синтетический текст для проверки компактности и ограничения двух строк.",null,"Тестовое приложение","Synthetic.Editor"),false,_=>{},DateTimeOffset.UtcNow.AddMinutes(-i));
             var panel=new StartCompanionPanel(app,_=>{},()=>{},()=>{});try{panel.Select(CompanionPage.Notifications);panel.Place(80,80,1,536,1);await Task.Delay(150);Save(panel,Path.Combine(directory,"notifications-compact.png"));check("Notification source shows cached app image",Diagnostics.Descendants(panel).OfType<Image>().Any(i=>ReferenceEquals(i.Source,icon)));}finally{panel.Close();app.Notifications.Clear();app.Notifications.ClearHistory();}
             menu.DiagnosticShowPower(timer,false);await Task.Delay(500);Save(menu,Path.Combine(directory,"power-quick.png"),1.5);menu.HidePower(true);
@@ -330,9 +330,9 @@ internal static class StartVisualDiagnostics
     }
     private static void CheckApprovedHome(CornerStartWindow menu,Action<string,bool> check)
     {
-        var chips=new[]{"Notes","Timer","Calendar","Clips","All"}.Select(key=>Diagnostics.Descendants(menu).OfType<Button>().LastOrDefault(button=>UI.Identity(button)==Localization.Text(key))).OfType<Button>().ToArray();
+        var chips=new[]{"Notes","Timer","Clips","Every tool"}.Select(key=>Diagnostics.Descendants(menu).OfType<Button>().LastOrDefault(button=>UI.Identity(button)==Localization.Text(key))).OfType<Button>().ToArray();
         var positions=chips.Select(button=>button.TranslatePoint(new Point(),menu)).ToArray();
-        check("Approved Start home keeps five quick tools in one row",chips.Length==5&&positions.Select(point=>Math.Round(point.Y)).Distinct().Count()==1);
+        check("Approved Start home keeps four quick tools in one row",chips.Length==4&&positions.Select(point=>Math.Round(point.Y)).Distinct().Count()==1);
         check("Approved Start tools fit inside the compact viewport",chips.All(button=>button.TranslatePoint(new Point(button.ActualWidth,button.ActualHeight),menu).Y<=menu.ActualHeight-8));
         check("Approved Start home shows recent items in two columns",Diagnostics.Descendants(menu).OfType<Grid>().Any(grid=>System.Windows.Automation.AutomationProperties.GetAutomationId(grid)=="StartRecommendations"&&grid.ColumnDefinitions.Count==2));
         check("Background configuration does not add a permanent hero button",!Diagnostics.Descendants(menu).OfType<Button>().Any(button=>UI.Identity(button)=="Customize Start background"));
@@ -386,8 +386,8 @@ internal static class StartVisualDiagnostics
                 if(variant=="Glass")
                 {
                     var icons=Diagnostics.Descendants(menu).OfType<Button>().Where(button=>startButtons.Contains(UI.Identity(button))).ToArray();
-                    check("Start navigation and header glyphs use vector strokes with no bitmap masks",icons.Length>=startButtons.Length&&icons.All(button=>
-                        button.Content is FrameworkElement glyph&&HasStroke(VisualTreeHelper.GetDrawing(glyph))&&
+                    check("Start navigation and header glyphs are vector drawings with no bitmap masks",icons.Length>=startButtons.Length&&icons.All(button=>
+                        button.Content is FrameworkElement glyph&&HasShape(VisualTreeHelper.GetDrawing(glyph))&&
                         !Diagnostics.Descendants(glyph).OfType<FrameworkElement>().Prepend(glyph).Any(element=>element.OpacityMask is ImageBrush||element.CacheMode is BitmapCache)));
                     var labels=Diagnostics.Descendants(menu).OfType<TextBlock>().Where(text=>text.IsVisible&&text.Text.Length>0).ToArray();
                     var phoneText=Diagnostics.Descendants(phone).OfType<TextBlock>().Single(text=>text.Text=="Тестовый телефон");
@@ -420,10 +420,10 @@ internal static class StartVisualDiagnostics
                 new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
         }
 
-        static bool HasStroke(Drawing? drawing)=>drawing switch
+        static bool HasShape(Drawing? drawing)=>drawing switch
         {
-            GeometryDrawing {Geometry:not null,Pen:not null}=>true,
-            DrawingGroup group=>group.Children.Any(HasStroke),
+            GeometryDrawing {Geometry:not null} shape=>shape.Pen!=null||shape.Brush!=null,
+            DrawingGroup group=>group.Children.Any(HasShape),
             _=>false
         };
         static string BrushKey(Brush? brush)=>brush is GradientBrush gradient

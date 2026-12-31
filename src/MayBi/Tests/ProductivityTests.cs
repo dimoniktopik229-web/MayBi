@@ -10,6 +10,11 @@ namespace MayBi;
 /// <summary>All checks use isolated temporary storage and disable all native clipboard access.</summary>
 public static class ProductivityTests
 {
+    private sealed class FullDisk(string path) : FileStream(path,FileMode.CreateNew,FileAccess.Write)
+    {
+        public override void Write(byte[] buffer,int offset,int count){base.Write(buffer,offset,Math.Min(count,16));throw new IOException("No space left.");}
+        public override void Write(ReadOnlySpan<byte> buffer){base.Write(buffer[..Math.Min(buffer.Length,16)]);throw new IOException("No space left.");}
+    }
     public static void Run(Action<string,bool> report)
     {
         void Check(string name,Action<string> check)
@@ -34,6 +39,17 @@ public static class ProductivityTests
             var bitmap=BitmapSource.Create(width,height,96,96,PixelFormats.Bgra32,null,pixels,width*4);
             var encoder=new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using var stream=new MemoryStream(); encoder.Save(stream); return stream.ToArray();
+        }
+
+        static BitmapSource Picture(int size=6)
+        {
+            var bitmap=BitmapSource.Create(size,size,96,96,PixelFormats.Bgra32,null,new byte[size*size*4],size*4);bitmap.Freeze();return bitmap;
+        }
+        // The encoder is done and what it handed back to this thread has run.
+        static void Arrive(System.Threading.Tasks.Task encoding)
+        {
+            Assert(encoding.Wait(20000));
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.Background);
         }
 
         Check("Productivity: clipboard is disabled by default and ingest cannot read it",root=>
@@ -70,6 +86,70 @@ public static class ProductivityTests
             Assert(service.BeginTemporaryClipboard(5,true,now));service.TickTemporaryClipboard(now.AddSeconds(2),locked:true);
             Assert(!service.TemporaryClipboardEndsAt.HasValue&&ProductivityService.SameTemporaryClipboard(19,19)
                 &&!ProductivityService.SameTemporaryClipboard(19,20)&&!ProductivityService.SameTemporaryClipboard(0,0));
+        });
+        Check("A picture still being encoded when its temporary session ends is never stored and leaves the Windows clipboard",root=>
+        {
+            var start=new DateTimeOffset(2026,11,29,12,0,0,TimeSpan.Zero);
+            var ends=new Action<ProductivityService>[]{s=>s.EndTemporaryClipboard(start),s=>s.TickTemporaryClipboard(start.AddMinutes(10)),
+                s=>s.TickTemporaryClipboard(start.AddSeconds(2),locked:true),s=>s.SetClipboardEnabled(false)};
+            for(int way=0;way<ends.Length;way++)
+            {
+                uint now=40;var emptied=new List<uint>();var folder=Path.Combine(root,"end"+way);Directory.CreateDirectory(folder);
+                using(var service=new ProductivityService(new Store(folder),_=>{},false,()=>now,sequence=>{emptied.Add(sequence);return true;}))
+                {
+                    service.SetClipboardEnabled(true);Assert(service.BeginTemporaryClipboard(10,true,start));
+                    now=41;var encoding=service.CaptureImage(Picture(),service.CopiedNow());
+                    ends[way](service);Assert(!service.TemporaryClipboardEndsAt.HasValue&&emptied.SequenceEqual(new uint[]{41}));
+                    Arrive(encoding);Assert(service.Clips.Count==0);
+                    // Not even a session that was opened in the meantime takes it.
+                    service.SetClipboardEnabled(true);Assert(service.BeginTemporaryClipboard(10,true,start));
+                    now=50;encoding=service.CaptureImage(Picture(),service.CopiedNow());
+                    service.EndTemporaryClipboard(start);Assert(service.BeginTemporaryClipboard(10,true,start));
+                    Arrive(encoding);Assert(service.Clips.Count==0);
+                }
+                using var reopened=Service(folder);
+                Assert(reopened.Clips.Count==0&&!Directory.Exists(Path.Combine(folder,"clipboard-images")));
+            }
+        });
+        Check("A newer copy survives the end of a temporary session and pausing drops a picture still being encoded",root=>
+        {
+            var start=new DateTimeOffset(2026,11,29,12,0,0,TimeSpan.Zero);uint now=40;int emptied=0;
+            using var service=new ProductivityService(new Store(root),_=>{},false,()=>now,_=>{emptied++;return true;});service.SetClipboardEnabled(true);
+            Assert(service.BeginTemporaryClipboard(10,true,start));
+            var encoding=service.CaptureImage(Picture(),service.CopiedNow());now=41;
+            service.EndTemporaryClipboard(start);service.TickTemporaryClipboard(start.AddSeconds(1));Arrive(encoding);
+            Assert(emptied==0&&service.Clips.Count==0);
+            foreach(var stop in new Action[]{()=>{service.ClipboardPaused=true;service.ClipboardPaused=false;},()=>{service.SetClipboardEnabled(false);service.SetClipboardEnabled(true);}})
+            {encoding=service.CaptureImage(Picture(),service.CopiedNow());stop();Arrive(encoding);Assert(service.Clips.Count==0);}
+            // Copied just before the session: it belongs to the lasting history and is not cleared with the session.
+            encoding=service.CaptureImage(Picture(),service.CopiedNow());Assert(service.BeginTemporaryClipboard(10,true,start));Arrive(encoding);
+            Assert(service.Clips.Count==1&&!service.IsTemporaryClip(service.Clips[0]));service.EndTemporaryClipboard(start);Assert(service.Clips.Count==1&&emptied==0);
+            // An undisturbed one is kept where it was copied.
+            Assert(service.BeginTemporaryClipboard(10,true,start));now=42;Arrive(service.CaptureImage(Picture(9),service.CopiedNow()));
+            Assert(service.Clips.Count==2&&service.IsTemporaryClip(service.Clips[0]));service.EndTemporaryClipboard(start);Assert(service.Clips.Count==1&&emptied==1);
+        });
+        Check("Productivity: a failed picture save leaves the old file byte for byte and only a complete one replaces it",root=>
+        {
+            string target=Path.Combine(root,"Clipboard image.png"),other=target+".tmp";var old=Png(3,2);var fresh=Png(40,30);
+            File.WriteAllBytes(target,old);File.WriteAllText(other,"not ours");
+            void Save(string path,Func<string,Stream> open)=>FreshTempFile.Replace(new MemoryStream(fresh),path,open);
+            bool Failed(string path,Func<string,Stream> open){try{Save(path,open);return false;}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){return true;}}
+            void OldStays()=>Assert(File.ReadAllBytes(target).SequenceEqual(old)&&Directory.GetFiles(root).Length==2&&File.ReadAllText(other)=="not ours");
+            // The disk runs out after a part of the picture is written.
+            Assert(Failed(target,path=>new FullDisk(path)));OldStays();
+            // Another program holds the old picture open.
+            using(new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read))Assert(Failed(target,path=>File.Create(path)));OldStays();
+            File.SetAttributes(target,FileAttributes.ReadOnly);Assert(Failed(target,path=>File.Create(path)));File.SetAttributes(target,FileAttributes.Normal);OldStays();
+            Assert(Failed(Path.Combine(root,"missing","image.png"),path=>File.Create(path)));
+            Save(target,path=>File.Create(path));Assert(File.ReadAllBytes(target).SequenceEqual(fresh)&&Directory.GetFiles(root).Length==2);
+        });
+        Check("Productivity: a clipboard picture is saved over an existing file",root=>
+        {
+            using var service=Service(root);service.SetClipboardEnabled(true);Assert(service.IngestImage(Png(40,30)));
+            var target=Path.Combine(root,"Clipboard image.png");File.WriteAllBytes(target,Png(3,2));int files=Directory.GetFiles(root).Length;
+            Assert(service.SaveClipImage(service.Clips.Single(),target)&&service.LastError==null&&Directory.GetFiles(root).Length==files);
+            using var stream=File.OpenRead(target);var frame=new PngBitmapDecoder(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames[0];
+            Assert(frame.PixelWidth==40&&frame.PixelHeight==30);
         });
         Check("Productivity: notes, tasks and completion survive restart",root=>
         {
@@ -242,6 +322,28 @@ public static class ProductivityTests
             Assert(!restored.IngestText("no capture")); restored.SetClipboardEnabled(false);
             Assert(restored.Clips.Count==0 && Directory.GetFiles(Path.Combine(root,"clipboard-images")).Length==0);
         });
+        Check("Productivity: settings that cannot be read neither clear nor cut the saved clipboard history",root=>
+        {
+            using(var service=Service(root))
+            {
+                service.ApplyClipboardSettings(new Settings{ClipboardKeepCount=100});service.SetClipboardEnabled(true);
+                for(int i=0;i<60;i++)service.IngestText("synthetic item "+i);
+                service.ToggleClipPin(service.Clips[^1].Id);
+            }
+            File.WriteAllText(Path.Combine(root,"settings.json"),"{bad json");
+            var store=new Store(root);var settings=store.Load<Settings>("settings");
+            Assert(store.FellBack("settings")&&!store.FellBack("productivity")&&!settings.ClipboardHistory);
+            // The start of MayBi, and every settings change after it.
+            using(var service=new ProductivityService(store,_=>{},false){SettingsKnown=!store.FellBack("settings")})
+                for(int round=0;round<2;round++)
+                {
+                    service.ApplyClipboardSettings(settings);service.SetClipboardEnabled(settings.ClipboardHistory);
+                    Assert(!service.ClipboardEnabled&&service.Clips.Count==60);
+                }
+            using(var service=Service(root))Assert(service.Clips.Count==60&&service.Clips.Count(c=>c.Pinned)==1);
+            // Switched on and off again by the person, it is cleared as always.
+            using(var service=new ProductivityService(new Store(root),_=>{},false){SettingsKnown=false}){service.SetClipboardEnabled(true);service.SetClipboardEnabled(false);Assert(service.Clips.Count==0);}
+        });
         Check("Productivity: malformed JSON recovers through Store with a backup",root=>
         {
             File.WriteAllText(Path.Combine(root,"productivity.json"),"{bad json");
@@ -285,6 +387,38 @@ public static class ProductivityTests
             service.Note="editable despite disk error";
             Assert(errors==0 && changes==1); service.Note="editable despite disk error"; Assert(changes==1); Assert(!service.Save());
             Assert(errors==1 && changes==1 && service.Note=="editable despite disk error" && !string.IsNullOrEmpty(service.LastError));
+        });
+        Check("Productivity: closing the island writes only what was changed, and a failed write is made good",root=>
+        {
+            string file=Path.Combine(root,"productivity.json");
+            using(var seeded=Service(root)){seeded.SetClipboardEnabled(true);seeded.Note="first";seeded.AddTask("call");seeded.AddFiles(new[]{root});seeded.IngestText("copied");seeded.IngestImage(Png());}
+            using(var service=Service(root))
+            {
+                service.SetClipboardEnabled(true);
+                var old=new DateTime(2020,1,1,0,0,0,DateTimeKind.Utc);
+                bool Written(){bool changed=File.GetLastWriteTimeUtc(file)!=old;File.SetLastWriteTimeUtc(file,old);return changed;}
+                _=Written();
+                for(int i=0;i<10;i++)Assert(service.SaveChanges() && !Written());
+                service.Note="second";Assert(service.SaveChanges() && Written() && service.SaveChanges() && !Written());
+                // The task views change a task in place, without telling the service.
+                service.Tasks[0].Done=true;Assert(service.SaveChanges() && Written());
+                service.Tasks[0].Text="call back";Assert(service.SaveChanges() && Written());
+                service.Shelf.Clear();Assert(service.SaveChanges() && Written());
+                service.Clips[0].Pinned=true;Assert(service.SaveChanges() && Written());
+                service.Clips.RemoveAt(1);Assert(service.SaveChanges() && Written() && !Written());
+                service.Note="third";
+                using(var locked=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read))Assert(!service.SaveChanges() && !service.SaveChanges());
+                Assert(service.SaveChanges() && Written() && service.SaveChanges() && !Written());
+                var read=new Store(root).Load<ProductivityData>("productivity");
+                Assert(read.Note=="third" && read.Tasks.Single() is {Done:true,Text:"call back"} && read.Shelf.Count==0 && read.Clips.Single().Pinned);
+            }
+        });
+        Check("Productivity: readable clipboard text of an older version is still protected without an edit",root=>
+        {
+            string file=Path.Combine(root,"productivity.json");
+            File.WriteAllText(file,System.Text.Json.JsonSerializer.Serialize(new ProductivityData{Clips=new(){new(){Text="readable-synthetic"}}}));
+            using var service=Service(root);service.SaveChanges();
+            Assert(!File.ReadAllText(file).Contains("readable-synthetic") && service.Clips.Single().Text=="readable-synthetic");
         });
     }
 }

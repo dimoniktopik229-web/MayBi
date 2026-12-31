@@ -19,17 +19,20 @@ internal static class IslandMockupStyle
 
     // Neutral by default; with "colours from the cover" the hue follows the artwork and
     // saturation and lightness stay at the mockup values.
-    internal static Color ApplyColors(Color? cover)=>ApplyColors(cover,Set);
+    internal static Color ApplyColors(Color? cover)=>ApplyColors(cover,Set,App.Current?.Settings is {} s&&IslandPalette.OpenTone(s)==Tone.Light);
     // A preview keeps the colours to itself.
-    internal static Color ApplyColors(ResourceDictionary scope,Color? cover)=>ApplyColors(cover,(key,color)=>{if(!Accessibility.HighContrast)scope[key]=new SolidColorBrush(color);});
-    private static Color ApplyColors(Color? cover,Action<string,Color> Set)
+    internal static Color ApplyColors(ResourceDictionary scope,Color? cover)=>ApplyColors(cover,(key,color)=>{if(!Accessibility.HighContrast)scope[key]=new SolidColorBrush(color);},false);
+    private static Color ApplyColors(Color? cover,Action<string,Color> Set,bool light)
     {
         double? hue=cover is {} c && c.A>0?System.Drawing.Color.FromArgb(c.R,c.G,c.B).GetHue():null;
         Color white=Colors.White,accent=hue is {} a?Hsl(a,.624,.573):white,soft=hue is {} b?Hsl(b,.73,.853):white;
-        Set("IslandTrack",Color.FromArgb(38,255,255,255));
-        Set("IslandFill",accent);Set("IslandSoft",soft);
+        // A light island needs the same bars in ink: white and pale colours vanish on it.
+        Color ink=Color.FromRgb(0x1B,0x1D,0x22);
+        if(light&&hue==null)accent=soft=ink;else if(light)soft=accent;
+        Set("IslandTrack",light?Color.FromArgb(38,0,0,0):Color.FromArgb(38,255,255,255));
+        Set("IslandFill",accent);Set("IslandSoft",soft);Set("IslandKnob",light?ink:white);
         Set("IslandArtist",hue is {} d?Hsl(d,.34,.67):Color.FromRgb(150,154,162));
-        Set("IslandPlayFill",hue==null?Color.FromArgb(36,255,255,255):Color.FromArgb(77,accent.R,accent.G,accent.B));
+        Set("IslandPlayFill",hue==null?light?Color.FromArgb(28,0,0,0):Color.FromArgb(36,255,255,255):Color.FromArgb(77,accent.R,accent.G,accent.B));
         Set("IslandPlayStroke",hue==null?Colors.Transparent:accent);
         return hue is {} g?Color.FromArgb(235,Hsl(g,.625,.251).R,Hsl(g,.625,.251).G,Hsl(g,.625,.251).B):Colors.Transparent;
     }
@@ -55,13 +58,13 @@ internal static class IslandMockupStyle
         $"<ControlTemplate {Ns} TargetType=\"Slider\"><Grid Height=\"22\" Background=\"Transparent\">{Bar(thickness,"IslandTrack")}"+
         "<Track x:Name=\"PART_Track\" Minimum=\"{TemplateBinding Minimum}\" Maximum=\"{TemplateBinding Maximum}\" Value=\"{TemplateBinding Value}\">"+
         $"<Track.DecreaseRepeatButton><RepeatButton Command=\"Slider.DecreaseLarge\" Focusable=\"False\"><RepeatButton.Template><ControlTemplate>{Bar(thickness,fill)}</ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>"+
-        $"<Track.Thumb><Thumb Width=\"{N(knob)}\" Height=\"{N(knob)}\"><Thumb.Template><ControlTemplate TargetType=\"Thumb\"><Ellipse Fill=\"White\"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>"+
+        $"<Track.Thumb><Thumb Width=\"{N(knob)}\" Height=\"{N(knob)}\"><Thumb.Template><ControlTemplate TargetType=\"Thumb\"><Ellipse Fill=\"{{DynamicResource IslandKnob}}\"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>"+
         "<Track.IncreaseRepeatButton><RepeatButton Command=\"Slider.IncreaseLarge\" Focusable=\"False\" Opacity=\"0\"/></Track.IncreaseRepeatButton></Track></Grid></ControlTemplate>");
 
     internal static ControlTemplate Progress(double thickness,double knob,string fill)=>XamlTemplates.Control(
         $"<ControlTemplate {Ns} TargetType=\"ProgressBar\"><Grid Background=\"Transparent\"><Border x:Name=\"PART_Track\" Height=\"{N(thickness)}\" CornerRadius=\"{N(thickness/2)}\" Background=\"{{DynamicResource IslandTrack}}\"/>"+
         $"<Grid x:Name=\"PART_Indicator\" HorizontalAlignment=\"Left\">{Bar(thickness,fill)}<Canvas Width=\"0\" Height=\"0\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\">"+
-        $"<Ellipse Width=\"{N(knob)}\" Height=\"{N(knob)}\" Fill=\"White\" Canvas.Left=\"{N(-knob/2)}\" Canvas.Top=\"{N(-knob/2)}\"/></Canvas></Grid></Grid></ControlTemplate>");
+        $"<Ellipse Width=\"{N(knob)}\" Height=\"{N(knob)}\" Fill=\"{{DynamicResource IslandKnob}}\" Canvas.Left=\"{N(-knob/2)}\" Canvas.Top=\"{N(-knob/2)}\"/></Canvas></Grid></Grid></ControlTemplate>");
 
     // A title that wraps to two lines, following the text of the single-line marquee title.
     internal static TextBlock TwoLineTitle(TextBlock source,double size,double line)

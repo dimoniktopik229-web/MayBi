@@ -430,6 +430,13 @@ public sealed partial class SettingsWindow
         return choice;
     }
 
+    // A pill that reads as a button on a card of the same tone.
+    private static Button Faced(Button button)
+    {
+        button.Background=SettingsTheme.ButtonFace;button.BorderBrush=SettingsTheme.ButtonEdge;button.HorizontalAlignment=HorizontalAlignment.Left;button.Margin=new(0,6,0,0);
+        return button;
+    }
+
     private static Button PagePill(string caption,Action action)
     {
         var button=UI.CaptionButton(caption,action);
@@ -475,6 +482,21 @@ public sealed partial class SettingsWindow
         }
         var card=new Border{Child=body,CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.Card,Padding=new(16,12,16,12),Margin=new(0,8,0,8)};
         MayFinderAppearance.Preserve(card);
+        return card;
+    }
+
+    // Loose rows gathered in a panel move into a card of their own. The card parts them with its
+    // hairlines, so the line a loose row draws under itself is put away, and a note stays with its row.
+    private static Border RowsCard(Panel rows)
+    {
+        var all=new UIElement[rows.Children.Count];rows.Children.CopyTo(all,0);rows.Children.Clear();
+        var card=PageCard(null,all);
+        static void Put(DependencyObject node)
+        {
+            if(node is Border {Height:1,VerticalAlignment:VerticalAlignment.Bottom} line)line.Visibility=Visibility.Collapsed;
+            foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())Put(child);
+        }
+        card.Loaded+=(_,_)=>card.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,()=>Put(card));
         return card;
     }
 

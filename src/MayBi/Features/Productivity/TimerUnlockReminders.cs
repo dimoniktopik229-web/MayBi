@@ -44,12 +44,30 @@ internal static class TimerUnlockReminders
             Countdown.FormatSeconds(Math.Max(0,Math.Floor((unlockedAt-reminder.Deadline).TotalSeconds))))));
 }
 
+// Takes the queue once Windows is unlocked. A failed write is tried again a few times, further and further apart, until the next lock.
+internal sealed class TimerReminderDelivery
+{
+    internal static readonly TimeSpan[] Delays=[TimeSpan.FromSeconds(5),TimeSpan.FromSeconds(30),TimeSpan.FromMinutes(2),TimeSpan.FromMinutes(10)];
+    private int failures;
+    private DateTimeOffset next;
+    internal void Restart(){failures=0;next=default;}
+    internal TimerReminderState[] Take(SessionState session,DateTimeOffset now,Func<bool> locked,Func<bool> persist)
+    {
+        if(session.DeferredTimerReminders.Count==0||now<next||locked())return [];
+        var taken=TimerUnlockReminders.TryTake(session,persist);
+        if(taken.Length>0)Restart();else next=failures<Delays.Length?now+Delays[failures++]:DateTimeOffset.MaxValue;
+        return taken;
+    }
+}
+
 public sealed partial class App
 {
     private DateTimeOffset? timerLockedSince;
+    private readonly TimerReminderDelivery reminderDelivery=new();
 
     private void ObserveTimerSessionTransition(bool locked,DateTimeOffset observedAt)
     {
+        reminderDelivery.Restart();
         if(locked){timerLockedSince??=observedAt;return;}
 
         // A suspended heartbeat has not yet consumed deadlines reached before unlock.
@@ -62,9 +80,18 @@ public sealed partial class App
             return;
         }
 
-        var reminders=TimerUnlockReminders.TryTake(Session,PersistSessionData);
+        DeliverTimerReminders(observedAt,()=>false,()=>PersistSessionData());
         Tools?.RefreshNamedTimerActivities(observedAt);
         PublishUpdate(RuntimeChange.Countdown);
+    }
+
+    // The heartbeat's part: what is still queued after a failed write or a restart of MayBi. The failed save has been told about once.
+    private void RetryTimerReminders(DateTimeOffset now)
+        =>DeliverTimerReminders(now,()=>WindowsSessionLocked||SessionLockState.Read()==true,()=>PersistSessionData(again:true));
+
+    private void DeliverTimerReminders(DateTimeOffset observedAt,Func<bool> locked,Func<bool> persist)
+    {
+        var reminders=reminderDelivery.Take(Session,observedAt,locked,persist);
         if(reminders.Length==0||!Session.DeferTimerRemindersWhileLocked||!Settings.NotifyTimer)return;
         string title=Localization.Text(reminders.Length==1?"A timer finished while Windows was locked":"Timers finished while Windows was locked");
         PostNotice(new("timer",title,TimerUnlockReminders.Detail(reminders,observedAt)));

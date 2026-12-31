@@ -9,14 +9,15 @@ using System.Windows.Media.Imaging;
 
 namespace MayBi;
 
-// What a scene may react to. Quiet is for the lock screen and games: nothing at all is sent then.
+// What a scene may react to. Quiet is for the lock screen and games: the scene is told once to let go of
+// the buttons and the song, then nothing at all.
 internal readonly record struct SceneReactions(bool Mouse, bool Music, bool Quiet = false);
 
 internal sealed record SceneSong(bool Playing, string Title, string Artist, string Album, string AlbumArtist, BitmapSource? Cover);
 
 // Buttons are held right now, Pressed went down since the last look, even if already up again.
-// 1 is left, 2 is right, 4 is middle. X and Y run from 0 to 1 over the scene's frame.
-internal readonly record struct ScenePointer(double X, double Y, bool Inside, int Buttons, int Pressed)
+// 1 is left, 2 is right, 4 is middle. X and Y run from 0 to 1 over the scene's frame, At is the spot on the screen.
+internal readonly record struct ScenePointer(double X, double Y, bool Inside, int Buttons, int Pressed, Point At = default)
 {
     // Where a point of the display (in pixels from its corner) falls on the frame shown on it.
     internal static (double X, double Y, bool Inside) Map(Stretch stretch, Size display, Size frame, double scale, double x, double y)
@@ -42,12 +43,11 @@ internal readonly record struct ScenePointer(double X, double Y, bool Inside, in
             if ((state & 0x8000) != 0) held |= button;
             if ((state & 1) != 0) pressed |= button;
         }
-        return new(x, y, inside, held, pressed);
+        return new(x, y, inside, held, pressed, point);
     }
 
-    // Asks the desktop itself. A desktop that does not answer at once does not hold up the picture.
-    internal static bool OnEmptyDesktop() => GetCursorPos(out var point) &&
-        Task.Run(() => DesktopContextMenuHost.IsBlankDesktop(point.X, point.Y)) is var check && check.Wait(250) && check.Result;
+    // Asks the desktop itself, away from the frame loop: Explorer can take its time.
+    internal static Task<bool> OnEmptyDesktop(ScenePointer press) => Task.Run(() => DesktopContextMenuHost.IsBlankDesktop(press.At.X, press.At.Y));
 
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
@@ -56,8 +56,10 @@ internal readonly record struct ScenePointer(double X, double Y, bool Inside, in
 
 // Tells one scene about the pointer, the song and the sound. Pump runs before each frame is read, so a
 // paused scene gets nothing. A renderer that never said it takes these lines gets none of them.
-internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<bool> emptyDesktop, Func<ISceneSound> listen) : IDisposable
+internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<ScenePointer, Task<bool>> emptyDesktop, Func<ISceneSound> listen, Func<long>? clock = null) : IDisposable
 {
+    // An answer later than this belongs to a moment that has passed.
+    private const long PressLife = 250;
     private const string PointerAtRest = "mouse 0.5 0.5 0 0";
     private readonly object sync = new();
     private SceneReactions reactions;
@@ -69,6 +71,11 @@ internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<bool> emptyDe
     private (double X, double Y) last = (.5, .5);
     private int held, taken;
     private bool resumed = true;
+    // The one press that waits for the desktop's answer: where it was made, its buttons and those still down.
+    private Task<bool>? answer;
+    private ScenePointer press;
+    private int asked, kept;
+    private long askedAt;
     private ISceneSound? sound;
 
     internal void React(SceneReactions value) { lock (sync) reactions = value; }
@@ -88,10 +95,11 @@ internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<bool> emptyDe
         SceneSong? playing;
         string picture;
         lock (sync) (now, playing, picture) = (reactions, song, cover);
-        if (channel == null || now.Quiet) { Hold(); return; }
-        if (channel.TakesMouse) SendMouse(channel, now.Mouse);
-        if (channel.TakesMedia) SendSong(channel, now.Music ? playing : null, now.Music ? picture : "cover none");
-        if (now.Music && channel.WantsSound)
+        if (channel == null) { Hold(); return; }
+        bool mouse = now.Mouse && !now.Quiet, music = now.Music && !now.Quiet;
+        if (channel.TakesMouse) SendMouse(channel, mouse);
+        if (channel.TakesMedia) SendSong(channel, music ? playing : null, music ? picture : "cover none");
+        if (music && channel.WantsSound)
         {
             sound ??= listen();
             if (sound.Next() is { } chunk) channel.TrySendInput("audio " + chunk);
@@ -100,7 +108,7 @@ internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<bool> emptyDe
     }
 
     // The scene pauses. Clicks made until it goes on belong to something else.
-    internal void Hold() { resumed = true; StopListening(); }
+    internal void Hold() { resumed = true; asked = 0; StopListening(); }
 
     private void StopListening() { sound?.Dispose(); sound = null; }
 
@@ -108,7 +116,7 @@ internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<bool> emptyDe
     {
         if (!wanted)
         {
-            taken = 0; resumed = true;
+            taken = asked = 0; resumed = true;
             if (sentMouse != PointerAtRest && channel.TrySendInput(PointerAtRest)) sentMouse = PointerAtRest;
             return;
         }
@@ -117,18 +125,36 @@ internal sealed class SceneInput(Func<ScenePointer?> pointer, Func<bool> emptyDe
         if (resumed) taken = 0;
         resumed = false;
         held = now.Buttons;
-        // Clicks on icons, windows and the taskbar are not for the wallpaper.
-        if (began != 0 && !(now.Inside && emptyDesktop())) began = 0;
         int before = taken;
-        taken = (taken | began) & now.Buttons;
+        taken &= now.Buttons;
+        kept &= now.Buttons & ~began;
+        // Clicks on icons, windows and the taskbar are not for the wallpaper. The desktop is asked about one press
+        // at a time, so a hung Explorer gets one question and not one for each click.
+        if (began != 0 && now.Inside && answer == null)
+        {
+            (press, asked, kept, askedAt) = (now, began, began & now.Buttons, Now());
+            answer = emptyDesktop(now);
+        }
+        if (answer is { IsCompleted: true } check)
+        {
+            answer = null;
+            if (asked != 0 && Now() - askedAt <= PressLife && check.IsCompletedSuccessfully && check.Result)
+            {
+                // The press goes where it was made, even if the button is already up or the pointer has moved on.
+                channel.TrySendInput(sentMouse = Line(press, taken | asked), always: true);
+                before = taken | asked;
+                taken |= kept;
+            }
+        }
         if (now.Inside || taken != 0) last = (now.X, now.Y);
-        string Line(int buttons) => string.Create(CultureInfo.InvariantCulture,
-            $"mouse {last.X:0.####} {last.Y:0.####} {(now.Inside ? 1 : 0)} {buttons}");
-        // Pressed and released between two frames.
-        if ((began & ~now.Buttons) != 0) { channel.TrySendInput(sentMouse = Line(before & now.Buttons | began), always: true); before = began; }
-        string line = Line(taken);
+        string line = Line(now with { X = last.X, Y = last.Y }, taken);
         if (line != sentMouse && channel.TrySendInput(line, always: taken != before)) sentMouse = line;
     }
+
+    private long Now() => clock?.Invoke() ?? Environment.TickCount64;
+
+    private static string Line(ScenePointer at, int buttons) => string.Create(CultureInfo.InvariantCulture,
+        $"mouse {at.X:0.####} {at.Y:0.####} {(at.Inside ? 1 : 0)} {buttons}");
 
     private void SendSong(WorkshopSceneFrames.LivePropertyChannel channel, SceneSong? next, string picture)
     {

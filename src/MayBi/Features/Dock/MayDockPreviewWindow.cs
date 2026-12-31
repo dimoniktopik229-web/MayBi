@@ -178,7 +178,16 @@ internal sealed class MayDockPreviewWindow:StableWindow,IDisposable
         button.Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};
         return new(window,preview,fallback,outline,card,title,close,sound,button);
     }
-    private static Brush Accent=>Accessibility.HighContrast?SystemColors.HighlightBrush:ThemePalette.LiveAccentBrush(ThemeSurface.Dock);
+    private static Brush Accent
+    {
+        get
+        {
+            if(Accessibility.HighContrast)return SystemColors.HighlightBrush;
+            var accent=ThemePalette.LiveAccentBrush(ThemeSurface.Dock);
+            // A pale accent (white) can't be seen on the light panel: it becomes ink, as elsewhere.
+            return MayFinderAppearance.Light&&ThemeInk.Luminance(accent.Color)>.7?UI.Brush("#1B1D22"):accent;
+        }
+    }
     private static void Highlight(PreviewCard card,bool lit)
     {
         card.Outline.Background=lit?Accent:Brushes.Transparent;card.Card.Background=lit?MayFinderAppearance.Tile:Brushes.Transparent;

@@ -55,7 +55,7 @@ public sealed partial class OverlayWindow
         bool petVisible=IsVisible&&!userHidden&&!TuckRequested&&!dockEditing&&!expanded&&!peeking&&!noticeShowing&&!FeedbackVisible&&compact.Opacity>=.99&&closedAssistant.IsVisible&&closedAssistant.CanPlayDesktopCue;
         if(petDownloadCue.Take(Environment.TickCount64,petVisible,priority))TryPetCue(PetCue.Download);
         foreach(var cue in petEventSampler.SampleDesktopSignals(app.Usage.cpu,app.Settings.PetLiveReactions?PetIdleInput.Seconds():0))TryPetCue(cue==PetCue.IdlePlay&&app.Settings.PetCharacter=="Spark"?PetCue.IslandWalk:cue);
-        bool jailPlayed=false;foreach(var cue in petEventSampler.Sample(DateTime.Now,app.Media.Title,app.Media.Available&&app.Media.Playing,app.Settings.PetLiveReactions&&Motion.Enabled?PetIdleInput.Seconds():0))
+        bool jailPlayed=false;foreach(var cue in petEventSampler.Sample(DateTime.Now,app.Media.Title,app.Media.Available&&app.Media.Playing&&app.Media.Title.Length>0,app.Settings.PetLiveReactions&&Motion.Enabled?PetIdleInput.Seconds():0))
         {
             if(cue==PetCue.Jail){jailPlayed=TryPetCue(cue);continue;}if(cue==PetCue.Minute&&jailPlayed)continue;
             if(cue is PetCue.Wake or PetCue.Stretch)InterruptPetReaction();

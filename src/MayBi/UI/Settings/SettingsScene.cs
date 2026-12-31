@@ -73,7 +73,7 @@ internal sealed class SettingsScene : FrameworkElement
                 break;
             case "Profiles and local rules":
                 Text("Work",24,16,11,true);Text("Game",150,16,11,true);Text("Rest",276,16,11,true);
-                for(int i=0;i<3;i++){Box(22+i*126,40,116,37);Toggle(32+i*126,50,s.ActiveModeProfile==ModeProfile.Ids[i]);}
+                for(int i=0;i<3;i++){Box(22+i*126,40,116,37);Toggle(32+i*126,50,ModeProfile.Active(s)==ModeProfile.Ids[i]);}
                 Note("Apply a profile without changing your island layout.");break;
             case "Widget builder":
                 Box(24,14,164,75,MayFinderAppearance.Capsule,14);Text("Clock",38,24,13,true);Text("CPU",38,49,11);Bar(78,58,78,.37);

@@ -127,6 +127,22 @@ internal static class WindowMotionTests
             Assert(outward==null||Play(outward).Peak>=0&&outward.Offset.X<=0,"not further off screen");
         });
 
+        test("Windows keep still for games and for full-screen programs by separate switches",()=>
+        {
+            // Pause in games, pause in full screen, then what a windowed game, a film, a plain window and a full-screen game give.
+            foreach(var (games,fullscreen,expected) in new[]
+            {
+                (true,true,new[]{"Game","Fullscreen","","Game"}),(true,false,new[]{"Game","","","Game"}),
+                (false,true,new[]{"","Fullscreen","","Fullscreen"}),(false,false,new[]{"","","",""})
+            })
+            {
+                var settings=new Settings{WindowMotionPauseGames=games,WindowMotionPauseFullscreen=fullscreen};
+                var found=new[]{(true,false),(false,true),(false,false),(true,true)}.Select(scene=>WindowMotionController.Sign(settings,scene.Item1,scene.Item2,false)).ToArray();
+                Assert(found.SequenceEqual(expected),$"games {games}, full screen {fullscreen}: {string.Join("/",found)}");
+                Assert(WindowMotionController.Sign(settings,false,false,true)==(games?"Game":fullscreen?"Fullscreen":""),"video mode");
+            }
+        });
+
         test("Magnet slides a window to a nearby screen edge or window edge",()=>
         {
             var nearLeft=new Rect(22,300,600,400);

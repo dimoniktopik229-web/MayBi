@@ -9,9 +9,9 @@ namespace MayBi;
 
 internal static class MayFinderCapsuleVisual
 {
-    internal static (Grid Body,TextBlock Rates) Left(Size size,Brush ink)
+    internal static (Grid Body,TextBlock Rates) Left(Size size,Brush ink,Brush? quiet=null)
     {
-        var body=new LeftReading(ink){Background=Brushes.Transparent,Cursor=System.Windows.Input.Cursors.Hand};
+        var body=new LeftReading(ink,quiet){Background=Brushes.Transparent,Cursor=System.Windows.Input.Cursors.Hand};
         SizeLeft(body,body.Value,size);return(body,body.Value);
     }
 
@@ -32,6 +32,7 @@ internal static class MayFinderCapsuleVisual
         internal readonly TextBlock Value=new(){Tag="CapsuleReading",TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis};
         private readonly TextBlock caption=new(){TextWrapping=TextWrapping.NoWrap,TextTrimming=TextTrimming.CharacterEllipsis,Opacity=.6};
         private readonly Brush ink;
+        private readonly Brush? quiet;
         private readonly StackPanel row=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         private readonly StackPanel text=new(){VerticalAlignment=VerticalAlignment.Center};
         private readonly Border icon=new(){Visibility=Visibility.Collapsed,Margin=new(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
@@ -46,9 +47,9 @@ internal static class MayFinderCapsuleVisual
         private string? rates;
         private string glyph="",source="";
         private double scale=1,width=1,share;
-        internal LeftReading(Brush ink)
+        internal LeftReading(Brush ink,Brush? quiet)
         {
-            this.ink=ink;Value.Foreground=caption.Foreground=ink;
+            this.ink=ink;this.quiet=quiet;Value.Foreground=caption.Foreground=ink;
             System.Windows.Documents.Typography.SetNumeralAlignment(Value,FontNumeralAlignment.Tabular);
             var faint=ink.CloneCurrentValue();faint.Opacity=.18;faint.Freeze();track.Background=faint;fill.Background=ink;track.Child=fill;
             text.Children.Add(Value);text.Children.Add(caption);row.Children.Add(icon);row.Children.Add(text);
@@ -90,7 +91,7 @@ internal static class MayFinderCapsuleVisual
                     var arrow=MayFinderWidgets.NetworkArrow(!down,down?"down":"up",10*scale);arrow.Margin=new(0,0,4*scale,0);
                     Value.Inlines.Add(new System.Windows.Documents.InlineUIContainer(arrow){BaselineAlignment=BaselineAlignment.Center});
                     var amount=new System.Windows.Documents.Run(line[1..].TrimStart()){FontWeight=down?FontWeights.SemiBold:FontWeights.Medium};
-                    if(!down)amount.Foreground=MayFinderAppearance.Muted;
+                    if(!down)amount.Foreground=quiet??MayFinderAppearance.Muted;
                     Value.Inlines.Add(amount);
                 }
                 else Value.Inlines.Add(new System.Windows.Documents.Run(line));

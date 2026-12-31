@@ -21,14 +21,22 @@ internal sealed class SettingsDraft
     }
 
     internal Settings Working { get; }
-    internal bool IsDirty => !JsonNode.DeepEquals(baseline, Snapshot(Working));
+    // Pages change Working in place, so nothing is kept between two questions: each one reads the whole draft again.
+    internal bool IsDirty => !JsonNode.DeepEquals(baseline, Edited());
+    // How many times the whole draft was read, for the checks that a dragged slider stays cheap.
+    internal int Readings { get; private set; }
+    private JsonObject Edited() { Readings++; return Snapshot(Working); }
     internal bool BackupOnApply { get; private set; }
+    // What "Back to before" will hold once this draft is applied; null leaves the saved one alone. Only an apply
+    // writes it, so Cancel and a failed apply keep the saved return point.
+    internal SettingsReturnPoint? ReturnPoint { get; set; }
     internal readonly record struct Change(string Key, string? MonitorId = null, bool Reordered = false);
     private const string Profiles = nameof(Settings.MayDockDisplayProfiles);
 
+    // Empty exactly when the draft is not dirty.
     internal IEnumerable<Change> Changes()
     {
-        var edited = Snapshot(Working);
+        var edited = Edited();
         foreach (var (key, value) in edited)
         {
             if (JsonNode.DeepEquals(baseline[key], value)) continue;
@@ -87,7 +95,7 @@ internal sealed class SettingsDraft
     {
         baseline = Snapshot(live);
         CopyValues(baseline.Deserialize<Settings>()!, Working);
-        BackupOnApply = false;
+        BackupOnApply = false; ReturnPoint = null;
     }
 
     internal void AcceptExplorerStyleDisabled()
@@ -105,7 +113,7 @@ internal sealed class SettingsDraft
 
     internal bool ApplyTo(Settings live, Action<Settings>? persist = null)
     {
-        var edited = Snapshot(Working);
+        var edited = Edited();
         if (JsonNode.DeepEquals(baseline, edited))
         {
             ResetFrom(live);
@@ -126,7 +134,7 @@ internal sealed class SettingsDraft
         CopyValues(candidate, live, current, committed);
         baseline = committed;
         CopyValues(rebased, Working);
-        BackupOnApply = false;
+        BackupOnApply = false; ReturnPoint = null;
         return true;
     }
 
@@ -193,6 +201,9 @@ internal sealed class SettingsDraft
         {
             before.TryGetValue(id, out var original);
             if (JsonNode.DeepEquals(original, edited)) continue;
+            // Unpinned, deleted or stopped while the draft was open: an edit of that item must not bring it back.
+            // A wallpaper is listed by its screen, so another wallpaper chosen for the screen is a new choice, not an edit.
+            if (original != null && !live.ContainsKey(id) && JsonNode.DeepEquals(original["EntryId"], edited["EntryId"])) continue;
             merged[id] = (JsonObject)MergeValue(live.GetValueOrDefault(id), original, edited)!;
         }
 

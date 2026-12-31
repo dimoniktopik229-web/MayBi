@@ -76,6 +76,8 @@ internal sealed class SurfaceBorder:Border
             clippedContour=null;ClipCapsuleChild();InvalidateVisual();
         }
     }
+    // A panel that hangs from the MayFinder strip: the outline of a capsule, the material of a panel.
+    internal bool Hanging {get;set;}
     // The closed island this capsule hangs beside: while set, the capsule wears its paint instead of its own.
     internal Func<IslandSurface?>? Beside {get;set;}
     internal bool? GlassOverride {get;init;}
@@ -88,14 +90,24 @@ internal sealed class SurfaceBorder:Border
     private Geometry? clippedContour;
     private Point clippedOrigin;
     private UIElement? clippedChild;
+    // A MayFinder strip draws its own outline, which may run past the window or stop at the island.
+    private Geometry? shape,edge;
+    internal void SetShape(Geometry? fill,Geometry? outline){shape=fill;edge=outline;InvalidateVisual();}
+    // How much of the material is left: 0 leaves only the content, for a clear MayFinder.
+    private double material=1;
+    internal double Material {get=>material;set{if(Math.Abs(material-value)<.001)return;material=value;InvalidateVisual();}}
+    // A soft darkening from the top that keeps a clear strip readable over a motley wallpaper.
+    private double shade;
+    internal double Shade {get=>shade;set{if(Math.Abs(shade-value)<.001)return;shade=value;InvalidateVisual();}}
     internal Geometry Contour
     {
         get
         {
-            var key=(Math.Max(1,ActualWidth),Math.Max(1,ActualHeight),CornerRadius.TopLeft,CornerRadius.BottomLeft,Capsule);
+            if(shape!=null)return shape;
+            var key=(Math.Max(1,ActualWidth),Math.Max(1,ActualHeight),CornerRadius.TopLeft,CornerRadius.BottomLeft,Capsule||Hanging);
             if(contourKey!=key)
             {
-                contourKey=key;contour=Outline(key.Item1,key.Item2,CornerRadius,Capsule);
+                contourKey=key;contour=Outline(key.Item1,key.Item2,CornerRadius,Capsule||Hanging);
             }
             return contour;
         }
@@ -185,6 +197,21 @@ internal sealed class SurfaceBorder:Border
     }
     protected override void OnRender(DrawingContext dc)
     {
+        if(shape==null&&material>=1&&shade<=0){Paint(dc);return;}
+        if(ActualWidth<=0||ActualHeight<=0)return;
+        // One nearly clear layer keeps the whole surface under the pointer.
+        dc.DrawGeometry(Touch,null,Contour);
+        if(shade>0)
+        {
+            var dark=new LinearGradientBrush(Color.FromArgb((byte)(shade*150),0,0,0),Colors.Transparent,90);dark.Freeze();
+            dc.DrawRectangle(dark,null,new Rect(0,0,ActualWidth,ActualHeight));
+        }
+        if(material<=.004)return;
+        dc.PushOpacity(material);Paint(dc);dc.Pop();
+    }
+    private static readonly Brush Touch=UI.Brush("#01000000");
+    private void Paint(DrawingContext dc)
+    {
         bool glass=GlassOverride??(!InlineTool&&!Motion.SimplifyEffects&&!Accessibility.HighContrast&&App.Current?.Settings?.MayFinderStyle=="Glass");
         bool liquid=LiquidKind is {} wanted&&LiquidGlass.Wanted(wanted);
         if(!glass&&!liquid&&!Capsule&&!InsideStroke&&!grip&&capsuleLight==null&&Beside?.Invoke()==null){base.OnRender(dc);return;}
@@ -210,8 +237,14 @@ internal sealed class SurfaceBorder:Border
         if(island!=null)
         {
             island.PaintBeside(dc,contour,new Rect(0,0,ActualWidth,ActualHeight));
+            if(edge!=null)DrawStripEdge(dc,contour);
             if(capsuleLight!=null)dc.DrawGeometry(capsuleLight,null,contour);
             return;
+        }
+        if(edge!=null)
+        {
+            dc.DrawGeometry(Background,null,contour);if(glass)dc.DrawGeometry(SurfaceMaterial.Grain,null,contour);
+            DrawStripEdge(dc,contour);return;
         }
         // BorderThickness still reserves the original child inset. Glass paints
         // one continuous surface and one inset edge, without Border's extra rim.
@@ -235,6 +268,12 @@ internal sealed class SurfaceBorder:Border
         SurfaceMaterial.Edge(dc,contour,.75);
         if(Capsule)dc.Pop();
     }
+    private void DrawStripEdge(DrawingContext dc,Geometry contour)
+    {
+        if(Accessibility.HighContrast){dc.PushClip(contour);dc.DrawGeometry(null,new Pen(SystemColors.WindowTextBrush,2),edge);dc.Pop();return;}
+        dc.PushClip(contour);dc.DrawGeometry(null,new Pen(StripEdge,1.5),edge);dc.Pop();
+    }
+    private static readonly Brush StripEdge=UI.Brush("#2EFFFFFF");
     protected override HitTestResult? HitTestCore(PointHitTestParameters parameters)
         =>!Capsule?base.HitTestCore(parameters):Contour.FillContains(parameters.HitPoint,.05,ToleranceType.Absolute)?new PointHitTestResult(this,parameters.HitPoint):null;
 }

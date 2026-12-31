@@ -218,18 +218,12 @@ public sealed partial class SettingsWindow
     // Puts a preset into the draft; Apply keeps it, Cancel or "Back to before" return the old settings.
     private void ApplySettingsPreset(SettingsPreset preset)
     {
-        var library=LoadPresets();
-        library.Before=SettingsPresetPolicy.Capture(Draft);
-        StorePresets(library);
-        if(SettingsPresetPolicy.Apply(SettingsPresetPolicy.Snapshot(preset,Draft),Draft)){Save();Navigate(current);}
+        if(SettingsPresetPolicy.PutInDraft(preset,settingsDraft)){Save();Navigate(current);}
     }
 
     private void RestoreBeforePreset()
     {
-        var library=LoadPresets();
-        if(library.Before is not {} before)return;
-        library.Before=null;StorePresets(library);
-        if(SettingsPresetPolicy.Apply(before,Draft)){Save();Navigate(current);}
+        if(SettingsPresetPolicy.PutBackInDraft(LoadPresets(),settingsDraft)){Save();Navigate(current);}
     }
 
     private IEnumerable<UIElement> PresetMenuItems(Action close)
@@ -249,7 +243,7 @@ public sealed partial class SettingsWindow
         }
         yield return GlassDivider();
         yield return GlassRow("save-file","Save current as preset",null,()=>OpenPresets(true),close);
-        yield return GlassRow("rotate-right","Back to before",null,RestoreBeforePreset,close,enabled:library.Before!=null);
+        yield return GlassRow("rotate-right","Back to before",null,RestoreBeforePreset,close,enabled:SettingsPresetPolicy.ReturnPoint(library,settingsDraft)!=null);
         yield return GlassRow("folder","Import preset",null,()=>{OpenPresets();PickPresetFile();},close);
         yield return GlassRow("widget-more","All presets…",null,()=>OpenPresets(),close);
     }

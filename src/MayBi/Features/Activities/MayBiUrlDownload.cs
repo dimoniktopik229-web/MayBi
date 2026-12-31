@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -74,6 +75,9 @@ internal sealed class MayBiUrlDownload : IDisposable
         try
         {
             Publish(Snapshot);using var response=await Response(uri,token).ConfigureAwait(false);
+            // MayBi asks for whole files only, so an answer that calls itself a part is never the file, even when its own length adds up.
+            var range=response.Content.Headers.ContentRange;
+            if(response.StatusCode==HttpStatusCode.PartialContent||range!=null&&(range.From!=0||range.Length is not {} whole||range.To!=whole-1))throw new HttpRequestException();
             total=response.Content.Headers.ContentLength;if(total>limit)throw new DownloadLimitException();
             name=SafeName(response.Content.Headers.ContentDisposition?.FileNameStar??response.Content.Headers.ContentDisposition?.FileName??name);
             Directory.CreateDirectory(folder);partial=Path.Combine(folder,".maybi-download-"+Guid.NewGuid().ToString("N")+".part");

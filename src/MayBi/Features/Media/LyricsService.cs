@@ -89,6 +89,8 @@ internal sealed partial class LyricsService : IDisposable
     private readonly Dictionary<LyricKey,LyricResult> cache=new();
     // "No lyrics for this track" is remembered for a few minutes, so reopening the panel says so at once.
     private readonly Dictionary<LyricKey,(LyricResult Result,long At)> missed=new();
+    // HttpClient stops timing once the headers are in, so a whole answer, body included, gets its own limit.
+    internal TimeSpan AnswerLimit {get;init;}=TimeSpan.FromSeconds(8);
     internal Func<long> Ticks {get;init;}=()=>Environment.TickCount64;
     private const long MissedFor=5*60*1000,FailedRetry=30*1000;
     private long failedAt;
@@ -149,14 +151,15 @@ internal sealed partial class LyricsService : IDisposable
             }
             string query="https://lrclib.net/api/get?track_name="+Uri.EscapeDataString(title)+"&artist_name="+Uri.EscapeDataString(artist);
             if(duration>=1 && duration<=3600)query+="&duration="+Math.Round(duration).ToString(CultureInfo.InvariantCulture);
-            using var response=await client.GetAsync(query,HttpCompletionOption.ResponseHeadersRead,request.Token);
+            using var budget=CancellationTokenSource.CreateLinkedTokenSource(request.Token);budget.CancelAfter(AnswerLimit);
+            using var response=await client.GetAsync(query,HttpCompletionOption.ResponseHeadersRead,budget.Token);
             LyricResult result;
             if(response.StatusCode==HttpStatusCode.NotFound)result=new(Array.Empty<LyricLine>(),"No synced lyrics for this track.");
             else
             {
                 response.EnsureSuccessStatusCode();if(response.Content.Headers.ContentLength>1024*1024)throw new InvalidDataException("Lyrics response is too large.");
-                await using var body=await response.Content.ReadAsStreamAsync(request.Token);using var buffer=new MemoryStream();var chunk=new byte[8192];int count;
-                while((count=await body.ReadAsync(chunk,request.Token))>0){if(buffer.Length+count>1024*1024)throw new InvalidDataException("Lyrics response is too large.");buffer.Write(chunk,0,count);}
+                await using var body=await response.Content.ReadAsStreamAsync(budget.Token);using var buffer=new MemoryStream();var chunk=new byte[8192];int count;
+                while((count=await body.ReadAsync(chunk,budget.Token))>0){if(buffer.Length+count>1024*1024)throw new InvalidDataException("Lyrics response is too large.");buffer.Write(chunk,0,count);}
                 using var json=JsonDocument.Parse(buffer.ToArray());var data=json.RootElement;
                 bool instrumental=data.TryGetProperty("instrumental",out var ins) && ins.ValueKind==JsonValueKind.True;
                 string? lrc=data.TryGetProperty("syncedLyrics",out var value) && value.ValueKind==JsonValueKind.String?value.GetString():null;
@@ -212,7 +215,7 @@ internal sealed partial class LyricsService : IDisposable
     }
     private async Task<string> ReadBiniDocument(Uri url,CancellationToken token)
     {
-        using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);budget.CancelAfter(TimeSpan.FromSeconds(8));token=budget.Token;
+        using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);budget.CancelAfter(AnswerLimit);token=budget.Token;
         for(int redirects=0;redirects<=3;redirects++)
         {
             if(url.Scheme!="https" || !url.IsDefaultPort || url.UserInfo.Length>0 || url.Host is not ("lyrics-api.binimum.org" or "lrc.red"))throw new InvalidDataException("Lyrics redirect is outside the trusted provider hosts.");

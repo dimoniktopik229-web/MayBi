@@ -15,9 +15,21 @@ public sealed partial class SettingsWindow
 {
     // Same question the window asks on close, so Quit and Uninstall cannot silently drop a pending draft.
     // An automatic update waits while the person has changes here that are not applied yet.
-    internal bool HasUnappliedChanges=>draftPending&&settingsDraft.IsDirty;
+    internal bool HasUnappliedChanges=>draftPending&&settingsDraft.IsDirty||aiSettings?.HasProviderDraft==true;
     private bool ConfirmDiscardUnapplied()=>app.DiagnosticMode||!draftPending||!settingsDraft.IsDirty||
         MessageBox.Show(this,Localization.Text("Discard unapplied settings changes?"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Question)==MessageBoxResult.OK;
+    // Asks once more only about changes made after the first answer: downloading and preparing take minutes.
+    private Func<bool> ConfirmLaterChanges()
+    {
+        string Draft(SettingsWindow window)=>System.Text.Json.JsonSerializer.Serialize(window.settingsDraft.Working);
+        string answered=Draft(this);
+        return ()=>
+        {
+            if(app.ActiveSettingsWindow is not {draftPending:true} window || Draft(window) is var now && now==answered)return true;
+            if(!window.ConfirmDiscardUnapplied())return false;
+            answered=now;return true;
+        };
+    }
     private sealed record GeneralOption(string Id, string Title, string Description, string Glyph);
     private sealed record GeneralGroup(string Section, string Title, string Description, string Glyph, string Art, GeneralOption[] Options);
     private sealed record GeneralSectionCard(Border Frame, Expander Disclosure);

@@ -215,11 +215,11 @@ public sealed partial class SettingsWindow
         var body=new StackPanel();
         body.Children.Add(SheetHeader("sparkles",setup.Name,Localization.Text("Someone shared a MayBi setup with you"),ClosePresetSheet));
 
-        var changes=SettingsPresetPolicy.Changes(stored,Draft);
+        var (changes,changed)=SettingsPresetPolicy.Compare(stored,SettingsPresetPolicy.Values(Draft));
         var details=new StackPanel{Width=290,Margin=new(24,0,0,0)};
         var title=UI.Caption("What changes",14,SettingsTheme.Bone);title.FontWeight=FontWeights.Bold;details.Children.Add(title);
         var count=changes.Count==0?UI.Caption("Same as your current settings",11.5,SettingsTheme.Quiet)
-            :UI.Text(Localization.Format("Changes: {0}",SettingsPresetPolicy.ChangeCount(stored,Draft)),11.5,SettingsTheme.Quiet);
+            :UI.Text(Localization.Format("Changes: {0}",changed),11.5,SettingsTheme.Quiet);
         count.Margin=new(0,4,0,10);details.Children.Add(count);
         var areas=new WrapPanel();
         foreach(var area in changes)areas.Children.Add(Chip(Localization.Text(area)));

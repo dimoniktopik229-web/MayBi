@@ -1,6 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 
 namespace MayBi;
 
@@ -37,6 +42,53 @@ internal static class QuickLookTests
                 Check(QuickLook.Head(At("long.txt")).Length == QuickLook.TextLimit + 2, "A long text is not shortened.");
             }
             finally { folder.Delete(true); }
+        });
+        test("Quick look never shows or opens the file before under the name of a slow one", () =>
+        {
+            var before = System.Threading.SynchronizationContext.Current;
+            System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+            try
+            {
+                var slow = new Queue<TaskCompletionSource<QuickLookView>>();
+                string done = "";
+                QuickLookItem Item(string name, Func<Task<QuickLookView>> read) => new(name, read, _ => Task.FromResult<System.Windows.Media.Imaging.BitmapSource?>(null), "Open", () => done += name);
+                QuickLookItem[] items = [Item("A", () => Task.FromResult(new QuickLookView(null, "text of A", "1 KB"))),
+                    Item("B", () => { slow.Enqueue(new()); return slow.Last().Task; }), Item("C", () => throw new IOException("gone"))];
+                QuickLookWindow Open() => new(items, 0, live: true);
+                var window = Open();
+                T Find<T>(string id) where T : DependencyObject => Diagnostics.LogicalDescendants(window).OfType<T>().Single(item => AutomationProperties.GetAutomationId(item) == id);
+                void Click(string id) => Find<Button>(id).RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                bool Shows(string text) => Diagnostics.LogicalDescendants(window).OfType<TextBlock>().Any(block => block.Text == text);
+                void Pump(Func<bool> until, string message)
+                {
+                    var frame = new System.Windows.Threading.DispatcherFrame(); long deadline = Environment.TickCount64 + 5000;
+                    var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+                    timer.Tick += (_, _) => { if (until() || Environment.TickCount64 > deadline) frame.Continue = false; };
+                    timer.Start(); System.Windows.Threading.Dispatcher.PushFrame(frame); timer.Stop();
+                    Check(until(), message);
+                }
+                Check(Shows("A") && Shows("text of A"), "The first file is not shown.");
+                Click("quick-look-next");
+                // For a moment the whole of A stays, and nothing can be opened by mistake.
+                Check(Shows("A") == Shows("text of A"), "The name and the content belong to different files.");
+                Click("Open"); Check(done == "", "A file was opened while another one was asked for.");
+                Pump(() => !Shows("text of A"), "The file before stays while a slow one loads.");
+                Check(Shows("B") && Shows(Localization.Text("Loading…")), "The slow file is not announced.");
+                Click("Open"); Check(done == "", "A file that is not shown was opened.");
+                // Back to A and once more to B: the late first answer of B is dropped.
+                Click("quick-look-previous"); Check(Shows("A") && Shows("text of A"), "The way back does not show the file.");
+                Click("quick-look-next"); var late = slow.Dequeue(); late.SetResult(new(null, "old text of B", ""));
+                Pump(() => Shows("B"), "The second visit is not announced."); Check(!Shows("old text of B"), "A late answer was shown.");
+                slow.Dequeue().SetResult(new(null, "text of B", ""));
+                Pump(() => Shows("text of B"), "The slow file is never shown.");
+                Click("quick-look-next");
+                Check(Shows("C") && !Shows("text of B") && Shows(Localization.Text("No preview for this file")), "A failed file keeps the one before.");
+                Click("Open"); Check(done == "C", "The shown file was not opened.");
+                // Closed while loading: the answer changes nothing.
+                window = Open(); Click("quick-look-next"); window.Close(); slow.Dequeue().SetResult(new(null, "text of B", ""));
+                Pump(() => true, ""); Check(!Shows("text of B") && done == "C", "A closed window still answers.");
+            }
+            finally { System.Threading.SynchronizationContext.SetSynchronizationContext(before); }
         });
         test("Quick look keeps the current file in the visible part of the row", () =>
         {

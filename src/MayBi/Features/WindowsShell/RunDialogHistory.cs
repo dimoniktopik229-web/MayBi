@@ -17,13 +17,13 @@ internal sealed class RunDialogHistory
     internal IReadOnlyList<RunDialogEntry> Entries => entries;
     internal IReadOnlyList<string> Commands => entries.Select(entry => entry.Text).ToArray();
 
-    internal RunDialogHistory(string? directory, IEnumerable<string>? samples = null)
+    internal RunDialogHistory(string? directory, IEnumerable<string>? samples = null, string file = "run-history.local.json")
     {
-        file = directory == null ? null : Path.Combine(directory, "run-history.local.json");
+        this.file = directory == null ? null : Path.Combine(directory, file);
         var saved = (samples ?? []).Select(text => new RunDialogEntry(text));
-        if (file != null)
+        if (this.file != null)
         {
-            try { saved = Read(LocalHistoryStorage.Read<JsonElement>(file, MaxFileBytes)); }
+            try { saved = Read(LocalHistoryStorage.Read<JsonElement>(this.file, MaxFileBytes)); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
         }
         entries.AddRange(saved.Where(entry => RunDialogCommand.ValidText(entry.Text)).DistinctBy(entry => entry.Text, StringComparer.Ordinal).Take(MaxEntries));

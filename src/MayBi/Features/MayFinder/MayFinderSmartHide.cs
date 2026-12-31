@@ -92,6 +92,8 @@ internal sealed partial class MayFinderWindow
         var visibility=finderVisibility??=VisibilityCoordinator.For(app);if(!visibility.IsDispatching){visibility.Request();return;}
         var snapshot=visibility.Current;if(snapshot.ExternalForeground!=IntPtr.Zero)lastExternal=snapshot.ExternalForeground;
         var foreground=snapshot.RuleWindow;var frame=snapshot.Frame;
+        if(Strip){HideStrip(snapshot);return;}
+        if(app.Settings.MayFinderCapsuleTransparency>0)StripEnvironment(snapshot,StripScreen());
         foreach(var capsule in new[]{traffic,tools})
         {
             if(!capsule.IsLoaded||capsule.Content is not FrameworkElement surface)continue;
@@ -109,7 +111,7 @@ internal sealed partial class MayFinderWindow
         var slide=capsule==traffic?trafficSlide:toolsSlide;surface.RenderTransform=slide;
         bool prior=capsule==traffic?trafficTucked:toolsTucked;
         if(capsule==traffic)trafficTucked=hidden;else toolsTucked=hidden;
-        double destination=MayFinderHidePolicy.Offset(capsule.ActualHeight,hidden),previousDestination=capsule==traffic?trafficTuckDestination:toolsTuckDestination;
+        double destination=Strip&&(capsule==traffic?stripLeft:stripRight) is {} side?MayFinderHidePolicy.Offset(side.Box.Y+side.Box.Height,hidden):MayFinderHidePolicy.Offset(capsule.ActualHeight,hidden),previousDestination=capsule==traffic?trafficTuckDestination:toolsTuckDestination;
         if(prior==hidden&&Math.Abs(previousDestination-destination)<.001&&
             VisibilityTransition.CanKeepDestination(slide.Y,destination,VisibilityTransition.IsActive(slide,TranslateTransform.YProperty),Motion.Enabled))return;
         if(capsule==traffic)trafficTuckDestination=destination;else toolsTuckDestination=destination;
