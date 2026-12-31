@@ -485,13 +485,6 @@ public sealed partial class SettingsWindow
         return card;
     }
 
-    // Loose rows gathered in a panel move into a card of their own.
-    private static Border RowsCard(Panel rows)
-    {
-        var all=new UIElement[rows.Children.Count];rows.Children.CopyTo(all,0);rows.Children.Clear();
-        return PageCard(null,all);
-    }
-
     internal static Border CardRow(UIElement content)=>new(){Child=content,Padding=new(2,10,0,10),Background=Brushes.Transparent};
 
     private static Border CardRow(string name,string help,FrameworkElement control,bool badge=true)
