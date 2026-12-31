@@ -282,8 +282,9 @@ internal static class PersistenceTests
             Assert(Localization.Russian.ContainsKey(SettingsBackupFile.DisplaysTitle));
             other.Width=mine.Width+7;other.MayDockIconSize=mine.MayDockIconSize+3;other.WeatherCity="Oslo";
             other.MayDockLibraryUsage[@"D:\Samples\Demo.exe"]=new(){Count=3};
+            // Where this PC has Everything, loading a file finds its path anew; the list leaves that key out on purpose.
             var draft=new SettingsDraft(mine);draft.Stage(SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(other,null),draft.Working,out _));
-            Assert(Listed(other,null).Select(item=>item.Key).Order().SequenceEqual(draft.Changes().Select(change=>change.MonitorId==null?change.Key:"MayDockDisplayProfiles").Distinct().Order()));
+            Assert(Listed(other,null).Select(item=>item.Key).Order().SequenceEqual(draft.Changes().Where(change=>change.Key!=nameof(Settings.StartEverythingPath)).Select(change=>change.MonitorId==null?change.Key:"MayDockDisplayProfiles").Distinct().Order()));
             Assert(Listed(other,"MayDock").SequenceEqual([("MayDock","MayDockIconSize")]) && Listed(other,"Weather").SequenceEqual([("Weather","WeatherCity")]));
             // An edit that waits in the draft and is still to be tidied up is no difference from the file.
             mine.MayDockIconSize=100000;Assert(Listed(mine,"Weather").Count==0);
