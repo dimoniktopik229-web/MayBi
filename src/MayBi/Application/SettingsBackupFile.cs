@@ -109,7 +109,29 @@ internal static class SettingsBackupFile
         candidate.WallpaperEnginePath=target.WallpaperEnginePath;
         candidate.WallpaperSceneHostPath=target.WallpaperSceneHostPath;
         candidate.StartEverythingPath=EverythingLocator.Resolve(target.StartEverythingPath);
+        KeepCornerPrograms(candidate,target);
         candidate.Normalize();
         return candidate;
+    }
+
+    // A screen corner can run any command, so a command from a file is not taken: that corner stays as it is here.
+    private static void KeepCornerPrograms(Settings candidate,Settings target)
+    {
+        static string Keep(string? file,string here)=>file!=null&&HotCornerPolicy.Split(file) is ("Open",{Length:>0})?here:file!;
+        candidate.HotCornerTopLeft=Keep(candidate.HotCornerTopLeft,target.HotCornerTopLeft);candidate.HotCornerTopRight=Keep(candidate.HotCornerTopRight,target.HotCornerTopRight);
+        candidate.HotCornerBottomLeft=Keep(candidate.HotCornerBottomLeft,target.HotCornerBottomLeft);candidate.HotCornerBottomRight=Keep(candidate.HotCornerBottomRight,target.HotCornerBottomRight);
+        candidate.HotCornerLeft=Keep(candidate.HotCornerLeft,target.HotCornerLeft);candidate.HotCornerRight=Keep(candidate.HotCornerRight,target.HotCornerRight);
+        foreach(var (monitor,set) in candidate.HotCornerMonitors??new())
+        {
+            if(set==null)continue;
+            // A display without corners of its own uses the common ones.
+            var here=target.HotCornerMonitors.GetValueOrDefault(monitor)??new HotCornerSet
+            {
+                TopLeft=target.HotCornerTopLeft,TopRight=target.HotCornerTopRight,BottomLeft=target.HotCornerBottomLeft,BottomRight=target.HotCornerBottomRight,
+                Left=target.HotCornerLeft,Right=target.HotCornerRight
+            };
+            set.TopLeft=Keep(set.TopLeft,here.TopLeft);set.TopRight=Keep(set.TopRight,here.TopRight);set.BottomLeft=Keep(set.BottomLeft,here.BottomLeft);
+            set.BottomRight=Keep(set.BottomRight,here.BottomRight);set.Left=Keep(set.Left,here.Left);set.Right=Keep(set.Right,here.Right);
+        }
     }
 }

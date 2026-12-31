@@ -501,6 +501,7 @@ public sealed partial class SettingsWindow
             if(target==null&&item.Control.Length>0&&FindNamedSetting(item) is {} shown)
             {
                 if(section!=null)ExpandSettingSection(item.Section);
+                if(current=="Wallpapers")RevealWallpaperTab(item.Section,shown);
                 ExpandAround(shown);
                 UpdateLayout();
                 SearchTarget=shown;

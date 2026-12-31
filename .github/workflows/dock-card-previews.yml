@@ -65,3 +65,12 @@ jobs:
           name: dock-card-previews
           path: ${{ runner.temp }}/previews/
           retention-days: 14
+      - name: Fail on a failed check
+        if: always()
+        shell: pwsh
+        run: |
+          $reports = @(Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'previews') -Recurse -Filter 'integration-report.txt' -ErrorAction SilentlyContinue)
+          if (-not $reports) { throw 'No check report was written.' }
+          $failed = @($reports | Select-String -Pattern '^FAIL')
+          $failed | ForEach-Object { Write-Output $_.Line }
+          if ($failed) { throw "$($failed.Count) checks failed." }

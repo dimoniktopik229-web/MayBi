@@ -259,6 +259,17 @@ internal static class PersistenceTests
             foreach(var (size,fits) in new[]{(SettingsBackupFile.MaxBytes-1,true),(SettingsBackupFile.MaxBytes,true),(SettingsBackupFile.MaxBytes+1,false)})
                 Assert(Loads(Raw(size))==fits && Opens(Raw(size))==fits);
         });
+        Fixture("A settings file cannot put a program on a screen corner",root=>
+        {
+            var mine=new Settings{HotCornerTopLeft="Open:synthetic-mine.exe"};mine.Normalize();
+            var theirs=PreferenceReset.CloneOf(mine);
+            theirs.HotCornerTopLeft="Open:synthetic-other.exe -run";theirs.HotCornerTopRight="Open:synthetic-other.exe";theirs.HotCornerBottomLeft="Lock";
+            theirs.HotCornerMonitors=new(StringComparer.OrdinalIgnoreCase){["TestScreen"]=new HotCornerSet{TopLeft="Open:synthetic-other.exe",Left="Open:synthetic-other.exe",Right="Lock"}};
+            var loaded=SettingsBackupFile.ImportCandidate(SettingsBackupFile.Export(theirs,null),mine,out _);
+            Assert(loaded.HotCornerTopLeft==mine.HotCornerTopLeft && loaded.HotCornerTopRight==mine.HotCornerTopRight && loaded.HotCornerBottomLeft=="Lock");
+            var screen=loaded.HotCornerMonitors["TestScreen"];
+            Assert(screen.TopLeft==mine.HotCornerTopLeft && screen.Left==mine.HotCornerLeft && screen.Right=="Lock");
+        });
         Fixture("The restore list names exactly the settings a file would change",root=>
         {
             var mine=new Settings{WeatherCity="Paris"};mine.Normalize();
