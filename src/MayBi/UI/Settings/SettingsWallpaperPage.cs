@@ -24,7 +24,7 @@ public sealed partial class SettingsWindow
     private Action<string>? selectWallpaperTab;
 
     // Search opens the tab that holds what was found.
-    private void RevealWallpaperTab(string section,Control? target)
+    private void RevealWallpaperTab(string section,DependencyObject? target)
     {
         string? id=target==null?null:WallpaperTabs.Select(tab=>tab.Id).FirstOrDefault(tab=>
             SettingTree(page).OfType<FrameworkElement>().FirstOrDefault(view=>AutomationProperties.GetAutomationId(view)=="wallpaper-view:"+tab) is {} view&&SettingTree(view).Contains(target));
