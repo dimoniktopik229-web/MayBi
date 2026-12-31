@@ -177,10 +177,8 @@ internal sealed partial class MayStageWindow
     }
     private void RemoveGroupWindow(MayStageWindowGroup group,DockWindow window)
     {
-        string id=MayStagePolicy.AppIdentity(window);
-        var member=group.Members.FirstOrDefault(m=>m.App.Equals(id,StringComparison.OrdinalIgnoreCase)&&m.Caption==window.Title)
-            ??group.Members.FirstOrDefault(m=>m.App.Equals(id,StringComparison.OrdinalIgnoreCase));
-        if(member!=null)group.Members.Remove(member);liveGroups.Remove(new(window.Handle,window.Pid));
+        var others=collections.Values.FirstOrDefault(c=>c.Id==group.Id)?.Windows.Where(w=>w.Handle!=window.Handle)??[];
+        if(MayStagePolicy.Member(group,window,others) is {} member)group.Members.Remove(member);liveGroups.Remove(new(window.Handle,window.Pid));
     }
     private void SaveCollections()
     {

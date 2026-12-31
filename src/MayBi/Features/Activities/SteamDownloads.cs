@@ -135,6 +135,8 @@ internal sealed class SteamSuspensions
 // Folder watchers wake the manifest scan. The receive counter is sampled only during downloads.
 internal sealed class SteamDownloads : IDisposable
 {
+    // Without downloads nothing else looks for a library added later, or for Steam installed later.
+    internal const int IdleLook=125_000;
     private readonly Action wake;
     private readonly object watchGate=new();
     private bool disposed;

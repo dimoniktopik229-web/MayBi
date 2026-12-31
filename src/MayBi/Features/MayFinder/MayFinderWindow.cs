@@ -314,6 +314,8 @@ internal sealed partial class MayFinderWindow:IDisposable
   bool changed=capsulePlacementKey!=key;
   if(Strip&&stripLeft!=null)
   {
+   // The island that follows the pointer takes the main strip along; the other monitors change places with it.
+   if(app.Settings.DisplayMode=="Follow"&&StripScreen().DeviceName!=screensHome)RebuildScreens(false);
    var strip=PlaceStrip(anchor,monitorBounds,source?.CompositionTarget?.TransformToDevice.M11??1);capsulePlacement=(strip.Left,strip.Right);capsulePlacementKey=key;
   }
   else

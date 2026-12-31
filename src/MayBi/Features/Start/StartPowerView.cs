@@ -91,13 +91,22 @@ internal sealed class StartPowerView:Border,IDisposable
             if(disposed||refreshing)return;refreshing=true;
             try
             {
-                bool ready=await StartPowerUpdates.Refresh();if(disposed||ready==capabilities.UpdateShutdown)return;
-                capabilities=capabilities.WithUpdates(ready);if(!Available(selected))selected=StartPowerAction.Shutdown;
-                Refresh();ContentChanged?.Invoke();
+                bool ready=await StartPowerUpdates.Refresh();if(!disposed)UpdatesReady(ready);
             }
             finally{refreshing=false;}
         }
     }
+
+    internal void UpdatesReady(bool ready)
+    {
+        if(ready==capabilities.UpdateShutdown)return;
+        capabilities=capabilities.WithUpdates(ready);
+        // The first press confirmed the action that is gone, not the one that takes its place.
+        if(!Available(selected)){selected=StartPowerAction.Shutdown;armed=false;}
+        Refresh();ContentChanged?.Invoke();
+    }
+    internal bool Armed=>armed;
+    internal StartPowerAction Selected=>selected;
 
     private bool Undoing=>timer.Due!=null&&timer.DurationSeconds is >0 and <=UndoSeconds;
     private bool Available(StartPowerAction action)=>action switch
@@ -176,7 +185,7 @@ internal sealed class StartPowerView:Border,IDisposable
     private string DelayText(TimeSpan delay)=>chosen!=Own?chosen==4?Localization.Text("an hour"):Localization.Format("{0} min",Presets[chosen])
         :amount.Text.Trim()+" "+Localization.Text(unit switch{0=>"sec",1=>"min",_=>"hr"});
 
-    private void Press()
+    internal void Press()
     {
         if(Undoing){timer.Cancel();return;}
         if(Delay is not {} delay){Accessibility.Announce(note,Localization.Text("Choose a duration from 0 to 24 hours."));return;}
