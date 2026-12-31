@@ -76,7 +76,7 @@ internal sealed partial class MayBiTools
         if(App.FinderWidgets is {} widgets)
         {
             body.Children.Add(widgets.BuildHealthView());
-            var status=DesktopCaption("Export contains CPU, memory and disk totals only. Process names and personal files are excluded.",11,true);body.Children.Add(status);
+            var status=DesktopCaption("Export contains CPU, memory and disk totals only. Process names and personal files are excluded.",11,true);status.Margin=new(0,10,0,3);body.Children.Add(status);
             body.Children.Add(DesktopButton("Export PC status…",()=>
             {
                 using var lease=navigation?.SuspendForPicker();var picker=new Microsoft.Win32.SaveFileDialog{Title=Localization.Text("Export PC status"),Filter="JSON|*.json",FileName="MayBi-PC-status.json",DefaultExt=".json",AddExtension=true};

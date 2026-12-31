@@ -575,7 +575,7 @@ public sealed partial class SettingsWindow : StableWindow
         statistics.ToolTip=Localization.Text("Animations follow the Windows compositor. Actual FPS depends on your display and GPU load.");
         page.Children.Add(Section("Animation performance",performance,statistics));
     }
-    private void UpdateFrameStatus(){if(!IsVisible || WindowState==WindowState.Minimized)return;if(frameStatus.IsVisible)Motion.Text(frameStatus,Localization.Text(FrameTelemetry.Status));if((app.CurrentUpdate&RuntimeChange.Settings)!=0)Motion.Text(brightnessState,Localization.Text(app.BrightnessStatus));if((app.CurrentUpdate&(RuntimeChange.Media|RuntimeChange.Audio))!=0)RefreshLivePreviewData();if(IsVisible && WindowState!=WindowState.Minimized && (app.CurrentUpdate&(RuntimeChange.Clock|RuntimeChange.Audio|RuntimeChange.System|RuntimeChange.Countdown))!=0)foreach(var frame in previewFrames)frame(previewClock.Elapsed.TotalSeconds);SyncPreviewRendering();}
+    private void UpdateFrameStatus(){if(!IsVisible || WindowState==WindowState.Minimized)return;if(frameStatus.IsVisible)Motion.Text(frameStatus,Localization.Text(FrameTelemetry.Status));if((app.CurrentUpdate&RuntimeChange.Settings)!=0){Motion.Text(brightnessState,Localization.Text(app.BrightnessStatus));ShowBrightnessState();}if((app.CurrentUpdate&(RuntimeChange.Media|RuntimeChange.Audio))!=0)RefreshLivePreviewData();if(IsVisible && WindowState!=WindowState.Minimized && (app.CurrentUpdate&(RuntimeChange.Clock|RuntimeChange.Audio|RuntimeChange.System|RuntimeChange.Countdown))!=0)foreach(var frame in previewFrames)frame(previewClock.Elapsed.TotalSeconds);SyncPreviewRendering();}
     private void Interactions()
     {
         var s=Draft;

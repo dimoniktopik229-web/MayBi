@@ -32,6 +32,8 @@ public sealed partial class SettingsWindow
             CornerRadius=new(14),Background=PreviewCardWallpaper,ClipToBounds=true,Margin=new(0,4,0,4),Child=new Grid{Children={stage,pill}}
         };
 
+        // A border does not cut what is inside to its corners.
+        desktop.SizeChanged+=(_,_)=>desktop.Clip=new RectangleGeometry(new Rect(0,0,desktop.ActualWidth,desktop.ActualHeight),14,14);
         void Preview()
         {
             stage.Shade=FocusDimPolicy.ShadeColor(s.FocusDimStyle,CursorController.Accent(s));

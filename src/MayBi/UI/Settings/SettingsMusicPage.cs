@@ -304,7 +304,8 @@ public sealed partial class SettingsWindow
         // Some screens do not tell Windows about their brightness; the island says so instead of staying silent.
         (brightnessState.Parent as Panel)?.Children.Remove(brightnessState);
         brightnessState.Text=Localization.Text(app.BrightnessStatus);brightnessState.TextWrapping=TextWrapping.Wrap;brightnessState.Margin=new(RowTextInset+2,0,0,8);
-        var brightnessNote=new StackPanel{Children={brightnessState}};
+        // The brightness tile already shows that its hints are off; the line is for a screen that cannot report.
+        ShowBrightnessState();
         var keys=Faced(StartPill("Open Windows integration","Open",()=>OpenSettingsSearchResult(WindowsIntegrationTarget("volumeKeys"))));keys.HorizontalAlignment=HorizontalAlignment.Right;keys.Margin=new(0);
         // The row already carries the name; the line under it only opens the profiles.
         var audioProfiles=LazyToolSettings("tools-audio-profiles");audioProfiles.Header=Localization.Text("Show¦rare");
@@ -325,13 +326,15 @@ public sealed partial class SettingsWindow
             RareSettings("Rare sound settings","6 rare settings: volume look, volume keys, sound profiles¦music",
                 TaggedCard("Audio behavior",PageCard(null,
                     CardBlock("Look of the volume above windows¦music","",looks),
-                    CardRow("All hints about volume and devices¦music","",hints),brightnessNote,
+                    CardRow("All hints about volume and devices¦music","",hints),brightnessState,
                     CardRow("Volume keys¦music","Which program answers them is chosen among the Windows settings.¦music",keys),
                     CardRow("Movement on the closed island¦music","The wave, timer progress and breathing during focus.¦music",GestureSwitch("Live activity · audio, progress & focus breathing",s.LiveActivity,on=>{s.LiveActivity=on;Save();ShowMusicStage();})),
                     CardBlock("Audio profiles","A set of volumes in one click.¦music",audioProfiles))),
                 TaggedCard("Live signal",PageCard(null,CardRow("What MayBi hears now¦music","",audioSignalWave),audioSignalState)))
         }};
     }
+
+    private void ShowBrightnessState()=>brightnessState.Visibility=app.BrightnessStatus=="Brightness feedback off"?Visibility.Collapsed:Visibility.Visible;
 
     private static void ShowsWave(Settings settings)
     {

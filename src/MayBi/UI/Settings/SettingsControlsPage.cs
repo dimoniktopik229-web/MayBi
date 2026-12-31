@@ -485,6 +485,21 @@ public sealed partial class SettingsWindow
         return card;
     }
 
+    // Loose rows gathered in a panel move into a card of their own. The card parts them with its
+    // hairlines, so the line a loose row draws under itself is put away, and a note stays with its row.
+    private static Border RowsCard(Panel rows)
+    {
+        var all=new UIElement[rows.Children.Count];rows.Children.CopyTo(all,0);rows.Children.Clear();
+        var card=PageCard(null,all);
+        static void Put(DependencyObject node)
+        {
+            if(node is Border {Height:1,VerticalAlignment:VerticalAlignment.Bottom} line)line.Visibility=Visibility.Collapsed;
+            foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())Put(child);
+        }
+        card.Loaded+=(_,_)=>card.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,()=>Put(card));
+        return card;
+    }
+
     internal static Border CardRow(UIElement content)=>new(){Child=content,Padding=new(2,10,0,10),Background=Brushes.Transparent};
 
     private static Border CardRow(string name,string help,FrameworkElement control,bool badge=true)
