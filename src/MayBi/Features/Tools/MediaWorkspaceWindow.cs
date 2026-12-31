@@ -478,10 +478,15 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
             var dialog = new OpenFolderDialog { Title = Localization.Text("Add folder…") };
             if (dialog.ShowDialog(this) != true) return;
             status.Text = Localization.Text("Scanning media folder…");
+            long nextRedraw = 0;
             await foreach (var unused in catalog.ScanFolder(dialog.FolderName, lifetime.Token))
             {
                 ++imported;
-                if (!closed && imported % 48 == 0) RenderLibrary();
+                // Every redraw rebuilds the whole list, so a big folder is redrawn by time, not by count of files.
+                if (closed || Environment.TickCount64 < nextRedraw) continue;
+                long started = Environment.TickCount64;
+                RenderLibrary();
+                nextRedraw = Environment.TickCount64 + Math.Max(1000, 10 * (Environment.TickCount64 - started));
             }
             if (!closed) { RenderLibrary(); status.Text = Localization.Format("{0} files added", imported); }
         }
