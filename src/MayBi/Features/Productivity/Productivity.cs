@@ -439,6 +439,8 @@ public sealed partial class ProductivityService : IDisposable
             path=System.IO.Path.Combine(_cache,Guid.NewGuid().ToString("N")+".png");
             using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(ProtectImage(png.AsSpan()));
             _imageHashes[path]=hash;_encryptedImages.Add(path);
+            // Just encoded and written here: the list does not need to decrypt and decode it to trust it.
+            if(GetImageFile(path) is {} written)_validatedImages[path]=(written.Length,written.LastWriteTimeUtc);
             Clips.Insert(0,new(){Kind="image",ImagePath=path}); TrimClips(); Commit(); return true;
         }
         catch(Exception ex) { if(path!=null)DeleteImage(path); ReportError(ex); return false; }
@@ -577,6 +579,8 @@ public sealed partial class ProductivityService : IDisposable
         var file=new FileInfo(path!);
         return file.Exists && file.Length>0 && file.Length<=MaxImageBytes+4096 && (file.Attributes&FileAttributes.ReparsePoint)==0 ? file : null;
     }
+    // How many times a stored picture was read back and decoded.
+    internal int ImageChecks{get;private set;}
     private bool ValidImageFile(string? path)
     {
         try
@@ -585,6 +589,7 @@ public sealed partial class ProductivityService : IDisposable
             if(file==null)return false;
             var version=(file.Length,file.LastWriteTimeUtc);
             if(_validatedImages.TryGetValue(path!,out var validated) && validated==version)return true;
+            ImageChecks++;
             var plain=ReadImageBytes(path!);
             if(plain.Length>MaxImageBytes)return false;
             using var stream=new MemoryStream(plain,writable:false);
