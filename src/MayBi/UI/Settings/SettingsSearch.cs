@@ -463,6 +463,9 @@ public sealed partial class SettingsWindow
         if(item.Category=="Appearance"&&(item.Section=="Settings material"||item.Control is "appearance-row:material" or "Settings material" or nameof(Settings.SettingsMaterial)))
             item=item with {Category=SettingsWindowAppearanceCategory,Section="Settings material",Control="appearance-row:material"};
         if(item.Category=="Appearance"&&item.Section=="Pet appearance")item=item with {Category=IslandPetCategory};
+        // The saturation of the glass is the second dial of a pair, and the lens places are tiles under a caption.
+        // Named here and not as a fallback: a second pass would build this heavy page once more.
+        item=item with{Control=item.Control switch{"appearance-row:tintStrength"=>"Saturation¦glass","illustrated-control:lensPlaces"=>"Where the lens shows",_=>item.Control}};
         if(item.Category=="StartMenu"&&item.Control is "Start icon" or "Little surprises")
             item=item with {Category=StartPetCategory,Section="Start mascot"};
         if(item.Category=="StartMenu"&&item.Control=="Show files in menu content")item=item with {Control="Show apps in menu content"};
@@ -476,6 +479,11 @@ public sealed partial class SettingsWindow
             if(item.Section=="Settings detail level"&&detailSwitch!=null)
             {
                 SearchTarget=detailSwitch;detailSwitch.Focus();SetSaveFeedback(Localization.Text("Opened · ")+Localization.Text(item.Title));return;
+            }
+            // A page's own on/off switch stands beside its title; the row it mirrors is hidden.
+            if(featureSwitchHost.Content is CheckBox master&&AutomationProperties.GetName(master)==Localization.Text(item.Control))
+            {
+                SearchTarget=master;master.Focus();SetSaveFeedback(Localization.Text("Opened · ")+Localization.Text(item.Title));return;
             }
             if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
@@ -502,6 +510,7 @@ public sealed partial class SettingsWindow
             {
                 if(section!=null)ExpandSettingSection(item.Section);
                 if(current=="Wallpapers")RevealWallpaperTab(item.Section,shown);
+                if(item.Category=="AI")aiSettings?.RevealSetupTarget(shown);
                 ExpandAround(shown);
                 UpdateLayout();
                 SearchTarget=shown;

@@ -45,7 +45,7 @@ internal static class SelectedTextReplacement
                 return SelectedTextReplaceStatus.Failed;
             }
             // A slow program must still find the new text on the clipboard: wait until the old one is no longer selected.
-            bool taken = Wait(3000, () => SelectedTextReader.Unchanged(selection, place: false) == false);
+            bool taken = Wait(10000, () => SelectedTextReader.Unchanged(selection, place: false) == false);
             if (taken) Thread.Sleep(200);
             return taken ? SelectedTextReplaceStatus.Done : SelectedTextReplaceStatus.Failed;
         }

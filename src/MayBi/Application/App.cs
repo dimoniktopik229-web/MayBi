@@ -721,6 +721,9 @@ public sealed partial class App : Application
     // An open timeline project is offered for saving first; Cancel keeps MayBi running.
     public async void Quit()
     {if(await MediaTimelineWindow.ConfirmLeaveAllAsync())QuitInterface();}
+    // What the caller gives up on the way out goes only once the quit is certain.
+    internal async void QuitAfter(Action leaving)
+    {if(await MediaTimelineWindow.ConfirmLeaveAllAsync()){leaving();QuitInterface();}}
     private bool savingBeforeQuit;
     private async void QuitInterface()
     {
