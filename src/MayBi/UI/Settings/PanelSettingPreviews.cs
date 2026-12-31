@@ -543,15 +543,32 @@ public sealed partial class SettingsWindow
         }
     }
 
+    // Actions whose row has its own name, explanation and verb (mockup mk70-dock).
+    private static readonly Dictionary<string,(string Name,string Help,string Verb)> ActionRows=new()
+    {
+        ["Add folder"]=("Folder¦dockrow","Opens straight from the dock.","Choose…¦dockrow"),
+        ["New application folder"]=("Application folder¦dockrow","Several programs under one icon.","Create¦dockrow"),
+        ["New launch set"]=("Launch set¦dockrow","Starts several programs at once.","Create¦dockrow"),
+        ["Manage app folders and launch sets"]=("Folders and sets¦dockrow","Change or delete the ones you made.","Open¦dockrow"),
+    };
+
     // Like the Application page: the action's name on the left, a short pill with its verb on the right.
     // Labels that do not start with a verb keep the name and get a quiet arrow instead.
     private static void ShapeActionRow(Button action,string label,Grid row)
     {
         var name=new TextBlock{Text=label.TrimEnd('…','.'),FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=SettingsTheme.Bone,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
-        Grid.SetColumn(name,2);row.Children.Add(name);
+        var named=ActionRows.GetValueOrDefault(AutomationProperties.GetAutomationId(action));
+        FrameworkElement heading=name;
+        if(named.Name!=null)
+        {
+            name.Text=Localization.Text(named.Name);
+            var help=UI.Caption(named.Help,12,SettingsTheme.Quiet);help.Margin=new(0,3,0,0);help.TextWrapping=TextWrapping.Wrap;
+            heading=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Children={name,help}};
+        }
+        Grid.SetColumn(heading,2);row.Children.Add(heading);
         Grid.SetColumn(action,3);
         action.HorizontalAlignment=HorizontalAlignment.Right;action.VerticalAlignment=VerticalAlignment.Center;action.Margin=new(16,0,0,0);
-        if(ActionVerb(label) is {} verb)action.Content=verb;
+        if((named.Verb!=null?Localization.Text(named.Verb):ActionVerb(label)) is {} verb)action.Content=verb;
         else
         {
             action.Content=new TextBlock{Text="\u203A",FontSize=20,Margin=new(0,-3,0,0),Foreground=SettingsTheme.Quiet};

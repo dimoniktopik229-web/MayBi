@@ -189,9 +189,10 @@ public sealed partial class SettingsWindow
         try{foreach(var show in noticePlacesShown)show();}finally{syncingNoticePlaces=false;}
     }
 
-    // A warning keeps its example on the island even when it is switched off, so it can be judged before turning it on.
+    // A warning keeps its example even when it is switched off, so it can be judged before turning it on.
     // The rain alert does the same while it is off: it is off until a city is chosen, and its tile would otherwise be empty.
     private static bool Warning(string kind)=>kind is "disk" or "memory" or "hung";
+    private static bool Off(Settings s,string kind)=>Warning(kind)||kind=="rain"&&!s.WeatherRainWarning;
 
     // A kind of alert: its picture in the chosen place, its name and the choice of the place.
     private Border NoticePlaceTile(string kind,string title,bool narrow)
@@ -202,13 +203,13 @@ public sealed partial class SettingsWindow
         string? drawn=null;
         void Draw()
         {
-            string place=NoticePlaceOf(s,kind);if(place==NoticeLook.Nowhere&&(Warning(kind)||kind=="rain"&&!s.WeatherRainWarning))place=NoticeLook.Island;if(place==drawn)return;drawn=place;
+            string place=NoticePlaceOf(s,kind);bool off=place==NoticeLook.Nowhere&&Off(s,kind);if(place+off==drawn)return;drawn=place+off;
             // "Nowhere" keeps its example too, faded under a small note, so every tile shows what it is about (owner, 26.12).
             bool nowhere=place==NoticeLook.Nowhere;
             var picture=MusicPicture(116,narrow?.94:.82,()=>{var sample=PreferenceReset.CloneOf(s);sample.ExternalNotificationText=true;var made=NoticeInPlace(sample,kind,nowhere?NoticeLook.Island:place,0);return (made.Island,made.Size);});
             if(!nowhere){frame.Child=picture;return;}
             picture.Opacity=.42;
-            var note=CardScene.Chip(Localization.Text("Only in the list of notifications¦notices"));
+            var note=CardScene.Chip(Localization.Text(off?"Off, it does not arrive¦notices":"Only in the list of notifications¦notices"));
             note.HorizontalAlignment=HorizontalAlignment.Center;note.VerticalAlignment=VerticalAlignment.Bottom;note.Margin=new(0,0,0,10);note.LayoutTransform=new ScaleTransform(.85,.85);
             frame.Child=new Grid{Children={picture,note}};
         }
@@ -710,7 +711,7 @@ public sealed partial class SettingsWindow
                 if(place==NoticeLook.Nowhere)
                 {
                     Hang(closed.Island,closed.Size,1.2,width,0);bottom=closed.Size.Height*1.2;
-                    var note=CardScene.Chip(Localization.Text("Only in the list of notifications¦notices"));note.Measure(new(width,200));
+                    var note=CardScene.Chip(Localization.Text(Off(shown,kind)?"Off, it does not arrive¦notices":"Only in the list of notifications¦notices"));note.Measure(new(width,200));
                     Put(desk,note,(width-note.DesiredSize.Width)/2,84);
                     bottom=Math.Max(bottom,150);
                 }

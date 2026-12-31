@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace MayBi;
 internal sealed partial class MayFinderPanels
@@ -20,7 +21,7 @@ internal sealed partial class MayFinderPanels
         var actions=new UniformGrid{Columns=2};
         foreach(var (caption,action) in new[]{("Левая половина",MayFinderWindowAction.Left),("Правая половина",MayFinderWindowAction.Right),("Развернуть",MayFinderWindowAction.Maximize),("Восстановить",MayFinderWindowAction.Restore)})
         {
-            var button=Button(caption,()=>status.Text=windowActions.Apply(target,action));button.IsEnabled=target!=null;button.Margin=new(2);button.Padding=new(5);button.HorizontalContentAlignment=HorizontalAlignment.Center;actions.Children.Add(button);
+            var button=Button(caption,()=>status.Text=windowActions.Apply(target,action));button.IsEnabled=target!=null;button.Margin=new(2);button.Padding=new(5);button.HorizontalContentAlignment=HorizontalAlignment.Center;if(MayFinderAppearance.Light&&!Accessibility.HighContrast){button.Background=Brushes.White;button.BorderBrush=MayFinderAppearance.Line;button.BorderThickness=new(.8);button.Tag=new CornerRadius(10);MayFinderAppearance.Preserve(button);}actions.Children.Add(button);
         }
         body.Children.Add(actions);root.Children.Add(Card(body));
         root.Children.Add(MayFinderDisclosure.Create("Как выбрать окно",Text("Откройте нужное приложение, затем панель «Окна». Действия применяются к выбранному окну. Привязка управляет размещением окон у краёв экрана.",11,true)));
