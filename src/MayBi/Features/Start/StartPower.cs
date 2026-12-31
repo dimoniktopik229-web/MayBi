@@ -131,7 +131,7 @@ internal sealed partial class CornerStartWindow
         RestorePowerReadability();
         // Material blur is independent of animation preferences. Only the sibling
         // launcher content is blurred; the timer's text and controls stay sharp.
-        if(app.Settings.MayFinderStyle!="Glass"||Motion.SimplifyEffects||Accessibility.HighContrast||(RenderCapability.Tier>>16)==0)return false;
+        if(Motion.SimplifyEffects||Accessibility.HighContrast||(RenderCapability.Tier>>16)==0)return false;
         var effect=content.Effect;var cache=content.CacheMode;
         restorePowerReadability=()=>{content.Effect=effect;content.CacheMode=cache;};
         releasePowerMotionCache=()=>cache=null;

@@ -36,16 +36,16 @@ internal sealed partial class MayFinderPanels
     internal static CheckBox CompactToggle(string caption,bool enabled,Action<bool> changed)
     {
         var toggle=new CheckBox{IsChecked=enabled,Width=34,Height=20,Margin=new(0),VerticalAlignment=VerticalAlignment.Center,Focusable=true};
-        UI.Named(toggle,caption);toggle.Resources["MayFinderSwitchOff"]=Accessibility.HighContrast?SystemColors.ControlBrush:MayFinderAppearance.Tile;
+        UI.Named(toggle,caption);var off=MayFinderAppearance.Light?UI.Brush("#B0B8C2"):null;toggle.Resources["MayFinderSwitchOff"]=Accessibility.HighContrast?SystemColors.ControlBrush:off??MayFinderAppearance.Tile;
         toggle.Resources["MayFinderSwitchOn"]=Accessibility.HighContrast?SystemColors.HighlightBrush:UI.Brush("#2479EE");
-        toggle.Resources["MayFinderSwitchKnobOff"]=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;toggle.Resources["MayFinderSwitchKnobOn"]=Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.White;toggle.Resources["MayFinderSwitchLine"]=MayFinderAppearance.Line;
+        toggle.Resources["MayFinderSwitchKnobOff"]=Accessibility.HighContrast?SystemColors.WindowTextBrush:Brushes.White;toggle.Resources["MayFinderSwitchKnobOn"]=Accessibility.HighContrast?SystemColors.HighlightTextBrush:Brushes.White;toggle.Resources["MayFinderSwitchLine"]=MayFinderAppearance.Line;toggle.Resources["MayFinderSwitchLineOff"]=Accessibility.HighContrast?MayFinderAppearance.Line:off??MayFinderAppearance.Line;
         toggle.Template=XamlTemplates.Control("""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="CheckBox">
-          <Border x:Name="Track" Width="34" Height="20" CornerRadius="10" Background="{DynamicResource MayFinderSwitchOff}" BorderBrush="{DynamicResource MayFinderSwitchLine}" BorderThickness="0.7">
+          <Border x:Name="Track" Width="34" Height="20" CornerRadius="10" Background="{DynamicResource MayFinderSwitchOff}" BorderBrush="{DynamicResource MayFinderSwitchLineOff}" BorderThickness="0.7">
             <Border x:Name="Knob" Width="14" Height="14" CornerRadius="7" Background="{DynamicResource MayFinderSwitchKnobOff}" HorizontalAlignment="Left" Margin="2,0,0,0"/>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="{DynamicResource MayFinderSwitchOn}"/><Setter TargetName="Knob" Property="Background" Value="{DynamicResource MayFinderSwitchKnobOn}"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="{DynamicResource MayFinderSwitchOn}"/><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource MayFinderSwitchLine}"/><Setter TargetName="Knob" Property="Background" Value="{DynamicResource MayFinderSwitchKnobOn}"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

@@ -145,7 +145,12 @@ public sealed partial class SettingsWindow
         {
             var tile=PetTile(StartPlacePicture(place),label,note,false,()=>{s.StartPlace=place;PaintPlace();Save();},captionLeft:true);
             AutomationProperties.SetAutomationId(tile,"start-place-"+place);
-            if(place=="Finder"&&!MayFinderLayout.Strip(s)&&s.StartPlace!="Finder"){tile.IsEnabled=false;tile.Opacity=.5;}
+            if(place=="Finder"&&!MayFinderLayout.Strip(s)&&s.StartPlace!="Finder"){
+                // Only the picture goes pale: the caption says what this place needs.
+                tile.IsEnabled=false;tile.Template=UnfadedTile;
+                var parts=((StackPanel)tile.Content).Children;
+                for(int i=0;i<parts.Count;i++)parts[i].Opacity=i==0?.2:.85;
+            }
             placeTiles.Add((tile,place));places.Children.Add(tile);
         }
         PaintPlace();
@@ -290,6 +295,15 @@ public sealed partial class SettingsWindow
     }
 
     // The button keeps the full name for search and screen readers; the row beside it lets the label be short.
+    // The button's look without the fading of a disabled one.
+    private static readonly ControlTemplate UnfadedTile=XamlTemplates.Control("""
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=8}">
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          </Border>
+        </ControlTemplate>
+        """);
+
     private static Button StartPill(string identity,string caption,Action action)
     {
         var pill=PagePill(identity,action);pill.Content=Localization.Text(caption);
