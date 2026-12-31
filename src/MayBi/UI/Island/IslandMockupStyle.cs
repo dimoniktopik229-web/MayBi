@@ -30,7 +30,7 @@ internal static class IslandMockupStyle
         Color ink=Color.FromRgb(0x1B,0x1D,0x22);
         if(light&&hue==null)accent=soft=ink;else if(light)soft=accent;
         Set("IslandTrack",light?Color.FromArgb(38,0,0,0):Color.FromArgb(38,255,255,255));
-        Set("IslandFill",accent);Set("IslandSoft",soft);
+        Set("IslandFill",accent);Set("IslandSoft",soft);Set("IslandKnob",light?ink:white);
         Set("IslandArtist",hue is {} d?Hsl(d,.34,.67):Color.FromRgb(150,154,162));
         Set("IslandPlayFill",hue==null?light?Color.FromArgb(28,0,0,0):Color.FromArgb(36,255,255,255):Color.FromArgb(77,accent.R,accent.G,accent.B));
         Set("IslandPlayStroke",hue==null?Colors.Transparent:accent);
@@ -58,13 +58,13 @@ internal static class IslandMockupStyle
         $"<ControlTemplate {Ns} TargetType=\"Slider\"><Grid Height=\"22\" Background=\"Transparent\">{Bar(thickness,"IslandTrack")}"+
         "<Track x:Name=\"PART_Track\" Minimum=\"{TemplateBinding Minimum}\" Maximum=\"{TemplateBinding Maximum}\" Value=\"{TemplateBinding Value}\">"+
         $"<Track.DecreaseRepeatButton><RepeatButton Command=\"Slider.DecreaseLarge\" Focusable=\"False\"><RepeatButton.Template><ControlTemplate>{Bar(thickness,fill)}</ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>"+
-        $"<Track.Thumb><Thumb Width=\"{N(knob)}\" Height=\"{N(knob)}\"><Thumb.Template><ControlTemplate TargetType=\"Thumb\"><Ellipse Fill=\"White\"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>"+
+        $"<Track.Thumb><Thumb Width=\"{N(knob)}\" Height=\"{N(knob)}\"><Thumb.Template><ControlTemplate TargetType=\"Thumb\"><Ellipse Fill=\"{{DynamicResource IslandKnob}}\"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>"+
         "<Track.IncreaseRepeatButton><RepeatButton Command=\"Slider.IncreaseLarge\" Focusable=\"False\" Opacity=\"0\"/></Track.IncreaseRepeatButton></Track></Grid></ControlTemplate>");
 
     internal static ControlTemplate Progress(double thickness,double knob,string fill)=>XamlTemplates.Control(
         $"<ControlTemplate {Ns} TargetType=\"ProgressBar\"><Grid Background=\"Transparent\"><Border x:Name=\"PART_Track\" Height=\"{N(thickness)}\" CornerRadius=\"{N(thickness/2)}\" Background=\"{{DynamicResource IslandTrack}}\"/>"+
         $"<Grid x:Name=\"PART_Indicator\" HorizontalAlignment=\"Left\">{Bar(thickness,fill)}<Canvas Width=\"0\" Height=\"0\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\">"+
-        $"<Ellipse Width=\"{N(knob)}\" Height=\"{N(knob)}\" Fill=\"White\" Canvas.Left=\"{N(-knob/2)}\" Canvas.Top=\"{N(-knob/2)}\"/></Canvas></Grid></Grid></ControlTemplate>");
+        $"<Ellipse Width=\"{N(knob)}\" Height=\"{N(knob)}\" Fill=\"{{DynamicResource IslandKnob}}\" Canvas.Left=\"{N(-knob/2)}\" Canvas.Top=\"{N(-knob/2)}\"/></Canvas></Grid></Grid></ControlTemplate>");
 
     // A title that wraps to two lines, following the text of the single-line marquee title.
     internal static TextBlock TwoLineTitle(TextBlock source,double size,double line)
