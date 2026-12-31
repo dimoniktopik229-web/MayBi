@@ -4,6 +4,9 @@ public sealed partial class SettingsWindow
 {
     private static readonly Dictionary<string,string> SettingDescriptions=new()
     {
+        ["Dock vertical offset"]="The selected screen edge chooses the dock orientation automatically.",
+        ["Dock screen zone"]="The dock stays inside this portion of the screen. Long docks scroll.",
+        ["Segmented dock"]="Separators divide the rail into independent glass sections.",
         ["Row density"]="How much room each setting row takes.",
         ["Rare scene chance"]="Chance at each eligible event after the cooldown.",
         ["Pause between rare scenes"]="How long before another rare scene can appear.",
