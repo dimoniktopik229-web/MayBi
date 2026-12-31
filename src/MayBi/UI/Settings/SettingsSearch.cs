@@ -429,8 +429,6 @@ public sealed partial class SettingsWindow
         ["Chat model"]="Chat provider",["Image input"]="Chat provider",["Speech connection"]="Installed speech models",["Custom WAV file"]="Completion tone",
         ["general-control:backupScope"]="general-control:exportAll",["general-control:exportPart"]="general-control:exportAll",
         ["general-control:report"]="general-control:refresh",["general-control:about"]="general-control:compatibility",
-        // The saturation of the glass is the second dial of a pair, and the lens places are tiles under a caption.
-        ["appearance-row:tintStrength"]="Saturation¦glass",["illustrated-control:lensPlaces"]="Where the lens shows",
         // Nothing to press while no program has a rule of its own: the card itself is the place.
         ["Reset all MayStage app rules"]=""
     };
@@ -465,6 +463,9 @@ public sealed partial class SettingsWindow
         if(item.Category=="Appearance"&&(item.Section=="Settings material"||item.Control is "appearance-row:material" or "Settings material" or nameof(Settings.SettingsMaterial)))
             item=item with {Category=SettingsWindowAppearanceCategory,Section="Settings material",Control="appearance-row:material"};
         if(item.Category=="Appearance"&&item.Section=="Pet appearance")item=item with {Category=IslandPetCategory};
+        // The saturation of the glass is the second dial of a pair, and the lens places are tiles under a caption.
+        // Named here and not as a fallback: a second pass would build this heavy page once more.
+        item=item with{Control=item.Control switch{"appearance-row:tintStrength"=>"Saturation¦glass","illustrated-control:lensPlaces"=>"Where the lens shows",_=>item.Control}};
         if(item.Category=="StartMenu"&&item.Control is "Start icon" or "Little surprises")
             item=item with {Category=StartPetCategory,Section="Start mascot"};
         if(item.Category=="StartMenu"&&item.Control=="Show files in menu content")item=item with {Control="Show apps in menu content"};
