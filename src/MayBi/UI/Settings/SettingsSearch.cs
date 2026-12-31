@@ -429,6 +429,8 @@ public sealed partial class SettingsWindow
         ["Chat model"]="Chat provider",["Image input"]="Chat provider",["Speech connection"]="Installed speech models",["Custom WAV file"]="Completion tone",
         ["general-control:backupScope"]="general-control:exportAll",["general-control:exportPart"]="general-control:exportAll",
         ["general-control:report"]="general-control:refresh",["general-control:about"]="general-control:compatibility",
+        // The saturation of the glass is the second dial of a pair, and the lens places are tiles under a caption.
+        ["appearance-row:tintStrength"]="Saturation¦glass",["illustrated-control:lensPlaces"]="Where the lens shows",
         // Nothing to press while no program has a rule of its own: the card itself is the place.
         ["Reset all MayStage app rules"]=""
     };
@@ -477,6 +479,11 @@ public sealed partial class SettingsWindow
             {
                 SearchTarget=detailSwitch;detailSwitch.Focus();SetSaveFeedback(Localization.Text("Opened · ")+Localization.Text(item.Title));return;
             }
+            // A page's own on/off switch stands beside its title; the row it mirrors is hidden.
+            if(featureSwitchHost.Content is CheckBox master&&AutomationProperties.GetName(master)==Localization.Text(item.Control))
+            {
+                SearchTarget=master;master.Focus();SetSaveFeedback(Localization.Text("Opened · ")+Localization.Text(item.Title));return;
+            }
             if(item.Category=="WidgetBuilder")revealWidgetBuilderTarget?.Invoke(item.Control);
             var section=SettingTree(page).OfType<Border>().FirstOrDefault(b=>b.Tag as string==item.Section);
             if(current=="MayDock")RevealDockTab(item.Section,null);
@@ -502,6 +509,7 @@ public sealed partial class SettingsWindow
             {
                 if(section!=null)ExpandSettingSection(item.Section);
                 if(current=="Wallpapers")RevealWallpaperTab(item.Section,shown);
+                if(item.Category=="AI")aiSettings?.RevealSetupTarget(shown);
                 ExpandAround(shown);
                 UpdateLayout();
                 SearchTarget=shown;

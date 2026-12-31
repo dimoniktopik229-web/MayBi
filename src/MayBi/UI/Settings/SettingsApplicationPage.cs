@@ -164,7 +164,7 @@ public sealed partial class SettingsWindow
 
         var program=PageCard("Program¦app",
             CardRow("MayBi settings folder","",Identified(PagePill("Open¦action",()=>ShortcutService.Open(new(){Target=app.Store.DirectoryPath})),"folder","MayBi settings folder")),
-            CardRow("Quit MayBi","",Identified(PagePill("Quit¦action",()=>{if(ConfirmDiscardUnapplied()){draftPending=false;app.Quit();}}),"quit","Quit MayBi")),
+            CardRow("Quit MayBi","",Identified(PagePill("Quit¦action",()=>{if(ConfirmDiscardUnapplied())app.QuitAfter(()=>draftPending=false);}),"quit","Quit MayBi")),
             CardRow("Uninstall MayBi","You can keep the settings.",Identified(PagePill("Uninstall¦action",()=>
             {
                 if(!ConfirmDiscardUnapplied())return;
