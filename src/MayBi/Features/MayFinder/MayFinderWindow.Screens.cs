@@ -46,10 +46,13 @@ internal sealed partial class MayFinderWindow
     }
     private void ScreensChanged(object? sender,EventArgs e)=>tools.Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>{if(!disposed)RebuildScreens(false);});
 
+    private string screensHome="";
+    // Which monitors need a strip of their own, given the one the island is on.
+    internal static string[] OtherDisplays(IEnumerable<string> all,string home)=>all.Where(name=>name!=home).ToArray();
     private void RebuildScreens(bool refill)
     {
-        var s=app.Settings;string home=StripScreen().DeviceName;
-        var wanted=!Strip||!s.MayFinderAllScreens?[]:DiagnosticSecondScreen?new[]{home}:diagnostics?[]:System.Windows.Forms.Screen.AllScreens.Select(screen=>screen.DeviceName).Where(name=>name!=home).ToArray();
+        var s=app.Settings;string home=StripScreen().DeviceName;screensHome=home;
+        var wanted=!Strip||!s.MayFinderAllScreens?[]:DiagnosticSecondScreen?new[]{home}:diagnostics?[]:OtherDisplays(System.Windows.Forms.Screen.AllScreens.Select(screen=>screen.DeviceName),home);
         foreach(var gone in screens.Where(screen=>!wanted.Contains(screen.Name)).ToArray())CloseScreen(gone);
         foreach(string name in wanted)
         {

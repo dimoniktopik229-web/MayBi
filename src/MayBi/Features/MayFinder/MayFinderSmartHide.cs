@@ -42,7 +42,7 @@ internal sealed partial class MayFinderWindow
         // The normal decision already classified this exact foreground HWND.
         // Deferred responses still sample fresh state after the existing guard.
         bool external=sampledExternal??(Native.IsExternalWindow(window)&&!Native.ForegroundIsTransientShellOrOwn(window));
-        if(external)lastExternal=window;
+        if(external){lastExternal=window;if(Strip)ShowStripProgram();}
         if(MayFinderHidePolicy.DismissOnSwitch(page.Length>0,panels.PairingInProgress,external,openedOver,window))HidePanel();
     }
     private void BeginTrayContext(TrayContextTarget target,Point anchor)

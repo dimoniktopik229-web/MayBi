@@ -21,8 +21,8 @@ internal sealed partial class MayFinderWindow
     private StripBackdrop? leftBehind,rightBehind;
     private bool stripCovered,stripHoverLeft,stripHoverRight,behindQueued;
     private long behindAt;
-    private DockWindow? stripProgram;
-    private IntPtr stripProgramFor=new(-1);
+    private readonly MayFinderStripProgram programTarget=new();
+    private DockWindow? stripProgram=>programTarget.Window;
     private readonly MayFinderTopReserve topReserve=new();
     private bool Strip=>MayFinderLayout.Strip(app.Settings);
     private bool RightShown=>Strip||app.Settings.MayFinderRightCapsuleEnabled;
@@ -61,7 +61,7 @@ internal sealed partial class MayFinderWindow
             {
                 stripLeft=New(true,traffic);stripRight=New(false,tools);
             }
-            stripFaces=new();stripFaces.Language.Text=language.Text.Length>0?language.Text:"…";language=stripFaces.Language;stripProgramFor=new(-1);stripFaces.Pressed=PressWindowButton;
+            stripFaces=new();stripFaces.Language.Text=language.Text.Length>0?language.Text:"…";language=stripFaces.Language;programTarget.Reask();stripFaces.Pressed=PressWindowButton;
             sources.Clear();
             FillStrip(stripLeft!,true,stripFaces,true);FillStrip(stripRight!,false,stripFaces,true);refill=true;
         }
@@ -94,7 +94,7 @@ internal sealed partial class MayFinderWindow
     private void LeaveStrip()
     {
         if(stripLeft==null&&stripRight==null)return;
-        stripLeft=stripRight=null;stripContent=null;RebuildScreens(false);sources.Clear();capsuleAppearance=null;slotBody=null;language=new();traffic.Content=tools.Content=null;
+        stripLeft=stripRight=null;stripContent=null;programTarget.Forget();RebuildScreens(false);sources.Clear();capsuleAppearance=null;slotBody=null;language=new();traffic.Content=tools.Content=null;
         topReserve.Keep(traffic,false,0,null);ApplyStripClear();
     }
     private static readonly Dictionary<string,string> stripPages=new(){["Network"]="widget-network",["Language"]="language",["Tray"]="tray",["Control"]="control",["Notifications"]="notifications",[MayFinderLayout.App]="window"};
@@ -226,23 +226,24 @@ internal sealed partial class MayFinderWindow
     // The program in front, read again only when another window comes to the front.
     private void ShowStripProgram()
     {
-        if(stripFaces.Program.Name.Foreground==null||!MayFinderLayout.Shows(app.Settings,MayFinderLayout.App))return;
+        if(stripLeft==null||stripRight==null||stripFaces.Program.Name.Foreground==null||!MayFinderLayout.Shows(app.Settings,MayFinderLayout.App))return;
         if(diagnostics){if(stripFaces.Program.Name.Text.Length==0)PutProgram(Localization.Text("Photos¦sample"),null);return;}
-        var window=lastExternal!=IntPtr.Zero&&Native.IsWindowVisible(lastExternal)&&!Native.IsIconic(lastExternal)?lastExternal:IntPtr.Zero;
-        if(window==stripProgramFor)return;stripProgramFor=window;
-        if(window==IntPtr.Zero){stripProgram=null;PutProgram("",null);return;}
+        var window=StripFront();
+        if(!programTarget.Ask(window))return;
+        if(window==IntPtr.Zero){PutProgram("",null);return;}
         _=ReadProgram(window);
     }
+    private IntPtr StripFront()=>lastExternal!=IntPtr.Zero&&Native.IsWindowVisible(lastExternal)&&!Native.IsIconic(lastExternal)?lastExternal:IntPtr.Zero;
     private async Task ReadProgram(IntPtr window)
     {
         try
         {
             var found=await Task.Run(()=>DockWindowCatalog.Read().FirstOrDefault(w=>w.Handle==window));
-            if(disposed||stripProgramFor!=window)return;stripProgram=found;
+            if(disposed||!programTarget.Read(window,found))return;
             if(found==null){PutProgram("",null);return;}
             PutProgram(found.Name,null);
             var image=await AppIconCache.GetAsync(found.Shortcut,48);
-            if(!disposed&&stripProgramFor==window&&image!=null)PutProgram(found.Name,image);
+            if(!disposed&&programTarget.Asked(window)&&image!=null)PutProgram(found.Name,image);
         }
         catch(Exception ex)when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException or UnauthorizedAccessException){app.Store.Log(ex);}
     }
@@ -265,7 +266,11 @@ internal sealed partial class MayFinderWindow
     }
     private void PressWindowButton(string id)
     {
-        HidePanel();if(diagnostics||stripProgram is not {} window)return;
+        HidePanel();if(diagnostics)return;
+        // A press right after a switch must not act on the window that was in front before.
+        var front=GetForegroundWindow();
+        if(Native.IsExternalWindow(front)&&!Native.ForegroundIsTransientShellOrOwn(front))lastExternal=front;
+        if(programTarget.For(StripFront()) is not {} window){ShowStripProgram();return;}
         bool done=id switch{"minimize"=>DockWindowCatalog.Minimize(window),"close"=>DockWindowCatalog.Close(window),_=>Restore()};
         if(!done)app.Notify(Localization.Text("Window"),Localization.Text("Could not change this window."));
         bool Restore()
@@ -423,4 +428,17 @@ internal sealed partial class MayFinderWindow
         }
         MayFinderGlass.Opacity(traffic,hidden?0:1-StripClear());MayFinderGlass.Opacity(tools,hidden?0:1-StripClear());
     }
+}
+
+// The window the strip names and its buttons act on. A read is slow, so the one in front may have moved on.
+internal sealed class MayFinderStripProgram
+{
+    private IntPtr asked=new(-1);
+    internal DockWindow? Window {get;private set;}
+    internal bool Ask(IntPtr window){if(window==asked)return false;asked=window;if(window==IntPtr.Zero)Window=null;return true;}
+    internal bool Asked(IntPtr window)=>window==asked;
+    internal bool Read(IntPtr window,DockWindow? found){if(window!=asked)return false;Window=found;return true;}
+    internal DockWindow? For(IntPtr front)=>Window!=null&&Window.Handle==front?Window:null;
+    internal void Reask()=>asked=new(-1);
+    internal void Forget(){Reask();Window=null;}
 }
