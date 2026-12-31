@@ -661,7 +661,7 @@ internal static class MayFinderCompositionDiagnostics
                 using(var fakeTimer=new StartPowerTimer(_=>throw new InvalidOperationException("Diagnostic power execution is forbidden."),_=>{}))
                 {
                     start.DiagnosticShowPower(fakeTimer);await Settle();using(var powerImage=Capture(style.ToLowerInvariant()+"-power"))Assess(start,style.ToLowerInvariant()+"-power",baseline,powerImage);
-                    bool shouldBlur=style=="Glass"&&!Accessibility.HighContrast&&(RenderCapability.Tier>>16)>0;
+                    bool shouldBlur=!Accessibility.HighContrast&&(RenderCapability.Tier>>16)>0;
                     check(style+" inline power blurs only launcher content while its timer stays sharp",start.PowerContentBlurActive==shouldBlur&&start.PowerForegroundSharp);
                     start.HidePower(true);check(style+" inline power close restores launcher effects",!start.PowerContentBlurActive&&start.PowerForegroundSharp);
                 }

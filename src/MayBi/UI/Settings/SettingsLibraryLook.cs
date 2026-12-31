@@ -68,7 +68,9 @@ public sealed partial class SettingsWindow
     private void LibraryCategoryLooks(StackPanel library,Settings s)
     {
         foreach(string category in MayDockCategorization.Categories)library.Children.Add(LibraryCategoryRow(s,category));
-        var reset=DockAction("reset","Reset all category colours and icons",()=>{MayDockLibraryCategoryLook.Reset(s);Save();OpenCategory("MayDock");});
+        var reset=DockAction("Reset all category colours and icons",()=>{MayDockLibraryCategoryLook.Reset(s);Save();OpenCategory("MayDock");});
+        var words=UI.Caption("Reset all category colours and icons",12,SettingsTheme.Bone);words.Margin=new(8,0,0,0);
+        reset.Content=UI.Row(Icons.Create("reset",17,SettingsTheme.Bone),words);reset.Padding=new(9,7,9,7);reset.FontWeight=FontWeights.Normal;reset.HorizontalContentAlignment=HorizontalAlignment.Left;
         reset.Margin=new(5,2,5,4);reset.IsEnabled=s.MayDockLibraryCategoryColors.Count+s.MayDockLibraryCategoryIcons.Count>0;
         library.Children.Add(reset);
     }
