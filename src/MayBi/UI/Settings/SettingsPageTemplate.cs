@@ -235,7 +235,8 @@ public sealed partial class SettingsWindow
         }
         Place();layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Place();};
         // A long explanation wraps before the slider instead of running under its track.
-        if(control is Grid)layout.SizeChanged+=(_,_)=>heading.MaxWidth=beside==true?Math.Max(0,layout.ActualWidth-control.ActualWidth-control.Margin.Left):double.PositiveInfinity;
+        // A row preview lifts the slider into a frame laid over the whole row, so the column no longer holds its place.
+        if(control is Grid)heading.SizeChanged+=(_,_)=>heading.Margin=new(0,0,beside==true&&control.Parent!=layout?control.ActualWidth+16:0,0);
         return layout;
     }
 
