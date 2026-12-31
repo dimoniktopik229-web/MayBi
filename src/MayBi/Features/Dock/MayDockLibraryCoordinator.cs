@@ -85,7 +85,7 @@ internal sealed partial class MayDockCoordinator
         if(!fixture&&!headless)
         {
             libraryLifetime??=new();RebuildLibraryWindowKeys();
-            if(Settings.MayDockLibraryAutoRefresh)libraryMonitor??=new(app.Dispatcher,RequestLibraryCatalog);
+            if(Settings.MayDockLibraryAutoRefresh)libraryMonitor??=new(app.Dispatcher,RequestLibraryCatalog,busy:()=>app.GameForegroundPaused);
             else {libraryMonitor?.Dispose();libraryMonitor=null;}
         }
         if(Library!=null&&Library.IsVisible)

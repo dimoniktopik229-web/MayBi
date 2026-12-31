@@ -51,57 +51,63 @@ internal static class DockWindowCatalog
         var result=new List<DockWindow>();var processes=new Dictionary<uint,(string Path,string Name)>();
         EnumWindows((hwnd,_)=>{
             if(result.Count>=256)return false;
-            try
-            {
-                if(!Native.IsWindowVisible(hwnd)||hwnd==Native.GetDesktopWindow()||hwnd==Native.GetShellWindow())return true;
-                GetWindowThreadProcessId(hwnd,out uint pid);if(pid==0||pid==Environment.ProcessId)return true;
-                int ex=Native.GetWindowLong(hwnd,-20);var owner=GetWindow(hwnd,4);
-                if(!EligibleStyle(ex,owner!=IntPtr.Zero,owner!=IntPtr.Zero&&Native.IsWindowVisible(owner)))return true;
-                if(DwmGetWindowAttribute(hwnd,14,out int cloaked,4)==0&&cloaked!=0)return true;
-                var cls=new StringBuilder(128);GetClassName(hwnd,cls,cls.Capacity);
-                string className=cls.ToString();
-                if(className is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow")return true;
-                var title=new StringBuilder(512);if(GetWindowText(hwnd,title,title.Capacity)<=0)return true;
-                if(!processes.TryGetValue(pid,out var found))
-                {
-                    var path=AudioMixer.LocalProcessImage(pid)??"";
-                    string productName;
-                    if(string.IsNullOrWhiteSpace(path))
-                    {
-                        // ProcessName is presentation only. Failure to inspect
-                        // protected process metadata must not erase its window.
-                        try{using var process=Process.GetProcessById((int)pid);productName=process.ProcessName;}
-                        catch{productName=title.ToString();}
-                    }
-                    else productName=productNames.Get(path,Environment.TickCount64,ReadProductName);
-                    found=(path,productName);processes[pid]=found;
-                }
-                var appId=ReadAppId(hwnd);
-                // Legacy packaged apps expose their task window through a
-                // frame-host process. Resolve the actual app child for grouping,
-                // while retaining the top-level HWND/PID for safe activation.
-                bool frameHosted=found.Path.EndsWith("ApplicationFrameHost.exe",StringComparison.OrdinalIgnoreCase);
-                if(frameHosted)
-                {
-                    EnumChildWindows(hwnd,(child,childArgument)=>
-                    {
-                        var childClass=new StringBuilder(128);GetClassName(child,childClass,childClass.Capacity);
-                        if(childClass.ToString()!="Windows.UI.Core.CoreWindow")return true;
-                        GetWindowThreadProcessId(child,out uint childPid);var childPath=AudioMixer.LocalProcessImage(childPid);
-                        if(string.IsNullOrWhiteSpace(childPath))return true;
-                        found=(childPath,Path.GetFileNameWithoutExtension(childPath));appId??=ReadAppId(child);return false;
-                    },IntPtr.Zero);
-                }
-                string name=DisplayName(found.Path,found.Name,title.ToString());
-                if(name.Equals("explorer",StringComparison.OrdinalIgnoreCase))name="File Explorer";
-                if(frameHosted)name=title.ToString().Split(" - ")[0];
-                bool minimized=Native.IsIconic(hwnd);var dimensions=WindowSize(hwnd,minimized);
-                result.Add(new(hwnd,pid,found.Path,name,title.ToString(),System.Windows.Forms.Screen.FromHandle(hwnd).DeviceName,minimized,appId,dimensions.Width,dimensions.Height,DockProcessTermination.Capture(pid)));
-            }
-            catch{}
+            if(Describe(hwnd,processes) is {} window)result.Add(window);
             return true;
         },IntPtr.Zero);
         return result.ToArray();
+    }
+    // One window alone, for a change that concerns no other. Nothing when it does not belong on the list.
+    internal static DockWindow? Read(IntPtr window)=>Describe(window,new());
+    private static DockWindow? Describe(IntPtr hwnd,Dictionary<uint,(string Path,string Name)> processes)
+    {
+        try
+        {
+            if(!Native.IsWindowVisible(hwnd)||hwnd==Native.GetDesktopWindow()||hwnd==Native.GetShellWindow())return null;
+            GetWindowThreadProcessId(hwnd,out uint pid);if(pid==0||pid==Environment.ProcessId)return null;
+            int ex=Native.GetWindowLong(hwnd,-20);var owner=GetWindow(hwnd,4);
+            if(!EligibleStyle(ex,owner!=IntPtr.Zero,owner!=IntPtr.Zero&&Native.IsWindowVisible(owner)))return null;
+            if(DwmGetWindowAttribute(hwnd,14,out int cloaked,4)==0&&cloaked!=0)return null;
+            var cls=new StringBuilder(128);GetClassName(hwnd,cls,cls.Capacity);
+            string className=cls.ToString();
+            if(className is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow")return null;
+            var title=new StringBuilder(512);if(GetWindowText(hwnd,title,title.Capacity)<=0)return null;
+            if(!processes.TryGetValue(pid,out var found))
+            {
+                var path=AudioMixer.LocalProcessImage(pid)??"";
+                string productName;
+                if(string.IsNullOrWhiteSpace(path))
+                {
+                    // ProcessName is presentation only. Failure to inspect
+                    // protected process metadata must not erase its window.
+                    try{using var process=Process.GetProcessById((int)pid);productName=process.ProcessName;}
+                    catch{productName=title.ToString();}
+                }
+                else productName=productNames.Get(path,Environment.TickCount64,ReadProductName);
+                found=(path,productName);processes[pid]=found;
+            }
+            var appId=ReadAppId(hwnd);
+            // Legacy packaged apps expose their task window through a
+            // frame-host process. Resolve the actual app child for grouping,
+            // while retaining the top-level HWND/PID for safe activation.
+            bool frameHosted=found.Path.EndsWith("ApplicationFrameHost.exe",StringComparison.OrdinalIgnoreCase);
+            if(frameHosted)
+            {
+                EnumChildWindows(hwnd,(child,childArgument)=>
+                {
+                    var childClass=new StringBuilder(128);GetClassName(child,childClass,childClass.Capacity);
+                    if(childClass.ToString()!="Windows.UI.Core.CoreWindow")return true;
+                    GetWindowThreadProcessId(child,out uint childPid);var childPath=AudioMixer.LocalProcessImage(childPid);
+                    if(string.IsNullOrWhiteSpace(childPath))return true;
+                    found=(childPath,Path.GetFileNameWithoutExtension(childPath));appId??=ReadAppId(child);return false;
+                },IntPtr.Zero);
+            }
+            string name=DisplayName(found.Path,found.Name,title.ToString());
+            if(name.Equals("explorer",StringComparison.OrdinalIgnoreCase))name="File Explorer";
+            if(frameHosted)name=title.ToString().Split(" - ")[0];
+            bool minimized=Native.IsIconic(hwnd);var dimensions=WindowSize(hwnd,minimized);
+            return new(hwnd,pid,found.Path,name,title.ToString(),System.Windows.Forms.Screen.FromHandle(hwnd).DeviceName,minimized,appId,dimensions.Width,dimensions.Height,DockProcessTermination.Capture(pid));
+        }
+        catch{return null;}
     }
     // Event-only fallback when a newly focused fullscreen application has not
     // appeared in the window catalog yet. No window caption or contents are read.

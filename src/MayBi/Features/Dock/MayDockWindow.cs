@@ -878,10 +878,13 @@ internal sealed partial class MayDockWindow:DockSurface
             var paths=await DockFiles.Folder(shortcut.Target);
             if(!menu.IsOpen)return;menu.Items.Remove(hint);
             if(paths.Length==0)menu.Items.Add(MayDockMenuLook.Caption(Localization.Text("This folder is empty.")));
+            // Asked away from the interface: a slow disk must not hold the open menu.
+            var folders=await System.Threading.Tasks.Task.Run(()=>paths.Where(Directory.Exists).ToHashSet());
+            if(!menu.IsOpen)return;
             foreach(var item in paths)
             {
                 string path=item;var name=Path.GetFileName(path);
-                var row=MayDockMenuLook.Row(Directory.Exists(path)?"menu-folder":"menu-doc",name,()=>coordinator.Open(new(){Name=name,Target=path}));
+                var row=MayDockMenuLook.Row(folders.Contains(path)?"menu-folder":"menu-doc",name,()=>coordinator.Open(new(){Name=name,Target=path}));
                 row.ToolTip=name;menu.Items.Add(row);
             }
         }

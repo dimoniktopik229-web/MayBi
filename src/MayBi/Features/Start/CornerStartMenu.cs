@@ -65,13 +65,8 @@ internal sealed partial class CornerStartWindow
 
     private void ApplyQuickSetting()
     {
-        app.ChangeSettings();ApplySettings();RefreshPinButton();RefreshSections();
-    }
-
-    private void RefreshSections()
-    {
-        if(!ContentBuilt)return;
-        if(dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?Visibility.Visible:Visibility.Hidden;
-        MeasureViewport();Paint();PositionCompanion();SyncCompanion();RenderEntries();
+        // ChangeSettings reaches ApplySettings by itself and it redraws the list; only the header face is ours.
+        if(ContentBuilt&&dropFace!=null)dropFace.Visibility=app.Settings.StartShowGreeting?Visibility.Visible:Visibility.Hidden;
+        app.ChangeSettings();
     }
 }

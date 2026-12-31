@@ -514,7 +514,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         if(!fresh)await coordinator.RefreshLibraryCatalogAsync();
         // A manual refresh also reloads artwork when the inventory's names
         // and identities did not change (for example an edited .url icon).
-        if(!closed&&(!All||renderedCatalogRevision==revision))Render();
+        // A fresh inventory is already on screen; drawing it again only rebuilt the same tiles.
+        if(!fresh&&!closed&&(!All||renderedCatalogRevision==revision))Render();
     }
     private async void PrepareCategories()
     {
