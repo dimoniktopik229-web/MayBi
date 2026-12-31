@@ -17,7 +17,7 @@ internal sealed partial class MayFinderWidgets
         var details=BeginDetails(panel);var now=details.Section();
         now.Caption(Localization.Text("Now"),13,true);now.Caption(sampled,11,muted:true);
         if(work.Paused)now.Caption(Localization.Text("Monitoring is paused while a game is active."),11,muted:true);
-        now.Pair("CPU",Value("cpu"));now.Pair("RAM",Value("ram"));now.Pair("GPU",Value("gpu"));
+        now.Pair(Localization.Text("Processor¦start"),Value("cpu"));now.Pair(Localization.Text("Memory¦start"),Value("ram"));now.Pair(Localization.Text("Graphics card¦start"),Value("gpu"));
         if(snapshot!=null)now.Pair(Localization.Text("Uptime"),Localization.Format("{0} d {1} h {2} min",(int)snapshot.Uptime.TotalDays,snapshot.Uptime.Hours,snapshot.Uptime.Minutes));
         now.End();
         var storage=details.Section();storage.Caption(Localization.Text("Storage"),13,true);

@@ -47,6 +47,21 @@ internal static class Program
         Check(await view.CoreWebView2.ExecuteScriptAsync("fixture.localFetch===true")=="true","local fetch for WebGL assets");
         await host.SetPausedAsync(false);host.Resize(800,450);
         string resumed=await view.CoreWebView2.ExecuteScriptAsync("fixture.paused===false && document.getAnimations().every(a=>a.playState==='running')");Check(resumed=="true","resume");
+        // A pause may only touch what was moving, and only what the pause stopped may move again.
+        async Task Motion(string expected,string name){string states=await view.CoreWebView2.ExecuteScriptAsync("Object.entries(motion).map(([name,a])=>name+' '+a.playState).join()");Check(states=="\""+expected+"\"",name+": "+states);}
+        await view.CoreWebView2.ExecuteScriptAsync("""
+        globalThis.begin=()=>document.querySelector('#box').animate([{opacity:1},{opacity:.5}],{duration:600000,fill:'forwards'});
+        globalThis.motion={live:begin(),held:begin(),ended:begin(),dropped:begin()};motion.held.pause();motion.ended.finish();motion.dropped.cancel();
+        """);
+        await host.SetPausedAsync(false);await Motion("live running,held paused,ended finished,dropped idle","a start without a pause changes no animation");
+        for(int round=1;round<3;round++)
+        {
+            await host.SetPausedAsync(true);await host.SetPausedAsync(true);await Motion("live paused,held paused,ended finished,dropped idle","pause "+round);
+            await host.SetPausedAsync(false);await Motion("live running,held paused,ended finished,dropped idle","resume "+round);
+        }
+        await host.SetPausedAsync(true);await view.CoreWebView2.ExecuteScriptAsync("motion={live:motion.live,late:begin(),lateHeld:begin()};motion.lateHeld.pause();");
+        await Motion("live paused,late paused,lateHeld paused","animations that begin during a pause wait");
+        await host.SetPausedAsync(false);await Motion("live running,late running,lateHeld paused","resume of animations that began during a pause");
         using(var image=File.Create(Path.Combine(output,"webgl-preview.png")))await view.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,image);
         File.WriteAllText(Path.Combine(output,"result.json"),JsonSerializer.Serialize(new{checks,runtime=host.RuntimeVersion,host.ServedResources,host.BlockedResources,snapshot=decoded},new JsonSerializerOptions{WriteIndented=true}));
     }

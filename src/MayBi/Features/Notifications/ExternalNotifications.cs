@@ -74,6 +74,10 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     private readonly ExternalNotificationRetry retry=new();
     private bool polling;
     private int idle;
+    // Every on and off has its number: an answer that Windows gives to an earlier one changes nothing.
+    private int generation;
+    private readonly Func<Task<bool>> allowed;
+    private readonly Func<Task<IReadOnlyList<UserNotification>>> read;
     private void Pace(bool quiet){idle=quiet?Math.Min(idle+1,1000):0;var next=TimeSpan.FromMilliseconds(idle<20?1500:3000);if(timer.Interval!=next)timer.Interval=next;}
     internal string Status { get; private set; }="Off";
     internal event Action<DockSender[]>? CenterChanged;
@@ -96,11 +100,17 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     }
     internal event Action<ExternalToast>? Arrived;
     internal event Action? StatusChanged;
-    internal ExternalNotificationWatcher(Action<Exception> log){this.log=log;timer.Tick+=async(_,_)=>await Poll();}
+    internal ExternalNotificationWatcher(Action<Exception> log,Func<Task<bool>>? allowed=null,Func<Task<IReadOnlyList<UserNotification>>>? read=null)
+    {
+        this.log=log;timer.Tick+=async(_,_)=>await Poll();
+        this.allowed=allowed??(async()=>await AccessAsync()==UserNotificationListenerAccessStatus.Allowed);
+        this.read=read??(async()=>await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast));
+    }
     internal bool Running=>timer.IsEnabled;
     internal void Configure(bool enabled)
     {
         if(enabled==timer.IsEnabled)return;
+        generation++;polling=false;
         seen.Reset();retry.Succeeded();Pace(false);
         if(enabled){timer.Start();_=Poll();}
         else{PublishCenter([]);timer.Stop();SetStatus("Off");}
@@ -115,11 +125,12 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     private async Task Poll()
     {
         if(polling || !timer.IsEnabled)return;polling=true;
+        int asked=generation;bool Late()=>asked!=generation;
         try
         {
-            if(await AccessAsync()!=UserNotificationListenerAccessStatus.Allowed){PublishCenter([]);SetStatus("Blocked by Windows");seen.Reset();Pace(true);return;}
-            var list=await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
-            if(!timer.IsEnabled)return;
+            bool access=await allowed();if(Late())return;
+            if(!access){PublishCenter([]);SetStatus("Blocked by Windows");seen.Reset();Pace(true);return;}
+            var list=await read();if(Late())return;
             PublishCenter(list.Select(Sender).OfType<DockSender>().OrderBy(s=>s.Identity.Id).ToArray());
             var fresh=seen.Observe(list);SetStatus("On");retry.Succeeded();
             Pace(fresh.Count==0);
@@ -127,17 +138,18 @@ internal sealed class ExternalNotificationWatcher : IDisposable
             foreach(var item in fresh.OrderBy(n=>n.CreationTime))
             {
                 var toast=Read(item);if(toast==null || ExternalNotificationPolicy.IsOwn(toast.App,toast.AppId))continue;
-                await ExternalAppIcons.LoadAsync(item);
+                await ExternalAppIcons.LoadAsync(item);if(Late())return;
                 Arrived?.Invoke(toast);
             }
         }
         catch(Exception ex)
         {
+            if(Late())return;
             PublishCenter([]);SetStatus("Unavailable");
             if(retry.Failed(ex.GetType().FullName+"|"+ex.HResult,DateTimeOffset.UtcNow))log(ex);
             timer.Interval=retry.Delay;
         }
-        finally{polling=false;}
+        finally{if(!Late())polling=false;}
     }
     internal static ExternalToast? Read(UserNotification item)
     {
@@ -164,7 +176,7 @@ internal sealed class ExternalNotificationWatcher : IDisposable
         var list=await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
         return list.Select(Read).Where(t=>t!=null && !ExternalNotificationPolicy.IsOwn(t.App,t.AppId)).Select(t=>t!.App).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
-    public void Dispose(){timer.Stop();}
+    public void Dispose(){generation++;timer.Stop();}
 }
 
 // App logos for mirrored alerts, cached per sender for this session.

@@ -73,7 +73,6 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     private bool initialized;
     private Window EditorOwner => editorHost ?? this;
     internal bool IsHosted => editorHost != null;
-    private void CloseEditor() { if (returnToPlayer != null) returnToPlayer(); else Close(); }
     private void ReturnToPlayer() => CloseEditor();
 
     // The controller Window is never shown in hosted mode: only this view is
@@ -100,7 +99,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
     private void CleanupEditor()
     {
         if (closed) return;
-        closed = true; lifetime.Cancel(); exportCancellation?.Cancel();
+        closed = true; StopGuarding(); lifetime.Cancel(); exportCancellation?.Cancel();
         playbackTimer.Stop(); playbackWatch.Stop();
         CancelPreviewWork(); ReleaseRenderedPreview();
         video.Stop(); video.Source = null; photo.Source = null;
@@ -111,7 +110,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
 
     internal MediaTimelineWindow(string? initialPath, string? isolatedEncoderCache = null, double initialPosition = 0, Window? host = null)
     {
-        editorHost = host;
+        editorHost = host; AskToSave = ShowSaveQuestion; ChooseProjectFile = PickProjectFile;
         Title = Localization.Text("MayBi timeline editor");
         Width = 1360; Height = 890; MinWidth = 960; MinHeight = 690;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -152,12 +151,17 @@ internal sealed partial class MediaTimelineWindow : StableWindow
         editorView.Loaded += async (_, _) =>
         {
             if (initialized || closed) return;
-            initialized = true;
+            initialized = true; GuardClosing();
             ProjectChanged();
-            if (!string.IsNullOrWhiteSpace(initialPath)) await ImportPaths([initialPath]);
+            if (!string.IsNullOrWhiteSpace(initialPath))
+            {
+                await ImportPaths([initialPath]);
+                if (project.Items is [{ Path.Length: > 0 }]) importedSnapshot = project.Snapshot();
+            }
             if (!closed) Seek(initialPosition);
         };
         Closed += (_, _) => CleanupEditor();
+        GuardClosing();
         SetStatus("Import local media to start. Drag files here or use Import media.");
     }
 
@@ -227,6 +231,7 @@ internal sealed partial class MediaTimelineWindow : StableWindow
             if (action()) SetStatus(success);
             else SetStatus("This change is not available for the selected clip.", true);
         }
+        catch (MediaTimelineLimitException ex) { SetStatus(ex.Message, true); }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         { SetStatus("The clip settings are invalid. Check the time range and try again.", true); }
     }

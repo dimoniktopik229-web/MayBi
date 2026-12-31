@@ -22,7 +22,9 @@ internal static class MayBiAutoUpdate
     internal static readonly TimeSpan DownloadRetryDelay=TimeSpan.FromHours(6);
     // The installer already downloaded and verified in this session for the release on offer, if any.
     internal static UpdateHandoff.StagedSetup? Ready(App app)
-        =>staged is {} setup && app.ReleaseFeed.Available is {} release && setup.Version==release.Version && setup.Hash==release.Installer?.Hash && File.Exists(setup.Path)?setup:null;
+        =>staged is {} setup && Offered(app.ReleaseFeed.Available,setup) && File.Exists(setup.Path)?setup:null;
+    // Whether this setup is still the release on offer in the chosen channel: a download outlives a change of channel.
+    internal static bool Offered(MayBiRelease? offer,UpdateHandoff.StagedSetup setup)=>offer!=null && setup.Version==offer.Version && setup.Hash==offer.Installer?.Hash;
     internal static async Task<UpdateHandoff.StagedSetup?> Stage(App app,IProgress<int>? progress=null,CancellationToken token=default)
     {
         var feed=app.ReleaseFeed;var release=feed.Available;
@@ -71,14 +73,11 @@ internal static class MayBiAutoUpdate
             try{setup=await Stage(app);}
             catch(Exception){Mark(DownloadFailurePath(app),release.Version);throw;}
             if(setup==null)return;
-            if(!app.Settings.AutoInstallMayBiUpdates || app.Quitting || setup.Version!=app.ReleaseFeed.Available?.Version) return;
-            // Restarting in the middle of a game or with unsaved settings would interrupt the person.
             // The verified installer stays ready; the next hourly check tries again.
-            if(app.GameForegroundPaused || app.ActiveSettingsWindow?.HasUnappliedChanges==true)return;
+            if(!Offered(app.ReleaseFeed.Available,setup) || !await app.Dispatcher.InvokeAsync(()=>MayRestart(app)))return;
             string installed=Environment.ProcessPath!;
             if(!await Task.Run(()=>CanStart(LocalMediaRegistration.WindowOpen(installed),InstallPaths.NeedsElevation(Installer.InstallDirectory),IdleTime())))return;
-            if(!Mark(AttemptPath(app),setup.Version))return;   // without the marker a failing installer could loop
-            await await app.Dispatcher.InvokeAsync(()=>UpdateHandoff.Prepare(app,false,setup));
+            await await app.Dispatcher.InvokeAsync(()=>Attempt(AttemptPath(app),setup.Version,()=>UpdateHandoff.Prepare(app,()=>MayRestart(app),false,setup)));
         }
         catch(Exception ex)
         {
@@ -92,6 +91,25 @@ internal static class MayBiAutoUpdate
             }
         }
         finally{Interlocked.Exchange(ref busy,0);}
+    }
+    // Restarting by itself in the middle of a game, a recording or unsaved work would interrupt the person.
+    private static bool MayRestart(App app)=>MayRestart(app.Settings.AutoInstallMayBiUpdates,app.Quitting,app.GameForegroundPaused,
+        app.ActiveSettingsWindow?.HasUnappliedChanges==true,app.Tools?.RecordingBusy==true,MediaTimelineWindow.AnyUnsavedChanges);
+    internal static bool MayRestart(bool allowed,bool quitting,bool game,bool settingsDraft,bool recording,bool timeline)
+        =>allowed && !quitting && !game && !settingsDraft && !recording && !timeline;
+    // Counts as an attempt before it starts, because a failing installer could loop without the marker.
+    // One that was only put off does not count: the next hourly check tries again.
+    internal static async Task Attempt(string marker,Version version,Func<Task> install)
+    {
+        string? before=null;
+        try{before=File.ReadAllText(marker);}catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        if(!Mark(marker,version))return;
+        try{await install();}
+        catch(UpdateHandoff.PostponedException)
+        {
+            try{if(before==null)File.Delete(marker);else File.WriteAllText(marker,before);}
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException){}
+        }
     }
     // An open MayBi media window blocks setup, and the Windows approval prompt needs somebody to answer it.
     internal static readonly TimeSpan AwayAfter=TimeSpan.FromMinutes(5);

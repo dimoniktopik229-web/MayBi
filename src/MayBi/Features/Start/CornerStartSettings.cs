@@ -41,7 +41,7 @@ public sealed partial class Settings
         NormalizeStartContent();StartPlace=StartDockLayout.Normalize(StartPlace);StartNameLines=StartPinnedName.Normalize(StartNameLines);
         StartSectionOrder=StartSections.Join(StartSections.Parse(StartSectionOrder));
         NormalizeStartBackground();
-        StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);
+        StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);StartMenuIconBefore=CornerStartIcon.Normalize(StartMenuIconBefore);if(StartMenuIconBefore=="WindowsWhite")StartMenuIconBefore="Concept10";
         StartPetOutfit=MayBi.StartPetOutfit.Normalize(StartPetOutfit);
         StartPetAccessory=SparkAccessories.Normalize(StartPetAccessory);
         StartMenuWidth=StartMenuWidth>0?Math.Clamp(StartMenuWidth,CornerStartLayout.MinimumSize.Width,CornerStartLayout.MaximumSize.Width):0;

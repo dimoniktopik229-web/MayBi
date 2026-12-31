@@ -134,7 +134,7 @@ public sealed partial class SettingsWindow
         actions.Children.Add(delay);
         AddSlider(actions,"Hover animation duration",s.MayDockHoverAnimationMs,60,500,v=>s.MayDockHoverAnimationMs=(int)v," ms",20);
         AddSlider(actions,"Dock hide animation duration",s.MayDockHideAnimationMs,80,650,v=>s.MayDockHideAnimationMs=(int)v," ms",20);
-        style.Children.Add(RareSettings("Rare dock settings","Rare settings: offsets, sections, indicator and idle icons¦dock",MayDockAdvancedOptions(s),fine));
+        style.Children.Add(RareSettings("Rare dock settings","Rare settings: offsets, sections, indicator and idle icons¦dock",RowsCard(MayDockAdvancedOptions(s)),RowsCard(fine)));
         // The switch in the page header mirrors this one; a second copy on every tab is not shown.
         dock.Children.Add(new StackPanel{Visibility=Visibility.Collapsed,Children={Check("Enable MayDock",s.MayDockEnabled,v=>s.MayDockEnabled=v)}});
         page.Children.Add(Section("MayDock",dock));
@@ -213,16 +213,16 @@ public sealed partial class SettingsWindow
             if(DockPinPolicy.Valid(shortcut)&&s.MayDockPins.Count<60&&!s.MayDockPins.Any(x=>DockPinPolicy.Identity(x).Equals(DockPinPolicy.Identity(shortcut),StringComparison.OrdinalIgnoreCase))){s.MayDockPins.Add(shortcut);Save();RefreshPins();}
         }
         DockGroup(pinEditor,"Add to MayDock");
-        pinEditor.Children.Add(DockAction("nav-launch","Add installed app",()=>{if(!app.DiagnosticMode)new AppPicker(this,Add).Show();}));
-        pinEditor.Children.Add(DockAction("file-text","Add file or application",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Add file or application"),Filter=Localization.Text("All files")+"|*.*"};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileNameWithoutExtension(p.FileName),Target=p.FileName});}));
-        pinEditor.Children.Add(DockAction("folder","Add folder",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFolderDialog{Title=Localization.Text("Add folder")};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileName(p.FolderName.TrimEnd('\\','/')),Target=p.FolderName});}));
+        pinEditor.Children.Add(DockAction("Add installed app",()=>{if(!app.DiagnosticMode)new AppPicker(this,Add).Show();}));
+        pinEditor.Children.Add(DockAction("Add file or application",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFileDialog{Title=Localization.Text("Add file or application"),Filter=Localization.Text("All files")+"|*.*"};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileNameWithoutExtension(p.FileName),Target=p.FileName});}));
+        pinEditor.Children.Add(DockAction("Add folder",()=>{if(app.DiagnosticMode)return;var p=new Microsoft.Win32.OpenFolderDialog{Title=Localization.Text("Add folder")};if(p.ShowDialog(this)==true)Add(new(){Name=Path.GetFileName(p.FolderName.TrimEnd('\\','/')),Target=p.FolderName});}));
         RefreshPins();
         DockGroup(pinEditor,"App groups");
-        pinEditor.Children.Add(DockAction("folder","New application folder",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.Folder);}));
-        pinEditor.Children.Add(DockAction("play","New launch set",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.LaunchSet);}));
-        pinEditor.Children.Add(DockAction("layers","Manage app folders and launch sets",()=>{if(!app.DiagnosticMode)app.DesktopDock?.ManageAppGroups(this);}));
+        pinEditor.Children.Add(DockAction("New application folder",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.Folder);}));
+        pinEditor.Children.Add(DockAction("New launch set",()=>{if(!app.DiagnosticMode)app.DesktopDock?.EditAppGroup(this,MayDockAppGroupKind.LaunchSet);}));
+        pinEditor.Children.Add(DockAction("Manage app folders and launch sets",()=>{if(!app.DiagnosticMode)app.DesktopDock?.ManageAppGroups(this);}));
         DockGroup(pinEditor,"Layout backups");
-        pinEditor.Children.Add(DockAction("dock-rail","Saved dock layouts…",()=>{DockSelectedCustomizationUi.Layouts(this,app,s);OpenCategory("MayDock");}));
+        pinEditor.Children.Add(DockAction("Saved dock layouts…",()=>{DockSelectedCustomizationUi.Layouts(this,app,s);OpenCategory("MayDock");}));
         page.Children.Add(Section("Pinned items",pinEditor));
 
         var library=new StackPanel();
@@ -327,14 +327,12 @@ public sealed partial class SettingsWindow
         CornerRadius=new(9),Margin=new(0,0,0,6),Padding=new(7),MinHeight=45,Child=content
     };
 
-    private static Button DockAction(string glyph,string title,Action command)
+    private static Button DockAction(string title,Action command)
     {
-        var label=UI.Caption(title,12,SettingsTheme.Bone);label.Margin=new(8,0,0,0);
+        // Plain words as the content: the row shaping then puts the name beside the row's icon and the verb on the right.
         var button=UI.CaptionButton(title,command);
-        button.Content=UI.Row(Icons.Create(glyph,17,SettingsTheme.Bone),label);
-        button.Padding=new(9,7,9,7);button.Margin=new(0,0,0,4);button.MinHeight=37;
-        button.BorderBrush=SettingsTheme.LineSoft;button.BorderThickness=new(1);
-        button.HorizontalContentAlignment=HorizontalAlignment.Left;
+        button.Padding=new(16,7,16,7);button.Margin=new(0,0,0,4);button.MinHeight=37;
+        button.BorderBrush=SettingsTheme.LineSoft;button.BorderThickness=new(1);button.FontWeight=FontWeights.SemiBold;
         return button;
     }
 

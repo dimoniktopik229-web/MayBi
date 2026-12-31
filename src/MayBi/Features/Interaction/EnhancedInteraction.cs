@@ -96,7 +96,8 @@ public sealed partial class OverlayWindow
     private void CheckSmartActivities()
     {
         string track=app.Media.Available?(app.Media.Selected?.SourceAppUserModelId+"|"+app.Media.Title):"";
-        if(track!=lastActivityTrack){bool primed=lastActivityTrack!="";lastActivityTrack=track;if(primed && track!="" && app.Media.Playing)AutomaticActivity("media","","");}
+        // A source that was just chosen has no title until its first answer.
+        if(track!=lastActivityTrack && !(app.Media.Available && app.Media.Title.Length==0)){bool primed=lastActivityTrack!="";lastActivityTrack=track;if(primed && track!="" && app.Media.Playing)AutomaticActivity("media","","");}
         var now=DateTimeOffset.UtcNow;
         foreach(var (id,c) in new[]{("timer",app.Session.Timer),("focus",app.Session.Focus)})
         {

@@ -353,6 +353,7 @@ internal static partial class PanelSettingPreviewScene
             if(!surface.MayDockHiddenUtilities.Contains(id,StringComparer.OrdinalIgnoreCase))items[id]=new(id,UtilityCaption:caption);
         }
         Utility("utility:start","MayBi Start");
+        if(StartDockLayout.SearchInDock(shared))Utility(DockLayoutPolicy.Search,"Search");
         if(shared.MayDockLibraryEnabled)Utility("utility:library","Application library");
         foreach(var group in shared.MayDockAppGroups.Where(group=>group.ShowInDock))
         {
@@ -530,7 +531,7 @@ internal static partial class PanelSettingPreviewScene
             {
                 var artwork=DockIconVisual.Create(size,s.MayDockIconStyle,"nav-tools",MayFinderAppearance.Ink);
                 var appearance=DockAppearancePolicy.Get(s,item.Id);bool tiled=DockIconVisual.Tiled(s.MayDockIconStyle!="Original",appearance);
-                DockIconVisual.SetUtility(artwork,item.Id,size,tiled);glyph.Children.Add(artwork);
+                DockIconVisual.SetUtility(artwork,DockUtilityArtwork.Face(item.Id,shared),size,tiled);glyph.Children.Add(artwork);
                 DockAppearancePolicy.ApplyArtwork(artwork,appearance,horizontal);
                 BindPreviewArtwork(button,shared,null,DockPersonalization.Icon(s,item.Id),(source,_)=>
                 {
@@ -564,7 +565,7 @@ internal static partial class PanelSettingPreviewScene
         int sampleDivider=sampleDock&&s.MayDockDividers.Count==0
             ?Array.FindIndex(content.Items,item=>item.Id is "utility:recycle" or "utility:settings"):-1;
         MayDockWindow.DockMotionItem? anchorItem=null,folderItem=null;
-        var (leading,trailing)=DockGroupingLayout.UtilityEdges(content.Items.Select(item=>item.Id).ToArray());
+        var (leading,trailing)=DockGroupingLayout.UtilityEdges(content.Items.Select(item=>item.Id).ToArray(),StartDockLayout.InDock(shared));
         for(int index=0;index<content.Items.Length;index++)
         {
             var item=content.Items[index];

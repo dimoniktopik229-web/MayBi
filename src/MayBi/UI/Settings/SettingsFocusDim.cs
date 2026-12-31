@@ -12,22 +12,12 @@ namespace MayBi;
 
 public sealed partial class SettingsWindow
 {
-    // Focus dimming, inside the Focus sessions card: a small desktop where the light moves from
-    // window to window the way it will on the real screen, and the controls beside it.
+    // Focus dimming: a small desktop where the light moves from window to window the way it will
+    // on the real screen, then ordinary rows in cards.
     private FrameworkElement FocusDimSettings()
     {
         var s=Draft;
-        var root=new StackPanel{Margin=new(0,18,0,0)};
-        AutomationProperties.SetAutomationId(root,"focus-dim");
-        var heading=new TextBlock{Text=Localization.Text("Focus dimming"),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
-            FontSize=15*Accessibility.TextScale,Foreground=SettingsTheme.Bone,Margin=new(2,0,0,4)};
-        var intro=UI.Caption("Everything except the window you work in fades into a soft shade. The taskbar, the island and menus stay bright. Turn it on with a shortcut, from the Focus page on the island, or let it follow your focus sessions.",11.5,UI.Muted);
-        intro.TextWrapping=TextWrapping.Wrap;intro.Margin=new(2,0,0,12);
-        root.Children.Add(heading);root.Children.Add(intro);
-
-        var layout=new Grid();
-        layout.ColumnDefinitions.Add(new());layout.ColumnDefinitions.Add(new());
-        layout.RowDefinitions.Add(new(){Height=GridLength.Auto});layout.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var intro=CardNote("Everything except the window you work in fades into a soft shade. The taskbar, the island and menus stay bright. Turn it on with a shortcut, from the Focus page on the island, or let it follow your focus sessions.");
         var stage=new FocusDimPreview{Height=230};
         UI.LocalizedName(stage,"Focus dimming preview");
         var pill=new Border
@@ -37,28 +27,13 @@ public sealed partial class SettingsWindow
             Child=new TextBlock{Text=SpacedTitle(Localization.Text("Focus")),FontFamily=SettingsTheme.Display,FontWeight=FontWeights.Bold,
                 FontSize=10.5*Accessibility.TextScale,Foreground=Brushes.White}
         };
-        var card=new Border
+        var desktop=new Border
         {
-            CornerRadius=new(18),BorderThickness=new(1),BorderBrush=PreviewCardRim,Background=PreviewCardWallpaper,ClipToBounds=true,
-            VerticalAlignment=VerticalAlignment.Top,Child=new Grid{Children={stage,pill}},
-            Effect=Accessibility.HighContrast?null:new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=28,ShadowDepth=6,Direction=270,Opacity=.32,Color=Colors.Black}
+            CornerRadius=new(14),Background=PreviewCardWallpaper,ClipToBounds=true,Margin=new(0,4,0,4),Child=new Grid{Children={stage,pill}}
         };
-        var controls=new StackPanel();
-        var panel=new Border{CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.Line,Background=SettingsTheme.CardRaised,
-            Padding=new(18,14,18,16),VerticalAlignment=VerticalAlignment.Top,Child=controls};
-        layout.Children.Add(card);layout.Children.Add(panel);root.Children.Add(layout);
-        void Arrange()
-        {
-            bool wide=layout.ActualWidth>=1000*Accessibility.TextScale;
-            layout.ColumnDefinitions[0].Width=new GridLength(wide?1.2:1,GridUnitType.Star);
-            layout.ColumnDefinitions[1].Width=wide?new GridLength(1,GridUnitType.Star):new GridLength(0);
-            Grid.SetColumn(panel,wide?1:0);Grid.SetRow(panel,wide?0:1);
-            panel.Margin=wide?new Thickness(16,0,0,0):new Thickness(0,14,0,0);
-        }
-        layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Arrange();};
-        Arrange();
 
-        var options=new StackPanel();
+        // A border does not cut what is inside to its corners.
+        desktop.SizeChanged+=(_,_)=>desktop.Clip=new RectangleGeometry(new Rect(0,0,desktop.ActualWidth,desktop.ActualHeight),14,14);
         void Preview()
         {
             stage.Shade=FocusDimPolicy.ShadeColor(s.FocusDimStyle,CursorController.Accent(s));
@@ -66,18 +41,11 @@ public sealed partial class SettingsWindow
             stage.FadeMs=Math.Max(s.FocusDimFadeMs,120);
             stage.Opacity=s.FocusDimEnabled||s.FocusDimWithTimer?1:.7;
         }
-        void Heading(Panel target,string text)
-        {
-            var label=UI.Caption(text,13,SettingsTheme.Bone);label.FontWeight=FontWeights.SemiBold;label.Margin=new(0,16,0,6);
-            target.Children.Add(label);
-        }
-        var toggle=Check("Dim everything except the active window",s.FocusDimEnabled,v=>{s.FocusDimEnabled=v;Preview();});
+        Border Switch(string name,bool value,Action<bool> change)=>CardRow(name,SettingDescription(name),GestureSwitch(name,value,change));
+        var toggle=GestureSwitch("Dim everything except the active window",s.FocusDimEnabled,v=>{s.FocusDimEnabled=v;Preview();});
         AutomationProperties.SetAutomationId(toggle,nameof(Settings.FocusDimEnabled));
-        controls.Children.Add(toggle);
-        controls.Children.Add(options);
 
         // Shade color: chips with a dot of the real shade.
-        Heading(options,"Shade color");
         var styles=new WrapPanel();UI.LocalizedName(styles,"Shade color");
         var styleChips=new List<(Button Button,string Id)>();
         void PaintStyles()
@@ -85,9 +53,9 @@ public sealed partial class SettingsWindow
             foreach(var (button,id) in styleChips)
             {
                 bool on=id==s.FocusDimStyle;
-                button.BorderBrush=on?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.Bone):SettingsTheme.Line;
+                button.BorderBrush=on?(Accessibility.HighContrast?SystemColors.HighlightBrush:SettingsTheme.NeutralAccent):SettingsTheme.Line;
                 button.BorderThickness=new(on?1.6:.7);
-                button.Background=on&&!Accessibility.HighContrast?UI.Brush("#1FFFFFFF"):Brushes.Transparent;
+                button.Background=on&&!Accessibility.HighContrast?SettingsTheme.CardRaised:Brushes.Transparent;
                 AutomationProperties.SetItemStatus(button,on?Localization.Text("Selected"):"");
             }
         }
@@ -102,34 +70,41 @@ public sealed partial class SettingsWindow
             AutomationProperties.SetAutomationId(button,"focus-dim-style-"+id);MayFinderAppearance.Preserve(button);
             styleChips.Add((button,id));styles.Children.Add(button);
         }
-        options.Children.Add(styles);
+        var usual=new Settings();
+        ComboBox Choice(string name,IEnumerable<string> values,string selected,Action<string> change)
+        {
+            var all=values.ToArray();var choice=GestureChoice(name,all,all,selected,change);
+            choice.Margin=new(0);return choice;
+        }
 
-        Heading(options,"Shade");
-        AddSlider(options,"Dimming strength",s.FocusDimStrength,10,90,v=>{s.FocusDimStrength=(int)v;Preview();},"%",5);
-        AddSlider(options,"Fade duration",s.FocusDimFadeMs,0,800,v=>{s.FocusDimFadeMs=(int)v;Preview();}," ms",20);
-        options.Children.Add(Check("Dim other displays too",s.FocusDimAllDisplays,v=>s.FocusDimAllDisplays=v));
-
-        Heading(options,"Shortcut");
-        options.Children.Add(Check("Switch dimming with a shortcut",s.FocusDimHotkeyEnabled,v=>s.FocusDimHotkeyEnabled=v));
-        SelectPanelOption(options,"Focus dimming shortcut modifiers",new[]{"Ctrl+Alt","Ctrl+Shift","Alt+Shift"}.Select(value=>(value,value)).ToArray(),
-            s.FocusDimHotkeyModifiers,value=>s.FocusDimHotkeyModifiers=value);
-        SelectPanelOption(options,"Focus dimming shortcut key",Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()).Select(value=>(value,value)).ToArray(),
-            s.FocusDimHotkeyKey,value=>s.FocusDimHotkeyKey=value);
-        options.Children.Add(ShortcutPreview("FocusDim"));
-        var shortcutNote=UI.Caption("Default: Ctrl+Alt+F. Pressing it during a focus session lifts the shade until the next session.",11,UI.Muted);
-        shortcutNote.TextWrapping=TextWrapping.Wrap;options.Children.Add(shortcutNote);
-
-        Heading(options,"When to step aside");
-        options.Children.Add(Check("Pause dimming in full-screen apps",s.FocusDimPauseFullscreen,v=>s.FocusDimPauseFullscreen=v));
-        options.Children.Add(Check("Pause dimming during games and in Gaming mode",s.FocusDimPauseGames,v=>s.FocusDimPauseGames=v));
-        options.Children.Add(Check("Hide the shade from screenshots and screen sharing",s.FocusDimHideFromCapture,v=>s.FocusDimHideFromCapture=v));
-
+        var dim=new List<UIElement>
+        {
+            CardRow(desktop),intro,
+            CardRow("Dim everything except the active window",SettingDescription("Dim everything except the active window"),toggle),
+            CardBlock("Shade color","",styles),
+            CardRow("Dimming strength","",TrackNumber("Dimming strength",nameof(Settings.FocusDimStrength),s.FocusDimStrength,10,90,usual.FocusDimStrength,"%",v=>{s.FocusDimStrength=(int)v;Preview();},5)),
+            CardRow("Fade duration","",TrackNumber("Fade duration",nameof(Settings.FocusDimFadeMs),s.FocusDimFadeMs,0,800,usual.FocusDimFadeMs," ms",v=>{s.FocusDimFadeMs=(int)v;Preview();},20)),
+            Switch("Dim other displays too",s.FocusDimAllDisplays,v=>s.FocusDimAllDisplays=v)
+        };
         string reason=app.FocusDim?.PauseReason??"";
         if(app.FocusDim?.IsOn==true&&reason is "Game" or "Fullscreen")
+            dim.Add(CardNote(reason=="Game"?"Paused now: a game is running.":"Paused now: an app fills the screen."));
+
+        var root=new StackPanel{Children=
         {
-            var status=UI.Caption(reason=="Game"?"Paused now: a game is running.":"Paused now: an app fills the screen.",11,UI.Muted);
-            status.TextWrapping=TextWrapping.Wrap;status.Margin=new(0,10,0,0);controls.Children.Add(status);
-        }
+            PageCard("Focus dimming",dim.ToArray()),
+            PageCard("Keyboard shortcut¦dim",
+                Switch("Switch dimming with a shortcut",s.FocusDimHotkeyEnabled,v=>s.FocusDimHotkeyEnabled=v),
+                CardRow("Focus dimming shortcut modifiers","",Choice("Focus dimming shortcut modifiers",["Ctrl+Alt","Ctrl+Shift","Alt+Shift"],s.FocusDimHotkeyModifiers,v=>s.FocusDimHotkeyModifiers=v)),
+                CardRow("Focus dimming shortcut key","",Choice("Focus dimming shortcut key",Enumerable.Range('A',26).Select(letter=>((char)letter).ToString()),s.FocusDimHotkeyKey,v=>s.FocusDimHotkeyKey=v)),
+                CardRow(ShortcutPreview("FocusDim")),
+                CardNote("Default: Ctrl+Alt+F. Pressing it during a focus session lifts the shade until the next session.")),
+            PageCard("When to step aside",
+                Switch("Pause dimming in full-screen apps",s.FocusDimPauseFullscreen,v=>s.FocusDimPauseFullscreen=v),
+                Switch("Pause dimming during games and in Gaming mode",s.FocusDimPauseGames,v=>s.FocusDimPauseGames=v),
+                Switch("Hide the shade from screenshots and screen sharing",s.FocusDimHideFromCapture,v=>s.FocusDimHideFromCapture=v))
+        }};
+        AutomationProperties.SetAutomationId(root,"focus-dim");
         PaintStyles();Preview();
         // The switch that follows the focus session stands on the page itself.
         stage.Loaded+=(_,_)=>Preview();

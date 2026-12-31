@@ -39,8 +39,80 @@ internal static class AssistantProviderTests
         _ => call ? "{\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{\"id\":\"call_1\",\"name\":\"inspect_app\",\"args\":{}},\"thoughtSignature\":\"opaque\"}]}}]}" : "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hello\"}]}}]}"
     };
 
+    // The real runtime with a store in a temporary folder and a handler in place of the network.
+    private static void WithRuntime(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, Func<AssistantRuntime, string, Task> body)
+    {
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        string folder = Path.Combine(Path.GetTempPath(), "MayBi-draft-" + Guid.NewGuid().ToString("N"));
+        var before = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+            var app = (App)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(App));
+            typeof(App).GetProperty(nameof(App.Store))!.SetValue(app, new Store(folder));
+            typeof(System.Windows.Threading.DispatcherObject).GetField("_dispatcher", hidden)!.SetValue(app, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            using var runtime = new AssistantRuntime(app, new AssistantMemoryKeys(), new AssistantTransport(new Fake(send)));
+            var work = body(runtime, folder); var frame = new System.Windows.Threading.DispatcherFrame();
+            _ = Task.WhenAny(work, Task.Delay(20000)).ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            if (!work.IsCompleted) throw new TimeoutException("The assistant fixture did not finish.");
+            work.GetAwaiter().GetResult();
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(before); try { Directory.Delete(folder, true); } catch (IOException) { } }
+    }
+
     internal static void Run(Action<string, Action> test)
     {
+        test("Files attached for one AI provider are never sent to another provider or address", () =>
+        {
+            const string secret = "private-to-provider-A"; var wires = new List<(string Host, string Body)>();
+            WithRuntime(async (request, token) => { wires.Add((request.RequestUri!.Host, await request.Content!.ReadAsStringAsync(token))); return Ok(Reply("ChatCompletions")); }, async (ai, folder) =>
+            {
+                AssistantProvider Make(string name, string url) => new() { Name = name, BaseUrl = url, Model = "fixture" };
+                var a = Make("A", "https://a.example/v1/"); var b = Make("B", "https://b.example/v1/");
+                ai.Options.Enabled = true; ai.Options.Providers = [a, b]; ai.Options.SelectedProvider = a.Id;
+                string file = Path.Combine(folder, "note.txt"); File.WriteAllText(file, secret);
+                bool Leaked() => wires.Any(w => w.Host != "a.example" && w.Body.Contains(secret));
+                void Removed(string what) { if (ai.DraftFiles.Count != 0 || !ai.Status.Contains("attached files were removed")) throw new Exception("The files outlived " + what + ": " + ai.Status); }
+                async Task Attach() { await ai.AttachFiles([file]); if (ai.DraftFiles.Count != 1) throw new Exception("The fixture file was not attached: " + ai.Status); }
+
+                await Attach(); ai.SelectProvider(b.Id); Assert(!await ai.Send("") && await ai.Send("Hello") && wires.Count == 1 && !Leaked() && ai.DraftFiles.Count == 0);
+                ai.SelectProvider(a.Id); await Attach(); ai.SelectProvider(b.Id); Removed("another provider");
+                // Still being prepared when the provider changes.
+                ai.SelectProvider(a.Id); var preparing = ai.AttachFiles([file]); Assert(ai.ImportingFiles); ai.SelectProvider(b.Id); Removed("a change during preparation"); await preparing; Assert(ai.DraftFiles.Count == 0);
+                // The same profile with another address, then with only another key.
+                ai.SelectProvider(a.Id); await Attach();
+                ai.SaveProvider(a.Id, Copy(a, x => x.Name = "A renamed"), "new-key"); Assert(ai.DraftFiles.Count == 1 && ai.Provider!.Id != a.Id);
+                Assert(await ai.Send("") && wires[^1].Host == "a.example" && wires[^1].Body.Contains(secret)); wires.Clear();
+                await Attach(); ai.SaveProvider(ai.Provider.Id, Copy(ai.Provider, x => x.BaseUrl = "https://c.example/v1/"), "other-key"); Removed("another address");
+                // Saving a provider also selects it.
+                ai.SelectProvider(b.Id); await Attach(); string c = ai.Options.Providers.Single(p => p.Name == "A renamed").Id; ai.SaveProvider(c, Copy(ai.Options.Providers.Single(p => p.Id == c), x => x.Name = "C"), ""); Removed("saving another provider");
+                // Deleting the selected provider hands the chat to the next one.
+                ai.SelectProvider(b.Id); await Attach(); ai.Options.Providers.RemoveAll(p => p.Id == b.Id); ai.Options.SelectedProvider = c; ai.SaveOptions(); Removed("deleting the provider");
+                Assert(await ai.Send("Hello") && wires.Count > 0 && !Leaked());
+                // Files chosen before any provider exists wait for the first one.
+                ai.Options.Providers.Clear(); ai.Options.SelectedProvider = ""; ai.SaveOptions(); await Attach(); var first = Make("First", "https://a.example/v1/"); ai.Options.Providers.Add(first); ai.Options.SelectedProvider = first.Id; ai.SaveOptions(); Assert(ai.DraftFiles.Count == 1);
+            });
+            static AssistantProvider Copy(AssistantProvider from, Action<AssistantProvider> change) { var copy = JsonSerializer.Deserialize<AssistantProvider>(JsonSerializer.Serialize(from))!; change(copy); return copy; }
+        });
+        test("Changing the AI provider while a message is on its way never sends its files to the new provider", () =>
+        {
+            const string secret = "private-to-provider-A"; var hosts = new List<string>(); var started = new TaskCompletionSource();
+            WithRuntime(async (request, token) =>
+            {
+                string wire = await request.Content!.ReadAsStringAsync(token); lock (hosts) hosts.Add(request.RequestUri!.Host + (wire.Contains(secret) ? " file" : ""));
+                if (hosts.Count == 1) { started.SetResult(); await Task.Delay(Timeout.Infinite, token); }
+                return Ok(Reply("ChatCompletions"));
+            }, async (ai, folder) =>
+            {
+                var a = new AssistantProvider { Name = "A", BaseUrl = "https://a.example/v1/", Model = "fixture" }; var b = new AssistantProvider { Name = "B", BaseUrl = "https://b.example/v1/", Model = "fixture" };
+                ai.Options.Enabled = true; ai.Options.Providers = [a, b]; ai.Options.SelectedProvider = a.Id;
+                string file = Path.Combine(folder, "note.txt"); File.WriteAllText(file, secret);
+                await ai.AttachFiles([file]); var first = ai.Send(""); await started.Task; ai.SelectProvider(b.Id);
+                Assert(!await first && ai.DraftFiles.Count == 0 && ai.Conversation.Messages.Count == 0);
+                Assert(await ai.Send("Hello") && hosts.SequenceEqual(["a.example file", "b.example"]));
+            });
+        });
         test("Assistant provider presets retain explicit capabilities and a Hermes agent alias", () =>
         {
             Assert(AssistantProviderCatalog.Presets.Count == 11);

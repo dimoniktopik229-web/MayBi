@@ -54,14 +54,21 @@ public sealed partial class SettingsWindow
         var image=new DrawingImage(drawing);image.Freeze();return image;
     }
 
+    // A border does not clip its picture to its round corners by itself.
+    private static Border RoundedTop(Border picture)
+    {
+        picture.SizeChanged+=(_,_)=>picture.Clip=new RectangleGeometry(new Rect(0,0,picture.ActualWidth,picture.ActualHeight+16),16,16);
+        return picture;
+    }
+
     private static FrameworkElement CoverPicture(TrackSample option)
     {
         Color a=option.Palette.Primary,b=option.Palette.Secondary.A>0?option.Palette.Secondary:option.Palette.Primary;
         var cover=new Border{Width=80,Height=80,CornerRadius=new(13),Background=new ImageBrush(option.Cover){Stretch=Stretch.UniformToFill},
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
             Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=14,ShadowDepth=5,Direction=270,Opacity=.4}};
-        return new Border{Child=cover,Height=112,CornerRadius=new(14,14,0,0),
-            Background=new LinearGradientBrush(Color.FromArgb(0x70,a.R,a.G,a.B),Color.FromArgb(0xB0,b.R,b.G,b.B),45)};
+        return RoundedTop(new Border{Child=cover,Height=112,CornerRadius=new(16,16,0,0),
+            Background=new LinearGradientBrush(Color.FromArgb(0x70,a.R,a.G,a.B),Color.FromArgb(0xB0,b.R,b.G,b.B),45)});
     }
 
     // A real piece of MayBi on the person's wallpaper, in the colours it has while the cover plays.
@@ -169,7 +176,7 @@ public sealed partial class SettingsWindow
                 break;
         }
         if(!song)
-            return new Border{Child=new Viewbox{Child=desk,Stretch=Stretch.UniformToFill},Height=height,ClipToBounds=true,CornerRadius=new(14,14,0,0),IsHitTestVisible=false};
+            return RoundedTop(new Border{Child=new Viewbox{Child=desk,Stretch=Stretch.UniformToFill},Height=height,ClipToBounds=true,CornerRadius=new(16,16,0,0),IsHitTestVisible=false});
         // The mockup marks a chosen part with a round tick in the corner.
         var tick=new Grid{Width=22,Height=22,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new(0,8,8,0)};
         tick.Children.Add(new Ellipse{Fill=on?SettingsTheme.NeutralAccent:UI.Brush("#8015181D"),Stroke=on?null:UI.Brush("#B0FFFFFF"),StrokeThickness=1.4});
@@ -177,7 +184,7 @@ public sealed partial class SettingsWindow
         var frame=new Grid{Height=height,Children={new Viewbox{Child=desk,Stretch=Stretch.UniformToFill},tick}};
         // A part that does not take the colour stays dim, as in the mockup.
         if(!on)((UIElement)frame.Children[0]).Opacity=.42;
-        return new Border{Child=frame,Height=height,ClipToBounds=true,CornerRadius=new(14,14,0,0),IsHitTestVisible=false};
+        return RoundedTop(new Border{Child=frame,Height=height,ClipToBounds=true,CornerRadius=new(16,16,0,0),IsHitTestVisible=false});
     }
 
     private static readonly string[] StartPicturePrograms=
@@ -206,10 +213,10 @@ public sealed partial class SettingsWindow
         {
             Background=new RadialGradientBrush(color,Color.FromArgb(0,color.R,color.G,color.B)){Center=new(x,y),GradientOrigin=new(x,y),RadiusX=.7,RadiusY=1.1}
         };
-        return new Border
+        return RoundedTop(new Border
         {
-            Height=72,CornerRadius=new(14,14,0,0),ClipToBounds=true,Background=new SolidColorBrush(back),
+            Height=72,CornerRadius=new(16,16,0,0),ClipToBounds=true,Background=new SolidColorBrush(back),
             Child=new Grid{Children={Light(main,.12,1),Light(glow,.92,.1)}}
-        };
+        });
     }
 }

@@ -253,7 +253,7 @@ internal static class MediaWorkspaceDiagnostics
             if (decoded)
             {
                 MediaElement player = Diagnostics.Descendants(window).OfType<MediaElement>().Single();
-                await WaitUntil(() => player.Position.TotalSeconds > .1, 3000);
+                await WaitUntil(() => player.Position.TotalSeconds > .1 && new MediaLibraryCatalog(profile).Items.Single(item => item.Path == secondVideo).PlayedAt != null, 3000);
                 check("Media workspace playback advances and records recent play", player.Position.TotalSeconds > .1 &&
                     new MediaLibraryCatalog(profile).Items.Single(item => item.Path == secondVideo).PlayedAt != null);
                 Button? pause = Find<Button>(window, "Pause");

@@ -31,7 +31,7 @@ internal static class MayFinderRuntimeRefreshPolicy
 }
 internal sealed partial class MayFinderWindow
 {
-    private bool SlotVisible=>MayFinderSlotSettings.ActiveSource(app.Settings)!="Hidden";
+    private bool SlotVisible=>Strip||MayFinderSlotSettings.ActiveSource(app.Settings)!="Hidden";
     private string slotSource="Network";
     private bool watchingWeatherSlot;
     private Grid? slotBody;
@@ -62,7 +62,7 @@ internal sealed partial class MayFinderWindow
             }
             return false;
         }
-        var (capsule,text)=MayFinderCapsuleVisual.Left(InnerSize(),MayFinderAppearance.Ink);
+        var (capsule,text)=MayFinderCapsuleVisual.Left(InnerSize(),leftInk.Main,leftInk.Quiet);
         slotBody=capsule;rates=text;
         ConfigureLeftInteractions(capsule);capsule.ToolTip=Localization.Text(MayFinderSlotSettings.Caption(slotSource));
         System.Windows.Automation.AutomationProperties.SetName(capsule,Localization.Text(MayFinderSlotSettings.Caption(slotSource)));sources["widget-network"]=capsule;sources["slot"]=capsule;
@@ -84,6 +84,7 @@ internal sealed partial class MayFinderWindow
     private void WeatherSlotVisibility()=>app.Weather.SetVisible(this,slotSource=="Weather" && traffic.IsVisible);
     private void RefreshSlot()
     {
+        if(Strip){if(diagnostics)DiagnosticSlotRefreshes++;RefreshStrip();return;}
         if(diagnostics)DiagnosticSlotRefreshes++;
         var now=DateTimeOffset.UtcNow;string caption=Localization.Text(MayFinderSlotSettings.Caption(slotSource));
         string Line(string detail)=>caption+"\n"+detail;

@@ -15,9 +15,8 @@ public sealed partial class SettingsWindow
         var choices = new GeneralPreviewGrid(3, 155);
         var status = GeneralCaption("", 11, SettingsTheme.Quiet);
         Accessibility.Live(status);
-        string effectiveProvider = live.ExplorerReplacementEnabled ? live.FileManagerProvider : "Explorer";
-        string afterApply = id != "explorerReplacementRestore" && draft.ExplorerReplacementEnabled
-            ? draft.FileManagerProvider : "Explorer";
+        string effectiveProvider = ExplorerLaunch.OpensFolders(live, ExplorerLaunch.IsProviderAvailable);
+        string afterApply = id == "explorerReplacementRestore" ? "Explorer" : ExplorerLaunch.OpensFolders(draft, ExplorerLaunch.IsProviderAvailable);
 
         foreach (var (provider, title) in new[]
         {

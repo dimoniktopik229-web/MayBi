@@ -28,7 +28,7 @@ public sealed partial class SettingsWindow
         var rare=new List<UIElement>{parts,
             TaggedCard("Function icons",PageCard("Function icons",CardRow(FunctionIconEditor()))),
             TaggedCard("Hover pages",HoverPagesCard(s)),
-            TaggedCard("Focus dimming",PageCard(null,CardRow(FocusDimSettings()))),
+            TaggedCard("Focus dimming",new Border{Child=FocusDimSettings()}),
             TaggedCard("Stopwatch",PageCard("Stopwatch",CardRow("The stopwatch keeps counting¦content","Also while the computer sleeps and after a restart.",
                 StartPill("Preview stopwatch","Show¦stage",()=>ShowContentTab("stopwatch"))))),
             TaggedCard("Feature usage",PageCard("Feature usage",

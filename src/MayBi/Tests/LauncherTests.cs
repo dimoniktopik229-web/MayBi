@@ -89,6 +89,20 @@ internal static class LauncherTests
             try{broken.GetAwaiter().GetResult();}catch(IOException){failed=true;}
             Check(failed&&catalog.Known!.Count==2);
         });
+        test("A search with programs switched off never asks for the list of programs",()=>
+        {
+            var source=new CountingAppCatalog();var catalog=new SharedAppCatalog(source);var settings=new Settings{StartSearchApps=false};var shown=new List<int>();
+            var before=StartSearchSources.Of(settings);
+            Task Load()=>StartAppSearch.Load(catalog,()=>settings.StartSearchApps,apps=>shown.Add(apps.Count),default);
+            Check(Load().Wait(5000));Thread.Sleep(50);
+            Check(source.Reads.Count==0&&shown.Count==0&&catalog.Known==null);
+            // Switched on during the search: the search notices it and asks without new typing.
+            settings.StartSearchApps=true;Check(before!=StartSearchSources.Of(settings));
+            var on=Load();Check(source.Reached(1));source.Reads[0].SetResult([new("Mail","C:\\Apps\\Mail.exe")]);
+            Check(on.Wait(5000)&&shown.SequenceEqual([1]));
+            settings.StartSearchApps=false;Check(Load().Wait(5000)&&shown.Count==1&&source.Reads.Count==1);
+            var files=StartSearchSources.Of(settings);settings.StartSearchEverything=!settings.StartSearchEverything;Check(files!=StartSearchSources.Of(settings));
+        });
         test("A disk that does not answer holds back only its own icons",()=>
         {
             Check(ShellWorker.IconLane(@"d:\Apps\a.exe")==ShellWorker.IconLane(@"D:\b.lnk")&&ShellWorker.IconLane(@"C:\a.exe")!=ShellWorker.IconLane(@"D:\a.exe"));

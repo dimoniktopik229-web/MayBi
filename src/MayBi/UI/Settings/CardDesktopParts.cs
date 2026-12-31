@@ -265,12 +265,19 @@ internal static partial class PanelSettingPreviewScene
     {
         var palette=MayFinderAppearance.For(s);
         var work=new Rect(0,0,canvas.Width,canvas.Height);
-        string source=MayFinderSlotSettings.ActiveSource(s);
-        var left=FinderPreviewLeft(s,work,source,palette);
-        var right=FinderPreviewRight(s,work,palette);
-        var positions=MayFinderCapsulePlacement.Place(island,work,Measure(left,work.Size),Measure(right,work.Size));
-        if(source!="Hidden")CardPart(canvas,left,positions.Traffic,"MayFinder");
-        if(s.MayFinderRightCapsuleEnabled)CardPart(canvas,right,positions.Tools,"MayFinder");
+        if(MayFinderLayout.Strip(s))
+        {
+            foreach(var (side,at) in StripSides(canvas,s,island))CardPart(canvas,side,at,"MayFinder");
+        }
+        else
+        {
+            string source=MayFinderSlotSettings.ActiveSource(s);
+            var left=FinderPreviewLeft(s,work,source,palette);
+            var right=FinderPreviewRight(s,work,palette);
+            var positions=MayFinderCapsulePlacement.Place(island,work,Measure(left,work.Size),Measure(right,work.Size));
+            if(source!="Hidden")CardPart(canvas,left,positions.Traffic,"MayFinder");
+            if(s.MayFinderRightCapsuleEnabled)CardPart(canvas,right,positions.Tools,"MayFinder");
+        }
         var display=CardDisplay(canvas);
         foreach(var pin in FinderPreviewPins(s,display,[display]))
             CardPart(canvas,ExamplePin(s,pin.Id),pin.Bounds.TopLeft,"MayFinder");

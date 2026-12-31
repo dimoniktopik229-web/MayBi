@@ -25,6 +25,10 @@ internal sealed partial class MayFinderDisplay : IDisposable
         NativeMode? Read(string device);
         IEnumerable<NativeMode> Enumerate(string device);
         int Change(string device,NativeMode mode,int flags);
+        // Null leaves the screen list and the colour state to Windows.
+        MayFinderDisplayMonitor[]? Screens()=>null;
+        MayFinderColorState? Color(string device)=>null;
+        string? SetColor(string device,bool enabled)=>null;
     }
     private sealed class ModeApi : IModeApi
     {
@@ -46,6 +50,7 @@ internal sealed partial class MayFinderDisplay : IDisposable
     internal MayFinderDisplayMonitor[] Snapshot()
     {
         if(diagnostics)return [new("fixture-display-1","Экран 1",true,0,0,2560,1440,125),new("fixture-display-2","Экран 2",false,2560,0,1920,1080,100)];
+        if(api.Screens() is {} screens)return screens;
         return System.Windows.Forms.Screen.AllScreens.Select((screen,index)=>
         {
             var mode=api.Read(screen.DeviceName);var bounds=screen.Bounds;

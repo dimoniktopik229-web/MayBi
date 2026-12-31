@@ -87,7 +87,7 @@ internal sealed partial class MayBiTools
     internal bool ApplyModeProfile(string id,bool manual=true)
     {
         var s=App.Settings;var profile=s.ModeProfiles.FirstOrDefault(p=>p.Id==id);if(profile==null)return false;
-        profile.Values.ApplyWithUndo(s);s.ActiveModeProfile=id;
+        profile.TurnOn(s,manual);
         if(manual)ManualModeOverride();App.ChangeSettings();modeStatus=Localization.Text("Profile applied")+": "+Localization.Text(id);RecordLocalActivity("profile-applied");RaiseChanged();return true;
     }
     internal bool SetVideoMode(bool enabled,bool manual=true)
@@ -134,7 +134,7 @@ internal sealed partial class MayBiTools
         "tools-profiles"=>ModeProfilesPage(navigation,!settingsPresentation,draft,stage),"tools-contrast"=>ModeContrastPage(navigation,!settingsPresentation,draft,stage),"tools-context"=>ModeContextPage(draft,stage),"tools-video"=>ModeVideoPage(navigation,settingsPresentation,draft,stage),
         "tools-rules"=>ModeRulesPage(navigation,!settingsPresentation,draft,stage),"tools-audio-profiles"=>ModeAudioPage(navigation,!settingsPresentation,draft,stage),"tools-pet-editor"=>ModePetPage(navigation,settingsPresentation,draft,stage),"tools-context-timers"=>ModeTimersPage(),_=>null
     };
-    private void ModeSave(Settings settings,Action? stage){settings.NormalizeModeFeatures();if(stage!=null){stage();return;}App.ChangeSettings();RaiseChanged();}
+    private void ModeSave(Settings settings,Action? stage,bool dragged=false){settings.NormalizeModeFeatures();if(stage!=null){stage();return;}if(dragged)App.ChangeSettingsSoon();else App.ChangeSettings();RaiseChanged();}
     private static TextBlock ModeLabel(string text,bool muted=false)=>ToolText(Localization.Text(text),12,muted);
     private static CheckBox ModeCheck(string label,bool value,Action<bool> change)=>DesktopCheck(label,value,change);
     private static ComboBox ModeChoice(string name,string[] ids,string[] labels,string value,Action<string> change,bool authoredLabels=true)
@@ -163,7 +163,7 @@ internal sealed partial class MayBiTools
         group.Children.Add(SecondaryRow(compact,2,150,
             SecondaryField("Ambient motion",ModeChoice("Ambient motion",["Still","Breathe","Drift"],["No light movement","Breathing light","Drifting light"],v.AmbientMotion,x=>{v.AmbientMotion=x;ModeSave(s,stage);})),
             SecondaryField("Performance",ModeChoice("Performance",["Auto","Hemat","Maksimal"],["Auto","Power saving","Maximum"],v.Performance,x=>{v.Performance=x;ModeSave(s,stage);}))));
-        group.Children.Add(SecondaryRow(compact,ToolButton("Apply profile",()=>{if(draft==null)ApplyModeProfile(profile.Id);else{profile.Values.ApplyWithUndo(s);s.ActiveModeProfile=profile.Id;PauseRules(s);ModeSave(s,stage);}Navigate(navigation,"tools-profiles");}),
+        group.Children.Add(SecondaryRow(compact,ToolButton("Apply profile",()=>{if(draft==null)ApplyModeProfile(profile.Id);else{profile.TurnOn(s);PauseRules(s);ModeSave(s,stage);}Navigate(navigation,"tools-profiles");}),
             ToolButton("Save current settings to this profile",()=>{profile.Values=ModeSnapshot.Capture(s);ModeSave(s,stage);Navigate(navigation,"tools-profiles");})));p.Children.Add(group);
         if(s.PreviousModeSnapshot is {} previous)p.Children.Add(ToolButton("Restore previous settings",()=>{var current=ModeSnapshot.Capture(s);previous.Apply(s);s.PreviousModeSnapshot=current;s.ActiveModeProfile="";PauseRules(s);ModeSave(s,stage);Navigate(navigation,"tools-profiles");}));
         p.Children.Add(ModeLabel("Manual changes pause local rules for 30 minutes.",true));ModeStatus(p);return p;
@@ -174,7 +174,7 @@ internal sealed partial class MayBiTools
         var p=new StackPanel();p.Children.Add(ModeLabel("Auto checks a few pixels beside the island after foreground or reveal changes. No images are stored. Custom colors and power saving keep their material.",true));
         p.Children.Add(ModeLabel("Nearby pixels are an estimate. If sampling is unavailable, Auto uses a neutral material contrast fallback.",true));
         p.Children.Add(ModeChoice("Contrast",["Off","Auto","Strong","Manual"],["Off","Auto","More contrast","Manual"],s.AdaptiveContrast,v=>{s.AdaptiveContrast=v;ModeSave(s,stage);}));
-        ModeSlider(p,"Minimum material opacity",s.ManualContrastOpacity,.2,1,v=>{s.ManualContrastOpacity=v;ModeSave(s,stage);},true,compact);return p;
+        ModeSlider(p,"Minimum material opacity",s.ManualContrastOpacity,.2,1,v=>{s.ManualContrastOpacity=v;ModeSave(s,stage,true);},true,compact);return p;
     }
     private FrameworkElement ModeContextPage(Settings? draft,Action? stage)
     {
@@ -208,7 +208,12 @@ internal sealed partial class MayBiTools
             var name=UI.Input("Rule name",rule.Name);name.MaxLength=60;name.LostKeyboardFocus+=(_,_)=>{rule.Name=name.Text;ModeSave(s,stage);};group.Children.Add(name);
             var enabled=ModeCheck("Rule enabled",rule.Enabled,v=>{if(rule.Enabled!=v){rule.Enabled=v;ModeSave(s,stage);}});
             var invalid=ModeLabel("Invalid application path or time. This rule is disabled.",true);
-            void RefreshValidation(){bool valid=LocalRulePolicy.Valid(rule);enabled.IsEnabled=valid;enabled.IsChecked=rule.Enabled;invalid.Visibility=valid?Visibility.Collapsed:Visibility.Visible;}
+            var gone=ModeLabel("",true);
+            void RefreshValidation()
+            {
+                enabled.IsEnabled=LocalRulePolicy.Ready(s,rule);enabled.IsChecked=rule.Enabled;invalid.Visibility=LocalRulePolicy.Valid(rule)?Visibility.Collapsed:Visibility.Visible;
+                string? missing=LocalRulePolicy.MissingTarget(s,rule);gone.Text=missing==null?"":Localization.Text(missing);gone.Visibility=missing==null?Visibility.Collapsed:Visibility.Visible;
+            }
             group.Children.Add(enabled);
             group.Children.Add(ModeLabel("Exact foreground application; empty means any app",true));
             var path=UI.Input("Application path",rule.ForegroundPath);path.LostKeyboardFocus+=(_,_)=>{rule.ForegroundPath=path.Text.Trim();ModeSave(s,stage);RefreshValidation();};group.Children.Add(path);
@@ -219,23 +224,19 @@ internal sealed partial class MayBiTools
             var powerChoice=ModeChoice("Power condition",["Any","AC","Battery"],["Any power source","Connected to power","On battery"],rule.Power,v=>{rule.Power=v;ModeSave(s,stage);});
             var actionChoice=ModeChoice("Rule action",["Profile","Audio","VideoOn","VideoOff"],["Apply MayBi profile","Apply audio profile","Cinema mode on","Cinema mode off"],rule.Action,v=>{rule.Action=v;rule.Target=v=="Audio"?s.LocalAudioProfiles.FirstOrDefault()?.Id??"":"Work";ModeSave(s,stage);Navigate(navigation,"tools-rules");});
             group.Children.Add(compact?SecondaryRow(true,2,154,SecondaryField("Power condition",powerChoice),SecondaryField("Rule action",actionChoice)):SecondaryRow(false,powerChoice,actionChoice));
-            if(rule.Action=="Profile")group.Children.Add(ModeChoice("Profile",ModeProfile.Ids,ModeProfile.Ids,rule.Target,v=>{rule.Target=v;ModeSave(s,stage);}));
+            if(rule.Action=="Profile")group.Children.Add(ModeChoice("Profile",ModeProfile.Ids,ModeProfile.Ids,rule.Target,v=>{rule.Target=v;ModeSave(s,stage);RefreshValidation();}));
             if(rule.Action=="Audio")
             {
                 var profiles=s.LocalAudioProfiles.ToArray();
                 if(profiles.Length>0)
                 {
                     group.Children.Add(ModeLabel("Audio profile"));
-                    var choice=ModeChoice("Audio profile",profiles.Select(x=>x.Id).ToArray(),profiles.Select(x=>x.Name).ToArray(),rule.Target,v=>{rule.Target=v;ModeSave(s,stage);},authoredLabels:false);
-                    var unavailable=ModeLabel("Unavailable",true);
-                    unavailable.Visibility=choice.SelectedIndex<0?Visibility.Visible:Visibility.Collapsed;
-                    choice.SelectionChanged+=(_,_)=>unavailable.Visibility=choice.SelectedIndex<0?Visibility.Visible:Visibility.Collapsed;
-                    group.Children.Add(unavailable);
+                    var choice=ModeChoice("Audio profile",profiles.Select(x=>x.Id).ToArray(),profiles.Select(x=>x.Name).ToArray(),rule.Target,v=>{rule.Target=v;ModeSave(s,stage);RefreshValidation();},authoredLabels:false);
                     group.Children.Add(choice);
                 }
-                else group.Children.Add(ModeLabel("Save an audio profile first.",true));
             }
-            ModeSlider(group,"Cooldown seconds",rule.CooldownSeconds,30,Math.Max(3600,rule.CooldownSeconds),v=>{rule.CooldownSeconds=(int)v;ModeSave(s,stage);},compact:compact);
+            group.Children.Add(gone);
+            ModeSlider(group,"Cooldown seconds",rule.CooldownSeconds,30,Math.Max(3600,rule.CooldownSeconds),v=>{rule.CooldownSeconds=(int)v;ModeSave(s,stage,true);},compact:compact);
             group.Children.Add(invalid);RefreshValidation();
             group.Children.Add(ToolButton("Delete rule",()=>{s.LocalModeRules.Remove(rule);if(draft==null)modeRuleState.Remove(rule.Id);ModeSave(s,stage);Navigate(navigation,"tools-rules");}));p.Children.Add(group);
         }
@@ -263,7 +264,7 @@ internal sealed partial class MayBiTools
             foreach(var app in profile.Apps.ToArray())
             {
                 group.Children.Add(UI.Text(Path.GetFileNameWithoutExtension(app.Path),12,MayFinderAppearance.Ink));
-                ModeSlider(group,"App volume",app.Volume,0,1,v=>{app.Volume=v;ModeSave(s,stage);},true,compact);
+                ModeSlider(group,"App volume",app.Volume,0,1,v=>{app.Volume=v;ModeSave(s,stage,true);},true,compact);
                 group.Children.Add(SecondaryRow(compact,ModeCheck("Muted",app.Muted,v=>{app.Muted=v;ModeSave(s,stage);}),ToolButton("Remove app from profile",()=>{profile.Apps.Remove(app);ModeSave(s,stage);Navigate(navigation,"tools-audio-profiles");})));
             }
             group.Children.Add(SecondaryRow(compact,ToolButton("Apply audio profile",()=>{ApplyAudioProfile(profile);Navigate(navigation,"tools-audio-profiles");}),ToolButton("Delete audio profile",()=>{s.LocalAudioProfiles.Remove(profile);ModeSave(s,stage);Navigate(navigation,"tools-audio-profiles");})));p.Children.Add(group);

@@ -18,6 +18,7 @@ public sealed partial class SettingsWindow : StableWindow
     private readonly ResourceDictionary settingsMainChrome;
     private Settings Draft=>comparingSaved?app.Settings:settingsDraft.Working;
     private bool draftPending;
+    private readonly DraftCheck draftCheck;
     private readonly Button applyDraft=UI.CaptionButton("Apply changes",()=>{},true);
     private readonly Button discardDraft=UI.CaptionButton("Discard changes",()=>{});
     private readonly StackPanel page=new(){Margin=new(28,20,28,28)};
@@ -61,7 +62,7 @@ public sealed partial class SettingsWindow : StableWindow
     private readonly TextBlock frameStatus=UI.Caption("",11,UI.Muted);
     public SettingsWindow(App app)
     {
-        this.app=app;settingsDraft=new(app.Settings);savedSettings=System.Text.Json.JsonSerializer.SerializeToElement(app.Settings);UI.LocalizedName(status,"Settings status");Accessibility.Live(status);Title=Localization.Text("MayBi · Settings");Width=PreferredSettingsWidth;Height=750;MinWidth=MinimumSettingsWidth;MinHeight=300;WindowStartupLocation=WindowStartupLocation.Manual;
+        this.app=app;settingsDraft=new(app.Settings);draftCheck=new(CheckDraft);savedSettings=System.Text.Json.JsonSerializer.SerializeToElement(app.Settings);UI.LocalizedName(status,"Settings status");Accessibility.Live(status);Title=Localization.Text("MayBi · Settings");Width=PreferredSettingsWidth;Height=750;MinWidth=MinimumSettingsWidth;MinHeight=300;WindowStartupLocation=WindowStartupLocation.Manual;
         Background=Accessibility.HighContrast?SystemColors.WindowBrush:SettingsTheme.Void;Foreground=Accessibility.HighContrast?SystemColors.WindowTextBrush:SettingsTheme.Bone;FontFamily=SettingsTheme.Body;FontSize=13;
         Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/island.ico"));
         Resources[typeof(CheckBox)]=FindResource("SettingsSwitch");
@@ -250,6 +251,7 @@ public sealed partial class SettingsWindow : StableWindow
     }
     private void CommitSettings()
     {
+        draftCheck.Finish();
         if(!draftPending)return;
         if(!app.ConfirmExplorerReplacement(this, Draft.ExplorerReplacementEnabled)) return;
         try
@@ -276,11 +278,12 @@ public sealed partial class SettingsWindow : StableWindow
         Navigate(current);
         SetSaveFeedback("Draft discarded.");
     }
-    private void UpdateDraftActions()
+    private void UpdateDraftActions(SettingsDraft.Change[]? changes=null)
     {
+        draftCheck.Cancel();
         applyDraft.IsEnabled=draftPending;
         discardDraft.IsEnabled=draftPending;
-        UpdateChangesPill();
+        UpdateChangesPill(changes);
     }
     private void SetSaveFeedback(string text,bool error=false)
     {
@@ -313,16 +316,23 @@ public sealed partial class SettingsWindow : StableWindow
         RefreshSelectedSetting();
         RequestDesktopOverviewRefresh();
         ShortcutDraftChanged?.Invoke();
-        if(!settingsDraft.IsDirty)
+        // Until the check runs, the draft counts as changed: nothing may take it for saved.
+        if(!draftCheck.Request())draftPending=true;
+    }
+    private void CheckDraft()
+    {
+        var changes=settingsDraft.Changes().ToArray();
+        if(changes.Length==0)
         {
-            draftPending=false;
-            UpdateDraftActions();
+            draftPending=false;settingsDraft.ReturnPoint=null;
+            UpdateDraftActions(changes);
             SetSaveFeedback("No unapplied changes");
             return;
         }
-        if(draftPending){UpdateChangesPill();return;}
+        bool announced=applyDraft.IsEnabled;
         draftPending=true;
-        UpdateDraftActions();
+        UpdateDraftActions(changes);
+        if(announced)return;
         saveIndicator.Fill=SettingsTheme.Quiet;
         Accessibility.Announce(status,Localization.Text("Unapplied changes"));
     }
@@ -565,7 +575,7 @@ public sealed partial class SettingsWindow : StableWindow
         statistics.ToolTip=Localization.Text("Animations follow the Windows compositor. Actual FPS depends on your display and GPU load.");
         page.Children.Add(Section("Animation performance",performance,statistics));
     }
-    private void UpdateFrameStatus(){if(!IsVisible || WindowState==WindowState.Minimized)return;if(frameStatus.IsVisible)Motion.Text(frameStatus,Localization.Text(FrameTelemetry.Status));if((app.CurrentUpdate&RuntimeChange.Settings)!=0)Motion.Text(brightnessState,Localization.Text(app.BrightnessStatus));if((app.CurrentUpdate&(RuntimeChange.Media|RuntimeChange.Audio))!=0)RefreshLivePreviewData();if(IsVisible && WindowState!=WindowState.Minimized && (app.CurrentUpdate&(RuntimeChange.Clock|RuntimeChange.Audio|RuntimeChange.System|RuntimeChange.Countdown))!=0)foreach(var frame in previewFrames)frame(previewClock.Elapsed.TotalSeconds);SyncPreviewRendering();}
+    private void UpdateFrameStatus(){if(!IsVisible || WindowState==WindowState.Minimized)return;if(frameStatus.IsVisible)Motion.Text(frameStatus,Localization.Text(FrameTelemetry.Status));if((app.CurrentUpdate&RuntimeChange.Settings)!=0){Motion.Text(brightnessState,Localization.Text(app.BrightnessStatus));ShowBrightnessState();}if((app.CurrentUpdate&(RuntimeChange.Media|RuntimeChange.Audio))!=0)RefreshLivePreviewData();if(IsVisible && WindowState!=WindowState.Minimized && (app.CurrentUpdate&(RuntimeChange.Clock|RuntimeChange.Audio|RuntimeChange.System|RuntimeChange.Countdown))!=0)foreach(var frame in previewFrames)frame(previewClock.Elapsed.TotalSeconds);SyncPreviewRendering();}
     private void Interactions()
     {
         var s=Draft;

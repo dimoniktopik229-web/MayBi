@@ -20,10 +20,12 @@ internal sealed class WeatherArtwork : FrameworkElement
         >=2=>"overcast",
         _=>"sun"
     };
-    private static BitmapSource Artwork(string name)
+    internal static BitmapSource Artwork(string name)
     {
         if(images.TryGetValue(name,out var saved))return saved;
         var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;
+        // The files are 1254 px; the largest view is 132 units wide, so 640 px still covers 300% scaling at a quarter of the memory.
+        image.DecodePixelWidth=640;
         image.UriSource=new Uri("pack://application:,,,/Assets/VisualPreviews/weather-"+name+".png");image.EndInit();image.Freeze();
         // The original transparent assets have differently sized margins. Trim
         // their empty area once so heroes and forecast glyphs share a visual scale.

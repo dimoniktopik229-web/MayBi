@@ -38,7 +38,8 @@ internal sealed partial class MayDockLibraryWindow
     private void QueueMoreResults()
     {
         if(moreResults==null||moreTimer==null)return;
-        moreRevision++;
+        // The rows of the previous words stay painted for the short wait but open nothing any more.
+        moreRevision++;moreResults.IsHitTestVisible=false;
         if(!Filtering||!app.Settings.MayDockLibrarySearchMore||coordinator.Fixture){moreTimer.Stop();moreResults.Visibility=Visibility.Collapsed;return;}
         moreTimer.Stop();moreTimer.Start();
     }
@@ -51,7 +52,10 @@ internal sealed partial class MayDockLibraryWindow
         try
         {
             settings=MayDockLibraryWideSearch.MatchSettings(MayDockLibraryWideSearch.SettingsIndex(),query,MoreSettings);
-            var paths=await MayDockLibraryWideSearch.Files();
+            var reading=MayDockLibraryWideSearch.Files();
+            // The first look through the folders takes a while: the previous answer must not stand there meanwhile.
+            if(!reading.IsCompleted)moreResults.Visibility=Visibility.Collapsed;
+            var paths=await reading;
             if(revision!=moreRevision||closed)return;
             found=await System.Threading.Tasks.Task.Run(()=>MayDockLibraryWideSearch.MatchFiles(paths,query,MoreFiles));
         }
@@ -65,7 +69,7 @@ internal sealed partial class MayDockLibraryWindow
         // With one column only, let it use the whole strip.
         Grid.SetColumnSpan(moreSettingsColumn,found.Count==0?3:1);
         Grid.SetColumn(moreFilesColumn,settings.Count==0?0:2);Grid.SetColumnSpan(moreFilesColumn,settings.Count==0?3:1);
-        moreResults.Visibility=any?Visibility.Visible:Visibility.Collapsed;
+        moreResults.Visibility=any?Visibility.Visible:Visibility.Collapsed;moreResults.IsHitTestVisible=true;
     }
 
     private static void FillMore(StackPanel column,string heading,IEnumerable<FrameworkElement> rows)
@@ -75,8 +79,12 @@ internal sealed partial class MayDockLibraryWindow
         foreach(var row in rows)column.Children.Add(row);
     }
 
+    // A row belongs to the words it was found for: mouse, keyboard and menu do nothing after they changed.
+    internal static Action ForRevision(Func<int> revision,Action act){int mine=revision();return ()=>{if(revision()==mine)act();};}
+
     private Button MoreRow(string title,string detail,string glyph,Action open,Action? reveal)
     {
+        open=ForRevision(()=>moreRevision,open);if(reveal!=null)reveal=ForRevision(()=>moreRevision,reveal);
         var button=ButtonFrame(title,false);button.Height=40;button.Margin=new(0,1,0,1);button.HorizontalAlignment=HorizontalAlignment.Stretch;button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         var line=new Grid{Margin=new(8,0,8,0),VerticalAlignment=VerticalAlignment.Center};
         line.ColumnDefinitions.Add(new(){Width=GridLength.Auto});line.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});

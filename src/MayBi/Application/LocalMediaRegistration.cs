@@ -166,7 +166,7 @@ internal static class LocalMediaRegistration
         if (DiagnosticInvocation) return;
         _ = System.Threading.Tasks.Task.Run(() =>
         {
-            try { new MediaLibraryCatalog(MediaDataDirectory()).MarkPlayed(path); }
+            try { new MediaLibraryCatalog(MediaDataDirectory()).MarkPlayed(path).GetAwaiter().GetResult(); }
             catch (Exception error) when (IsRegistryFailure(error) || error is InvalidOperationException or ArgumentException) { }
         });
     }

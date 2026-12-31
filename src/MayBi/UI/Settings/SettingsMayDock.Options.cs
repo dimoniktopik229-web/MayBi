@@ -9,13 +9,10 @@ public sealed partial class SettingsWindow
     private StackPanel MayDockAdvancedOptions(IMayDockSurfaceSettings s)
     {
         var options=new StackPanel();
-        options.Children.Add(UI.Caption("The selected screen edge chooses the dock orientation automatically.",11,UI.Muted));
         AddSlider(options,"Dock horizontal offset",s.MayDockOffsetX,-2000,2000,v=>s.MayDockOffsetX=(int)v," px",5);
         AddSlider(options,"Dock vertical offset",s.MayDockOffsetY,-2000,2000,v=>s.MayDockOffsetY=(int)v," px",5);
         AddSlider(options,"Dock screen zone",s.MayDockZonePercent,20,100,v=>s.MayDockZonePercent=(int)v,"%",5);
-        options.Children.Add(UI.Caption("The dock stays inside this portion of the screen. Long docks scroll.",11,UI.Muted));
         options.Children.Add(Check("Segmented dock",s.MayDockSegmented,v=>s.MayDockSegmented=v));
-        options.Children.Add(UI.Caption("Separators divide the rail into independent glass sections.",11,UI.Muted));
         AddSlider(options,"Separator and gap size",s.MayDockSeparatorSize,4,60,v=>s.MayDockSeparatorSize=(int)v," px",2);
         AddSlider(options,"Pinned section icon size",s.MayDockPinnedSizePercent,65,100,v=>s.MayDockPinnedSizePercent=(int)v,"%",5);
         AddSlider(options,"Running section icon size",s.MayDockRunningSizePercent,65,100,v=>s.MayDockRunningSizePercent=(int)v,"%",5);

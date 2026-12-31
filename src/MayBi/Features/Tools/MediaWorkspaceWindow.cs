@@ -107,7 +107,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         PreviewKeyDown += HandleKeys;
         Activated += (_, _) =>
         {
-            try { catalog.Refresh(); RenderLibrary(); }
+            try { catalog.Refresh(); FollowCatalog(); RenderLibrary(); }
             catch (Exception error) when (StorageError(error)) { ShowStorageError(); }
         };
         void Repaint() { MediaPalette.Dress(playbackOptions); RenderLibrary(); }
@@ -119,6 +119,9 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
             lifetime.Cancel();
             DisposePlayback();
             lifetime.Dispose();
+            // The library runs in a process of its own that ends with this window.
+            try { catalog.FinishPlayed(); }
+            catch (Exception error) when (StorageError(error)) { (Application.Current as App)?.Store?.Log(error); }
         };
         AllowDrop = true;
         DragOver += (_, e) =>
@@ -323,7 +326,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
             if (selectedList != null)
             {
                 listTools.Children.Add(Command("Back to playlists", null, () => { playlistId = null; RenderLibrary(); }));
-                listTools.Children.Add(Command("Play playlist", "play", () => PlaySequence(selectedList.Paths)));
+                listTools.Children.Add(Command("Play playlist", "play", () => PlaySequence(MediaPlaybackOrder.Source.Playlist, selectedList.Id, selectedList.Paths)));
                 listTools.Children.Add(Command("Rename playlist…", null, () => RenamePlaylist(selectedList.Id, selectedList.Name)));
                 listTools.Children.Add(Command("Delete playlist", "trash", () => RunCatalog(() => { catalog.DeletePlaylist(selectedList.Id); playlistId = null; })));
             }
@@ -345,7 +348,7 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         else if (page == Section.Queue)
         {
             var tools = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-            tools.Children.Add(Command("Play queue", "play", () => PlaySequence(catalog.Queue)));
+            tools.Children.Add(Command("Play queue", "play", () => PlaySequence(MediaPlaybackOrder.Source.Queue, null, catalog.Queue)));
             tools.Children.Add(Command("Clear queue", "trash", () => RunCatalog(() => catalog.SetQueue(Array.Empty<string>()))));
             rows.Children.Add(tools);
         }
@@ -495,9 +498,11 @@ internal sealed partial class MediaWorkspaceWindow : StableWindow
         if (playingPath == null) LoadMedia(filtered[0], preferences.LocalMediaAutoPlay);
     }
 
+    private void FollowCatalog() => order.Follow(catalog.Queue, catalog.Playlists, playingPath);
+
     private void RunCatalog(Action update)
     {
-        try { update(); status.Text = ""; RenderLibrary(); }
+        try { update(); FollowCatalog(); status.Text = ""; RenderLibrary(); }
         catch (Exception error) when (StorageError(error)) { ShowStorageError(); }
     }
 

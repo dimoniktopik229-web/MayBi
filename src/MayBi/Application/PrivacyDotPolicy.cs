@@ -35,11 +35,19 @@ internal static class PrivacyDotPolicy
         return name.Equals("MayBi",StringComparison.OrdinalIgnoreCase)?"MayBi":name;
     }
 
-    internal static DeviceUser[] Active(IEnumerable<DeviceUsage> samples,bool microphone)
-        =>samples.Where(x=>x.Start>0&&x.Stop==0&&(x.Camera||microphone)&&!string.IsNullOrWhiteSpace(x.Key))
+    // Windows writes the stop time only when an app lets go of the device. An app that crashed can leave an open
+    // record behind, so an open record also needs a program that can be using it ("alive").
+    internal static DeviceUser[] Active(IEnumerable<DeviceUsage> samples,bool microphone,Func<DeviceUsage,bool>? alive=null)
+        =>samples.Where(x=>x.Start>0&&x.Stop==0&&(x.Camera||microphone)&&!string.IsNullOrWhiteSpace(x.Key)&&(alive?.Invoke(x)??true))
             .GroupBy(x=>x.Key,StringComparer.OrdinalIgnoreCase)
             .Select(group=>new DeviceUser(Name(group.Key),group.Any(x=>x.Camera),group.Any(x=>!x.Camera),group.Key))
             .Where(x=>x.Name.Length>0).OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase).ToArray();
+
+    // Start times are UTC file times. Null instead of the list, or of one start, means that Windows did not say: then
+    // the device counts as in use, because a dot too long is better than a camera nobody is told about.
+    private const long Slack=5*TimeSpan.TicksPerSecond;
+    internal static bool Alive(long usageStart,long bootTime,IReadOnlyCollection<long?>? processStarts)
+        =>usageStart>=bootTime-60*TimeSpan.TicksPerSecond&&(processStarts==null||processStarts.Any(start=>start is not {} created||created<=usageStart+Slack));
 
     internal static Color ColorFor(bool camera)
         =>FrameGlowPresets.ParseColor(FrameGlowPresets.Find(camera?"Mint":"Sunset").Colors[0])!.Value;

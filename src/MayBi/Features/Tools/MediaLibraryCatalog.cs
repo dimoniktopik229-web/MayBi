@@ -30,7 +30,13 @@ internal sealed class MediaLibraryCatalog
     private const int MaxScanEntries = 100000;
     private const int MaxScanDirectories = 10000;
     private const int MaxScanDepth = 64;
-    private readonly object gate = new();
+    // gate guards what is in memory and is never held while the disk or another process is waited for; writer comes first.
+    private readonly object writer = new(), gate = new();
+    // Plays that are not in the file yet, by path. They already count in memory.
+    private readonly Dictionary<string, DateTimeOffset> played = new(StringComparer.OrdinalIgnoreCase);
+    internal TimeSpan PlayedPatience { get; set; } = TimeSpan.FromSeconds(10);
+    private Task writingPlayed = Task.CompletedTask;
+    private bool playedRunning;
     private readonly string directory;
     private readonly string documentPath;
     private CatalogDocument current = new();
@@ -69,15 +75,15 @@ internal sealed class MediaLibraryCatalog
     // Call when activating the workspace to pick up changes from another process.
     internal void Refresh()
     {
-        lock (gate)
+        lock (writer)
         {
             try
             {
-                if (!Directory.Exists(directory)) { current = new(); return; }
+                if (!Directory.Exists(directory)) { Publish(new()); return; }
                 // Readers share the lease: Windows may otherwise refuse to rotate the previous
                 // backup while another process is still reading that file after replacement.
                 using var lease = AcquireLease(CancellationToken.None);
-                current = ReadDocument();
+                Publish(ReadDocument());
             }
             catch (Exception ex) when (IsStorageFailure(ex)) { throw StorageError(); }
         }
@@ -94,22 +100,55 @@ internal sealed class MediaLibraryCatalog
         Mutate(document => AddItems(document, added));
     }
 
-    internal void MarkPlayed(string path)
+    // Starting and resuming must not wait for the disk: the time counts at once, and one background step writes it.
+    // Plays that come while it waits join it. The task fails when the file could not be written for good.
+    internal Task MarkPlayed(string path)
     {
         string? normalized = NormalizePath(path);
-        if (normalized == null) return;
-        Mutate(document =>
+        if (normalized == null) return Task.CompletedTask;
+        lock (gate)
         {
-            int index = document.Items.FindIndex(item => SamePath(item.Path, normalized));
-            if (index < 0)
-            {
-                if (!File.Exists(normalized)) return;
-                EnsureCapacity(document.Items.Count, 1, MaxItems);
-                document.Items.Add(new(normalized, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
-            }
-            else document.Items[index] = document.Items[index] with { PlayedAt = DateTimeOffset.UtcNow };
-        });
+            played[normalized] = DateTimeOffset.UtcNow;
+            ShowPlayed(current);
+            if (playedRunning) return writingPlayed;
+            playedRunning = true;
+            return writingPlayed = Task.Run(WritePlayed);
+        }
     }
+
+    private async Task WritePlayed()
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            lock (gate) if (played.Count == 0) { playedRunning = false; return; }
+            // One try at a time: an edit from the window must not queue behind a long wait here.
+            try { Mutate(_ => { }, patience: 0); }
+            catch (Exception ex)
+            {
+                if (IsStorageFailure(ex) && elapsed.Elapsed < PlayedPatience) { await Task.Delay(100).ConfigureAwait(false); continue; }
+                // What is not written stays noted: the next play or edit takes it along.
+                lock (gate) playedRunning = false;
+                throw;
+            }
+        }
+    }
+
+    // The last chance before the window goes away.
+    internal void FinishPlayed()
+    {
+        lock (gate) if (played.Count == 0) return;
+        Mutate(_ => { });
+    }
+
+    private void ShowPlayed(CatalogDocument document)
+    {
+        foreach (var (path, time) in played)
+            if (document.Items.FindIndex(item => SamePath(item.Path, path)) is >= 0 and var index && !(document.Items[index].PlayedAt > time))
+                document.Items[index] = document.Items[index] with { PlayedAt = time };
+    }
+
+    private void Publish(CatalogDocument document) { lock (gate) { ShowPlayed(document); current = document; } }
 
     internal void Remove(string path)
     {
@@ -267,25 +306,32 @@ internal sealed class MediaLibraryCatalog
         }
     }
 
-    private void Mutate(Action<CatalogDocument> change, CancellationToken cancellation = default)
+    private void Mutate(Action<CatalogDocument> change, CancellationToken cancellation = default, int patience = 2000)
     {
-        lock (gate)
+        lock (writer)
         {
             try
             {
                 cancellation.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(directory);
-                using var lease = AcquireLease(cancellation);
+                using var lease = AcquireLease(cancellation, patience);
                 var next = ReadDocument();
+                KeyValuePair<string, DateTimeOffset>[] plays;
+                lock (gate) plays = played.ToArray();
+                // Before the change: a file that is being removed must not come back through its last play.
+                foreach (var (path, time) in plays)
+                    if (!next.Items.Exists(item => SamePath(item.Path, path)) && next.Items.Count < MaxItems && File.Exists(path)) next.Items.Add(new(path, time, time));
+                lock (gate) ShowPlayed(next);
                 change(next);
                 WriteDocument(next);
-                current = next;
+                lock (gate) foreach (var play in plays) ((ICollection<KeyValuePair<string, DateTimeOffset>>)played).Remove(play);
+                Publish(next);
             }
             catch (Exception ex) when (IsStorageFailure(ex)) { throw StorageError(); }
         }
     }
 
-    private FileStream AcquireLease(CancellationToken cancellation)
+    private FileStream AcquireLease(CancellationToken cancellation, int patience = 2000)
     {
         var elapsed = Stopwatch.StartNew();
         string file = Path.Combine(directory, ".media-library.lock");
@@ -297,7 +343,7 @@ internal sealed class MediaLibraryCatalog
                 CheckRegularFile(file);
                 return new(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException ex) when (ex is not CatalogStorageException && elapsed.ElapsedMilliseconds < 2000)
+            catch (IOException ex) when (ex is not CatalogStorageException && elapsed.ElapsedMilliseconds < patience)
             {
                 if (cancellation.WaitHandle.WaitOne(25)) cancellation.ThrowIfCancellationRequested();
             }

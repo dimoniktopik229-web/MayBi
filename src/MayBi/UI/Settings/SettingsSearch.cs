@@ -74,7 +74,7 @@ public sealed partial class SettingsWindow
         Add("Notch width","Layout","Closed island","layout-row:width","notch width resize notch notch size notch bar ширина вырез размер");
         Add("Follow playing media","Audio","Media sources","Switch to the app that starts playing","media sources automatic switch playback источник музыка автоматически");
         Add("Exclude browser media","Audio","Media sources","Exclude browser media sessions","browser chrome edge firefox media exclude браузер исключить");
-        Add("MayFinder appearance","MayFinder","MayFinder appearance","MayFinder appearance","glass dark light appearance finder внешний вид стекло светлая темная");
+        Add("MayFinder appearance","MayFinder","MayFinder appearance","MayFinder appearance","glass dark light appearance finder strip line wings plates transparency внешний вид стекло светлая темная стиль строка полоса крылья сборная прозрачность");
         foreach(var stream in new[]{"CPU","RAM","GPU","network"})Add("Pin "+stream,"MayFinder","Edge monitoring","Pin "+stream,"edge pin мониторинг закрепить "+stream);
         Add("Left capsule","MayFinder","Left capsule","Left capsule content","network focus timer media reminder downloads clipboard quiet battery weather quick actions hidden слева сеть капсула фокус таймер погода буфер заряд");
         foreach(var widget in new[]{"CPU","RAM","GPU","network","disk activity"})Add("Show "+widget+" widget","StartMenu","Start monitoring","Show "+widget+" widget","start monitoring пуск мониторинг "+widget);
@@ -501,6 +501,7 @@ public sealed partial class SettingsWindow
             if(target==null&&item.Control.Length>0&&FindNamedSetting(item) is {} shown)
             {
                 if(section!=null)ExpandSettingSection(item.Section);
+                if(current=="Wallpapers")RevealWallpaperTab(item.Section,shown);
                 ExpandAround(shown);
                 UpdateLayout();
                 SearchTarget=shown;

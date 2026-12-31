@@ -25,6 +25,7 @@ internal static partial class PanelSettingPreviewScene
     internal static FinderStage DrawFinderStage(Canvas canvas,Settings s,Rect island,Action<string> pick)
     {
         var stage=new FinderStage();
+        if(MayFinderLayout.Strip(s)){DrawStripStage(canvas,s,island);DrawFinderPins(canvas,s);return stage;}
         var palette=MayFinderAppearance.For(s);
         var work=new Rect(0,0,canvas.Width,canvas.Height);
         string source=MayFinderSlotSettings.ActiveSource(s);
@@ -40,15 +41,7 @@ internal static partial class PanelSettingPreviewScene
 
         Side(0,"left",left,positions.Traffic,leftSize,leftOn);
         Side(1,"right",right,positions.Tools,rightSize,rightOn);
-        var display=CardDisplay(canvas);
-        var pins=FinderPreviewPins(s,display,[display]);
-        var rail=pins.Where(pin=>!s.MayFinderMonitoringPositions.ContainsKey(pin.Id)).Aggregate(Rect.Empty,(area,pin)=>Rect.Union(area,pin.Bounds));
-        if(s.MayFinderMonitoringJoined&&!rail.IsEmpty)
-        {
-            var glass=MayFinderEdgeMonitoring.JoinedRailSurface(s);glass.Width=rail.Width;glass.Height=rail.Height;
-            AutomationProperties.SetAutomationId(glass,"finder-stage-backdrop");CardPart(canvas,glass,rail.TopLeft,"MayFinder");
-        }
-        foreach(var pin in pins)CardPart(canvas,ExamplePin(s,pin.Id),pin.Bounds.TopLeft,"MayFinder");
+        DrawFinderPins(canvas,s);
         return stage;
 
         void Side(int index,string id,FrameworkElement capsule,Point at,Size size,bool on)
@@ -70,6 +63,19 @@ internal static partial class PanelSettingPreviewScene
             target.MouseLeftButtonUp+=(_,args)=>{args.Handled=true;pick(id);};
             PlaceFinderVisual(canvas,target,at,1);
         }
+    }
+
+    private static void DrawFinderPins(Canvas canvas,Settings s)
+    {
+        var display=CardDisplay(canvas);
+        var pins=FinderPreviewPins(s,display,[display]);
+        var rail=pins.Where(pin=>!s.MayFinderMonitoringPositions.ContainsKey(pin.Id)).Aggregate(Rect.Empty,(area,pin)=>Rect.Union(area,pin.Bounds));
+        if(s.MayFinderMonitoringJoined&&!rail.IsEmpty)
+        {
+            var glass=MayFinderEdgeMonitoring.JoinedRailSurface(s);glass.Width=rail.Width;glass.Height=rail.Height;
+            AutomationProperties.SetAutomationId(glass,"finder-stage-backdrop");CardPart(canvas,glass,rail.TopLeft,"MayFinder");
+        }
+        foreach(var pin in pins)CardPart(canvas,ExamplePin(s,pin.Id),pin.Bounds.TopLeft,"MayFinder");
     }
 
     // A capsule hanging from the top edge of a small desktop.
@@ -170,30 +176,5 @@ internal static partial class PanelSettingPreviewScene
         if(!contrast)plate.Effect=new DropShadowEffect{BlurRadius=16,ShadowDepth=8,Direction=270,Opacity=.45};
         System.Windows.Documents.TextElement.SetFontFamily(plate,IslandMockupStyle.Font);
         return plate;
-    }
-
-    internal static Border FinderOurs(Settings s)
-    {
-        var copy=FinderSample(s);var palette=MayFinderAppearance.For(copy);var work=new Rect(0,0,900,300);
-        var row=new Canvas{Width=640,Height=200};
-        var left=FinderPreviewLeft(copy,work,"Network",palette);var right=FinderPreviewRight(copy,work,palette);
-        Size leftSize=Measure(left,work.Size),rightSize=Measure(right,work.Size);
-        var island=new Path{Data=IslandGeometry.Create(200,34,16,true),Fill=UI.Brush("#0B0C0F")};
-        PlaceFinderVisual(row,left,new(196-leftSize.Width,0),1);PlaceFinderVisual(row,island,new(220,0),1);PlaceFinderVisual(row,right,new(444,0),1);
-        PlaceFinderVisual(row,WorkWindow(2,L("Design notes"),420,170),new(110,72),1);
-        return FinderArt(116,row,.56);
-    }
-
-    internal static Border FinderNext()
-    {
-        var plan=new Canvas{Width=300,Height=116};
-        PlaceFinderVisual(plan,CardScene.Dashed(260,20,10),new(20,10),1);PlaceFinderVisual(plan,CardScene.Dashed(112,54,10),new(32,42),1);PlaceFinderVisual(plan,CardScene.Dashed(112,54,10),new(156,42),1);
-        var words=UI.Text(L("In progress¦finder"),12.5,UI.Brush("#33190D"));words.FontWeight=FontWeights.SemiBold;
-        var chip=new Border{Child=words,Background=SettingsTheme.NeutralAccent,CornerRadius=new(13),Padding=new(16,5,16,6),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        var art=FinderArt(116,plan,1);
-        ((Grid)art.Child).Children.Insert(0,new Border{Background=UI.Brush("#8C0A0E14")});
-        // Only the picture waits: the badge on it stays bright, as in the mockup.
-        ((Grid)art.Child).Children.Add(chip);
-        return art;
     }
 }
