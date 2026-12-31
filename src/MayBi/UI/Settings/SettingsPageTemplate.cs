@@ -234,6 +234,8 @@ public sealed partial class SettingsWindow
             control.HorizontalAlignment=fits?HorizontalAlignment.Right:below?HorizontalAlignment.Stretch:HorizontalAlignment.Left;
         }
         Place();layout.SizeChanged+=(_,args)=>{if(args.WidthChanged)Place();};
+        // A long explanation wraps before the slider instead of running under its track.
+        if(control is Grid)layout.SizeChanged+=(_,_)=>heading.MaxWidth=beside==true?Math.Max(0,layout.ActualWidth-control.ActualWidth-control.Margin.Left):double.PositiveInfinity;
         return layout;
     }
 
