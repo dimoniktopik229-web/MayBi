@@ -238,7 +238,7 @@ internal sealed partial class MayFinderWindow
     {
         try
         {
-            var found=await Task.Run(()=>DockWindowCatalog.Read().FirstOrDefault(w=>w.Handle==window));
+            var found=await Task.Run(()=>DockWindowCatalog.Read(window));
             if(disposed||!programTarget.Read(window,found))return;
             if(found==null){PutProgram("",null);return;}
             PutProgram(found.Name,null);

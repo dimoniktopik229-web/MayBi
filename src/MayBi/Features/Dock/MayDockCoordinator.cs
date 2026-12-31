@@ -155,7 +155,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
         // panel has no native thumbnail to reposition.
         if((type is 0x800B or 0x800C)&&(!Surfaces.Any(s=>s.IsVisible)||!windows.Any(w=>w.Handle==hwnd)))return;
         if(type==3)foreach(var session in sessions.Values)session.Stage?.ObserveForeground(Native.GetForegroundWindow());
-        Request();
+        // A move or a new title concerns one window; reading all of them up to four times a second was the dear part.
+        if(type is 0x800B or 0x800C){moved.Add(hwnd);Queue();}else Request();
     }
     internal DockWindowIdentity ObservedForegroundForDockPress()
     {
@@ -172,7 +173,10 @@ internal sealed partial class MayDockCoordinator:IDisposable
         if(foreground!=state.Foreground){foreground=state.Foreground;foreach(var session in sessions.Values){session.Stage?.ObserveForeground(foreground);session.DockReveal.Reset();session.StageReveal.Reset();}UpdateSurfaces();Request();}
         Evaluate();
     }
-    private void Request()
+    private bool readAll=true;
+    private readonly HashSet<IntPtr> moved=[];
+    private void Request(){readAll=true;Queue();}
+    private void Queue()
     {
         if(disposed||fixture||blocked||!Surfaces.Any())return;
         if(reading){dirty=true;return;}if(!debounce.IsEnabled)debounce.Start();
@@ -181,20 +185,23 @@ internal sealed partial class MayDockCoordinator:IDisposable
     {
         if(disposed||fixture||blocked||reading||!Surfaces.Any())return;
         dockGenieSnapshots.Prune(Environment.TickCount64);
+        bool all=readAll||windows.Length==0;var only=moved.ToArray();readAll=false;moved.Clear();
+        if(!all&&only.Length==0)return;
         reading=true;dirty=false;
         try
         {
-            var result=await Task.Run(DockWindowCatalog.Read);
+            var result=all?await Task.Run(DockWindowCatalog.Read):null;
+            var changed=all?null:await Task.Run(()=>only.ToDictionary(h=>h,DockWindowCatalog.Read));
             if(!disposed&&!blocked)
             {
                 // An asynchronous catalog read may straddle a window closing
                 // or minimizing. Revalidate before publishing; the queued
                 // second read then adds newly created windows and metadata.
-                windows=result.Select(DockWindowCatalog.RefreshState).OfType<DockWindow>().ToArray();ObserveLibraryForeground(visibility.Current,true);Library?.RefreshRibbon();UpdateSurfaces();Evaluate();
+                windows=(result??windows.Select(w=>changed!.TryGetValue(w.Handle,out var now)?now:w).OfType<DockWindow>()).Select(DockWindowCatalog.RefreshState).OfType<DockWindow>().ToArray();ObserveLibraryForeground(visibility.Current,true);Library?.RefreshRibbon();UpdateSurfaces();Evaluate();
             }
         }
         catch(Exception ex){if(!disposed)app.Store.Log(ex);}
-        finally{reading=false;if(dirty&&!disposed)Request();}
+        finally{reading=false;if(dirty&&!disposed)Queue();}
     }
     private async void ResolvePins()
     {
