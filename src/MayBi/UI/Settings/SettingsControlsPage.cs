@@ -430,6 +430,13 @@ public sealed partial class SettingsWindow
         return choice;
     }
 
+    // A pill that reads as a button on a card of the same tone.
+    private static Button Faced(Button button)
+    {
+        button.Background=SettingsTheme.ButtonFace;button.BorderBrush=SettingsTheme.ButtonEdge;button.HorizontalAlignment=HorizontalAlignment.Left;button.Margin=new(0,6,0,0);
+        return button;
+    }
+
     private static Button PagePill(string caption,Action action)
     {
         var button=UI.CaptionButton(caption,action);
@@ -476,6 +483,13 @@ public sealed partial class SettingsWindow
         var card=new Border{Child=body,CornerRadius=new(18),BorderThickness=new(1),BorderBrush=SettingsTheme.LineSoft,Background=SettingsTheme.Card,Padding=new(16,12,16,12),Margin=new(0,8,0,8)};
         MayFinderAppearance.Preserve(card);
         return card;
+    }
+
+    // Loose rows gathered in a panel move into a card of their own.
+    private static Border RowsCard(Panel rows)
+    {
+        var all=new UIElement[rows.Children.Count];rows.Children.CopyTo(all,0);rows.Children.Clear();
+        return PageCard(null,all);
     }
 
     internal static Border CardRow(UIElement content)=>new(){Child=content,Padding=new(2,10,0,10),Background=Brushes.Transparent};

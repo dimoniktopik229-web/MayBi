@@ -70,8 +70,9 @@ internal sealed partial class MayBiTools
     }
     private FrameworkElement PcHealthPage(ToolPageNavigation? navigation)
     {
-        var body=new StackPanel();if(navigation==null)body.Children.Add(DesktopCaption("PC status",15));
-        body.Children.Add(DesktopCaption("Uses MayBi's shared monitor. A single sample does not identify the cause of a slowdown. Temperatures depend on available sensors.",11,true));
+        // The panel around this page already says "PC status".
+        var body=new StackPanel();
+        var about=DesktopCaption("Uses MayBi's shared monitor. A single sample does not identify the cause of a slowdown. Temperatures depend on available sensors.",11,true);about.Margin=new(0,3,0,10);body.Children.Add(about);
         if(App.FinderWidgets is {} widgets)
         {
             body.Children.Add(widgets.BuildHealthView());

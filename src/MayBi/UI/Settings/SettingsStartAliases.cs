@@ -32,7 +32,7 @@ public sealed partial class SettingsWindow
         }
         phrase.TextChanged+=(_,_)=>RefreshPreview();destination.SelectionChanged+=(_,_)=>RefreshPreview();RefreshPreview();
         var status=UI.Text("",11,SettingsTheme.Quiet);Accessibility.Live(status);
-        body.Children.Add(UI.CaptionButton("Save search phrase",()=>
+        body.Children.Add(Faced(PagePill("Save search phrase",()=>
         {
             if(!StartUniversalSearch.ValidAliasPhrase(phrase.Text)||destination.SelectedIndex<0)
             {status.Text=Localization.Text("Enter a phrase and choose what it opens.");return;}
@@ -42,7 +42,7 @@ public sealed partial class SettingsWindow
             var item=new StartCommandAlias(name,choices[destination.SelectedIndex].Id);
             if(existing<0)prefs.StartCommandAliases.Add(item);else prefs.StartCommandAliases[existing]=item;
             Save();DrawAliases();status.Text=Localization.Text("Search phrase saved.");
-        }));
+        })));
         body.Children.Add(status);
         void DrawAliases()
         {

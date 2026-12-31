@@ -305,7 +305,11 @@ public sealed partial class SettingsWindow
         (brightnessState.Parent as Panel)?.Children.Remove(brightnessState);
         brightnessState.Text=Localization.Text(app.BrightnessStatus);brightnessState.TextWrapping=TextWrapping.Wrap;brightnessState.Margin=new(RowTextInset+2,0,0,8);
         var brightnessNote=new StackPanel{Children={brightnessState}};
-        var keys=WindowsIntegrationLink("volumeKeys");keys.Content=Localization.Text("Open");
+        var keys=Faced(StartPill("Open Windows integration","Open",()=>OpenSettingsSearchResult(WindowsIntegrationTarget("volumeKeys"))));keys.HorizontalAlignment=HorizontalAlignment.Right;keys.Margin=new(0);
+        // The row already carries the name; the line under it only opens the profiles.
+        var audioProfiles=LazyToolSettings("tools-audio-profiles");audioProfiles.Header=Localization.Text("Show¦rare");
+        audioProfiles.Expanded+=(_,e)=>{if(ReferenceEquals(e.OriginalSource,audioProfiles))audioProfiles.Header=Localization.Text("Hide¦rare");};
+        audioProfiles.Collapsed+=(_,e)=>{if(ReferenceEquals(e.OriginalSource,audioProfiles))audioProfiles.Header=Localization.Text("Show¦rare");};
         return new StackPanel{Children=
         {
             TaggedCard("Visualizer",PageCard("Wave¦music",
@@ -324,7 +328,7 @@ public sealed partial class SettingsWindow
                     CardRow("All hints about volume and devices¦music","",hints),brightnessNote,
                     CardRow("Volume keys¦music","Which program answers them is chosen among the Windows settings.¦music",keys),
                     CardRow("Movement on the closed island¦music","The wave, timer progress and breathing during focus.¦music",GestureSwitch("Live activity · audio, progress & focus breathing",s.LiveActivity,on=>{s.LiveActivity=on;Save();ShowMusicStage();})),
-                    CardBlock("Audio profiles","A set of volumes in one click.¦music",LazyToolSettings("tools-audio-profiles")))),
+                    CardBlock("Audio profiles","A set of volumes in one click.¦music",audioProfiles))),
                 TaggedCard("Live signal",PageCard(null,CardRow("What MayBi hears now¦music","",audioSignalWave),audioSignalState)))
         }};
     }
