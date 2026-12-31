@@ -40,6 +40,7 @@ internal sealed partial class MayBiTools
         var resolution=CaptureChoice("Maximum recording resolution", ["Source resolution", "1080p maximum", "1440p maximum", "2160p maximum"], Math.Max(0, Array.IndexOf(heights, s.CaptureMaximumHeight)), n => { s.CaptureMaximumHeight = heights[n]; CaptureKeep(); });
         p.Children.Add(SecondaryRow(true,2,160,SecondaryField("Recording quality preset",quality),SecondaryField("Video bitrate",bitrate),SecondaryField("Video codec and profile",codec),SecondaryField("Maximum recording resolution",resolution)));
         p.Children.Add(CaptureText("720p takes priority. Fixed bitrate overrides the quality preset. H.265 and AV1 are not advertised without a verified encoder.", 11, true));
+        var endpoints = new StackPanel();
         FrameworkElement Endpoint(string label, bool microphone)
         {
             var devices = new List<(string Id, string Label)> { ("", Localization.Text("Windows default device")) };
@@ -47,7 +48,7 @@ internal sealed partial class MayBiTools
             {
                 if (!App.DiagnosticMode) devices.AddRange(RecordingAudioEndpoints(microphone));
             }
-            catch (Exception ex) { p.Children.Add(CaptureText(CaptureError(ex), 11, true)); }
+            catch (Exception ex) { endpoints.Children.Add(CaptureText(CaptureError(ex), 11, true)); }
             string selected = microphone ? s.CaptureMicrophoneEndpoint : s.CaptureSystemEndpoint;
             if (selected.Length > 0 && devices.All(d => d.Id != selected)) devices.Add((selected, Localization.Text("Saved device unavailable")));
             var list = new ComboBox { ItemsSource = devices.Select(d => d.Label).ToArray(), SelectedIndex = Math.Max(0, devices.FindIndex(d => d.Id == selected)), MinHeight = 32, Margin = new(0, 3, 0, 8) };
@@ -55,10 +56,19 @@ internal sealed partial class MayBiTools
             list.SelectionChanged += (_, _) => { if (list.SelectedIndex < 0) return; if (microphone) s.CaptureMicrophoneEndpoint = devices[list.SelectedIndex].Id; else s.CaptureSystemEndpoint = devices[list.SelectedIndex].Id; CaptureSave(); };
             return SecondaryField(label,list);
         }
-        p.Children.Add(SecondaryRow(true,2,160,Endpoint("System sound output", false),Endpoint("Recording microphone", true)));
+        p.Children.Add(endpoints);
         p.Children.Add(MicrophoneProbePanel());
         p.Children.Add(CaptureText("Devices are recorded only when their sound switches above are enabled. System sound includes all apps playing on the selected output.", 11, true));
-        return new Expander { Header = Localization.Text("Advanced recording settings"), Content = p, Margin = new(0, 8, 0, 4) };
+        var advanced = new Expander { Header = Localization.Text("Advanced recording settings"), Content = p, Margin = new(0, 8, 0, 4) };
+        // Asking Windows for the sound devices takes time on the interface thread, so it waits until the section is opened.
+        bool listed = false;
+        advanced.Expanded += (_, _) =>
+        {
+            if (listed) return;
+            listed = true;
+            endpoints.Children.Add(SecondaryRow(true,2,160,Endpoint("System sound output", false),Endpoint("Recording microphone", true)));
+        };
+        return advanced;
     }
 
     // Keep mixed-mode binding inside the guarded settings call.
