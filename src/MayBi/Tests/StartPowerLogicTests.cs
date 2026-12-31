@@ -20,6 +20,38 @@ internal static class StartPowerLogicTests
                 Assert(!geometry.Bounds.IsEmpty);
             }
         });
+        test("A restart confirmation does not carry over to shut down when the update stops waiting",()=>
+        {
+            var calls=new List<StartPowerAction>();
+            using var timer=new StartPowerTimer(calls.Add,ex=>throw new Exception("Unexpected power test failure",ex));
+            using var view=new StartPowerView(timer,StartPowerAction.UpdateRestart,()=>{},new StartPowerCapabilities(true,true,true,true),confirm:true,showTimer:false);
+            view.Press();Assert(view.Armed&&calls.Count==0);
+            view.UpdatesReady(false);Assert(!view.Armed&&view.Selected==StartPowerAction.Shutdown);
+            view.Press();Assert(view.Armed&&calls.Count==0);
+        });
+        test("MayFinder strip buttons do nothing until the window in front has been read",()=>
+        {
+            var first=new DockWindow(new(11),1,@"C:\Fixture\A.exe","A","A","main",false);var second=first with{Handle=new(22),Pid=2};
+            var strip=new MayFinderStripProgram();
+            strip.Ask(first.Handle);strip.Read(first.Handle,first);Assert(strip.For(first.Handle)==first);
+            // Closed right after switching to the second window, before its name arrived.
+            Assert(strip.For(second.Handle)==null);
+            strip.Ask(second.Handle);Assert(!strip.Read(first.Handle,first)&&strip.For(second.Handle)==null);
+            strip.Read(second.Handle,second);Assert(strip.For(second.Handle)==second);
+        });
+        test("MayFinder extra strips trade places when the island moves to another monitor",()=>
+        {
+            var all=new[]{"one","two"};
+            Assert(MayFinderWindow.OtherDisplays(all,"one").SequenceEqual(new[]{"two"}));
+            Assert(MayFinderWindow.OtherDisplays(all,"two").SequenceEqual(new[]{"one"}));
+        });
+        test("MayStage forgets the leaving window's own entry after its title changed",()=>
+        {
+            var a=new DockWindow(new(31),1,@"C:\Fixture\Writer.exe","Writer","Document A","main",false);var b=a with{Handle=new(32),Title="Document B"};
+            string app=MayStagePolicy.AppIdentity(a);
+            var group=new MayStageWindowGroup();group.Members.Add(new(app,"Document A"));group.Members.Add(new(app,"Document B"));
+            Assert(MayStagePolicy.Member(group,b with{Title="Renamed"},[a])==group.Members[1]);
+        });
         test("Start power duration accepts exactly one day and rejects input outside each unit",()=>
         {
             foreach(var (unit,limit) in new[]{(StartPowerUnit.Seconds,86400),(StartPowerUnit.Minutes,1440),(StartPowerUnit.Hours,24)})

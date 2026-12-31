@@ -35,6 +35,15 @@ internal sealed record StageWindowCollection(string Id,string Name,DockWindow[] 
 
 internal static class MayStagePolicy
 {
+    // The saved entry of a window that leaves a group. Its title may have changed since it joined,
+    // so an entry another window of the group still answers to is not the one.
+    internal static MayStageGroupMember? Member(MayStageWindowGroup group,DockWindow window,IEnumerable<DockWindow> others)
+    {
+        string id=AppIdentity(window);
+        var same=group.Members.Where(m=>m.App.Equals(id,StringComparison.OrdinalIgnoreCase)).ToArray();
+        var taken=others.Where(o=>AppIdentity(o).Equals(id,StringComparison.OrdinalIgnoreCase)).Select(o=>o.Title).ToList();
+        return same.FirstOrDefault(m=>m.Caption==window.Title)??same.FirstOrDefault(m=>!taken.Contains(m.Caption))??same.FirstOrDefault();
+    }
     internal static string AppIdentity(DockWindow window)=>DockPinPolicy.Valid(window.Shortcut)?DockPinPolicy.Identity(window.Shortcut):"";
     internal static bool Private(Settings settings,DockWindow window)
         =>settings.MayStagePrivateApps.Contains(AppIdentity(window),StringComparer.OrdinalIgnoreCase);
