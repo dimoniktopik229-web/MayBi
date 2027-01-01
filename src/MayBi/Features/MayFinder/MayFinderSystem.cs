@@ -21,7 +21,7 @@ internal sealed partial class MayFinderSystem
     internal int NativeWriteCount {get;private set;}
     internal MayFinderSystem(bool diagnostics)=>Diagnostics=diagnostics;
     internal bool Write(Action action){if(Diagnostics)return false;NativeWriteCount++;action();return true;}
-    internal void Settings(string page)=>Write(()=>Process.Start(new ProcessStartInfo("ms-settings:"+page){UseShellExecute=true}));
+    internal void Settings(string page)=>Write(()=>_=App.Current?.Launch(()=>Process.Start(new ProcessStartInfo("ms-settings:"+page){UseShellExecute=true})?.Dispose()));
     internal MayFinderConnection[] Networks()
     {
         if(Diagnostics)return [new("Ethernet","192.0.2.24","Ethernet"),new("Home Wi-Fi","192.0.2.25","Wi-Fi")];
