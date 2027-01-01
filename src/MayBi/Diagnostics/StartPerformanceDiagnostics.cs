@@ -83,7 +83,7 @@ internal static class StartPerformanceDiagnostics
             for(int i=0;i<4;i++)
             {
                 openings.Add(await Measure(app.OpenRunDialog,()=>app.Windows.OfType<RunDialogWindow>().SingleOrDefault()?.IsKeyboardFocusWithin==true));
-                foreach(var window in app.Windows.OfType<RunDialogWindow>().ToArray())window.Close();
+                foreach(var window in app.Windows.OfType<RunDialogWindow>().ToArray())window.Leave();
                 await Task.Delay(400);
             }
             // Where the time goes: the parts of the window, its native window, the first drawing.

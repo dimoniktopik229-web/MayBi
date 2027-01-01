@@ -59,8 +59,20 @@ internal static class RunDialogDiagnostics
         input.Text = command;
         Click("run-dialog-run");
         check("MayBi Run closes after the synthetic command succeeds", !window.IsVisible);
+        var place = window.PointToScreen(new());
+        var kept = window;
         window = Open();
         await Task.Delay(120);
+        check("MayBi Run comes back as a fresh window, without building it again", ReferenceEquals(window, kept) && window.IsVisible && window.Opacity == 1 &&
+            input.Text == command && input.SelectedText == command && !input.IsReadOnly && !input.CanUndo && !Find<ListBox>("run-dialog-suggestions").IsVisible &&
+            !Find<TextBlock>("run-dialog-status").IsVisible && Math.Abs(window.PointToScreen(new()).X - place.X) <= 1);
+        input.Text = "left from the last time";
+        window.Leave();
+        app.ChangeSettings();
+        window = Open();
+        await Task.Delay(120);
+        input = Find<TextBox>("run-dialog-command");
+        check("MayBi Run is built again after a change of settings", !ReferenceEquals(window, kept) && window.IsVisible && input.Text == command);
         Click("run-dialog-history");
         suggestions = Find<ListBox>("run-dialog-suggestions");
         check("MayBi Run saves the simulated command at the top of history", Texts()[0] == command);
