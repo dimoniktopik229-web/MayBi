@@ -174,7 +174,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         mineMode.Drop+=(_,e)=>{if(LibraryId(e) is {} id){var item=MayDockLibraryPolicy.Find(app.Settings,id);if(item!=null)AddApplication(item);}else if(e.Data.GetData(DataFormats.FileDrop) is string[] paths)coordinator.AddPathsToLibrary(paths);e.Effects=DragDropEffects.Copy;e.Handled=true;};
         modeRow.Children.Add(mineMode);modeRow.Children.Add(allMode);
         summary=new TextBlock{Foreground=Muted,FontSize=13,VerticalAlignment=VerticalAlignment.Center,Margin=new(18,0,0,0)};modeRow.Children.Add(summary);body.Children.Add(modeRow);
-        BuildEditor();
+        editor.BorderBrush=Line;UI.LocalizedName(editor,"Library layout");
+        viewport.Children.Add(alignmentGuides);Panel.SetZIndex(alignmentGuides,8);
         libraryArea.ColumnDefinitions.Add(new(){Width=GridLength.Auto});libraryArea.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
         categories.Width=168;categoryScroll.Margin=new(0,0,24,0);categoryScroll.Content=categories;libraryArea.Children.Add(categoryScroll);
         Grid.SetColumn(viewport,1);libraryArea.Children.Add(viewport);Grid.SetRow(libraryArea,2);body.Children.Add(libraryArea);
@@ -263,7 +264,6 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     }
     private void BuildEditor()
     {
-        editor.BorderBrush=Line;UI.LocalizedName(editor,"Library layout");
         var shell=new Grid();shell.RowDefinitions.Add(new(){Height=GridLength.Auto});shell.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});editor.Child=shell;
         var header=new Grid{Margin=new(0,0,0,14)};header.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});shell.Children.Add(header);
         editorTitle.Foreground=Ink;editorTitle.FontSize=16;editorTitle.FontWeight=FontWeights.SemiBold;editorTitle.VerticalAlignment=VerticalAlignment.Center;header.Children.Add(editorTitle);
@@ -372,6 +372,8 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     }
     private void RefreshEditor()
     {
+        // Hundreds of controls that most openings never show: made when the editor is first asked for.
+        if(settingsOpen&&(All||Editing)&&editor.Child==null)BuildEditor();
         editor.Visibility=settingsOpen&&(All||Editing)?Visibility.Visible:Visibility.Collapsed;
         viewport.Margin=editor.Visibility==Visibility.Visible&&!All?new(0,0,editor.Width+14,0):new(0);
         layout.BorderBrush=settingsOpen?Ink:Line;layout.ToolTip=Localization.Text(!All&&Editing?"Done editing":"Library layout");
