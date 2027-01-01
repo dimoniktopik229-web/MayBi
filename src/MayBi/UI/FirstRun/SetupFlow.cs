@@ -21,9 +21,9 @@ internal sealed class SetupFlow
     internal SetupFlow(App app)
     {
         this.app = app;
-        scene = new SetupScene(Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens[0]);
+        scene = new SetupScene(Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens[0]) { May = app.Assistant.Options.Enabled && app.Store.Load<WelcomeState>("welcome").Completed };
         scene.Message += Receive;
-        scene.Failed += reason => { app.Store.Log(new InvalidOperationException("Quick setup page: " + reason)); scene.Close(); app.ShowWelcomeWindow(); };
+        scene.Failed += reason => { app.Store.Log(new InvalidOperationException("Quick setup page: " + reason)); scene.Close(); if (!busy) app.ShowWelcomeWindow(); };
         scene.Closed += (_, _) => app.SetupClosed(this);
     }
 
@@ -61,7 +61,11 @@ internal sealed class SetupFlow
             }
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException)
-        { app.Store.Log(error); Refuse(error.Message); }
+        {
+            app.Store.Log(error);
+            // A desk that could not be saved is still on the screen and can be used.
+            if (name == "save") MessageBox.Show(scene, Localization.Text("The preset file could not be saved."), "MayBi"); else Refuse(error.Message);
+        }
     }
 
     // One step: the settings as they were stay in "Back to before" among the presets.

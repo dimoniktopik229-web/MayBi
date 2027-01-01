@@ -32,6 +32,8 @@ internal sealed class SetupScene : Window
     internal event Action<string, JsonElement>? Message;
     // The page cannot be shown or has stopped; the window is to be closed.
     internal event Action<string>? Failed;
+    // May Ai is in use already, so the page does not start with it switched off.
+    internal bool May { get; init; }
     internal string Graphics { get; private set; } = "";
     internal string Screen => $"{screen.Bounds.Width}x{screen.Bounds.Height}, {Native.RefreshRate(screen)} Hz, {VisualTreeHelper.GetDpi(this).PixelsPerInchX / 96:0.##}x";
     // The programs of the Windows taskbar, for the dock; open ones that are not pinned stay out.
@@ -78,7 +80,7 @@ internal sealed class SetupScene : Window
             var (text, best) = await pc;
             host = "window.MB_HOST=" + JsonSerializer.Serialize(new
             {
-                apps = await apps, wall = pictures.ContainsKey("desk.bmp") ? "desk.bmp" : null, we = await engine, perf = measure, pc = new { text, best }
+                apps = await apps, wall = pictures.ContainsKey("desk.bmp") ? "desk.bmp" : null, we = await engine, perf = measure, ai = May ? "chat" : null, pc = new { text, best }
             });
             if (!closed) Core.Navigate(Origin + "index.html");
         }

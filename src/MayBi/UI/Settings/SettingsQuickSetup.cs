@@ -642,6 +642,8 @@ public sealed partial class SettingsWindow
 {
     private void OpenQuickSetup()
     {
+        // The dialog below is left only for the diagnostics that still go through it.
+        if(!app.DiagnosticMode){app.ShowWelcome();return;}
         var choices=new SettingsDraft(Draft);
         var wizard=new QuickSetupWindow(app,choices.Working,this);
         if(wizard.ShowDialog()!=true||!choices.ApplyTo(Draft))return;
