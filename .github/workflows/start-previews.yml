@@ -33,6 +33,42 @@ jobs:
       - name: Build without tests
         shell: pwsh
         run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Measure how fast Start and Run open
+        shell: pwsh
+        run: |
+          # The runner's Windows has animations off, and without them nothing is drawn frame by frame.
+          Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint update);'
+          [void][Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]1, 0)
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          foreach ($run in 1, 2) {
+            $out = Join-Path $env:RUNNER_TEMP "speed-$run"
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--start-perf-only') -PassThru
+            if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force }
+            Write-Output "exit: $($p.ExitCode)"
+            Get-Content (Join-Path $out 'start-performance.json') -ErrorAction SilentlyContinue
+            Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 5
+          }
+          [void][Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]0, 0)
+      - name: Ask which priority Task Scheduler gives
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'probe.ps1'; $log = Join-Path $env:RUNNER_TEMP 'probe.txt'
+          @"
+          Add-Type -Namespace Win -Name P -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtQueryInformationProcess(System.IntPtr p,int c,out int v,int l,System.IntPtr r);[DllImport("kernel32.dll")] public static extern bool GetProcessInformation(System.IntPtr p,int c,out int v,int l);'
+          function Show([string]`$name,`$p){ `$io=0;`$memory=0;[void][Win.P]::NtQueryInformationProcess(`$p.Handle,33,[ref]`$io,4,[IntPtr]::Zero);[void][Win.P]::GetProcessInformation(`$p.Handle,0,[ref]`$memory,4); "`$name class=`$(`$p.PriorityClass) thread=`$(`$p.Threads[0].PriorityLevel) io=`$io memory=`$memory" | Add-Content '$log' }
+          Show 'task itself' ([Diagnostics.Process]::GetCurrentProcess())
+          `$child=[Diagnostics.Process]::Start((New-Object Diagnostics.ProcessStartInfo -Property @{FileName='cmd.exe';Arguments='/c ping -n 4 127.0.0.1';UseShellExecute=`$true}))
+          Show 'program it starts' `$child
+          "@ | Set-Content $file
+          $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$file`""
+          $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+          Write-Output "default task priority: $($settings.Priority)"
+          $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value) -LogonType Interactive -RunLevel Limited
+          Register-ScheduledTask -TaskName MayBiProbe -Action $action -Principal $principal -Settings $settings | Out-Null
+          Start-ScheduledTask -TaskName MayBiProbe; Start-Sleep -Seconds 12
+          Get-Content $log -ErrorAction SilentlyContinue
+          Unregister-ScheduledTask -TaskName MayBiProbe -Confirm:$false
       - name: Draw Start
         shell: pwsh
         run: |
