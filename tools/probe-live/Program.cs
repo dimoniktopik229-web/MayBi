@@ -70,40 +70,95 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        try { Dock(); } catch (Exception ex) { Say("dock failed: " + ex); }
-        try { Start(); } catch (Exception ex) { Say("start failed: " + ex); }
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("run", Run), ("finder", Finder), ("island", Island), ("stage", Stage) })
+            try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
-        string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Take(60)) Say("log " + l);
+        string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
         if (!app.HasExited) app.Kill(true);
         return 0;
     }
 
+    static System.Windows.Rect Tile(string name) => Find(c => c.ControlType == ControlType.Button && c.Name == name)?.Current.BoundingRectangle ?? System.Windows.Rect.Empty;
+    static string Windows() => string.Join(" | ", All(h => Pid(h) == app.Id).Select(h => { GetWindowRect(h, out var r); return $"{Title(h)} {r.L},{r.T} {r.Rr - r.L}x{r.B - r.T}"; }));
+    static HashSet<IntPtr> Own() => All(h => Pid(h) == app.Id).ToHashSet();
+    static void CloseNotes() { foreach (var h in Notes()) PostMessage(h, 0x10, 0, 0); Until(() => Notes().Count == 0); }
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, nint w, nint l);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+
     static void Dock()
     {
-        var tile = Find(c => c.ControlType == ControlType.Button && c.Name.Contains("Блокнот")); if (tile == null) { Say("no tile"); return; }
-        System.Windows.Rect At() => Find(c => c.ControlType == ControlType.Button && c.Name.Contains("Блокнот"))?.Current.BoundingRectangle ?? System.Windows.Rect.Empty;
-        Click(At()); Say($"dock: a click starts the program after {Until(() => Notes().Count == 1, 9000)} ms, in front {Until(() => Class(GetForegroundWindow()) == "Notepad")} ms");
-        Thread.Sleep(1200); Shot("02-dock-one");
-        var first = GetForegroundWindow();
-        Click(At()); Say($"dock: a click on the front window puts it away after {Until(() => IsIconic(first))} ms"); Thread.Sleep(900);
-        Click(At()); Say($"dock: and brings it back after {Until(() => !IsIconic(first) && GetForegroundWindow() == first)} ms"); Thread.Sleep(900);
-        Click(At(), held: 0x10); Say($"dock: Shift + click makes one more after {Until(() => Notes().Count == 2, 9000)} ms"); Thread.Sleep(1200);
-        Click(At(), "middle"); Say($"dock: the middle button makes one more after {Until(() => Notes().Count == 3, 9000)} ms"); Thread.Sleep(1200);
-        for (int i = 0; i < 3; i++) { var was = GetForegroundWindow(); Click(At(), held: 0x11); Say($"dock: Ctrl + click takes another window after {Until(() => GetForegroundWindow() != was && Class(GetForegroundWindow()) == "Notepad", 2500)} ms, front {Front()}"); Thread.Sleep(800); }
-        Move(At().X + At().Width / 2, At().Y + At().Height / 2); Thread.Sleep(1200); Shot("03-dock-hover");
-        Click(At(), "right"); Thread.Sleep(1200); Shot("04-dock-menu"); Dump("dock menu"); Key(0x1B); Thread.Sleep(600);
-        Move(500, 300); Thread.Sleep(500);
+        System.Windows.Rect At() => Tile("Блокнот");
+        Click(At()); Say($"a click starts the program after {Until(() => Notes().Count == 1, 9000)} ms, in front {Until(() => Class(GetForegroundWindow()) == "Notepad")} ms");
+        Thread.Sleep(1500);
+        Click(At(), held: 0x10); Say($"Shift + click makes one more: {Until(() => Notes().Count == 2, 9000)} ms"); Thread.Sleep(1500);
+        for (int i = 0; i < 3; i++) { var was = GetForegroundWindow(); Click(At(), held: 0x11); Say($"Ctrl + click takes another window: {Until(() => GetForegroundWindow() != was && Class(GetForegroundWindow()) == "Notepad", 2500)} ms, front {Front()} {GetForegroundWindow()}"); Thread.Sleep(800); }
+        var own = Own(); Click(At()); Say($"a click on an icon with two windows shows them: {Until(() => Own().Except(own).Any(), 2500)} ms"); Thread.Sleep(900); Shot("10-dock-windows"); Dump("windows of the icon");
+        Key(0x1B); Thread.Sleep(500); Move(500, 250); Thread.Sleep(700);
     }
+    static void Drag()
+    {
+        foreach (var h in Notes()) ShowWindow(h, 6); Thread.Sleep(900);
+        using var form = new Forms.Form { Text = "Probe", Left = 60, Top = 420, Width = 180, Height = 140, StartPosition = Forms.FormStartPosition.Manual, TopMost = true };
+        string file = Path.Combine(Path.GetTempPath(), "probe.txt"); File.WriteAllText(file, "probe");
+        form.MouseDown += (_, _) => form.DoDragDrop(new Forms.DataObject(Forms.DataFormats.FileDrop, new[] { file }), Forms.DragDropEffects.Copy);
+        form.Show(); Forms.Application.DoEvents();
+        double raised = -1; bool done = false;
+        var hand = new Thread(() =>
+        {
+            Move(150, 500); Press("left"); Thread.Sleep(80); var t = Tile("Блокнот");
+            for (int i = 1; i <= 20; i++) { SetCursorPos((int)(150 + (t.X + 25 - 150) * i / 20), (int)(500 + (t.Y + 30 - 500) * i / 20)); mouse_event(1, 0, 0, 0, 0); Thread.Sleep(12); }
+            var c = Stopwatch.StartNew(); while (c.ElapsedMilliseconds < 3000) { mouse_event(1, 1, 0, 0, 0); Thread.Sleep(30); mouse_event(1, -1, 0, 0, 0); Thread.Sleep(30); if (Notes().Any(h => !IsIconic(h))) { raised = c.Elapsed.TotalMilliseconds; break; } }
+            Shot("11-drag"); SetCursorPos(150, 500); mouse_event(1, 0, 0, 0, 0); Thread.Sleep(100); Release("left"); done = true;
+        }); hand.Start();
+        var all = Stopwatch.StartNew(); while (!done && all.ElapsedMilliseconds < 9000) { Forms.Application.DoEvents(); Thread.Sleep(5); }
+        Say($"a file held over the icon raises the window: {raised:0} ms"); form.Close(); Thread.Sleep(500);
+    }
+    static void Library()
+    {
+        var own = Own(); Click(Tile("Библиотека приложений")); Say($"opens: {Until(() => Own().Except(own).Any(), 3000)} ms"); Thread.Sleep(1500); Shot("12-library");
+        Type("note"); Thread.Sleep(900); Shot("13-library-search"); Key(0x1B); Thread.Sleep(300); Key(0x1B); Say($"closes: {Until(() => !Own().Except(own).Any(), 3000)} ms"); Thread.Sleep(700);
+    }
+    static AutomationElement? Box() => Find(c => c.ControlType == ControlType.Edit && c.BoundingRectangle.Width > 60);
+    static string? Text(AutomationElement? box) => box != null && box.TryGetCurrentPattern(ValuePattern.Pattern, out var v) ? ((ValuePattern)v).Current.Value : null;
     static void Start()
     {
-        foreach (var h in Notes()) ShowWindow(h, 6);
-        Thread.Sleep(800);
-        var button = Find(c => c.ControlType == ControlType.Button && c.Name is "Пуск MayBi" or "MayBi Пуск" or "Пуск" or "Открыть Пуск"); Say("start button: " + (button?.Current.Name ?? "none") + " " + button?.Current.BoundingRectangle);
-        if (button == null) return;
-        int had = Notes().Count; Click(button.Current.BoundingRectangle); Type("блокнот", 30);
-        Thread.Sleep(900); Shot("05-start-typed"); var box = Find(c => c.ControlType == ControlType.Edit && c.BoundingRectangle.Width > 60);
-        string? text = box != null && box.TryGetCurrentPattern(ValuePattern.Pattern, out var v) ? ((ValuePattern)v).Current.Value : null; Say($"start: typed right after the click, the box holds '{text}'");
-        Key(0x0D); Say($"start: Enter starts the program after {Until(() => Notes().Count == had + 1, 9000)} ms, in front {Until(() => Class(GetForegroundWindow()) == "Notepad" && !IsIconic(GetForegroundWindow()))} ms; front {Front()}");
-        Thread.Sleep(1000); Shot("06-start-launched");
+        CloseNotes(); Thread.Sleep(700);
+        Click(Tile("Блокнот")); Until(() => Class(GetForegroundWindow()) == "Notepad", 9000); Thread.Sleep(900); var note = GetForegroundWindow();
+        Click(Tile("Пуск MayBi")); Thread.Sleep(700); Shot("14-start"); Key(0x1B); Say($"Esc gives the focus back to the window before: {Until(() => GetForegroundWindow() == note, 2000)} ms, front {Front()}"); Thread.Sleep(600);
+        foreach (string word in new[] { "notepad", "bluetooth", "12*7", "control", "выполнить", "paint" })
+        { Click(Tile("Пуск MayBi")); Type(word, 25); Thread.Sleep(900); Say($"typed right after the click '{word}', the box holds '{Text(Box())}'"); Shot("15-start-" + word.Replace("*", "x")); Key(0x1B); Thread.Sleep(250); Key(0x1B); Thread.Sleep(600); }
+        int had = Notes().Count; Click(Tile("Пуск MayBi")); Type("notepad", 25); Thread.Sleep(150); Key(0x0D);
+        Say($"Enter starts the program: {Until(() => Notes().Count == had + 1, 9000)} ms, in front {Until(() => GetForegroundWindow() != note && Class(GetForegroundWindow()) == "Notepad")} ms; front {Front()}"); Thread.Sleep(900);
+    }
+    static void Run()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            var own = Own(); Click(Tile("Пуск MayBi")); Type("выполнить", 25); Thread.Sleep(500); Key(0x0D);
+            double shown = Until(() => All(h => Pid(h) == app.Id && Title(h) == "Выполнить").Count > 0, 3000); Say($"the Run window {i + 1}: {shown} ms, in front {Until(() => Title(GetForegroundWindow()) == "Выполнить", 1500)} ms");
+            if (shown < 0) { Shot("16-run-none"); return; }
+            Thread.Sleep(400); Say($"the box holds '{Text(Find(c => c.AutomationId == "run-dialog-command"))}'"); Shot("16-run-" + i);
+            if (i == 2) { Key(0x1B); Say($"Esc closes it: {Until(() => All(h => Pid(h) == app.Id && Title(h) == "Выполнить").Count == 0, 2000)} ms"); return; }
+            int had = Notes().Count; Type(i == 0 ? "notepad" : "notepad.exe", 20); Thread.Sleep(200); Key(0x0D);
+            Say($"Enter starts the program: {Until(() => Notes().Count == had + 1, 9000)} ms, in front {Until(() => Class(GetForegroundWindow()) == "Notepad")} ms, front {Front()}"); Thread.Sleep(900);
+        }
+    }
+    static void Finder()
+    {
+        foreach (string name in new[] { "Язык клавиатуры", "Системный трей", "Уведомления", "Центр управления" })
+        {
+            var own = Own(); Click(Tile(name)); Say($"{name}: {Until(() => Own().Except(own).Any(), 3000)} ms"); Thread.Sleep(1200); Shot("17-finder-" + Array.IndexOf(new[] { "Язык клавиатуры", "Системный трей", "Уведомления", "Центр управления" }, name));
+            Move(300, 300); Press("left"); Release("left"); Say($"    a click outside closes it: {Until(() => !Own().Except(own).Any(), 2500)} ms"); Thread.Sleep(600);
+        }
+    }
+    static void Island()
+    {
+        Click(Tile("Открытый или закрытый остров")); Thread.Sleep(1200); Shot("18-island"); Dump("island"); Move(300, 400); Press("left"); Release("left"); Thread.Sleep(900); Shot("19-island-closed");
+    }
+    static void Stage()
+    {
+        foreach (var h in Notes()) ShowWindow(h, 6); Thread.Sleep(1800); Shot("20-stage");
+        var card = Find(c => c.ControlType == ControlType.Button && c.Name.Contains("Notepad") && c.BoundingRectangle.X > 600); Say("card: " + card?.Current.Name + " " + card?.Current.BoundingRectangle);
+        if (card == null) return; Click(card.Current.BoundingRectangle); Say($"a click on the card brings the window back: {Until(() => Notes().Any(h => !IsIconic(h)) && Class(GetForegroundWindow()) == "Notepad", 2500)} ms"); Thread.Sleep(900); Shot("21-stage-after");
     }
 }
