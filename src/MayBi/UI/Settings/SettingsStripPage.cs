@@ -71,7 +71,7 @@ public sealed partial class SettingsWindow
         var view=new List<UIElement>
         {
             CardRow("Look¦finder","",StartChoice("MayFinder look",["Glass¦finder","Black¦finder","White¦finder","Like Windows¦finder"],Math.Max(0,Array.IndexOf(styles,s.MayFinderStyle)),index=>s.MayFinderStyle=styles[index])),
-            CardRow("Strip transparency","The panels that open stay glass.",TrackNumber("Strip transparency","finder-strip-clear",look.Transparency,0,100,0," %",value=>MayFinderLayout.Edit(s).Transparency=(int)value,5)),
+            CardRow("Strip transparency","The panels that open stay glass.",TrackNumber("Strip transparency","finder-strip-clear",look.Transparency,0,100,MayFinderLayout.Usual(layout).Transparency," %",value=>MayFinderLayout.Edit(s).Transparency=(int)value,5)),
             SmartClearRow(s),
             CardRow("Hide until needed¦strip","It slides out from the top edge.",GestureSwitch("Hide the strip until needed",look.Hide,on=>MayFinderLayout.Edit(s).Hide=on)),
             CardRow("On which screens¦strip","",StartChoice("Screens of the strip",["Main¦screens","All¦screens"],s.MayFinderAllScreens?1:0,index=>s.MayFinderAllScreens=index==1))
