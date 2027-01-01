@@ -469,13 +469,25 @@ public static class StartupService
 }
 public static class ShortcutService
 {
+    // Windows opens the app itself, as Start does; an explorer.exe in between only takes longer.
     internal static ProcessStartInfo InstalledAppStartInfo(string appId)
     {
         if(!WindowsAppCatalog.ValidAppId(appId))throw new ArgumentException("This installed app shortcut is invalid. Remove it and add the app again in Settings.");
-        var info=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe")){UseShellExecute=false};
-        info.ArgumentList.Add("shell:AppsFolder\\"+appId);return info;
+        return new("shell:AppsFolder\\"+appId){UseShellExecute=true};
     }
-    private static void OpenInstalledApp(string appId)
+    // The program starts in its own folder, as from Explorer. Many older programs and games look for their files there.
+    internal static ProcessStartInfo FileStartInfo(string target)=>new(target){UseShellExecute=true,WorkingDirectory=Path.IsPathFullyQualified(target)?Path.GetDirectoryName(target)??"":""};
+    private static void Start(ProcessStartInfo info,bool administrator)
+    {
+        WindowsEnvironment.Refresh();
+        if(administrator)
+        {
+            // What Windows cannot open as administrator (a Store app, a document) opens the ordinary way, as from Start.
+            info.Verb="runas";try{Process.Start(info)?.Dispose();return;}catch(System.ComponentModel.Win32Exception error)when(error.NativeErrorCode==1155){info.Verb="";}
+        }
+        Process.Start(info)?.Dispose();
+    }
+    private static void OpenInstalledApp(string appId,bool administrator)
     {
         var info=InstalledAppStartInfo(appId);object? shell=null,folder=null,item=null;
         try
@@ -485,12 +497,12 @@ public static class ShortcutService
             if(item==null)throw new FileNotFoundException("This app is no longer installed. Remove the shortcut and choose an installed app in Settings.");
         }
         finally{ShellWorker.Release(item);ShellWorker.Release(folder);ShellWorker.Release(shell);}
-        Process.Start(info);
+        Start(info,administrator);
     }
 
-    public static void Open(Shortcut shortcut)
+    public static void Open(Shortcut shortcut,bool administrator=false)
     {
-        if(shortcut.AppId!=null){OpenInstalledApp(shortcut.AppId);return;}
+        if(shortcut.AppId!=null){OpenInstalledApp(shortcut.AppId,administrator);return;}
         var target=Environment.ExpandEnvironmentVariables(shortcut.Target.Trim());
         if(string.IsNullOrWhiteSpace(target)) throw new ArgumentException("The shortcut destination is empty.");
         if(Uri.TryCreate(target,UriKind.Absolute,out var uri) && !uri.IsFile)
@@ -505,6 +517,6 @@ public static class ShortcutService
             if(!ExplorerLaunch.TryStart(target))throw new IOException(Localization.Text("The folder could not be opened."));
             return;
         }
-        Process.Start(new ProcessStartInfo(target){UseShellExecute=true});
+        Start(FileStartInfo(target),administrator);
     }
 }

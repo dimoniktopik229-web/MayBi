@@ -50,9 +50,19 @@ internal sealed class RunSuggestions
     internal static Catalog? Loaded => Volatile.Read(ref catalog);
     internal static Task Load() => Task.Run(() =>
     {
-        try { Volatile.Write(ref catalog, new(ReadApps(), ReadCommands())); }
+        try { WindowsEnvironment.Refresh(); lock (read) Volatile.Write(ref catalog, new(ReadApps(), ReadCommands())); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException) { }
     });
+
+    // The list is read at every opening. What did not change on the disk since the last time is not read again.
+    private static readonly Dictionary<string, (DateTime Changed, object Value)> read = new(StringComparer.OrdinalIgnoreCase);
+    private static T Unchanged<T>(string path, DateTime changed, Func<T> look) where T : class
+    {
+        if (read.TryGetValue(path, out var known) && known.Changed == changed) return (T)known.Value;
+        var value = look();
+        read[path] = (changed, value);
+        return value;
+    }
 
     private static Dictionary<string, string> ReadApps()
     {
@@ -67,7 +77,7 @@ internal sealed class RunSuggestions
                 string path = Environment.ExpandEnvironmentVariables(app?.GetValue(null) as string ?? "").Trim('"');
                 if (path.Length == 0) continue;
                 string title = "";
-                try { if (File.Exists(path)) title = FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim() ?? ""; }
+                try { if (File.Exists(path)) title = Unchanged(path, File.GetLastWriteTimeUtc(path), () => FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim() ?? ""); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
                 apps[name] = title.Length > 0 ? title : Path.GetFileNameWithoutExtension(name);
             }
@@ -83,8 +93,10 @@ internal sealed class RunSuggestions
             try
             {
                 if (folder.StartsWith(@"\\", StringComparison.Ordinal)) continue;
-                foreach (string file in Directory.EnumerateFiles(Environment.ExpandEnvironmentVariables(folder)))
-                    if (Path.GetExtension(file).ToLowerInvariant() is ".exe" or ".com" or ".bat" or ".cmd" or ".msc" or ".cpl") names.Add(Path.GetFileName(file));
+                string place = Environment.ExpandEnvironmentVariables(folder);
+                // A folder carries the time its list of files last changed.
+                names.UnionWith(Unchanged(place, Directory.GetLastWriteTimeUtc(place), () => Directory.EnumerateFiles(place)
+                    .Where(file => Path.GetExtension(file).ToLowerInvariant() is ".exe" or ".com" or ".bat" or ".cmd" or ".msc" or ".cpl").Select(file => Path.GetFileName(file)).ToArray()));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
         }

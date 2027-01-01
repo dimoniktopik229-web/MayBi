@@ -151,6 +151,7 @@ public sealed partial class App : Application
         // async void cannot report failures: a startup exception used to leave
         // a windowless process holding the single-instance mutex.
         AppDomain.CurrentDomain.UnhandledException+=OnFatalException;
+        OrdinaryPriority.Restore();
         System.Threading.Tasks.TaskScheduler.UnobservedTaskException+=(_,args)=>{try{Store?.Log(args.Exception);}catch{}CrashReports.Write(Store?.DirectoryPath,CrashKind.Background,args.Exception);args.SetObserved();};
         try{await StartupCore(e);}
         catch(Exception error)

@@ -34,8 +34,7 @@ public sealed partial class OverlayWindow
 {
     private Button LaunchButton(Shortcut shortcut)=>LauncherPresentation.Shortcut(app.Settings,shortcut,()=>
     {
-        try{ShortcutService.Open(shortcut);Collapse();}
-        catch(Exception ex){app.Notify(Localization.Text("Could not open shortcut"),ex.Message);}
+        _=app.Open(shortcut);Collapse();
     });
     private (bool Media,bool Summary,bool Headings,bool Motion)? titleAppearance;
     private bool? bodyHeadingWeight;

@@ -133,7 +133,7 @@ internal sealed partial class CornerStartWindow
         recentNeedsRender=false;
         if(StartContentVisual(recent,app.Settings,MayFinderAppearance.Live,!diagnostic||diagnosticIcons,recentExpanded,
             ()=>{recentExpanded=!recentExpanded;RenderEntries();},
-            item=>Run(()=>ShortcutService.Open(new(){Name=item.Name,Target=item.Path}))) is {} visual)
+            item=>Run(()=>app.Open(new(){Name=item.Name,Target=item.Path}))) is {} visual)
             RecentTarget.Children.Add(visual);
     }
     private bool diagnosticIcons;

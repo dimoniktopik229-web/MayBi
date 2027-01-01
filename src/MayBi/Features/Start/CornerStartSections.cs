@@ -37,10 +37,12 @@ internal sealed partial class CornerStartWindow
     // A hidden search box comes back as soon as the person types.
     private void ShowSearchBox()
     {if(startSearch!=null)startSearch.Visibility=app.Settings.StartShowSearch||search.Text.Length>0?Visibility.Visible:Visibility.Collapsed;}
-    private void RevealSearchOnTyping(KeyEventArgs e)
+    // As in Windows, letters go to the search wherever the focus stands in Start: on a pin, on a found row or nowhere.
+    private void TypeIntoSearch(TextCompositionEventArgs e)
     {
-        if(app.Settings.StartShowSearch||!opened||startSearch==null||startSearch.Visibility==Visibility.Visible||powerFlyout!=null)return;
-        if(Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift)||e.Key is not (>=Key.A and <=Key.Z or >=Key.D0 and <=Key.D9 or >=Key.NumPad0 and <=Key.NumPad9))return;
-        startSearch.Visibility=Visibility.Visible;startSearch.UpdateLayout();search.Focus();
+        if(!opened||startSearch==null||powerFlyout!=null||e.Text.Length==0||char.IsControl(e.Text[0])||e.OriginalSource is System.Windows.Controls.Primitives.TextBoxBase)return;
+        if(startSearch.Visibility!=Visibility.Visible){startSearch.Visibility=Visibility.Visible;startSearch.UpdateLayout();}
+        if(!search.Focus())return;
+        search.AppendText(e.Text);search.CaretIndex=search.Text.Length;e.Handled=true;
     }
 }

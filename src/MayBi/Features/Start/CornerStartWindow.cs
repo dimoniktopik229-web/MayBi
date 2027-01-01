@@ -80,7 +80,8 @@ internal sealed partial class CornerStartWindow:StableWindow
         root.Children.Add(content);content.RenderTransform=contentSlide;
         if(!diagnostic){phonePresence=new PhoneLinkPresence();phonePresence.Changed+=PhoneChanged;}
         trigger.MouseEnter+=(_,_)=>Hover(true);trigger.MouseLeave+=(_,_)=>Hover(false);
-        PreviewKeyDown+=(_,e)=>{RevealSearchOnTyping(e);if(e.Key==Key.Escape){if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;else if(powerFlyout!=null)HidePower();else Collapse();e.Handled=true;}};
+        PreviewTextInput+=(_,e)=>TypeIntoSearch(e);
+        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;else if(powerFlyout!=null)HidePower();else Collapse();e.Handled=true;}};
         Deactivated+=(_,_)=>{CompanionDeactivated(this,EventArgs.Empty);};
         SourceInitialized+=(_,_)=>
         {
@@ -115,14 +116,15 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(opened)return;StopExpedition();EnsureContent();
         // The dock may have moved or grown since the last time.
         bool dock=FromDock;if(dock){MeasureViewport();Paint();}
-        app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps)SharedAppCatalog.Current.Warm();app.PetEvent(PetCue.Menu);
+        app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps){installedApps=SharedAppCatalog.Current.Known??installedApps;SharedAppCatalog.Current.Warm();}app.PetEvent(PetCue.Menu);
         previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
         RefreshGreeting();if(search.Text.Length>0)search.Clear();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
-        if(activate)Activate();
+        // The first letters may come before the pane has finished growing, so the field waits for them from the start.
+        if(activate){Activate();search.Focus();}
         if(dock){app.DesktopDock?.RefreshAfterAction();RaiseDockParts();}
         // The parts move inside the growing pane, so there the picture cannot be kept.
-        content.CacheMode=Motion.Enabled&&!dock?new BitmapCache():null;Animate(HoverProperty,0,100);Animate(ProgressProperty,1,dock?StartDockLayout.OpenMs:360,dock?new QuarticEase{EasingMode=EasingMode.EaseOut}:null,completed:()=>{ReleaseContentMotionCache();if(opened && activate && powerFlyout==null)search.Focus();});
+        content.CacheMode=Motion.Enabled&&!dock?new BitmapCache():null;Animate(HoverProperty,0,100);Animate(ProgressProperty,1,dock?StartDockLayout.OpenMs:360,dock?new QuarticEase{EasingMode=EasingMode.EaseOut}:null,completed:()=>{ReleaseContentMotionCache();if(opened && activate && powerFlyout==null && !content.IsKeyboardFocusWithin)search.Focus();});
     }
     internal void Collapse()=>Collapse(true);
     private void Collapse(bool restoreFocus)

@@ -373,10 +373,12 @@ internal sealed partial class MayDockCoordinator:IDisposable
     internal void RefreshPins()=>UpdateSurfaces();
     internal void RefreshAfterAction(){visibility.Request();Request();}
     internal void RequestStageVisibility()=>visibility.Request();
-    internal void Open(Shortcut shortcut)
+    internal void Open(Shortcut shortcut)=>_=OpenAsync(shortcut);
+    private async System.Threading.Tasks.Task OpenAsync(Shortcut shortcut)
     {
         if(fixture)return;
-        try{ShortcutService.Open(shortcut);RecordLibraryLaunch(shortcut);}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}
+        bool opened=await app.Open(shortcut);if(disposed)return;
+        if(opened)RecordLibraryLaunch(shortcut);
         RefreshAfterAction();
     }
     // Native fixture actions are opt-in, isolated, and confined to explicitly
@@ -546,7 +548,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
     internal StartDockAnchor? StartAnchor(string monitor)
         =>(sessions.Values.Select(s=>s.Dock).FirstOrDefault(d=>d?.Monitor==monitor)??Dock)?.StartAnchor();
     internal void OpenRecycleBin()
-    {if(fixture)return;try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true});}catch(Exception ex){app.Notify(Localization.Text("Could not open item"),ex.Message);}}
+    {if(!fixture)_=app.Launch(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true})?.Dispose());}
     internal void SetFixture(DockWindow[] entries)
     {if(!fixture)throw new InvalidOperationException();windows=entries;UpdateSurfaces();Evaluate();}
     public void Dispose()

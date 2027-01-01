@@ -14,7 +14,7 @@ public sealed partial class App
     // Win + R belongs to MayBi only while its own window is chosen; the styled Windows dialog keeps the original route.
     private void ConfigureRunKeys()
     {
-        bool wanted = !DiagnosticMode && !quitting && Settings.NativeRunDialogEnabled && Settings.RunDialogKind == "MayBi";
+        bool wanted = !DiagnosticMode && !quitting && Settings.NativeRunDialogEnabled && Settings.RunDialogKind == "MayBi" && !WindowsRunList.Forbidden();
         if (!wanted) { runKeys?.Dispose(); runKeys = null; return; }
         if (runKeys != null) return;
         var visibility = VisibilityCoordinator.For(this);
@@ -39,7 +39,8 @@ public sealed partial class App
 
         runHistory ??= DiagnosticMode
             ? new RunDialogHistory(null, ["notepad.exe \"Sample notes.txt\"", "ms-settings:", "%TEMP%"])
-            : new RunDialogHistory(Store.DirectoryPath);
+            : new RunDialogHistory(Store.DirectoryPath, windows: new WindowsRunList());
+        runHistory.Join();
         string provider = Settings.FileManagerProvider;
         runDialog = new RunDialogWindow(runHistory, DiagnosticMode
             ? (_, _) => Task.FromResult<string?>(null)

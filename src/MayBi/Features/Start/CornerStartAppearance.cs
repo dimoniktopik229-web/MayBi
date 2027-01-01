@@ -83,11 +83,11 @@ internal sealed partial class CornerStartWindow
         {
             case "home":showPinnedHome=false;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
             case "grid":Run(()=>app.DesktopDock?.OpenLibrary());break;
-            case "folder":Run(()=>ShortcutService.Open(new(){Name="Documents",Target=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)}));break;
+            case "folder":Run(()=>app.Open(new(){Name="Documents",Target=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)}));break;
             case "recent":showPinnedHome=false;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
             case "star":showPinnedHome=true;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
-            case "download":Run(()=>ShortcutService.Open(new(){Name="Downloads",Target=DownloadsLocation.KnownFolder()}));break;
-            case "trash":Run(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true}));break;
+            case "download":Run(()=>app.Open(new(){Name="Downloads",Target=DownloadsLocation.KnownFolder()}));break;
+            case "trash":Run(()=>app.Launch(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true})?.Dispose()));break;
         }
     }
     private void ApplyContentCorner()
@@ -134,7 +134,7 @@ internal sealed partial class CornerStartWindow
     private void RefreshActions()
     {
         actions.Clear();
-        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((ShortcutFolders.Caption(saved),"arrow",()=>ShortcutService.Open(saved),true,saved));}
+        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((ShortcutFolders.Caption(saved),"arrow",()=>app.Open(saved),true,saved));}
         foreach(var tool in CornerStartVisual.DefaultTools)
             actions.Add((tool.Title,tool.Icon,tool.Feature.Length==0?()=>app.ShowSettings():()=>app.OpenStartFeature(tool.Feature),false,null));
         RenderEntries();
@@ -144,7 +144,7 @@ internal sealed partial class CornerStartWindow
         if(!ContentBuilt)return;
         var palette=MayFinderAppearance.Live;string query=search.Text.Trim();var matcher=new StartSearchQuery(query);string? focused=BeginSearchRender(query);entries.Children.Clear();recentApart.Children.Clear();
         var searchable=actions.AsEnumerable();if(query.Length>0)searchable=searchable.Concat(MayBiTools.Entries.Where(t=>!actions.Any(a=>!a.User&&a.Name==t.Title)).Select(t=>(Name:t.Title,Icon:t.Icon,Open:(Action)(()=>app.OpenStartFeature(t.Id)),User:false,Saved:(Shortcut?)null)));
-        var matches=searchable.Where(a=>query.Length==0 || matcher.Match(a.Name) || (!a.User && matcher.Match(Localization.Text(a.Name)))).ToArray();
+        var matches=searchable.Where(a=>query.Length==0 || matcher.Match(a.Name) || a.Saved!=null && MayDockLibrarySearch.Score(app.Settings,a.Saved,query)>0 || (!a.User && matcher.Match(Localization.Text(a.Name)))).ToArray();
         visibleEntryCount=matches.Length;
         if(query.Length>0){RenderSearch();return;}
         double available=CornerStartVisual.CardWidth(viewportWidth,Side);
@@ -239,7 +239,7 @@ internal sealed partial class CornerStartWindow
             foreach(var saved in folder.Items)
             {
                 var item=new MenuItem{Header=new TextBlock{Text=saved.Name},Icon=StartGlyphs.Create(StartGlyphs.Kind(saved,"arrow"),17)};
-                item.Click+=(_,_)=>ShortcutService.Open(saved);menu.Items.Add(item);
+                item.Click+=(_,_)=>App.Current?.Open(saved);menu.Items.Add(item);
             }
             menu.IsOpen=true;
         };

@@ -203,13 +203,11 @@ internal sealed partial class MayDockCoordinator
         }
     }
     internal void SaveLibrary(){if(!disposed)app.ChangeSettings();}
-    internal void OpenAsAdministrator(Shortcut item,string target)
+    internal async void OpenAsAdministrator(Shortcut item,string target)
     {
         if(disposed||fixture)return;
-        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target){UseShellExecute=true,Verb="runas"});RecordLibraryLaunch(item);}
-        // 1223: the person chose No in the Windows permission prompt.
-        catch(System.ComponentModel.Win32Exception ex) when(ex.NativeErrorCode==1223){}
-        catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}
+        bool opened=await app.Open(new(){Name=item.Name,Target=target},administrator:true);if(disposed)return;
+        if(opened)RecordLibraryLaunch(item);
         RefreshAfterAction();
     }
     internal void RecordLibraryLaunch(Shortcut item)

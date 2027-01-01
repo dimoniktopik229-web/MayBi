@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace MayBi;
@@ -67,6 +68,47 @@ internal static class RunDialogTests
             Check(RunDialogCommand.Parse("C:\\Program Files\\Editor\\editor.exe /open", home) == null);
             var command = RunDialogCommand.Parse("cmd.exe /c echo one & echo two", home);
             Check(command?.Target == "cmd.exe" && command.Value.Arguments == "/c echo one & echo two");
+        });
+        test("Run reads a path with spaces without quotes, and a disk by its letter", () =>
+        {
+            const string editor = @"C:\Program Files\Editor\editor.exe";
+            RunDialogCommand? Parse(string text, params string[] files) => RunDialogCommand.Parse(text, home, directoryExists: _ => false, fileExists: path => files.Contains(path, StringComparer.OrdinalIgnoreCase));
+            Check(Parse(editor + " /open notes.txt", editor) == new RunDialogCommand(editor, "/open notes.txt"));
+            Check(Parse(@"C:\Program Files\Editor\editor /open", editor) == new RunDialogCommand(editor, "/open"));
+            Check(Parse(editor, editor) == new RunDialogCommand(editor, ""));
+            // A file with the beginning of the path for a name never starts in place of the longer one.
+            Check(Parse(editor + " /open", @"C:\Program.exe", editor)?.Target == editor);
+            Check(Parse("D:")?.Target == @"D:\" && Parse("c:")?.Target == @"c:\");
+        });
+        test("Run shares its list with the Windows window and keeps the newest command first", () =>
+        {
+            var list = new System.Collections.Generic.Dictionary<string, string>();
+            string? Value(string name) => list.GetValueOrDefault(name);
+            void Add(string command) { foreach (var (name, text) in WindowsRunList.Add(Value, command)) list[name] = text; }
+            Check(WindowsRunList.Read(Value).Length == 0);
+            Add("cmd"); Add("notepad"); Add("CMD");
+            Check(WindowsRunList.Read(Value).SequenceEqual(["CMD", "notepad"]) && list["MRUList"] == "ab" && list["a"] == "CMD\\1");
+            for (int i = 0; i < 30; i++) Add("tool" + i);
+            string[] kept = WindowsRunList.Read(Value);
+            Check(kept.Length == 26 && kept[0] == "tool29" && kept[^1] == "tool4" && list["MRUList"].Distinct().Count() == 26);
+            list["MRUList"] = "zz?b"; list.Remove("z");
+            Check(WindowsRunList.Read(Value).Length == 1);
+
+            var at = new DateTime(2026, 12, 23, 21, 0, 0);
+            RunDialogEntry[] own = [new("calc", at), new(@"D:\Notes", at)];
+            Check(RunDialogHistory.Join(own, ["regedit", "calc"]).SequenceEqual([new("regedit"), own[0], own[1]]));
+            Check(RunDialogHistory.Join(own, ["regedit"]).SequenceEqual([own[0], own[1], new("regedit")]));
+            Check(RunDialogHistory.Join([], ["regedit"]).SequenceEqual([new RunDialogEntry("regedit")]));
+        });
+        test("Programs start with the environment Windows has now", () =>
+        {
+            var block = WindowsEnvironment.Parse("=C:=C:\\\0Path=C:\\One;C:\\Two\0EMPTY=\0FORMULA=a=b\0\0rest");
+            Check(block.Count == 3 && block["PATH"] == @"C:\One;C:\Two" && block["EMPTY"] == "" && block["FORMULA"] == "a=b");
+            System.Collections.Generic.Dictionary<string, string> Set(params string[] pairs) => pairs.ToDictionary(pair => pair.Split('=')[0], pair => pair.Split('=')[1], StringComparer.OrdinalIgnoreCase);
+            var mine = Set("PATH=old", "MINE=1", "GONE=x", "CHANGED=by MayBi");
+            string? Current(string name) => mine.GetValueOrDefault(name);
+            Check(WindowsEnvironment.Changes(Set("PATH=new", "GONE=x"), null, Current).SequenceEqual([("PATH", (string?)"new")]));
+            Check(WindowsEnvironment.Changes(Set("PATH=old", "CHANGED=first"), Set("PATH=old", "GONE=x", "CHANGED=first"), Current).SequenceEqual([("GONE", (string?)null)]));
         });
         test("Run gives successful history precedence over suggestions without modifying commands", () =>
         {

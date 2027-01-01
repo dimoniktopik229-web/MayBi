@@ -307,6 +307,15 @@ internal static class StartIntegrationTests
             var preference=new Settings{StartPreferredAppVariants=new(){{"Browser",two.Identity}}};preference.NormalizeStartMenu();
             Assert(StartAppSearch.Match(matches,new StartSearchQuery("browser"),preference.StartPreferredAppVariants)[0]==two,"Preferred app did not lead its own group.");
         });
+        test("Start finds a program by the beginning of a word, its letters, its file, the other layout and its use",()=>
+        {
+            InstalledApp[] apps=[new("Barcode tool","C:/barcode.lnk"),new("Visual Studio Code","C:/vsc.lnk"),new("Chrome","C:/chrome.lnk"),new("Телеграм","C:/telegram.lnk"),new("Paint","C:/mspaint.lnk"),new("Painter","C:/painter.lnk"),new("Paintball","C:/ball.lnk")];
+            string First(string text,Settings? settings=null)=>StartAppSearch.Match(apps,new StartSearchQuery(text),settings:settings).FirstOrDefault()?.Name??"";
+            Assert(First("code")=="Visual Studio Code"&&First("vsc")=="Visual Studio Code"&&First("mspaint")=="Paint","A program was not found the way the library finds it.");
+            Assert(First("сркщь")=="Chrome"&&First("ntktu")=="Телеграм"&&First("nothing like it")=="","The other keyboard layout was not understood.");
+            var settings=new Settings();MayDockLibraryExtras.RecordLaunch(settings,apps[5].ToShortcut(),1);
+            Assert(First("pain",settings)=="Painter"&&First("pain")=="Paint"&&First("paint",settings)=="Paint","The use of a program did not decide between equal matches only.");
+        });
         test("Start search supports mixed whitespace and prioritizes title matches",()=>
         {
             Assert(StartUniversalSearch.Match("Notes for Work"," work\tNOTES  "),"Multi-word query did not match all title tokens.");
