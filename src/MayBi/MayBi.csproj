@@ -38,6 +38,7 @@
     <PackageReference Include="NTextCat" Version="0.3.65" />
     <Resource Include="Assets\island.ico" />
     <Resource Include="Assets\Spark\*.png" />
+    <EmbeddedResource Include="Assets\Spark\rim-mesh.json.gz" LogicalName="MayBi.StartSparkRimMesh" />
     <Resource Include="Assets\VisualPreviews\*.png;Assets\VisualPreviews\coast.jpg" />
     <Resource Include="Assets\Setup\*.jpg" />
     <Resource Include="Assets\SettingsIllustrations\*.jpg" />
