@@ -46,7 +46,9 @@ internal sealed class ActivityCapsuleSurface:IDisposable
     private Geometry reelContour=Geometry.Empty;
     private (int Cards,double Slide,double Height,double Width)? contourKey;
     private OutsideClick? outside;
-    private readonly DispatcherTimer frontClickDelay=new(){Interval=TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime)};
+    // Windows allows half a second between the two clicks. Most hands need half of that, and a single click felt stuck.
+    internal const int DoubleClickWaitMs=280;
+    private readonly DispatcherTimer frontClickDelay=new(){Interval=TimeSpan.FromMilliseconds(Math.Min(DoubleClickWaitMs,System.Windows.Forms.SystemInformation.DoubleClickTime))};
     private Rect monitor=Rect.Empty;
     private bool? observedVisibility;
     private bool disposed,allowed,opening,positioned,animating,suppressFrontClick;
