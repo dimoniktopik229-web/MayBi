@@ -66,6 +66,31 @@ internal static class ProgressActivityTests
             game=game with{BytesDownloaded=995};
             Assert(Sample(game,50,false)==995,"Authoritative counters can exceed the estimate cap.");
         });
+        test("Explorer copy dialog is read through UI Automation with the values of each tile",()=>
+        {
+            // A window of our own that looks like the shell's dialog to UI Automation.
+            var tile=new CopyTile();
+            System.Windows.Automation.AutomationProperties.SetAutomationId(tile,"eltTile1");System.Windows.Automation.AutomationProperties.SetName(tile,"42% complete");
+            foreach(var (id,text) in new[]{("eltSummary","42% complete"),("eltItemName","copy.bin")})
+            {
+                var block=new System.Windows.Controls.TextBlock{Text=text};System.Windows.Automation.AutomationProperties.SetAutomationId(block,id);tile.Children.Add(block);
+            }
+            var resume=new System.Windows.Controls.Button{Content="Resume"};System.Windows.Automation.AutomationProperties.SetAutomationId(resume,"eltResume");tile.Children.Add(resume);
+            var window=new System.Windows.Window{Content=tile,Width=240,Height=160,Left=-4000,Top=-4000,ShowActivated=false,ShowInTaskbar=false,WindowStyle=System.Windows.WindowStyle.None};
+            try
+            {
+                window.Show();window.UpdateLayout();var handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                var reading=System.Threading.Tasks.Task.Run(()=>ExplorerFileOperations.ReadTiles(handle));
+                var frame=new System.Windows.Threading.DispatcherFrame();long deadline=Environment.TickCount64+15000;
+                var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(10)};
+                timer.Tick+=(_,_)=>{if(reading.IsCompleted||Environment.TickCount64>=deadline)frame.Continue=false;};
+                timer.Start();try{System.Windows.Threading.Dispatcher.PushFrame(frame);}finally{timer.Stop();}
+                Assert(reading.IsCompletedSuccessfully);
+                var read=reading.Result.Single();
+                Assert(read is {Id:"eltTile1",Caption:"42% complete",Summary:"42% complete",Item:"copy.bin",Paused:true});
+            }
+            finally{window.Close();}
+        });
         test("Explorer shows a placeholder, bounds unreadable samples and retires a stalled 98% tile",()=>
         {
             var reader=new ExplorerFileOperations();var now=DateTimeOffset.UtcNow;var window=new IntPtr(1);
@@ -351,4 +376,13 @@ internal static class ProgressActivityTests
     private static extern int ExecuteTestSql(IntPtr db,[MarshalAs(UnmanagedType.LPUTF8Str)]string sql,IntPtr callback,IntPtr context,IntPtr error);
     [DllImport("winsqlite3.dll",EntryPoint="sqlite3_close",CallingConvention=CallingConvention.Cdecl)]
     private static extern int CloseTestDatabase(IntPtr db);
+}
+
+internal sealed class CopyTile:System.Windows.Controls.StackPanel
+{
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer()=>new Peer(this);
+    private sealed class Peer(CopyTile owner):System.Windows.Automation.Peers.FrameworkElementAutomationPeer(owner)
+    {
+        protected override string GetClassNameCore()=>"OperationTileDialog";
+    }
 }

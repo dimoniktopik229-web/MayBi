@@ -187,27 +187,33 @@ internal sealed class ExplorerFileOperations : IDisposable
         }
         return found;
     }
-    private static List<Tile> ReadTiles(IntPtr handle)
+    internal static List<Tile> ReadTiles(IntPtr handle)
     {
         var tiles=new List<Tile>();
         try
         {
             var root=AutomationElement.FromHandle(handle);
             var condition=new PropertyCondition(AutomationElement.ClassNameProperty,"OperationTileDialog");
+            // Everything that is read travels with the search that finds it, instead of one trip to
+            // Explorer for each property of each element.
+            var cache=new CacheRequest();
+            foreach(var property in new[]{AutomationElement.AutomationIdProperty,AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.IsOffscreenProperty})
+                cache.Add(property);
+            using var cached=cache.Activate();
             foreach(AutomationElement tile in root.FindAll(TreeScope.Descendants,condition))
             {
                 var parts=new Dictionary<string,string>(StringComparer.Ordinal);
                 bool paused=false;
                 foreach(AutomationElement element in tile.FindAll(TreeScope.Descendants,Condition.TrueCondition))
                 {
-                    var current=element.Current;string id=current.AutomationId,name=current.Name??"";
+                    var current=element.Cached;string id=current.AutomationId,name=current.Name??"";
                     if(id.Length>0)parts.TryAdd(id,name);
                     if(!paused&&current.ControlType==ControlType.Button&&!current.IsOffscreen)
                         paused=id is "eltResume" or "eltResumeButton"||name is "Resume" or "Продолжить" or "Возобновить" or "Продолжить копирование"||
                             name.StartsWith("Resume ",StringComparison.OrdinalIgnoreCase);
                 }
                 string Part(string key)=>parts.GetValueOrDefault(key)??"";
-                var info=tile.Current;
+                var info=tile.Cached;
                 string caption=info.Name??"",summary=Part("eltSummary"),start=Part("eltStartText"),remaining=Part("eltTimeRemaining");
                 paused|=IsPaused(caption)||IsPaused(summary)||IsPaused(start)||IsPaused(remaining);
                 tiles.Add(new(info.AutomationId.Length>0?info.AutomationId:"tile"+tiles.Count,caption,start,summary,parts.FirstOrDefault(p=>p.Key.StartsWith("eltRateChart",StringComparison.Ordinal)).Value??"",

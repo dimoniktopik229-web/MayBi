@@ -697,7 +697,7 @@ internal sealed partial class MayStageWindow:DockSurface
             {
                 Root.Click+=(_,_)=>owner.SelectTarget(Window,false,Root.ClickPress??new DockWindowPress(new WindowInteropHelper(owner).Handle,default));Root.PreviewMouseRightButtonUp+=(_,e)=>{owner.WindowMenu(this);e.Handled=true;};
                 Root.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Apps||e.Key==Key.F10&&Keyboard.Modifiers==ModifierKeys.Shift){owner.WindowMenu(this);e.Handled=true;}};
-                Root.MouseEnter+=(_,_)=>{UpdateOutline(true);owner.HoverCollection(Window);};Root.MouseLeave+=(_,_)=>UpdateOutline(Root.IsKeyboardFocused);
+                Root.MouseEnter+=(_,_)=>{UpdateOutline(true);owner.HoverCollection(Window);owner.RefreshStill(Window);};Root.MouseLeave+=(_,_)=>UpdateOutline(Root.IsKeyboardFocused);
                 Root.GotKeyboardFocus+=(_,_)=>UpdateOutline(true);Root.LostKeyboardFocus+=(_,_)=>UpdateOutline(Root.IsMouseOver);
                 Root.Unloaded+=(_,_)=>Root.CancelPress();
                 Root.Loaded+=async(_,_)=>{try{var source=await AppIconCache.GetAsync(window.Shortcut,64);if(source!=null&&Root.IsLoaded){mini.Children.Clear();mini.Children.Add(new Image{Source=source,Width=Dimensions.BadgeSize-4,Height=Dimensions.BadgeSize-4});largeIcon.Children.Clear();largeIcon.Children.Add(new Image{Source=source,Width=29,Height=29});}}catch{}};
