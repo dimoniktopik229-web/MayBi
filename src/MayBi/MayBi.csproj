@@ -192,4 +192,7 @@
   <Target Name="RequireSourceReadyRecorder" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(ScreenRecorderNativePayload)')" Text="Build the source-ready recording component with build.ps1 or tools/screen-recorder-native/Build-Native.ps1 before building MayBi." />
   </Target>
+  <Target Name="OnlyOurCodeAhead" BeforeTargets="_PrepareForReadyToRunCompilation;PrepareReadyToRunFiles" Condition="'$(PublishReadyToRun)'=='true'">
+    <ItemGroup><PublishReadyToRunExclude Include="@(ResolvedFileToPublish->'%(Filename)%(Extension)')" Exclude="MayBi.dll" /></ItemGroup>
+  </Target>
 </Project>

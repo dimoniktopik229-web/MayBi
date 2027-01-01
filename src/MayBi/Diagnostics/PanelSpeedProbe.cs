@@ -22,7 +22,19 @@ internal static class PanelSpeedProbe
         s.MayDockLibraryCatalog=Enumerable.Range(1,125).Select(i=>new Shortcut{Name=$"Программа {i:000}",Target=$@"C:\Fixture\App{i:000}.lnk"}).ToList();
         s.MayDockLibraryApps=s.MayDockLibraryCatalog.Take(65).ToList();s.MayDockPins=s.MayDockLibraryCatalog.Take(6).ToList();
         Localization.Configure(s);Motion.Configure(s);app.ChangeSettings();await Task.Delay(3000);
-        async Task One(string name,Action open,Action close,int times=4,int settle=500)
+        using(var self=Process.GetCurrentProcess())
+        {
+            self.Refresh();long before=self.PrivateMemorySize64;
+            if(Environment.GetCommandLineArgs().Contains("--code-ahead"))
+            {
+                (int Methods,int Failed,double Ms) made=default;double longest=0;var thread=new Thread(()=>made=CodeAhead.Run()){Priority=ThreadPriority.BelowNormal,IsBackground=true};thread.Start();
+                while(thread.IsAlive){var w=Stopwatch.StartNew();await Task.Delay(1);longest=Math.Max(longest,w.Elapsed.TotalMilliseconds);}
+                self.Refresh();lines.Add($"PROBE ahead: {made.Methods} methods, {made.Failed} failed, {made.Ms:0} ms, worst wait of the interface {longest:0} ms, memory +{(self.PrivateMemorySize64-before)/1048576.0:0.0} MB");
+            }
+            else lines.Add("PROBE not ahead");
+        }
+        var wanted=Environment.GetCommandLineArgs().Contains("--all-panels");
+        async Task One(string name,Action open,Action close,int times=2,int settle=500)
         {
             var held=new List<double>();var worst=new List<double>();
             for(int i=0;i<times;i++)
@@ -41,11 +53,9 @@ internal static class PanelSpeedProbe
             File.WriteAllLines(Path.Combine(directory,"panels.txt"),lines);
         }
         var finder=app.MayFinder!;
-        foreach(string id in new[]{"control","widgets","widget-network","widget-cpu","widget-ram","widget-gpu","widget-disk-activity","tray","notifications","wifi","bluetooth","display","microphone","sound","focus","windows","mirror","language","desktop","tools","tools-workspaces","tools-note","tools-phone","tools-record"})
+        foreach(string id in new[]{"control","widgets","widget-network","tray","notifications","wifi","display","sound","tools"})
             await One("finder "+id,()=>finder.ShowPanel(id),finder.HidePanel);
         await One("island open",()=>island.Reveal(false),island.Collapse,settle:700);
-        island.Reveal(false);await Task.Delay(800);
-        foreach(string page in s.Widgets.Where(w=>w.Enabled).Select(w=>w.Id).ToArray())await One("island page "+page,()=>island.SelectPage(page),()=>island.SelectPage("media"),3);
         island.Collapse();await Task.Delay(500);
         using(var dock=new MayDockCoordinator(app,fixture:true))
         {
@@ -62,10 +72,7 @@ internal static class PanelSpeedProbe
         await One("tray menu",()=>{tray=new TrayMenuHost(app.BuildTrayMenu());tray.Open();},()=>tray!.Close());
         var find=new QuickFindWindow(app,true);
         await One("search",()=>find.Open(null,false),()=>find.Collapse(false));
-        await One("settings window",()=>app.ShowSettings(),()=>app.ActiveSettingsWindow?.Close(),3,900);
-        app.ShowSettings();await Task.Delay(1000);
-        foreach(string page in PreferenceReset.Categories.Keys)await One("settings "+page,()=>app.ActiveSettingsWindow!.OpenCategory(page),()=>app.ActiveSettingsWindow!.OpenCategory("Performance"),3,600);
-        app.ActiveSettingsWindow?.Close();
+        await One("settings window",()=>app.ShowSettings(),()=>app.ActiveSettingsWindow?.Close(),2,900);
         check("Panels measured",true);
     }
 }

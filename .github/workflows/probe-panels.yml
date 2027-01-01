@@ -7,7 +7,13 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ready: [false, true]
+    env:
+      PublishReadyToRun: ${{ matrix.ready }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.0.0
@@ -20,9 +26,13 @@ jobs:
           Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint update);'
           [void][Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]1, 0)
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
-          foreach ($run in 1, 2) {
+          Write-Output "PROBE ready=$env:PublishReadyToRun exe MB $([math]::Round($exe.Length/1MB,1))"
+          $zip = Join-Path $env:RUNNER_TEMP 'size.zip'; Compress-Archive -Path $exe.FullName -DestinationPath $zip
+          Write-Output "PROBE zip MB $([math]::Round((Get-Item $zip).Length/1MB,1))"
+          foreach ($run in 1, 2, 3, 4) {
+            $more = if ($run % 2) { '--plain' } else { '--code-ahead' }
             $out = Join-Path $env:RUNNER_TEMP "speed-$run"
-            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--panel-speed-only') -PassThru
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--panel-speed-only',$more) -PassThru
             if (-not $p.WaitForExit(420000)) { Stop-Process -Id $p.Id -Force }
             Get-Content (Join-Path $out 'panels.txt') -ErrorAction SilentlyContinue
             Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 3
