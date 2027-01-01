@@ -156,7 +156,7 @@ internal sealed class HotCornerController:IDisposable
     {
         if(disposed||!app.Settings.HotCornersEnabled||!GetCursorPos(out var cursor))return;
         long now=Environment.TickCount64;
-        bool paused=app.Settings.HotCornersPauseInFullscreen&&app.GameForegroundPaused&&!app.InterfaceHidden;
+        bool paused=app.SetupOpen||app.Settings.HotCornersPauseInFullscreen&&app.GameForegroundPaused&&!app.InterfaceHidden;
         var point=new Point(cursor.X,cursor.Y);
         bool moved=point!=lastCursor;
         if(moved){lastCursor=point;stillSince=now;}

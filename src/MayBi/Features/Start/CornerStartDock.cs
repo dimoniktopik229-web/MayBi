@@ -11,8 +11,16 @@ namespace MayBi;
 
 public sealed partial class Settings
 {
-    // Where Start opens: "Corner" beside its corner icon, "Dock" from the Start icon of MayDock, "Finder" from its item on the MayFinder strip.
+    // Where Start opens: "Corner" beside its corner icon, "Dock" from the Start icon of MayDock, "Finder" from its item on the MayFinder strip,
+    // "Side" from a handle at the left or right edge of the screen.
     public string StartPlace {get;set;}="Corner";
+    public string StartSide {get;set;}="Right";
+    // How far down the edge the handle stands, in parts of the screen.
+    public double StartSideAt {get;set;}=.5;
+    // Whose Start the icon opens: "MayBi" or "Windows". Windows itself opens its own only at the left or in the middle of its taskbar.
+    public string StartKind {get;set;}="MayBi";
+    // Where Windows keeps its Start: "Keep" as the person had it, "Left" or "Middle".
+    public string StartWindowsAlign {get;set;}="Keep";
     // The magnifier that stands beside the Start icon in the dock and on the MayFinder strip.
     public bool StartSearchBeside {get;set;}=true;
     // What only that search answers: the texts copied lately and a question to May Ai.
@@ -29,7 +37,7 @@ internal readonly record struct StartDockAnchor(Rect Rail,Rect Icon,string Edge,
 // over the dock. The numbers are DIPs; the dock's own rectangles arrive in pixels.
 internal static class StartDockLayout
 {
-    internal static readonly string[] Places=["Corner","Dock","Finder"];
+    internal static readonly string[] Places=["Corner","Dock","Finder","Side"];
     internal static readonly Size Size=new(790,464);
     internal const double Radius=32,Gap=12,Edge=8,Side=22,Travel=16,Shrink=.5,PinnedSize=54,OpenMs=460,PartMs=400,PartDelay=140,PartStep=35,PartRise=14;
     internal const int PinnedColumns=6;
@@ -40,6 +48,10 @@ internal static class StartDockLayout
     internal static string Normalize(string? place)=>Places.Contains(place)?place!:"Corner";
     // Without the dock there is nothing to grow from, so the corner takes over.
     internal static bool InDock(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled;
+    internal static bool AtSide(Settings settings)=>settings.StartPlace=="Side";
+    // Start that opens from a hot corner leaves no icon on the screen, neither in a corner nor at the side.
+    internal static bool IconHidden(Settings settings)=>settings.StartPlace is "Corner" or "Side"&&settings.HotCornersEnabled&&!settings.HotCornersPerMonitor&&
+        new[]{settings.HotCornerTopLeft,settings.HotCornerTopRight,settings.HotCornerBottomLeft,settings.HotCornerBottomRight,settings.HotCornerLeft,settings.HotCornerRight}.Contains("Start");
     internal static bool SearchInDock(Settings settings)=>InDock(settings)&&settings.StartSearchBeside;
     internal static bool Active(Settings settings)=>settings.StartPlace=="Dock"&&settings.MayDockEnabled||MayFinderLayout.StartHere(settings);
 
@@ -100,11 +112,14 @@ internal sealed partial class CornerStartWindow
     private readonly MatrixTransform dockGrowth=new(),photoGrowth=new();
     private Grid? dockPair;
     private bool dressedForDock;
+    // The wide pane of the dock and the strip.
     private bool FromDock=>StartDockLayout.Active(app.Settings);
+    // The pane grows out of an icon of another window; at the side it keeps the looks it has in the corner.
+    private bool FromIcon=>FromDock||StartDockLayout.AtSide(app.Settings);
     private double Side=>FromDock?StartDockLayout.Side:CornerStartVisual.Side;
     // While Start hangs over the dock, an auto-hiding dock stays with it.
     internal bool HoldsDock(string monitor)=>opened&&FromDock&&app.Settings.StartPlace=="Dock"&&screen.DeviceName==monitor;
-    internal bool OpenFromDock=>opened&&FromDock;
+    internal bool OpenFromDock=>opened&&FromIcon;
     internal StartDockLayout.Frame DockFrame=>dockFrame;
     internal double HomeOverflow=>searchScroll?.ScrollableHeight??0;
 
@@ -112,11 +127,13 @@ internal sealed partial class CornerStartWindow
     {
         var wanted=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Settings.StartMenuMonitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
         bool finder=MayFinderLayout.StartHere(app.Settings);if(finder)wanted=Native.ChooseScreen(app.Settings);
-        var anchor=finder?app.MayFinder?.StartAnchor():app.DesktopDock?.StartAnchor(wanted.DeviceName);
+        bool side=StartDockLayout.AtSide(app.Settings);if(side)PlaceSideHandle(wanted);
+        var anchor=side?sideHandle?.Anchor:finder?app.MayFinder?.StartAnchor():app.DesktopDock?.StartAnchor(wanted.DeviceName);
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==anchor?.Monitor)??wanted;
-        dockEdge=anchor?.Edge??(finder?"Top":app.Settings.MayDockEdge);dockIconPixels=anchor?.Icon??Rect.Empty;
+        dockEdge=anchor?.Edge??(side?app.Settings.StartSide:finder?"Top":app.Settings.MayDockEdge);dockIconPixels=anchor?.Icon??Rect.Empty;
         var bounds=screen.WorkingArea;double scale=Native.Scale(screen);workArea=new(bounds.X,bounds.Y,bounds.Width,bounds.Height);positionScale=scale;
-        dockFrame=StartDockLayout.Place(workArea,scale,anchor,dockEdge,StartDockLayout.Extra(app.Settings));
+        dockFrame=side?StartDockLayout.Place(workArea,scale,anchor,dockEdge,0,CornerStartVisual.Viewport(workArea,scale,app.Settings))
+            :StartDockLayout.Place(workArea,scale,anchor,dockEdge,StartDockLayout.Extra(app.Settings));
         viewportWidth=dockFrame.Pane.Width;viewportHeight=dockFrame.Pane.Height;
         content.Margin=new(dockFrame.Pane.X-dockFrame.Window.X,dockFrame.Pane.Y-dockFrame.Window.Y,dockFrame.Window.Right-dockFrame.Pane.Right,dockFrame.Window.Bottom-dockFrame.Pane.Bottom);
         if(startPhoto!=null)startPhoto.Margin=StartPhotoMargin;
@@ -146,9 +163,9 @@ internal sealed partial class CornerStartWindow
     // Both places share one tree; only sizes and the order of the parts differ.
     private void DressPlace()
     {
-        bool dock=FromDock;trigger.Visibility=dock?Visibility.Collapsed:Visibility.Visible;
-        content.RenderTransform=dock?dockGrowth:contentSlide;
-        if(!dock&&startPhoto!=null)startPhoto.RenderTransform=null;
+        bool dock=FromDock;trigger.Visibility=FromIcon||StartDockLayout.IconHidden(app.Settings)?Visibility.Collapsed:Visibility.Visible;
+        content.RenderTransform=FromIcon?dockGrowth:contentSlide;
+        if(!FromIcon&&startPhoto!=null)startPhoto.RenderTransform=null;
         if(startHeader==null||startSearch is not Border pill||dressedForDock==dock)return;
         dressedForDock=dock;
         pill.Height=dock?58:46;pill.CornerRadius=new(pill.Height/2);pill.Padding=new(dock?22:18,0,dock?22:18,0);search.FontSize=dock?20:16;

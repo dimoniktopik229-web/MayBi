@@ -92,7 +92,11 @@ internal static class RussianLocalizationTests
             var assembly=typeof(App).Assembly;
             foreach(string type in new[]{"CodexChatWindow","CodexStreamChat","DesktopChatBridge","DesktopPetVoice","ChatGptWindow"})
                 Assert(assembly.GetType("MayBi."+type)==null,"Removed GPT type remains: "+type);
-            Assert(!assembly.GetReferencedAssemblies().Any(a=>a.Name!.StartsWith("Microsoft.Web.WebView2",StringComparison.Ordinal)),"Embedded browser dependency remains.");
+            // The page of the quick setup is the one place with an embedded browser. It reaches no site.
+            const System.Reflection.BindingFlags own=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic;
+            var browsers=assembly.GetTypes().Where(type=>type.GetFields(own).Any(field=>field.FieldType.FullName?.StartsWith("Microsoft.Web.WebView2",StringComparison.Ordinal)==true)).Select(Outer).Distinct().ToArray();
+            static string Outer(Type type)=>type.DeclaringType is {} holder?Outer(holder):type.Name;
+            Assert(browsers.All(name=>name=="SetupScene"),"Embedded browser outside the quick setup: "+string.Join(", ",browsers));
         });
     }
 }

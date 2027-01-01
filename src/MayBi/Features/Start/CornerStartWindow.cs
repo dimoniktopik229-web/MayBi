@@ -133,16 +133,18 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal void Open(bool activate=true)
     {
         if(disposed || !app.Settings.StartMenuEnabled || !IsVisible)return;
-        if(opened)return;StopExpedition();EnsureContent();
+        if(opened)return;
+        if(app.Settings.StartKind=="Windows"){if(!diagnostic)_=WindowsStartShell.Show();return;}
+        StopExpedition();EnsureContent();
         // The dock may have moved or grown since the last time.
-        bool dock=FromDock;if(dock){MeasureViewport();Paint();}
+        bool dock=FromIcon;if(dock){MeasureViewport();Paint();}
         app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps){installedApps=SharedAppCatalog.Current.Known??installedApps;SharedAppCatalog.Current.Warm();}app.PetEvent(PetCue.Menu);
         previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
         RefreshGreeting();if(search.Text.Length>0)search.Clear();FinishResults();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         // The first letters may come before the pane has finished growing, so the field waits for them from the start.
         if(activate){Activate();search.Focus();}
-        if(dock){app.DesktopDock?.RefreshAfterAction();RaiseDockParts();}
+        if(FromDock){app.DesktopDock?.RefreshAfterAction();RaiseDockParts();}
         // The parts move inside the growing pane, so there the picture cannot be kept.
         content.CacheMode=Motion.Enabled&&!dock?new BitmapCache():null;MayFinderGlass.Moving(this,true);Animate(HoverProperty,0,100);Animate(ProgressProperty,1,dock?StartDockLayout.OpenMs:360,dock?new QuarticEase{EasingMode=EasingMode.EaseOut}:null,completed:()=>{MayFinderGlass.Moving(this,false);ReleaseContentMotionCache();if(opened && activate && powerFlyout==null && !content.IsKeyboardFocusWithin)search.Focus();});
     }
@@ -193,7 +195,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     private void RefreshTrigger()
     {
-        bool useSpark=!FromDock&&app.Settings.StartMenuIconStyle==CornerStartIcon.SparkStyle;
+        bool useSpark=!FromIcon&&!StartDockLayout.IconHidden(app.Settings)&&app.Settings.StartMenuIconStyle==CornerStartIcon.SparkStyle;
         var icon=CornerStartIcon.Create(app.Settings,useSpark?CornerStartIcon.SparkSize:34,MayFinderAppearance.Ink);
         spark=icon as CornerStartSpark;
         sparkHovered=trigger.IsMouseOver&&spark!=null;
@@ -222,7 +224,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     private void Paint()
     {
         if(disposed)return;if(diagnostic)PaintCount++;double p=Progress,h=(double)GetValue(HoverProperty);
-        if(FromDock){PaintDock(p);return;}
+        if(FromIcon){PaintDock(p);return;}
         string corner=app.Settings.StartMenuCorner;
         bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
         var paintedContour=CornerStartVisual.Contour(new(viewportWidth,viewportHeight),p,h,corner);
@@ -240,6 +242,8 @@ internal sealed partial class CornerStartWindow:StableWindow
             combined.Freeze();
             inputShape=combined;
         }
+        // Without an icon the closed corner takes no clicks.
+        if(p<=0&&StartDockLayout.IconHidden(app.Settings))inputShape=new RectangleGeometry(new Rect(-20,-20,1,1));
         root.Clip=inputShape;
         contour=Offset(inputShape,0,visibilitySlide.Y);
         // The foreground HWND must keep both Spark and the menu. Only the pane receives backdrop glass.
@@ -277,7 +281,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     private void MeasureViewport()
     {
-        if(FromDock){MeasureDock();return;}
+        if(FromIcon){MeasureDock();return;}
         screen=Forms.Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==app.Settings.StartMenuMonitor)??Forms.Screen.PrimaryScreen??Forms.Screen.AllScreens[0];
         double scale=Native.Scale(screen);var bounds=screen.WorkingArea;
         var size=CornerStartVisual.Viewport(new(bounds.X,bounds.Y,bounds.Width,bounds.Height),scale,app.Settings);
@@ -309,6 +313,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         // local Start auto-hide still applies to its existing nonfullscreen rule.
         bool managed=visibilityCoordinator.Current.FullscreenManaged&&visibilityCoordinator.Current.Monitor==screen.DeviceName;
         bool visible=app.Settings.StartMenuEnabled && !game && (managed || diagnostic&&!syntheticShared || !app.Settings.StartMenuAutoHide || !visibilityCoordinator.Current.Covers(screen,app.Settings.HideFullscreen,false));
+        ShowSideHandle(visible);
         // A windowed game (or disabling Start) must hide immediately, even
         // if a previous auto-hide decision is still animating out.
         bool hardHide=game||!app.Settings.StartMenuEnabled;
@@ -341,7 +346,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     }
     internal void DisposeMenu()
     {
-        if(disposed)return;StopExpedition();HidePower(true);disposed=true;if(powerTimer!=app.PowerTimer)powerTimer?.Dispose();phonePresence?.Dispose();startKeys?.Dispose();phone?.Close();CancelSearchRequest();searchLifetime.Cancel();searchLifetime.Dispose();outside?.Dispose();outside=null;
+        if(disposed)return;StopExpedition();HidePower(true);disposed=true;if(powerTimer!=app.PowerTimer)powerTimer?.Dispose();phonePresence?.Dispose();startKeys?.Dispose();phone?.Close();sideHandle?.Close();CancelSearchRequest();searchLifetime.Cancel();searchLifetime.Dispose();outside?.Dispose();outside=null;
         visibilityGeneration++;visibilityCoordinator.Changed-=VisibilityChanged;visibilitySlide.BeginAnimation(TranslateTransform.YProperty,null);animations.Clear();
         BeginAnimation(CompanionProperty,null);BeginAnimation(ProgressProperty,null);BeginAnimation(HoverProperty,null);eyelid.BeginAnimation(ScaleTransform.ScaleYProperty,null);leftEyelid.BeginAnimation(ScaleTransform.ScaleYProperty,null);faceTilt.BeginAnimation(RotateTransform.AngleProperty,null);headerTilt.BeginAnimation(RotateTransform.AngleProperty,null);headerLid.BeginAnimation(ScaleTransform.ScaleYProperty,null);
         app.SettingsChanged-=ApplySettings;app.Updated-=Tick;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=DisplayChanged;

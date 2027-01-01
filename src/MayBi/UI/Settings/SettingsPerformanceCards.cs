@@ -117,10 +117,14 @@ public sealed partial class SettingsWindow
         selectPerformanceTab(performanceTab);
     }
 
+    internal static void Mix(Settings s,int step)
+    {
+        (s.EcoMode,s.AnimationMs,s.AmbientMotion,s.WallpaperFps)=step switch{0=>(false,420d,"Drift",60),1=>(false,220,"Still",30),_=>(true,0,"Still",15)};
+        s.OpenAnimationMs=s.CloseAnimationMs=0;
+    }
     // Three ready mixes of settings that already exist; the four tiles always show what is set now.
     private FrameworkElement BeautySlider(CheckBox eco)
     {
-        static (bool Eco,double Speed,string Glow,int Frames) Mix(int step)=>step switch{0=>(false,420,"Drift",60),1=>(false,220,"Still",30),_=>(true,0,"Still",15)};
         int Current()=>Draft.EcoMode?2:Draft.AnimationMs>=300&&Draft.AmbientMotion!="Still"?0:1;
         var slider=new Slider{Minimum=0,Maximum=2,TickFrequency=1,IsSnapToTickEnabled=true,Value=Current()};UI.LocalizedName(slider,"Beauty or speed");
         slider.Template=BeautyTrack();slider.Height=28;
@@ -154,10 +158,8 @@ public sealed partial class SettingsWindow
         slider.ValueChanged+=(_,_)=>
         {
             if(following)return;
-            var mix=Mix((int)Math.Round(slider.Value));
             following=true;
-            Draft.AnimationMs=mix.Speed;Draft.OpenAnimationMs=Draft.CloseAnimationMs=0;Draft.AmbientMotion=mix.Glow;Draft.WallpaperFps=mix.Frames;
-            eco.IsChecked=mix.Eco;Draft.EcoMode=mix.Eco;
+            Mix(Draft,(int)Math.Round(slider.Value));eco.IsChecked=Draft.EcoMode;
             following=false;
             Save();Show();
         };

@@ -27,8 +27,22 @@ internal static class WelcomeSetup
 
 public sealed partial class App
 {
-    private WelcomeWindow? welcomeWindow;
+    private SetupFlow? setup;
+    // While the setup covers the screen, MayBi's own windows stay away and nothing wakes them.
+    internal bool SetupOpen {get;private set;}
     internal void ShowWelcome()
+    {
+        if(setup!=null){setup.Activate();return;}
+        SetupOpen=true;VisibilityCoordinator.For(this).Request();
+        setup=new SetupFlow(this);setup.Start();
+    }
+    internal SetupScene? SetupPage=>setup?.Scene;
+    internal void ShowPanelsAfterSetup(){SetupOpen=false;VisibilityCoordinator.For(this).Request();}
+    internal void SetupClosed(SetupFlow closed){if(setup!=closed)return;setup=null;ShowPanelsAfterSetup();}
+
+    // The plain window of questions, for a PC where the page cannot be shown.
+    private WelcomeWindow? welcomeWindow;
+    internal void ShowWelcomeWindow()
     {
         if(welcomeWindow==null)
         {

@@ -292,6 +292,7 @@ public sealed partial class App : Application
         overlay=new OverlayWindow(this);MainWindow=overlay;StartupTrace.Attach(overlay,e.Args,Store.Log);overlay.Show();Previews=new(this,overlay.OpenFeaturePage);
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
+        ConfigureTaskbarAlign();
         ConfigureLocalMediaRegistration();
         SyncMayFilesOperationStyle();
         MayFinder=new MayFinderWindow(this,overlay,diagnosticMode);
@@ -391,7 +392,7 @@ public sealed partial class App : Application
             bool offerWelcome=false;
             try{offerWelcome=WelcomeSetup.ShouldOffer(Store,existingProfile);}catch(Exception ex){Store.Log(ex);}
             splash?.Ready(offerWelcome||Array.Exists(e.Args,a=>a=="--settings"));
-            if(offerWelcome)ShowWelcome();
+            if(offerWelcome){ShowWelcome();SetupProbe.Drive(this,e.Args);}
             else if(Array.Exists(e.Args,a=>a=="--settings"))ShowSettings();
         }
     }
@@ -591,6 +592,7 @@ public sealed partial class App : Application
     {
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
+        ConfigureTaskbarAlign();
         ConfigureLocalMediaRegistration();
         Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
         Productivity?.ApplyClipboardSettings(Settings);Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);

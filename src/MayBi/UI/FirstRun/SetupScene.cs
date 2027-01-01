@@ -34,6 +34,8 @@ internal sealed class SetupScene : Window
     internal event Action<string>? Failed;
     internal string Graphics { get; private set; } = "";
     internal string Screen => $"{screen.Bounds.Width}x{screen.Bounds.Height}, {Native.RefreshRate(screen)} Hz, {VisualTreeHelper.GetDpi(this).PixelsPerInchX / 96:0.##}x";
+    // The programs of the Windows taskbar, for the dock; open ones that are not pinned stay out.
+    internal IReadOnlyList<Shortcut> Pins { get; private set; } = [];
     internal CoreWebView2 Core => view.CoreWebView2;
 
     internal SetupScene(Forms.Screen screen, bool measure = false)
@@ -87,6 +89,7 @@ internal sealed class SetupScene : Window
     private async Task<object[]> ReadApps()
     {
         var entries = await ShellWorker.Run(SetupPc.Apps);
+        Pins = entries.Where(entry => entry.Pinned).Select(entry => entry.Shortcut).ToArray();
         var apps = new List<object>();
         foreach (var entry in entries)
         {

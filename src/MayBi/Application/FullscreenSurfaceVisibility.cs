@@ -153,7 +153,7 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
     }
     internal void TrackPointer(Point point,bool immediate=false)
     {
-        if(monitor.Length==0)return;
+        if(monitor.Length==0||app.SetupOpen)return;
         long now=Environment.TickCount64;
         bool moved=!havePointer||point!=lastPointer;lastPointer=point;havePointer=true;
         bool wake=zones.Any(zone=>!zone.IsEmpty&&zone.Contains(point));

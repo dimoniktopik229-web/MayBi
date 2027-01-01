@@ -18,8 +18,48 @@ namespace MayBi;
 // It changes nothing in Windows or in MayBi and leaves a report next to the program.
 //   MayBi.exe --first-run-probe                     a person goes through it
 //   MayBi.exe --first-run-probe --pictures <dir>    goes through the steps by itself and keeps a picture of each
+//   MayBi.exe --first-run-pictures <dir> <desk>     a real first start on a clean test machine: takes one of the desks below, presses
+//                                                   "Try it" and keeps pictures of the drawn desk and of the real one
 internal static class SetupProbe
 {
+    private static readonly Dictionary<string, string> Desks = new()
+    {
+        ["strip"] = "fin:'line',place:'dock',acc:'#8FC7FF',on:{dock:true,stage:false,note:true,corner:false}",
+        ["side"] = "look:'graph',fin:'caps',place:'side',side:[1,.5],edge:'left',on:{dock:true,stage:false,note:false,corner:false}",
+        ["windows"] = "look:'warm',fin:'wings',ver:'win',walign:'left',place:'finder',on:{dock:true,stage:false,note:false,corner:false}",
+        ["corner"] = "look:'black',fin:'plates',on:{dock:true,stage:true,note:false,corner:true},hc:{tl:'TaskView',tr:'Library',bl:'Start',br:'None',l:'None',r:'None'}",
+        ["taskbar"] = "look:'white',fin:'win',on:{dock:false,stage:false,note:false,corner:false}"
+    };
+
+    internal static async void Drive(App app, string[] args)
+    {
+        int at = Array.IndexOf(args, "--first-run-pictures");
+        if (at < 0 || at + 2 >= args.Length || !Desks.TryGetValue(args[at + 2], out var desk) || app.SetupPage is not { } scene) return;
+        string folder = Path.GetFullPath(args[at + 1]), name = args[at + 2]; Directory.CreateDirectory(folder);
+        var ready = new TaskCompletionSource(); var gone = new TaskCompletionSource();
+        scene.Message += (message, body) => { if (message == "ready") ready.TrySetResult(); else if (message == "finish") Note("Finish: " + body); };
+        scene.Failed += reason => { Note("Failed: " + reason); gone.TrySetResult(); };
+        scene.Closed += (_, _) => gone.TrySetResult();
+        await Task.WhenAny(ready.Task, gone.Task, Task.Delay(90000));
+        if (ready.Task.IsCompletedSuccessfully)
+        {
+            await Task.Delay(2500); await scene.Core.ExecuteScriptAsync("QS.go('look')"); await Task.Delay(1500);
+            await scene.Core.ExecuteScriptAsync("QS.S.from=QS.S.to=" + (desk.Contains("look:") ? "'" + desk.Split("look:'")[1].Split('\'')[0] + "'" : "'wall'") + ";Object.assign(QS.S,{speed:0," + desk + "});QS.go('done')");
+            await Task.Delay(6000); Capture(Path.Combine(folder, name + "-1-done.png"));
+            await scene.Core.ExecuteScriptAsync("QS.act('try','p0')"); await Task.Delay(330);
+            Capture(Path.Combine(folder, name + "-2-drawn.png"));
+            await Task.WhenAny(gone.Task, Task.Delay(20000)); await Task.Delay(900);
+            Capture(Path.Combine(folder, name + "-3-real.png"));
+            await Task.Delay(1700); Capture(Path.Combine(folder, name + "-4-tip.png"));
+            if (app.StartMenu is { } start) { start.Open(); await Task.Delay(2500); Capture(Path.Combine(folder, name + "-5-start.png")); }
+        }
+        else Note("The page did not get ready.");
+        var s = app.Settings;
+        Note($"{name}: gone {gone.Task.IsCompletedSuccessfully}, dock {s.MayDockEnabled} {s.MayDockEdge}, finder {s.MayFinderLayout}, start {s.StartKind} {s.StartPlace} {s.StartSide} {s.StartWindowsAlign}, pins {string.Join(", ", s.MayDockPins.Select(pin => pin.Name))}");
+        File.AppendAllText(Path.Combine(folder, "report.txt"), log.ToString());
+        app.Quit();
+    }
+
     private static readonly string[] Steps = ["hello", "look", "fin", "desk", "corners", "start", "win", "notif", "run", "menu", "life", "air", "speed", "ai", "done", "undo"];
     private static readonly StringBuilder log = new();
     private static JsonElement? frames;
