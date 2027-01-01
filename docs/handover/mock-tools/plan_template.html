@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>План настроек MayBi</title>
+<!--META-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121211;--pane:#1d1c1b;--card:#252422;--line:#34322e;--ink:#f6f3ee;--ink2:#bcb8b0;--mute:#8a867f;--acc:#f2a07c;--accink:#2a1a12;
+--done:#7fd49a;--todo:#a9a49c;--fix:#ff7a6b;--finish:#ffc768;--improve:#8fb4ff;--review:#f2a07c;--later:#b99cff;--rejected:#6f6b65}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:120px;scroll-behavior:smooth}
+a{color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:1240px;margin:auto;padding:0 20px}
+.hero{background:radial-gradient(120% 90% at 85% 10%,#3a2a22 0%,#1a1817 55%,#121211 100%);border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:center;padding-top:44px;padding-bottom:40px}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+.lead{color:var(--ink2);font-size:17px;max-width:520px;margin:0 0 22px}
+.shot{border-radius:22px;overflow:hidden;border:1px solid #4a3a32;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.stat b{display:block;font-size:28px;line-height:1.1;font-weight:800}
+.stat span{font-size:13px;color:var(--ink2)}
+.stat:hover,.stat[aria-pressed=true]{border-color:var(--c);background:rgba(255,255,255,.07)}
+nav{position:sticky;top:0;z-index:10;background:rgba(18,18,17,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:10px;padding-bottom:10px;align-items:center}
+nav a,.chip{flex:none;color:var(--ink2);text-decoration:none;padding:9px 14px;border-radius:999px;font-size:14px;border:1px solid transparent;min-height:40px;display:inline-flex;align-items:center;gap:6px}
+nav a:hover{background:var(--card);color:var(--ink)}
+nav a.hot{background:var(--acc);color:var(--accink);font-weight:700}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0 0}
+.chip{background:var(--pane);border-color:var(--line);color:var(--ink);cursor:pointer;font:inherit;font-size:14px}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.chip[aria-pressed=true]{border-color:var(--c);background:#2c2a27}
+section{margin-top:46px}
+h2{font-size:28px;line-height:1.15;margin:0 0 6px;font-weight:700}
+.sub{color:var(--ink2);margin:0 0 18px;max-width:760px}
+.review{background:linear-gradient(180deg,#2a1f19,#1a1716);border:1px solid #5a4134;border-radius:28px;padding:26px 22px 10px;margin-top:34px}
+.review h2{display:flex;align-items:center;gap:12px}
+.review h2 em{font-style:normal;background:var(--acc);color:var(--accink);font-size:15px;padding:3px 12px;border-radius:999px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.card{background:var(--pane);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.review .card{background:#221d1a;border-color:#4a3a32}
+.card .pic{background:#0e0e0d;aspect-ratio:900/380;overflow:hidden}
+.card .pic img{width:100%;height:100%;object-fit:contain;object-position:top}
+.card.wide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.card.wide .pic{aspect-ratio:auto}
+.card.wide .pic img{height:auto;object-fit:contain}
+.card.mock{grid-column:1/-1;display:flex;flex-direction:column}
+.card.mock .pic{aspect-ratio:auto;overflow:visible;background:#141413}
+.card.mock .pic img{width:100%;max-width:1230px;height:auto;object-fit:initial;margin:0 auto}
+.pic{cursor:zoom-in}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(8,8,8,.92);overflow:auto;display:none;padding:56px 16px 24px}
+.lb.on{display:block}
+.lb img{display:block;width:100%;max-width:1230px;height:auto;margin:0 auto;border-radius:14px}
+.lb button{position:fixed;top:12px;right:16px;background:#2b2a28;color:#f6f3ee;border:1px solid #4a4744;border-radius:999px;padding:8px 16px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+@media(min-width:1500px){.wrap{max-width:1480px}}
+.body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.code{background:var(--acc);color:var(--accink);font-weight:800;font-size:13px;padding:2px 10px;border-radius:999px}
+h3{margin:0;font-size:18px;line-height:1.25}
+.tag{font-size:12px;color:var(--mute)}
+.st{margin-left:auto;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);white-space:nowrap}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14.5px}
+.kv b{color:var(--acc);font-weight:600;font-size:13px}
+.kv span{color:var(--ink2)}
+.line{color:var(--ink2);font-size:14.5px;margin:0}
+.decide{margin-top:auto;padding-top:12px;display:grid;gap:10px}
+.btns{display:flex;gap:8px}
+.btns button{flex:1;min-height:46px;border-radius:14px;border:1px solid var(--line);background:#2e2b28;color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer}
+.btns button.yes[aria-pressed=true]{background:var(--done);color:#0f2416;border-color:var(--done)}
+.btns button.no[aria-pressed=true]{background:var(--fix);color:#2a0d09;border-color:var(--fix)}
+.btns button:disabled{opacity:.45;cursor:default}
+textarea{width:100%;min-height:64px;resize:vertical;border-radius:14px;border:1px solid var(--line);background:#191817;color:var(--ink);font:16px/1.4 Inter,sans-serif;padding:10px 12px}
+button:focus-visible,textarea:focus-visible,a:focus-visible,.stat:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.saved{font-size:12.5px;color:var(--mute);min-height:18px}.saved.ok{color:var(--done)}.saved.err{color:var(--fix);font-weight:600}
+.copy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0 8px}.copy button{min-height:46px;padding:0 20px;border-radius:14px;border:0;background:var(--acc);color:var(--accink);font:700 16px Inter,sans-serif;cursor:pointer}.copy span{color:var(--ink2);font-size:14px}#copyout{margin-bottom:10px;min-height:160px}
+.rows{display:grid;gap:8px}
+.grp{font-size:20px;margin:30px 0 12px;display:flex;gap:10px;align-items:center}.grp span{font-size:13px;color:var(--accink);background:var(--acc);border-radius:999px;padding:1px 9px}
+#g-review>.grid:first-child{margin-bottom:6px}
+.rgroups{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}.rgroups a{color:var(--ink);text-decoration:none;background:#2e2522;border:1px solid #5a4134;border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;display:inline-flex;align-items:center}.rgroups a:hover{border-color:var(--acc)}
+.row{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--pane);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.row .n{font-weight:800;color:var(--acc)}
+.row h3{font-size:16px}
+.row p{margin:2px 0 0;color:var(--ink2);font-size:14px}
+details{background:var(--pane);border:1px solid var(--line);border-radius:18px;padding:6px 18px}
+summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px}
+.rej{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px}
+.rej span{background:#1a1918;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--mute);font-size:14px;text-decoration:line-through}
+.empty{color:var(--mute);padding:10px 0}
+table.map{width:100%;border-collapse:collapse;background:var(--pane);border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:14.5px}table.map th,table.map td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.map th{color:var(--mute);font-size:12.5px;font-weight:600}table.map td:first-child{color:var(--acc);font-weight:600;white-space:nowrap}table.map code{font-size:12.5px;color:var(--ink2);overflow-wrap:anywhere}
+.mapnotes{margin:14px 0 0;padding:14px 18px;background:var(--pane);border:1px solid var(--line);border-radius:18px;color:var(--ink2);font-size:14.5px}.mapnotes li{margin:4px 0}
+@media(max-width:700px){table.map thead{display:none}table.map tr{display:grid;padding:8px 0}table.map td{border:0;padding:3px 14px}table.map td:first-child{white-space:normal}}
+.mplink{color:var(--acc);text-decoration:none;font-weight:600}.mplink:hover{text-decoration:underline}.kv code{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+table.map details summary{min-height:0;padding:0;color:var(--acc);font-weight:700}.mpi{font-size:13.5px;color:var(--ink2);padding:2px 0}.mpi b{color:var(--ink)}
+table.map tr:target{background:#3a2a22}
+.savebar{position:sticky;bottom:0;z-index:9;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:24px -20px 0;padding:12px 20px;background:rgba(24,23,22,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);font-size:14px}.savebar .sp{flex:1}.savebar button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#2e2b28;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}.savebar button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}#sb-state.ok{color:var(--done)}#sb-state.err{color:var(--fix);font-weight:600}#sb-state.warn{color:var(--finish)}#sb-count{font-weight:700}#copynote{color:var(--ink2)}
+.card.ans-yes{border-color:var(--done)}.card.ans-no{border-color:var(--fix)}
+footer{color:var(--mute);font-size:13px;padding:40px 0 60px}
+[hidden]{display:none!important}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.card.wide{grid-template-columns:1fr}.grid{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:1fr;gap:2px}.row{grid-template-columns:48px minmax(0,1fr)}.row .st{grid-column:2;margin-left:0;justify-self:start}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* mini notes: a point or an area anywhere on the page */
+.card,.row,section,.pic{position:relative}.pic{display:block}
+.ntbar{position:fixed;top:12px;right:14px;z-index:45;display:flex;gap:8px}
+.ntbar button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #6a4c3e;background:#2a211c;color:#f6f3ee;font:700 14px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.ntbar button.on,.ntbar #nt-add{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.ntbar #nt-add.on{background:#f6f3ee;color:#1a1716}
+body.nt-mode,body.nt-mode *{cursor:crosshair!important}
+.nt-hint{position:fixed;top:62px;right:14px;z-index:45;background:#1a1716;border:1px solid #6a4c3e;color:#f6f3ee;border-radius:12px;padding:8px 12px;font:600 13px Inter,system-ui,sans-serif;display:none}
+body.nt-mode .nt-hint{display:block}
+.nt-mark{position:absolute;z-index:30;pointer-events:auto}
+.nt-mark.pt{width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--acc);color:var(--accink);font:800 12px/26px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 3px rgba(0,0,0,.45);cursor:pointer}
+.nt-mark.ar{border:2px dashed var(--acc);background:rgba(242,160,124,.12);border-radius:8px;cursor:pointer}
+.nt-mark.ar b{position:absolute;top:-12px;left:-12px;width:24px;height:24px;border-radius:50%;background:var(--acc);color:var(--accink);font:800 12px/24px Inter,system-ui,sans-serif;text-align:center}
+.nt-mark.done{opacity:.4}
+.nt-draft{position:absolute;z-index:31;border:2px dashed #f6f3ee;background:rgba(255,255,255,.08);border-radius:8px;pointer-events:none}
+.nt-pop{position:fixed;z-index:60;width:min(340px,calc(100vw - 24px));background:#221d1a;border:1px solid #6a4c3e;border-radius:16px;padding:12px;box-shadow:0 18px 50px rgba(0,0,0,.6);color:#f6f3ee;font:500 14px Inter,system-ui,sans-serif}
+.nt-pop .lab{color:#bcb9b2;font-size:12px;margin-bottom:6px}
+.nt-pop textarea{width:100%;min-height:84px;border-radius:10px;border:1px solid #4a3a32;background:#141312;color:#f6f3ee;padding:8px;font:inherit;resize:vertical}
+.nt-pop .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.nt-pop .acts button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #4a4744;background:#2b2a28;color:#f6f3ee;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}
+.nt-pop .acts .pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.nt-list{position:fixed;top:62px;right:14px;z-index:55;width:min(380px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:#1a1716;border:1px solid #6a4c3e;border-radius:16px;padding:10px;display:none;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.nt-list.on{display:block}
+.nt-list h4{margin:4px 6px 8px;font:700 15px Inter,system-ui,sans-serif}
+.nt-item{border-top:1px solid #34302c;padding:8px 6px;font:500 13px Inter,system-ui,sans-serif;color:#f6f3ee}
+.nt-item .lab{color:#bcb9b2;font-size:12px}.nt-item.done .tx{text-decoration:line-through;opacity:.6}
+.nt-item .acts{display:flex;gap:10px;margin-top:4px}.nt-item .acts a{color:var(--acc);cursor:pointer;font-weight:700}
+.nt-flash{outline:3px solid var(--acc);outline-offset:4px;transition:outline-color 1.2s}
+.nt-state{color:#bcb9b2;font:600 12px Inter,system-ui,sans-serif;margin:0 6px 6px}
+@media(max-width:600px){.ntbar{top:auto;bottom:84px}.nt-hint,.nt-list{top:auto;bottom:136px}}
+.lb .lbw{position:relative;max-width:1230px;margin:0 auto}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <div>
+    <h1>План настроек MayBi</h1>
+    <p class="lead">Что меняем в окне настроек, как это выглядит и как работает. Сверху то, что ждёт твоего решения: нажми «Да» или «Нет» и оставь комментарий, я увижу.</p>
+    <div class="stats" id="stats"></div>
+  </div>
+  <a class="shot pic" href="img/mk2-01-layout.jpg" target="_blank"><img src="img/hero-mk2.jpg" alt="Макет страницы «Положение и размер» острова"></a>
+</div></header>
+<nav><div class="wrap">
+  <a class="hot" href="#review">На проверку</a>
+  <a href="#progress">Ход работ</a>
+  <a href="#general">Общие функции</a>
+  <a href="#pages">Страницы 1–4</a>
+  <a href="#others">Страницы 5–34</a>
+  <a href="#existing">Уже есть</a>
+  <a href="#map">Карта MayBi</a>
+  <a href="#later">Позже</a>
+  <a href="#rejected">Отклонено</a>
+</div></nav>
+<main class="wrap">
+  <div class="filters" id="filters" role="group" aria-label="Фильтр по статусу"></div>
+  <section class="review" id="review">
+    <h2>На проверку <em id="revcount"></em></h2>
+    <p class="sub">Посмотри, реши и при желании напиши, что поменять. Ответы сохраняются сами. <span id="dbnote"></span></p>
+    <div class="rgroups" id="rgroups"></div>
+    <div class="rgroups"><button class="chip" id="onlyopen" aria-pressed="false" style="--c:var(--acc)">Только без ответа</button></div>
+    <div id="g-review"></div>
+    <textarea id="copyout" readonly hidden aria-label="Ответы текстом"></textarea>
+  </section>
+  <section id="progress"><h2>Ход работ</h2><p class="sub">Что сделано, что доделать, починить и улучшить.</p><div class="rows" id="g-progress"></div></section>
+  <section id="general"><h2>Общие функции окна</h2><p class="sub">Решено, войдут во все страницы настроек.</p><div class="grid" id="g-general"></div></section>
+  <section id="pages"><h2>Страницы 1–4: остров</h2><p class="sub">Макеты готовы в первой версии, решения внесу одним проходом.</p><div class="grid" id="g-pages"></div></section>
+  <section id="others"><h2>Страницы 5–34</h2><p class="sub">Принятые идеи. Макет каждой страницы появится в её пачке.</p><div class="rows" id="g-others"></div></section>
+  <section id="map"><h2>Карта MayBi</h2><p class="sub">Где что лежит в коде. По ней я сверяю идеи с тем, что уже есть. Полная карта: docs/CODEBASE_MAP.md.</p><!--MAP--></section>
+  <section id="existing"><h2>Уже есть в MayBi</h2><p class="sub">Что уже есть в приложении по твоим словам. Новые идеи это не повторяют, а только улучшают.</p><div class="rows" id="g-existing"></div></section>
+  <section id="later"><h2>Позже</h2><div class="rows" id="g-later"></div></section>
+  <section id="rejected"><h2>Отклонено</h2><details><summary>Что ты не выбрал, в план не идёт</summary><div class="rej" id="g-rejected"></div></details></section>
+  <div class="savebar" id="savebar"><span id="sb-count"></span><span id="sb-state"></span><button id="sb-retry" hidden>Повторить</button><span class="sp"></span><button id="send" class="pri" hidden>Отправить ответы в чат</button><button id="copy">Скопировать ответы</button><span id="copynote"></span></div>
+  <footer>План обновляется после каждого твоего ответа.</footer>
+</main>
+<script id="data" type="application/json">/*DATA*/[]</script>
+<script id="parts" type="application/json">/*PARTS*/[]</script>
+<script>
+{
+const ST = {review:['На проверку','--review'],done:['Выполнено','--done'],finish:['Доделать','--finish'],fix:['Починить','--fix'],improve:['Улучшить','--improve'],todo:['Не выполнено','--todo'],later:['Позже','--later'],have:['Уже есть','--done'],rejected:['Отклонено','--rejected']};
+const items = JSON.parse(document.getElementById('data').textContent);
+const parts = JSON.parse(document.getElementById('parts').textContent);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stTag = s => `<span class="st" style="--c:var(${ST[s][1]})">${ST[s][0]}</span>`;
+const kv = r => r.map(([k, v]) => `<div class="kv"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('');
+const mapRow = it => Number.isInteger(it.mp) && parts[it.mp] ? `<div class="kv"><b>Карта</b><span><a class="mplink" href="#mp${it.mp}">${esc(parts[it.mp].name)}</a> · <code>${esc(parts[it.mp].files)}</code></span></div>` : '';
+const pic = it => it.img ? `<a class="pic" data-anchor="img:${esc(it.img)}" data-label="${esc((it.code ? it.code + ' ' : '') + it.title)}" href="img/${esc(it.img)}" target="_blank"><img src="img/${esc(it.img)}" loading="lazy" alt="${esc(it.title)}"></a>` : '';
+const decide = it => `<div class="decide" data-id="${esc(it.id)}">
+  <div class="btns"><button class="yes" aria-pressed="false" disabled>Да</button><button class="no" aria-pressed="false" disabled>Нет</button></div>
+  <textarea aria-label="Комментарий к ${esc(it.code)}" placeholder="Комментарий: что поменять" disabled></textarea>
+  <div class="saved"></div></div>`;
+const card = it => `<article data-anchor="card:${esc(it.id)}" data-label="${esc((it.code ? it.code + ' ' : '') + it.title)}" class="card${it.sec === 'pages' || it.id === 'f6' || it.id === 'k2' ? ' wide' : ''}${(it.img || '').startsWith('mk2') ? ' mock' : ''}" data-st="${it.st}">${pic(it)}<div class="body">
+  <div class="top">${it.code ? `<span class="code">${esc(it.code)}</span>` : ''}<h3>${esc(it.title)}</h3>${stTag(it.st)}</div>
+  ${kv(it.rows)}${mapRow(it)}${it.line && it.sec !== 'review' ? `<p class="line">${esc(it.line)}</p>` : ''}${it.sec === 'review' ? decide(it) : ''}</div></article>`;
+const row = it => `<div class="row" data-anchor="row:${esc(it.id)}" data-label="${esc((it.code ? it.code + ' ' : '') + it.title)}" data-st="${it.st}"><span class="n">${esc(it.code)}</span><div><h3>${esc(it.title)}</h3><p>${esc(it.line)}</p>${Number.isInteger(it.mp) && parts[it.mp] ? `<p><a class="mplink" href="#mp${it.mp}">Карта: ${esc(parts[it.mp].name)}</a></p>` : ''}</div>${stTag(it.st)}</div>`;
+const of = s => items.filter(i => i.sec === s);
+for (const s of ['general', 'pages']) document.getElementById('g-' + s).innerHTML = of(s).map(card).join('');
+const groups = [...new Set(of('review').map(i => i.line || ''))];
+document.getElementById('g-review').innerHTML = groups.map((g, k) => `${g ? `<h3 class="grp" id="rg${k}">${esc(g)} <span>${of('review').filter(i => (i.line || '') === g).length}</span></h3>` : ''}<div class="grid">${of('review').filter(i => (i.line || '') === g).map(card).join('')}</div>`).join('');
+if (!of('review').length) document.getElementById('g-review').innerHTML = '<p class="sub">Сейчас ничего не ждёт твоего решения. Заметку можно оставить в любом месте кнопкой «✎ Заметка» вверху справа.</p>';
+document.getElementById('rgroups').innerHTML = groups.map((g, k) => g ? `<a href="#rg${k}">${esc(g)}</a>` : '').join('');
+for (const s of ['progress', 'others', 'later', 'existing']) document.getElementById('g-' + s).innerHTML = of(s).map(row).join('');
+document.getElementById('g-rejected').innerHTML = of('rejected').map(i => `<span data-st="rejected">${esc(i.code ? i.code + ' · ' : '')}${esc(i.title)}</span>`).join('');
+document.getElementById('revcount').textContent = of('review').length;
+
+const count = s => items.filter(i => i.st === s).length;
+const statKeys = ['review', 'done', 'finish', 'fix', 'improve', 'todo'];
+document.getElementById('stats').innerHTML = statKeys.map(k => `<button class="stat" data-f="${k}" aria-pressed="false" style="--c:var(${ST[k][1]})"><b style="color:var(${ST[k][1]})">${count(k)}</b><span>${ST[k][0]}</span></button>`).join('');
+document.getElementById('filters').innerHTML = `<button class="chip" data-f="" aria-pressed="true" style="--c:var(--acc)">Все</button>` + Object.keys(ST).filter(count).map(k => `<button class="chip" data-f="${k}" aria-pressed="false" style="--c:var(${ST[k][1]})"><i></i>${ST[k][0]} · ${count(k)}</button>`).join('');
+let filter = '';
+const applyFilter = f => {
+  filter = f;
+  document.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
+  document.querySelectorAll('[data-st]').forEach(e => e.hidden = !!f && e.dataset.st !== f);
+  document.querySelectorAll('main section').forEach(s => { s.hidden = !!f && !s.querySelector(`[data-st="${f}"]`); });
+  if (f === 'rejected') document.querySelector('#rejected details').open = true;
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { applyFilter(filter === b.dataset.f ? '' : b.dataset.f); if (b.classList.contains('stat')) document.getElementById('filters').scrollIntoView(); } });
+
+// decisions: local first, then a serial write queue to db
+const LS = 'maybi-plan-decisions-v2';
+const review = items.filter(i => i.sec === 'review');
+const askOf = Object.fromEntries(review.map(i => [i.id, i.ask || 'a1']));
+const state = {};
+try { const saved = JSON.parse(localStorage.getItem(LS) || '{}'); for (const [k, v] of Object.entries(saved)) if (askOf[k] && v && v.ask === askOf[k]) state[k] = v; } catch (e) {}
+const backup = () => { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} };
+const note = document.getElementById('dbnote');
+const bar = document.getElementById('savebar');
+const boxes = [...document.querySelectorAll('.decide')];
+const boxOf = id => boxes.find(b => b.dataset.id === id);
+let db = null, dbReady = false, dbGone = false, busy = false;
+const queue = new Set(); const tries = {}; const timers = {};
+const label = (id, cls, text) => { const l = boxOf(id)?.querySelector('.saved'); if (l) { l.className = 'saved ' + cls; l.textContent = text; } };
+const paint = id => {
+  const box = boxOf(id); if (!box) return;
+  const d = state[id] || {};
+  box.querySelector('.yes').setAttribute('aria-pressed', String(d.choice === 'yes'));
+  box.querySelector('.no').setAttribute('aria-pressed', String(d.choice === 'no'));
+  const ta = box.querySelector('textarea');
+  if (document.activeElement !== ta) ta.value = d.comment || '';
+  const card = box.closest('.card'); card.classList.toggle('ans-yes', d.choice === 'yes'); card.classList.toggle('ans-no', d.choice === 'no');
+  if (d.synced) label(id, 'ok', 'Сохранено'); else if (d.choice || d.comment) label(id, '', dbGone ? 'Сохранено в этом браузере' : 'Сохраняю…');
+};
+const refreshBar = () => {
+  const answered = review.filter(i => state[i.id]?.choice).length;
+  const pending = review.filter(i => state[i.id] && !state[i.id].synced && (state[i.id].choice || state[i.id].comment)).length;
+  const failed = review.filter(i => tries[i.id] >= 4).length;
+  document.getElementById('sb-count').textContent = `Отвечено ${answered} из ${review.length}`;
+  const st = document.getElementById('sb-state'); const retry = document.getElementById('sb-retry');
+  retry.hidden = !(failed || (pending && dbGone && db));
+  if (dbGone && !db) { st.textContent = 'Ответы хранятся в этом браузере. Отправь или скопируй их.'; st.className = 'warn'; }
+  else if (failed) { st.textContent = `Не сохранено: ${failed}`; st.className = 'err'; }
+  else if (pending) { st.textContent = 'Сохраняю…'; st.className = ''; }
+  else { st.textContent = 'Всё сохранено'; st.className = 'ok'; }
+};
+const pump = async () => {
+  if (busy || !db || !dbReady) return; busy = true;
+  while (queue.size) {
+    const id = queue.values().next().value; queue.delete(id);
+    const d = state[id]; if (!d) continue;
+    const stamp = d.updatedAt;
+    try {
+      await db.doc('decisions/' + id).set({ choice: d.choice || '', comment: d.comment || '', updatedAt: stamp, ask: askOf[id] });
+      if (state[id].updatedAt === stamp) { state[id].synced = true; tries[id] = 0; }
+      backup(); paint(id);
+    } catch (e) {
+      tries[id] = (tries[id] || 0) + 1;
+      if (tries[id] < 4) setTimeout(() => { queue.add(id); pump(); }, [0, 1500, 4000, 9000][tries[id]]);
+      else label(id, 'err', 'Не сохранилось. Нажми «Повторить» внизу или отправь ответы в чат.');
+    }
+    refreshBar();
+    await new Promise(r => setTimeout(r, 250));
+  }
+  busy = false; refreshBar();
+};
+const change = (id, patch, now) => {
+  const d = state[id] = { ...(state[id] || {}), ...patch, updatedAt: new Date().toISOString(), ask: askOf[id], synced: false };
+  backup(); paint(id); refreshBar();
+  clearTimeout(timers[id]);
+  if (now) { queue.add(id); pump(); } else timers[id] = setTimeout(() => { queue.add(id); pump(); }, 700);
+};
+const flush = () => { for (const id of Object.keys(timers)) { clearTimeout(timers[id]); delete timers[id]; } for (const i of review) if (state[i.id] && !state[i.id].synced) queue.add(i.id); pump(); };
+for (const box of boxes) {
+  const id = box.dataset.id;
+  box.querySelectorAll('button,textarea').forEach(x => x.disabled = false);
+  for (const val of ['yes', 'no']) box.querySelector('.' + val).addEventListener('click', () => change(id, { choice: (state[id]?.choice === val ? '' : val) }, true));
+  const ta = box.querySelector('textarea');
+  ta.addEventListener('input', e => change(id, { comment: e.target.value }, false));
+  ta.addEventListener('blur', () => { if (timers[id]) { clearTimeout(timers[id]); delete timers[id]; queue.add(id); pump(); } });
+  paint(id);
+}
+addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+document.getElementById('sb-retry').addEventListener('click', () => { for (const i of review) if (tries[i.id] >= 4) tries[i.id] = 0; flush(); refreshBar(); });
+refreshBar();
+note.textContent = 'Подключаю сохранение…';
+const giveUp = setTimeout(() => { if (!dbReady) { dbGone = true; note.textContent = ''; refreshBar(); boxes.forEach(b => paint(b.dataset.id)); } }, 10000);
+(window.claude?.use ? window.claude.use('db') : Promise.resolve(null)).then(x => {
+  if (!x) { clearTimeout(giveUp); dbGone = true; note.textContent = ''; refreshBar(); return; }
+  db = x;
+  db.collection('decisions').onSnapshot(snap => {
+    for (const s of snap.docs) {
+      if (!askOf[s.id]) continue;
+      const v = s.data(); if (v.ask !== askOf[s.id]) continue;
+      const loc = state[s.id];
+      if (!loc || (loc.synced && (v.updatedAt || '') >= (loc.updatedAt || '')) || (!loc.synced && (v.updatedAt || '') > (loc.updatedAt || ''))) state[s.id] = { choice: v.choice || '', comment: v.comment || '', updatedAt: v.updatedAt || '', ask: v.ask, synced: true };
+      else if (loc.updatedAt === v.updatedAt) loc.synced = true;
+      paint(s.id);
+    }
+    backup();
+    if (!dbReady) { dbReady = true; dbGone = false; clearTimeout(giveUp); note.textContent = ''; flush(); }
+    refreshBar();
+  }, () => { dbGone = true; refreshBar(); });
+}, () => { clearTimeout(giveUp); dbGone = true; refreshBar(); });
+const answersText = () => 'Ответы по плану настроек:\n' + review.map(i => { const d = state[i.id] || {}; const c = ({ yes: 'Да', no: 'Нет' })[d.choice] || '—'; return `${i.code} ${i.title}: ${c}${d.comment ? ' — ' + d.comment : ''}`; }).join('\n') + (window.ntText ? window.ntText() : '');
+const showCopy = text => { const out = document.getElementById('copyout'); out.value = text; out.hidden = false; out.select(); document.getElementById('copynote').textContent = 'Скопируй текст и вставь в чат.'; };
+document.getElementById('copy').addEventListener('click', () => {
+  const text = answersText(); const cn = document.getElementById('copynote');
+  try { navigator.clipboard.writeText(text).then(() => { cn.textContent = 'Скопировано, вставь в чат.'; }, () => showCopy(text)); } catch (e) { showCopy(text); }
+});
+const sendBtn = document.getElementById('send');
+(window.claude?.use ? window.claude.use('room') : Promise.resolve(null)).then(async room => {
+  const can = await room?.canSendToClaudeSession?.().catch(() => 'off');
+  sendBtn.hidden = can !== 'available';
+  const deliver = 'userActivation' in MessageEvent.prototype ? 'send' : 'stage';
+  sendBtn.onclick = () => {
+    const cn = document.getElementById('copynote'); cn.textContent = '';
+    room.sendToClaudeSession({ answers: answersText() }, { deliver })
+      .then(() => { cn.textContent = 'Проверь чат.'; })
+      .catch(() => { cn.textContent = 'Могло не дойти. Скопируй ответы и вставь в чат.'; });
+  };
+}).catch(() => {});
+let onlyOpen = false;
+document.getElementById('onlyopen').addEventListener('click', e => {
+  onlyOpen = !onlyOpen; e.currentTarget.setAttribute('aria-pressed', String(onlyOpen));
+  document.querySelectorAll('#g-review .card').forEach(c => { c.hidden = onlyOpen && (c.classList.contains('ans-yes') || c.classList.contains('ans-no')); });
+});
+addEventListener('claude:export', e => e.detail.setRows('#g-review', items.filter(i => i.sec === 'review').map(i => ({ 'Код': i.code, 'Пункт': i.title, 'Решение': ({ yes: 'Да', no: 'Нет' })[state[i.id]?.choice] || '', 'Комментарий': state[i.id]?.comment || '' }))));
+}
+</script>
+<div class="lb" id="lb" role="dialog" aria-label="Макет целиком"><button type="button" id="lbx">Закрыть · Esc</button><div class="lbw" id="lbw"><img id="lbimg" alt=""></div></div>
+<script>
+(function(){const lb=document.getElementById('lb'),im=document.getElementById('lbimg');
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.pic');if(!a||e.ctrlKey||e.metaKey||document.body.classList.contains('nt-mode'))return;e.preventDefault();im.src=a.getAttribute('href');document.getElementById('lbw').dataset.anchor=a.dataset.anchor||'';document.getElementById('lbw').dataset.label=a.dataset.label||'';window.ntRender&&setTimeout(window.ntRender,60);im.alt=(a.querySelector('img')||{}).alt||'';lb.classList.add('on');lb.scrollTop=0;document.body.style.overflow='hidden'});
+function close(){lb.classList.remove('on');document.body.style.overflow='';im.removeAttribute('src')}
+lb.addEventListener('click',e=>{if(e.target===lb||e.target.id==='lbx')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lb.classList.contains('on'))close()});})();
+</script>
+
+<div class="ntbar" id="ntbar"><button type="button" id="nt-add" title="Оставить заметку: клик — точка, протяни — область">✎ Заметка</button><button type="button" id="nt-open" title="Все заметки">Заметки · <span id="nt-n">0</span></button></div>
+<div class="nt-hint" id="nt-hint">Клик — точка, протяни мышью — область. Esc — выйти.</div>
+<div class="nt-list" id="nt-list"><h4>Заметки на странице</h4><div class="nt-state" id="nt-state"></div><div id="nt-items"></div></div>
+<script>
+(function () {
+  const LS = 'maybi-plan-notes-v1';
+  let db = null, dbReady = false, notes = {}, mode = false, drag = null, draftEl = null, pop = null, swallow = false;
+  try { notes = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { notes = {}; }
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(notes)); } catch (e) {} };
+  const $ = id => document.getElementById(id);
+  const live = () => Object.values(notes).filter(n => !n.deleted).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const num = id => live().findIndex(n => n.id === id) + 1;
+  const stateTxt = () => { const un = Object.values(notes).filter(n => !n.synced).length; $('nt-state').textContent = !db ? (dbReady === null ? 'Сохраняются только в этом браузере. Отправь ответы в чат, чтобы я их увидел.' : 'Подключаю сохранение…') : un ? 'Сохраняю…' : 'Все заметки сохранены'; };
+  // --- write queue: one doc at a time, retries ---
+  const q = new Set(); let busy = false; const tries = {};
+  const pump = async () => {
+    if (busy || !db) return; busy = true;
+    while (q.size) {
+      const id = q.values().next().value; q.delete(id); const n = notes[id]; if (!n) continue; const stamp = n.updatedAt;
+      try {
+        const { synced, ...data } = n;
+        await db.doc('notes/' + id).set(data);
+        if (notes[id] && notes[id].updatedAt === stamp) notes[id].synced = true; tries[id] = 0; save();
+      } catch (e) { tries[id] = (tries[id] || 0) + 1; if (tries[id] < 4) setTimeout(() => { q.add(id); pump(); }, [0, 1500, 4000, 9000][tries[id]]); }
+      stateTxt(); await new Promise(r => setTimeout(r, 250));
+    }
+    busy = false; stateTxt();
+  };
+  const put = (id, patch) => { notes[id] = { ...(notes[id] || { id }), ...patch, updatedAt: new Date().toISOString(), synced: false }; save(); q.add(id); pump(); render(); };
+  // --- anchors ---
+  const anchorOf = el => {
+    const lbw = el.closest && el.closest('#lbw'); if (lbw && lbw.dataset.anchor) return lbw;
+    return (el.closest && el.closest('[data-anchor],section[id]')) || null;
+  };
+  const keyOf = a => a ? (a.dataset.anchor || ('sec:' + a.id)) : 'page';
+  const labelOf = a => { if (!a) return 'Страница'; if (a.dataset.label) return a.dataset.label; const h = a.querySelector('h2'); return h ? h.textContent : (a.id || 'Страница'); };
+  const boxOf = a => a ? a.getBoundingClientRect() : { left: 0, top: -scrollY, width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight };
+  const anchorsFor = key => key === 'page' ? [null] : [...document.querySelectorAll('[data-anchor]')].filter(a => a.dataset.anchor === key)
+      .concat(key.startsWith('sec:') && document.getElementById(key.slice(4)) ? [document.getElementById(key.slice(4))] : []);
+  // --- render marks ---
+  const render = () => {
+    document.querySelectorAll('.nt-mark').forEach(m => m.remove());
+    const list = live(); $('nt-n').textContent = list.length;
+    for (const n of list) {
+      for (const a of anchorsFor(n.anchor)) {
+        const host = a || document.body;
+        const m = document.createElement('div');
+        m.className = 'nt-mark ' + (n.kind === 'area' ? 'ar' : 'pt') + (n.done ? ' done' : '');
+        if (a) { m.style.left = (n.x * 100) + '%'; m.style.top = (n.y * 100) + '%'; if (n.kind === 'area') { m.style.width = (n.w * 100) + '%'; m.style.height = (n.h * 100) + '%'; } }
+        else { m.style.left = (n.x * 100) + '%'; m.style.top = (n.py || 0) + 'px'; }
+        const k = num(n.id);
+        if (n.kind === 'area') { const b = document.createElement('b'); b.textContent = k; m.appendChild(b); } else m.textContent = k;
+        m.title = n.text || '';
+        m.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openPop(n, e.clientX, e.clientY); });
+        host.appendChild(m);
+      }
+    }
+    renderList(); stateTxt();
+  };
+  window.ntRender = render;
+  const renderList = () => {
+    const box = $('nt-items'); box.textContent = '';
+    const list = live();
+    if (!list.length) { const p = document.createElement('div'); p.className = 'nt-item'; p.textContent = 'Пока пусто. Нажми «✎ Заметка» и кликни по месту на странице.'; box.appendChild(p); return; }
+    for (const n of list) {
+      const it = document.createElement('div'); it.className = 'nt-item' + (n.done ? ' done' : '');
+      const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = num(n.id) + ' · ' + (n.kind === 'area' ? 'область · ' : 'точка · ') + (n.label || '');
+      const tx = document.createElement('div'); tx.className = 'tx'; tx.textContent = n.text || '';
+      const acts = document.createElement('div'); acts.className = 'acts';
+      const go = document.createElement('a'); go.textContent = 'Показать'; go.onclick = () => { const a = anchorsFor(n.anchor).find(x => x && !x.closest('#lb')); $('nt-list').classList.remove('on'); $('nt-open').classList.remove('on'); if (a) { a.scrollIntoView({ block: 'center', behavior: 'smooth' }); a.classList.add('nt-flash'); setTimeout(() => a.classList.remove('nt-flash'), 1600); } else scrollTo({ top: (n.py || 0) - 120, behavior: 'smooth' }); };
+      const dn = document.createElement('a'); dn.textContent = n.done ? 'Вернуть' : 'Готово'; dn.onclick = () => put(n.id, { done: !n.done });
+      const del = document.createElement('a'); del.textContent = 'Удалить'; del.onclick = () => put(n.id, { deleted: true });
+      acts.append(go, dn, del); it.append(lab, tx, acts); box.appendChild(it);
+    }
+  };
+  // --- popover ---
+  const closePop = () => { if (pop) { pop.remove(); pop = null; } if (draftEl) { draftEl.remove(); draftEl = null; } };
+  const openPop = (n, cx, cy, isNew) => {
+    closePop();
+    pop = document.createElement('div'); pop.className = 'nt-pop';
+    const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = (isNew ? 'Новая заметка · ' : 'Заметка ' + num(n.id) + ' · ') + (n.label || '');
+    const ta = document.createElement('textarea'); ta.value = n.text || ''; ta.placeholder = 'Что поменять здесь';
+    const acts = document.createElement('div'); acts.className = 'acts';
+    const ok = document.createElement('button'); ok.className = 'pri'; ok.textContent = 'Сохранить';
+    ok.onclick = () => { const t = ta.value.trim(); if (!t) { ta.focus(); return; } put(n.id, { ...n, text: t }); closePop(); };
+    const cancel = document.createElement('button'); cancel.textContent = isNew ? 'Отмена' : 'Закрыть'; cancel.onclick = closePop;
+    acts.append(ok, cancel);
+    if (!isNew) { const dn = document.createElement('button'); dn.textContent = n.done ? 'Вернуть' : 'Готово'; dn.onclick = () => { put(n.id, { done: !n.done }); closePop(); }; const del = document.createElement('button'); del.textContent = 'Удалить'; del.onclick = () => { put(n.id, { deleted: true }); closePop(); }; acts.append(dn, del); }
+    pop.append(lab, ta, acts); document.body.appendChild(pop);
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(12, Math.min(cx + 12, innerWidth - w - 12)) + 'px';
+    pop.style.top = Math.max(12, Math.min(cy + 12, innerHeight - h - 12)) + 'px';
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ok.click(); if (e.key === 'Escape') closePop(); });
+    setTimeout(() => ta.focus(), 30);
+  };
+  // --- mode and drawing ---
+  const setMode = on => { mode = on; document.body.classList.toggle('nt-mode', on); $('nt-add').classList.toggle('on', on); $('nt-add').textContent = on ? '✕ Выйти' : '✎ Заметка'; if (!on) { drag = null; if (draftEl && !pop) { draftEl.remove(); draftEl = null; } } };
+  $('nt-add').addEventListener('click', e => { e.stopPropagation(); closePop(); setMode(!mode); });
+  $('nt-open').addEventListener('click', e => { e.stopPropagation(); const l = $('nt-list'); l.classList.toggle('on'); $('nt-open').classList.toggle('on', l.classList.contains('on')); renderList(); stateTxt(); });
+  const inUi = el => el.closest && el.closest('.ntbar,.nt-pop,.nt-list,.nt-hint,.nt-mark,#lbx');
+  document.addEventListener('pointerdown', e => {
+    if (!mode || e.button !== 0 || inUi(e.target) || pop) return;
+    e.preventDefault();
+    drag = { x: e.clientX, y: e.clientY, el: e.target };
+    draftEl = document.createElement('div'); draftEl.className = 'nt-draft'; draftEl.style.position = 'fixed'; document.body.appendChild(draftEl);
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!drag || !draftEl) return;
+    const x = Math.min(drag.x, e.clientX), y = Math.min(drag.y, e.clientY);
+    Object.assign(draftEl.style, { left: x + 'px', top: y + 'px', width: Math.abs(e.clientX - drag.x) + 'px', height: Math.abs(e.clientY - drag.y) + 'px' });
+  }, true);
+  document.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const a = anchorOf(d.el);
+    const r = boxOf(a);
+    const fx = v => Math.max(0, Math.min(1, (v - r.left) / (r.width || 1)));
+    const fy = v => Math.max(0, Math.min(1, (v - r.top) / (r.height || 1)));
+    const area = Math.abs(e.clientX - d.x) > 8 && Math.abs(e.clientY - d.y) > 8;
+    const id = 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const n = { id, anchor: keyOf(a), label: labelOf(a), kind: area ? 'area' : 'point', createdAt: new Date().toISOString(), text: '', done: false };
+    if (area) { const x0 = Math.min(d.x, e.clientX), y0 = Math.min(d.y, e.clientY); n.x = fx(x0); n.y = fy(y0); n.w = Math.max(0.005, fx(Math.max(d.x, e.clientX)) - n.x); n.h = Math.max(0.005, fy(Math.max(d.y, e.clientY)) - n.y); }
+    else { n.x = fx(d.x); n.y = fy(d.y); if (draftEl) { draftEl.remove(); draftEl = null; } }
+    if (!a) n.py = d.y + scrollY;
+    e.preventDefault(); e.stopPropagation(); swallow = true; setTimeout(() => { swallow = false; }, 400);
+    setMode(false);
+    openPop(n, e.clientX, e.clientY, true);
+  }, true);
+  document.addEventListener('click', e => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); return; } if (mode && !inUi(e.target)) { e.preventDefault(); e.stopPropagation(); } if (pop && !inUi(e.target)) closePop(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (pop) closePop(); else if (mode) setMode(false); } });
+  let rt = null; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+  addEventListener('load', render);
+  addEventListener('pagehide', () => { for (const id of Object.keys(notes)) if (!notes[id].synced) q.add(id); pump(); });
+  // --- db ---
+  const giveUp = setTimeout(() => { if (!db) { dbReady = null; stateTxt(); } }, 10000);
+  (window.claude?.use ? window.claude.use('db') : Promise.resolve(null)).then(x => {
+    if (!x) { clearTimeout(giveUp); dbReady = null; stateTxt(); return; }
+    db = x;
+    db.collection('notes').onSnapshot(snap => {
+      for (const s of snap.docs) {
+        const v = s.data(); const loc = notes[s.id];
+        if (!loc || (v.updatedAt || '') > (loc.updatedAt || '') || (loc.synced && (v.updatedAt || '') >= (loc.updatedAt || ''))) notes[s.id] = { ...v, id: s.id, synced: true };
+        else if (loc.updatedAt === v.updatedAt) loc.synced = true;
+      }
+      clearTimeout(giveUp); dbReady = true; save();
+      for (const id of Object.keys(notes)) if (!notes[id].synced) q.add(id);
+      pump(); render();
+    }, () => { dbReady = null; stateTxt(); });
+  }, () => { clearTimeout(giveUp); dbReady = null; stateTxt(); });
+  window.ntText = () => { const l = live(); return l.length ? '\n\nЗаметки на странице:\n' + l.map(n => `${num(n.id)}. ${n.label} (${n.kind === 'area' ? 'область' : 'точка'}${n.done ? ', готово' : ''}): ${n.text}`).join('\n') : ''; };
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+PASS  Settings shots are 1230 px wide
+PASS  Home at 1230x750 shows all sections above the fold (525 of 569)
+PASS  INFO Home | Your setup | Ваша установка | sliders 0 choices 0 switches 0 buttons 5
+PASS  Home: scroll stays at 80 (is 80)
+PASS  INFO Layout | Closed island | Закрытый остров | sliders 5 choices 1 switches 2 buttons 12
+PASS  INFO Layout | Open panel | Открыть панель | sliders 5 choices 0 switches 2 buttons 11
+PASS  INFO Layout | Hover preview | Предварительный просмотр при наведении | sliders 2 choices 0 switches 0 buttons 6
+PASS  INFO Layout | Display | Экран | sliders 1 choices 2 switches 1 buttons 4
+PASS  INFO Layout | Dock placement | Размещение дока | sliders 3 choices 1 switches 0 buttons 8
+PASS  INFO Layout | Move & resize | Перемещение и изменение размера | sliders 2 choices 0 switches 1 buttons 6
+PASS  Layout: scroll stays at 235 (is 235)
+PASS  Layout: scroll stays at 282 (is 282)
+PASS  Layout-tab1: scroll stays at 235 (is 235)
+PASS  Layout-tab1: scroll stays at 267 (is 267)
+PASS  Layout-tab3: scroll stays at 104 (is 104)
+PASS  Layout-tab5: scroll stays at 235 (is 235)
+PASS  Layout-tab5: scroll stays at 387 (is 387)
+PASS  INFO Visibility | Automatic tucking | Автоматическое скрытие у края | sliders 1 choices 0 switches 3 buttons 3
+PASS  INFO Visibility | Cinema mode | Режим кино | sliders 0 choices 0 switches 3 buttons 3
+PASS  INFO Visibility | Island hide shortcuts | Сочетания для скрытия | sliders 0 choices 4 switches 2 buttons 8
+PASS  INFO Visibility | Automatic activity | Автоматическая активность | sliders 0 choices 0 switches 2 buttons 2
+PASS  INFO Visibility | Floating widget visibility | Отображение виджетов | sliders 0 choices 7 switches 4 buttons 11
+PASS  Visibility: scroll stays at 122 (is 122)
+PASS  Visibility-tab1: scroll stays at 70 (is 70)
+PASS  Visibility-tab2: scroll stays at 235 (is 235)
+PASS  Visibility-tab2: scroll stays at 452 (is 452)
+PASS  Visibility-tab4: scroll stays at 115 (is 115)
+PASS  INFO Controls | Notch gestures | Жесты с вырезами | sliders 1 choices 2 switches 0 buttons 2
+PASS  INFO Controls | Hover & swipe | Наведение и жесты | sliders 3 choices 0 switches 2 buttons 2
+PASS  INFO Controls | Global hotkey | Глобальная горячая клавиша | sliders 0 choices 2 switches 1 buttons 4
+PASS  INFO Controls | Panel navigation | Переключение панелей | sliders 0 choices 0 switches 1 buttons 1
+PASS  INFO Controls | Drag to Island | Перетащите на остров | sliders 0 choices 0 switches 1 buttons 1
+PASS  INFO Controls | Detachable previews | Отдельные окна предпросмотра | sliders 0 choices 0 switches 1 buttons 1
+PASS  INFO Controls | Closed cover gestures | Жесты на обложке в свёрнутом островке | sliders 0 choices 0 switches 1 buttons 1
+PASS  Controls-tab2: scroll stays at 98 (is 98)
+PASS  INFO IslandPet | Pet appearance | Внешний вид питомца | sliders 3 choices 5 switches 20 buttons 28
+PASS  IslandPet: scroll stays at 271 (is 271)
+PASS  IslandPet: scroll stays at 542 (is 542)
+PASS  IslandPet: scroll stays at 813 (is 813)
+PASS  IslandPet: scroll stays at 1085 (is 1085)
+PASS  IslandPet: scroll stays at 1302 (is 1302)
+PASS  INFO ActivityCapsules | General | Общие | sliders 0 choices 0 switches 1 buttons 1
+PASS  INFO ActivityCapsules | Left capsule | Капсула слева | sliders 0 choices 6 switches 0 buttons 6
+PASS  INFO ActivityCapsules | Activity capsule on the right | Капсула активности справа | sliders 0 choices 1 switches 5 buttons 12
+PASS  INFO ActivityCapsules | MayFinderSurface | MayFinderSurface | sliders 0 choices 0 switches 0 buttons 4
+PASS  ActivityCapsules-tab1: scroll stays at 235 (is 235)
+PASS  ActivityCapsules-tab2: scroll stays at 235 (is 235)
+PASS  ActivityCapsules-tab2: scroll stays at 357 (is 357)
+PASS  INFO StartMenu | Start monitoring | Мониторинг в Пуске | sliders 0 choices 0 switches 5 buttons 7
+PASS  INFO StartMenu | MayBi Start | Пуск MayBi | sliders 0 choices 6 switches 13 buttons 27
+PASS  INFO StartMenu | Search phrases | Свои фразы для поиска | sliders 0 choices 1 switches 0 buttons 1
+PASS  StartMenu: scroll stays at 235 (is 235)
+PASS  StartMenu: scroll stays at 252 (is 252)
+PASS  StartMenu-tab1: scroll stays at 235 (is 235)
+PASS  StartMenu-tab1: scroll stays at 520 (is 520)
+PASS  StartMenu-tab1: scroll stays at 806 (is 806)
+PASS  StartMenu-tab1: scroll stays at 1091 (is 1091)
+PASS  StartMenu-tab1: scroll stays at 1377 (is 1377)
+PASS  StartMenu-tab1: scroll stays at 1515 (is 1515)
+PASS  StartMenu-tab2: scroll stays at 99 (is 99)
+PASS  INFO MayDock | MayDock | MayDock | sliders 20 choices 9 switches 13 buttons 42
+PASS  MayDock: scroll stays at 235 (is 235)
+PASS  MayDock: scroll stays at 398 (is 398)
+PASS  MayDock-tab1: scroll stays at 235 (is 235)
+PASS  MayDock-tab1: scroll stays at 520 (is 520)
+PASS  MayDock-tab1: scroll stays at 806 (is 806)
+PASS  MayDock-tab1: scroll stays at 1091 (is 1091)
+PASS  MayDock-tab1: scroll stays at 1377 (is 1377)
+PASS  MayDock-tab1: scroll stays at 1663 (is 1663)
+PASS  MayDock-tab2: scroll stays at 235 (is 235)
+PASS  MayDock-tab2: scroll stays at 275 (is 275)
+PASS  MayDock-tab3: scroll stays at 235 (is 235)
+PASS  MayDock-tab3: scroll stays at 520 (is 520)
+PASS  MayDock-tab3: scroll stays at 614 (is 614)
+PASS  INFO MayStage | Stage placement and visibility | Расположение и видимость | sliders 0 choices 3 switches 1 buttons 4
+PASS  INFO MayStage | Stage thumbnails | Миниатюры окон | sliders 2 choices 0 switches 5 buttons 9
+PASS  INFO MayStage | Always on top | Поверх остальных окон | sliders 1 choices 0 switches 2 buttons 11
+PASS  INFO MayStage | Stage look | Вид Постановщика | sliders 0 choices 2 switches 2 buttons 4
+PASS  INFO MayStage | Window arranging | Расстановка окон | sliders 1 choices 2 switches 0 buttons 3
+PASS  INFO MayStage | Stage groups | Группы окон | sliders 0 choices 0 switches 2 buttons 2
+PASS  INFO MayStage | Independent displays | Независимые экраны | sliders 0 choices 0 switches 1 buttons 1
+PASS  MayStage: scroll stays at 97 (is 97)
+PASS  MayStage-tab1: scroll stays at 235 (is 235)
+PASS  MayStage-tab1: scroll stays at 375 (is 375)
+PASS  MayStage-tab3: scroll stays at 140 (is 140)
+PASS  MayStage-tab4: scroll stays at 62 (is 62)
+PASS  INFO MayFinder | MayFinder appearance | Внешний вид MayFinder | sliders 0 choices 1 switches 1 buttons 2
+PASS  INFO MayFinder | Left capsule | Капсула слева | sliders 0 choices 1 switches 0 buttons 1
+PASS  INFO MayFinder | Traffic counting by app | Подсчёт трафика приложений | sliders 0 choices 0 switches 0 buttons 1
+PASS  INFO MayFinder | Capsule sizes | Размеры капсул | sliders 4 choices 0 switches 2 buttons 8
+PASS  INFO MayFinder | Edge monitoring | Мониторинг у края | sliders 0 choices 0 switches 7 buttons 7
+PASS  INFO MayFinder | Monitoring placement | Расположение мониторинга | sliders 1 choices 1 switches 3 buttons 9
+PASS  INFO MayFinder | Refresh frequency | Частота обновления | sliders 0 choices 6 switches 0 buttons 6
+PASS  INFO MayFinder | MayFinderSurface | MayFinderSurface | sliders 0 choices 0 switches 0 buttons 4
+PASS  MayFinder-tab3: scroll stays at 235 (is 235)
+PASS  MayFinder-tab3: scroll stays at 275 (is 275)
+PASS  MayFinder-tab4: scroll stays at 235 (is 235)
+PASS  MayFinder-tab4: scroll stays at 289 (is 289)
+PASS  MayFinder-tab5: scroll stays at 235 (is 235)
+PASS  MayFinder-tab5: scroll stays at 330 (is 330)
+PASS  MayFinder-tab6: scroll stays at 225 (is 225)
+PASS  INFO StartMenuAppearance | Image | Изображение | sliders 0 choices 1 switches 0 buttons 2
+PASS  INFO StartMenuAppearance | Color | Цвет | sliders 3 choices 0 switches 0 buttons 4
+PASS  INFO StartMenuAppearance | Blur | Размытие | sliders 2 choices 0 switches 0 buttons 4
+PASS  INFO StartPet | Start mascot | Персонаж Пуска | sliders 0 choices 1 switches 1 buttons 3
+PASS  INFO Launch | Launch display | Экран запуска | sliders 0 choices 1 switches 0 buttons 1
+PASS  INFO Launch | Shortcuts | Ярлыки | sliders 0 choices 0 switches 0 buttons 12
+PASS  INFO Launch | MayFinderSurface | MayFinderSurface | sliders 0 choices 0 switches 0 buttons 2
+PASS  Launch-tab1: scroll stays at 235 (is 235)
+PASS  INFO Appearance | Theme | Тема | sliders 4 choices 2 switches 0 buttons 32
+PASS  INFO Appearance | Glass lens | Линза стекла | sliders 2 choices 0 switches 5 buttons 11
+PASS  INFO Appearance | Shape | Форма | sliders 0 choices 1 switches 0 buttons 1
+PASS  INFO Appearance | Island style | Стиль островка | sliders 0 choices 0 switches 0 buttons 6
+PASS  INFO Appearance | Color & material | Цвет и материал | sliders 6 choices 1 switches 3 buttons 27
+PASS  INFO Appearance | Surface | Поверхность | sliders 1 choices 0 switches 0 buttons 1
+PASS  INFO Appearance | Controls & outlines | Элементы управления и контуры | sliders 3 choices 0 switches 0 buttons 18
+PASS  INFO Appearance | Context menus | Контекстные меню | sliders 0 choices 1 switches 0 buttons 1
+PASS  INFO Appearance | Typography | Типографика | sliders 0 choices 0 switches 2 buttons 2
+PASS  INFO Appearance | Text and navigation | Текст и навигация | sliders 0 choices 1 switches 0 buttons 1
+PASS  INFO Appearance | Appearance packs | Пакеты оформления | sliders 0 choices 1 switches 0 buttons 16
+PASS  Appearance: scroll stays at 235 (is 235)
+PASS  Appearance: scroll stays at 469 (is 469)
+PASS  Appearance: scroll stays at 557 (is 557)
+PASS  Appearance-tab3: scroll stays at 18 (is 18)
+PASS  Appearance-tab4: scroll stays at 235 (is 235)
+PASS  Appearance-tab4: scroll stays at 469 (is 469)
+PASS  Appearance-tab6: scroll stays at 235 (is 235)
+PASS  Appearance-tab10: scroll stays at 235 (is 235)
+PASS  Appearance-tab10: scroll stays at 332 (is 332)
+PASS  Colors: scroll stays at 447 (is 447)
+PASS  Colors: scroll stays at 894 (is 894)
+PASS  Colors: scroll stays at 1123 (is 1123)
+PASS  INFO Motion | Motion | Анимация | sliders 1 choices 1 switches 2 buttons 4
+PASS  INFO Motion | Animation performance | Анимация | sliders 0 choices 1 switches 0 buttons 2
+PASS  Motion: scroll stays at 56 (is 56)
+PASS  INFO Ambience | Ambient coverage | Ambient coverage | sliders 0 choices 1 switches 23 buttons 25
+PASS  INFO Ambience | Ambient color | Ambient color | sliders 2 choices 2 switches 0 buttons 14
+PASS  INFO Ambience | Ambient geometry | Ambient geometry | sliders 5 choices 1 switches 0 buttons 10
+PASS  INFO Ambience | Ambient music | Ambient music | sliders 1 choices 2 switches 0 buttons 3
+PASS  Ambience-tab2: scroll stays at 200 (is 200)
+PASS  INFO FrameGlow | Styles | Стили | sliders 0 choices 0 switches 1 buttons 10
+PASS  INFO FrameGlow | What glows | Что светится | sliders 0 choices 0 switches 0 buttons 5
+PASS  INFO FrameGlow | Glow colors | Цвета подсветки | sliders 0 choices 0 switches 0 buttons 22
+PASS  INFO FrameGlow | Light | Свет | sliders 5 choices 0 switches 2 buttons 4
+PASS  INFO FrameGlow | When to step aside | Когда не мешать | sliders 0 choices 0 switches 4 buttons 2
+PASS  FrameGlow: scroll stays at 83 (is 83)
+PASS  FrameGlow-tab3: scroll stays at 216 (is 216)
+PASS  FrameGlow-tab4: scroll stays at 75 (is 75)
+PASS  INFO SettingsWindowAppearance | Settings material | Материал настроек | sliders 0 choices 1 switches 0 buttons 1
+PASS  SettingsWindowAppearance: scroll stays at 136 (is 136)
+PASS  INFO Sandbox | Background | Фон | sliders 6 choices 0 switches 0 buttons 54
+PASS  INFO Sandbox | Shapes | Фигуры | sliders 0 choices 0 switches 0 buttons 6
+PASS  INFO Sandbox | Effect on top | Эффект поверх | sliders 1 choices 0 switches 0 buttons 8
+PASS  INFO Sandbox | Save | Сохранить | sliders 0 choices 0 switches 0 buttons 2
+PASS  Sandbox: scroll stays at 28 (is 28)
+PASS  INFO Effects | Effect | Эффект | sliders 4 choices 0 switches 0 buttons 14
+PASS  INFO Effects | Pause | Пауза | sliders 0 choices 0 switches 3 buttons 0
+PASS  INFO Effects | Soft windows | Мягкие окна | sliders 2 choices 0 switches 5 buttons 9
+PASS  Effects: scroll stays at 235 (is 235)
+PASS  Effects-tab2: scroll stays at 235 (is 235)
+PASS  Effects-tab2: scroll stays at 308 (is 308)
+PASS  INFO Cursors | Style | Стиль | sliders 1 choices 0 switches 1 buttons 21
+PASS  INFO Cursors | Cursor trail | Шлейф курсора | sliders 4 choices 0 switches 1 buttons 41
+PASS  INFO Cursors | When to step aside | Когда не мешать | sliders 0 choices 0 switches 4 buttons 3
+PASS  Cursors: scroll stays at 235 (is 235)
+PASS  Cursors-tab1: scroll stays at 235 (is 235)
+PASS  Cursors-tab1: scroll stays at 520 (is 520)
+PASS  Cursors-tab1: scroll stays at 582 (is 582)
+PASS  Cursors-tab2: scroll stays at 75 (is 75)
+PASS  INFO Content | Enabled widgets & order | Включенные виджеты и порядок | sliders 0 choices 0 switches 21 buttons 41
+PASS  INFO Content | widget-order:widgets:voice | widget-order:widgets:voice | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:media | widget-order:widgets:media | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:volume | widget-order:widgets:volume | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:timer | widget-order:widgets:timer | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:stopwatch | widget-order:widgets:stopwatch | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:focus | widget-order:widgets:focus | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:clock | widget-order:widgets:clock | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:system | widget-order:widgets:system | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:battery | widget-order:widgets:battery | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:shortcuts | widget-order:widgets:shortcuts | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:files | widget-order:widgets:files | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:notes | widget-order:widgets:notes | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:tasks | widget-order:widgets:tasks | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:clips | widget-order:widgets:clips | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:calendar | widget-order:widgets:calendar | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:awake | widget-order:widgets:awake | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:links | widget-order:widgets:links | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:power | widget-order:widgets:power | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:weather | widget-order:widgets:weather | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | widget-order:widgets:quick-access | widget-order:widgets:quick-access | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO Content | Quick access tiles | Плитки быстрого доступа | sliders 0 choices 0 switches 27 buttons 54
+PASS  INFO Content | Function icons | Значки функций | sliders 0 choices 1 switches 0 buttons 17
+PASS  INFO Content | Hover pages | Ховер-страницы | sliders 0 choices 0 switches 20 buttons 39
+PASS  INFO Content | Focus sessions | Фокус-сессии | sliders 4 choices 2 switches 7 buttons 19
+PASS  INFO Content | Stopwatch | Секундомер | sliders 0 choices 0 switches 0 buttons 1
+PASS  INFO Content | Feature usage | Использование функций | sliders 0 choices 0 switches 1 buttons 5
+PASS  Content: scroll stays at 235 (is 235)
+PASS  Content: scroll stays at 520 (is 520)
+PASS  Content: scroll stays at 806 (is 806)
+PASS  Content: scroll stays at 1091 (is 1091)
+PASS  Content-tab1: scroll stays at 235 (is 235)
+PASS  Content-tab1: scroll stays at 520 (is 520)
+PASS  Content-tab1: scroll stays at 806 (is 806)
+PASS  Content-tab1: scroll stays at 1091 (is 1091)
+PASS  Content-tab1: scroll stays at 1377 (is 1377)
+PASS  Content-tab1: scroll stays at 1442 (is 1442)
+PASS  Content-tab2: scroll stays at 24 (is 24)
+PASS  Content-tab4: scroll stays at 235 (is 235)
+PASS  Content-tab4: scroll stays at 520 (is 520)
+PASS  Content-tab4: scroll stays at 806 (is 806)
+PASS  Content-tab4: scroll stays at 1091 (is 1091)
+PASS  Content-tab4: scroll stays at 1199 (is 1199)
+PASS  Content-tab6: scroll stays at 102 (is 102)
+PASS  INFO WidgetBuilder | My widgets | Мои виджеты | sliders 0 choices 0 switches 19 buttons 15
+PASS  INFO WidgetBuilder | Desktop widget starters | Готовые виджеты | sliders 0 choices 0 switches 9 buttons 9
+PASS  INFO WidgetBuilder | Desktop monitoring widgets | Мониторинг на рабочем столе | sliders 0 choices 0 switches 10 buttons 6
+PASS  INFO WidgetBuilder | MayFinderSurface | MayFinderSurface | sliders 0 choices 0 switches 0 buttons 1
+PASS  WidgetBuilder: scroll stays at 235 (is 235)
+PASS  WidgetBuilder: scroll stays at 520 (is 520)
+PASS  WidgetBuilder: scroll stays at 806 (is 806)
+PASS  WidgetBuilder: scroll stays at 1091 (is 1091)
+PASS  WidgetBuilder: scroll stays at 1134 (is 1134)
+PASS  INFO Weather | Weather | Погода | sliders 0 choices 0 switches 0 buttons 5
+PASS  INFO System | Clock | Часы | sliders 0 choices 0 switches 3 buttons 3
+PASS  INFO System | Monitor details | Подробности монитора | sliders 0 choices 0 switches 3 buttons 3
+PASS  System-tab1: scroll stays at 33 (is 33)
+PASS  INFO Clipboard | Clipboard history | История буфера обмена | sliders 0 choices 1 switches 2 buttons 3
+PASS  Clipboard: scroll stays at 72 (is 72)
+PASS  INFO CaptureTools | Screen recording | Запись экрана | sliders 2 choices 3 switches 3 buttons 11
+PASS  INFO CaptureTools | Text from screen | Текст с экрана | sliders 0 choices 1 switches 0 buttons 1
+PASS  CaptureTools: scroll stays at 235 (is 235)
+PASS  CaptureTools: scroll stays at 462 (is 462)
+PASS  INFO DesktopTools | Floating notes | Свободные заметки | sliders 5 choices 1 switches 4 buttons 15
+PASS  INFO DesktopTools | Microphone ducking | Приглушение при речи | sliders 2 choices 0 switches 1 buttons 7
+PASS  INFO DesktopTools | File to phone | Файл на телефон | sliders 1 choices 0 switches 0 buttons 2
+PASS  DesktopTools: scroll stays at 132 (is 132)
+PASS  DesktopTools-tab1: scroll stays at 99 (is 99)
+PASS  INFO OrganizationTools | Local activity history | История действий | sliders 1 choices 0 switches 2 buttons 6
+PASS  INFO OrganizationTools | Saved notification history | Сохранённые уведомления | sliders 1 choices 0 switches 1 buttons 5
+PASS  INFO OrganizationTools | Downloads and PC status | Загрузки и состояние ПК | sliders 0 choices 0 switches 0 buttons 4
+PASS  OrganizationTools: scroll stays at 137 (is 137)
+PASS  OrganizationTools-tab1: scroll stays at 19 (is 19)
+PASS  INFO Audio | Music on the island | Музыка на островке | sliders 1 choices 3 switches 3 buttons 13
+PASS  INFO Audio | Media sources | Источники музыки | sliders 0 choices 0 switches 2 buttons 2
+PASS  INFO Audio | Closed media display | Закрытый медиа-дисплей | sliders 0 choices 1 switches 0 buttons 5
+PASS  INFO Audio | Lyrics | Текст песни | sliders 1 choices 2 switches 1 buttons 6
+PASS  INFO Audio | Playback visualization | Визуализация воспроизведения | sliders 1 choices 1 switches 0 buttons 1
+PASS  INFO Audio | Windows sound | Звук Windows | sliders 0 choices 1 switches 5 buttons 16
+PASS  Audio: scroll stays at 235 (is 235)
+PASS  Audio: scroll stays at 520 (is 520)
+PASS  Audio: scroll stays at 745 (is 745)
+PASS  Audio-tab1: scroll stays at 77 (is 77)
+PASS  Audio-tab2: scroll stays at 235 (is 235)
+PASS  Audio-tab2: scroll stays at 520 (is 520)
+PASS  Audio-tab2: scroll stays at 762 (is 762)
+PASS  INFO Sounds | Sound pack | Набор звуков | sliders 1 choices 0 switches 1 buttons 6
+PASS  INFO Sounds | Which sounds play | Какие звуки играют | sliders 0 choices 0 switches 5 buttons 5
+PASS  INFO Sounds | When to stay quiet | Когда молчать | sliders 0 choices 0 switches 2 buttons 0
+PASS  Sounds: scroll stays at 192 (is 192)
+PASS  Sounds-tab1: scroll stays at 72 (is 72)
+PASS  INFO Notifications | Notifications | Уведомления | sliders 0 choices 1 switches 5 buttons 10
+PASS  INFO Notifications | Notification presentation | Представление уведомлений | sliders 1 choices 1 switches 0 buttons 5
+PASS  INFO Notifications | Quiet hours and snooze | Тихие часы и пауза | sliders 0 choices 3 switches 1 buttons 6
+PASS  INFO Notifications | Completion sound | Звук завершения | sliders 1 choices 1 switches 0 buttons 6
+PASS  INFO Notifications | Other apps | Другие приложения | sliders 0 choices 1 switches 7 buttons 9
+PASS  INFO Notifications | Progress on the island | Прогресс в островке | sliders 0 choices 0 switches 3 buttons 3
+PASS  Notifications: scroll stays at 235 (is 235)
+PASS  Notifications: scroll stays at 312 (is 312)
+PASS  Notifications-tab1: scroll stays at 29 (is 29)
+PASS  Notifications-tab2: scroll stays at 137 (is 137)
+PASS  Notifications-tab3: scroll stays at 88 (is 88)
+PASS  Notifications-tab4: scroll stays at 235 (is 235)
+PASS  Notifications-tab4: scroll stays at 394 (is 394)
+PASS  INFO SmartWarnings | Smart warnings | Умные предупреждения | sliders 4 choices 0 switches 3 buttons 7
+PASS  SmartWarnings: scroll stays at 188 (is 188)
+PASS  INFO AI | AI companion | ИИ-помощник | sliders 3 choices 26 switches 8 buttons 161
+PASS  AI: scroll stays at 121 (is 121)
+PASS  AI-tab1: scroll stays at 57 (is 57)
+PASS  AI-tab2: scroll stays at 235 (is 235)
+PASS  AI-tab2: scroll stays at 520 (is 520)
+PASS  AI-tab2: scroll stays at 628 (is 628)
+PASS  INFO WindowsIntegration | Windows File Explorer | Проводник Windows | sliders 0 choices 1 switches 1 buttons 3
+PASS  INFO WindowsIntegration | Original Windows taskbars | Оригинальные панели задач Windows | sliders 0 choices 2 switches 2 buttons 9
+PASS  INFO WindowsIntegration | Desktop and Start | Рабочий стол и Пуск | sliders 0 choices 0 switches 2 buttons 2
+PASS  INFO WindowsIntegration | Windows volume keys | Клавиши громкости | sliders 0 choices 0 switches 1 buttons 2
+PASS  INFO WindowsIntegration | Windows media defaults | Приложения для медиафайлов | sliders 2 choices 2 switches 4 buttons 17
+PASS  INFO WindowsIntegration | Windows appearance mods | Оформление Windows | sliders 13 choices 14 switches 18 buttons 11
+PASS  WindowsIntegration-tab1: scroll stays at 207 (is 207)
+PASS  WindowsIntegration-tab2: scroll stays at 71 (is 71)
+PASS  WindowsIntegration-tab4: scroll stays at 235 (is 235)
+PASS  WindowsIntegration-tab4: scroll stays at 520 (is 520)
+PASS  WindowsIntegration-tab4: scroll stays at 537 (is 537)
+PASS  WindowsIntegration-tab5: scroll stays at 235 (is 235)
+PASS  WindowsIntegration-tab5: scroll stays at 520 (is 520)
+PASS  WindowsIntegration-tab5: scroll stays at 806 (is 806)
+PASS  WindowsIntegration-tab5: scroll stays at 1091 (is 1091)
+PASS  WindowsIntegration-tab5: scroll stays at 1377 (is 1377)
+PASS  WindowsIntegration-tab5: scroll stays at 1435 (is 1435)
+PASS  INFO Application | Language & accessibility | Язык и специальные возможности | sliders 0 choices 2 switches 2 buttons 4
+PASS  INFO Application | Behavior | Поведение | sliders 0 choices 1 switches 1 buttons 6
+PASS  INFO Application | Local storage | Локальное хранилище | sliders 0 choices 0 switches 0 buttons 6
+PASS  INFO Application | Reset preferences | Сбросить настройки | sliders 0 choices 1 switches 0 buttons 7
+PASS  INFO Application | Transfer settings | Перенос настроек | sliders 0 choices 1 switches 0 buttons 7
+PASS  INFO Application | Private diagnostics | Частная диагностика | sliders 0 choices 0 switches 0 buttons 12
+PASS  INFO Application | About MayBi | О MayBi | sliders 0 choices 0 switches 0 buttons 2
+PASS  INFO Application | Settings detail level | Уровень детализации настроек | sliders 0 choices 0 switches 1 buttons 1
+PASS  Application-tab1: scroll stays at 37 (is 37)
+PASS  Application-tab5: scroll stays at 235 (is 235)
+PASS  Application-tab5: scroll stays at 473 (is 473)
+PASS  INFO Performance | Interface effects | Оформление интерфейса | sliders 0 choices 0 switches 1 buttons 1
+PASS  INFO Performance | Advanced rendering | Дополнительные параметры | sliders 0 choices 1 switches 0 buttons 1
+PASS  INFO Performance | Game mode | Игровой режим | sliders 0 choices 1 switches 8 buttons 24
+PASS  INFO Performance | Lighter Windows | Облегчённая Windows | sliders 0 choices 0 switches 3 buttons 3
+PASS  INFO Performance | Background work | Фоновая работа | sliders 0 choices 0 switches 4 buttons 4
+PASS  Performance-tab2: scroll stays at 235 (is 235)
+PASS  Performance-tab2: scroll stays at 520 (is 520)
+PASS  Performance-tab2: scroll stays at 668 (is 668)
+PASS  Performance-tab4: scroll stays at 56 (is 56)
+PASS  INFO ModeFeatures | Profiles and local rules | Профили и локальные правила | sliders 0 choices 4 switches 4 buttons 12
+PASS  INFO ModeFeatures | tools-profiles | tools-profiles | sliders 0 choices 3 switches 4 buttons 11
+PASS  ModeFeatures: scroll stays at 271 (is 271)
+PASS  ModeFeatures: scroll stays at 489 (is 489)
