@@ -23,6 +23,8 @@ internal static class RunDialogDiagnostics
             return app.Windows.OfType<RunDialogWindow>().Single();
         }
 
+        // The colour of the wallpaper is read in the first moments after the start, and a new colour is a new look for the kept window.
+        await Task.Delay(2000);
         var window = Open();
         check("MayBi Run reuses the open window", ReferenceEquals(window, Open()));
         await Task.Delay(180);
@@ -63,9 +65,11 @@ internal static class RunDialogDiagnostics
         var kept = window;
         window = Open();
         await Task.Delay(120);
-        check("MayBi Run comes back as a fresh window, without building it again", ReferenceEquals(window, kept) && window.IsVisible && window.Opacity == 1 &&
-            input.Text == command && input.SelectedText == command && !input.IsReadOnly && !input.CanUndo && !Find<ListBox>("run-dialog-suggestions").IsVisible &&
-            !Find<TextBlock>("run-dialog-status").IsVisible && Math.Abs(window.PointToScreen(new()).X - place.X) <= 1);
+        input = Find<TextBox>("run-dialog-command");
+        check("MayBi Run comes back without building the window again", ReferenceEquals(window, kept) && window.IsVisible && window.Opacity == 1);
+        check("MayBi Run comes back as a fresh window", input.Text == command && input.SelectedText == command && !input.IsReadOnly && !input.CanUndo &&
+            !Find<ListBox>("run-dialog-suggestions").IsVisible && !Find<TextBlock>("run-dialog-status").IsVisible);
+        check("MayBi Run comes back in the middle of the display", Math.Abs(window.PointToScreen(new()).X - place.X) <= 1);
         input.Text = "left from the last time";
         window.Leave();
         app.ChangeSettings();
