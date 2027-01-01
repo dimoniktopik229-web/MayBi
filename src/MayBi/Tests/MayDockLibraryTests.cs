@@ -19,6 +19,17 @@ internal static class MayDockLibraryTests
         MayDockLibraryEverydayTests.Run(test);
         MayDockLibraryCategoryLookTests.Run(test);
         static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
+        test("Library list row uses its finite content slot without horizontal clipping",()=>
+        {
+            var button=MayDockLibraryWindow.ButtonFrame("Synthetic application",true);
+            button.HorizontalContentAlignment=System.Windows.HorizontalAlignment.Stretch;
+            var content=new System.Windows.Controls.Grid();
+            button.Content=content;
+            button.Measure(new System.Windows.Size(304,52));
+            button.Arrange(new System.Windows.Rect(0,0,304,52));
+            button.UpdateLayout();
+            Assert(content.ActualWidth>=300&&content.ActualWidth<=304,"Row content did not fill the viewport slot.");
+        });
         static InstalledApp App(string name)=>new(name,@"C:\Synthetic\"+name+".lnk");
         test("Library shares one All snapshot between page filtering and category counts",()=>
         {

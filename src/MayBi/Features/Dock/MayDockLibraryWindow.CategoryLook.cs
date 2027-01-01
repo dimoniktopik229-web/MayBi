@@ -36,8 +36,14 @@ internal sealed partial class MayDockLibraryWindow
         var tint=Accessibility.HighContrast?null:MayDockLibraryCategoryLook.Tint(app.Settings,category);
         var mark=CategoryMark(category,20);mark.Margin=new(0,0,7,0);
         var name=new TextBlock{Text=Localization.Text(category),FontSize=12,VerticalAlignment=VerticalAlignment.Center,
-            Foreground=tint is {} color?new SolidColorBrush(MayDockLibraryCategoryLook.Readable(color)):Muted};
-        return new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,0,0,0),Children={mark,name}};
+            Foreground=tint is {} color?new SolidColorBrush(MayDockLibraryCategoryLook.Readable(color)):Muted,
+            TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap};
+        var chip=new Grid{MaxWidth=168,VerticalAlignment=VerticalAlignment.Center,Margin=new(12,0,0,0)};
+        chip.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+        chip.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
+        Grid.SetColumn(name,1);
+        chip.Children.Add(mark);chip.Children.Add(name);
+        return chip;
     }
 
     private void ShowCategoryLook(Button anchor,string category)
