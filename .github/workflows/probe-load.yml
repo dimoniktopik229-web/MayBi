@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [3365b677884ae2ea8ab7255ae593817c2d205a0f, claude/run-at-once]
+        ref: [3365b677884ae2ea8ab7255ae593817c2d205a0f, 18408ff6dda651ef9939e45a9089325ef4d3c00e, f525f4a713d0cf709876845e61a144e3e7d47db8]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -26,5 +26,6 @@ jobs:
       - shell: pwsh
         working-directory: app
         run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - run: dotnet tool install --global dotnet-trace
       - shell: pwsh
         run: ./probe/tools/probe-load/load.ps1 -Folder "$env:RUNNER_TEMP/maybi"

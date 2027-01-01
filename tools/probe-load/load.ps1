@@ -40,16 +40,30 @@ function Span([string]$name, [scriptblock]$work) {
   "PROBE {0,-26} processor {1,6:0} ms in {2,4:0} s = {3:0.00} % of one core; memory {4:0} MB, private {5:0} MB, handles {6}, threads {7}" -f $name, $used, $s, ($used / $s / 10), ($p.WorkingSet64 / 1MB), ($p.PrivateMemorySize64 / 1MB), $p.HandleCount, $p.Threads.Count
 }
 $form = New-Object System.Windows.Forms.Form; $form.Text = 'Probe window'; $form.Width = 420; $form.Height = 300; $form.StartPosition = 'Manual'; $form.Left = 200; $form.Top = 200
-Span 'first minute' { Start-Sleep 60 }
-Start-Sleep 30
+
+function Trace([string]$name, [scriptblock]$work) {
+  $f = Join-Path $env:RUNNER_TEMP "$name.nettrace"
+  $t = Start-Process dotnet-trace -ArgumentList @('collect','-p',$p.Id,'--profile','dotnet-sampled-thread-time','--duration','00:00:00:12','-o',$f) -PassThru -NoNewWindow -RedirectStandardOutput "$f.out" -RedirectStandardError "$f.err"
+  Start-Sleep 3; & $work; if (-not $t.WaitForExit(60000)) { $t.Kill() }
+  "PROBE trace $name $((Get-Item $f -ErrorAction SilentlyContinue).Length) $(Get-Content "$f.err" -Tail 2)"
+  foreach ($mode in @(), @('--inclusive')) {
+    "PROBE top $name $mode"
+    dotnet-trace report $f topN -n 45 @mode 2>&1 | ForEach-Object { "PROBE   $_" }
+  }
+}
+Start-Sleep 90
+Span 'idle 1' { Start-Sleep 30 }
+Span 'pointer 1' { [P]::Pointer(15000) }
+$form.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 5
+Span 'idle 2' { Start-Sleep 30 }
+Span 'drag 1' { [P]::Drag($form.Handle, 15000) }
+Span 'idle 3' { Start-Sleep 30 }
+Span 'drag 2' { [P]::Drag($form.Handle, 15000) }
+Trace 'drag' { [P]::Drag($form.Handle, 9000) }
+foreach ($i in 1..4) { "PROBE Win+R $i : " + [P]::RunKeys() }
+Span 'idle 4' { Start-Sleep 30 }
+Span 'idle 5' { Start-Sleep 30 }
+Trace 'idle' { Start-Sleep 9 }
 Shot 'desk.png'
-Span 'nothing happens' { Start-Sleep 60 }
-Span 'pointer moves' { [P]::Pointer(20000) }
-$form.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 3
-Span 'a window is dragged' { [P]::Drag($form.Handle, 20000) }
-Span 'pointer moves again' { [P]::Pointer(20000) }
-foreach ($i in 1..8) { "PROBE Win+R $i : " + [P]::RunKeys() }
-Span 'nothing happens again' { Start-Sleep 40 }
 "PROBE alive: $(-not $p.HasExited)"
-Get-ChildItem $profileFolder -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object { "PROBE log $($_.Name) $($_.Length)"; Get-Content $_.FullName -Tail 12 }
 if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
