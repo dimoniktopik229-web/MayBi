@@ -1,0 +1,29 @@
+name: Probe panels
+on:
+  push:
+    branches: [claude/probe-panels]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - shell: pwsh
+        run: |
+          Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint update);'
+          [void][Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]1, 0)
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          foreach ($run in 1, 2) {
+            $out = Join-Path $env:RUNNER_TEMP "speed-$run"
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--panel-speed-only') -PassThru
+            if (-not $p.WaitForExit(420000)) { Stop-Process -Id $p.Id -Force }
+            Get-Content (Join-Path $out 'panels.txt') -ErrorAction SilentlyContinue
+            Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 3
+          }

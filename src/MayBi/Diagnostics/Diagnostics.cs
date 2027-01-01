@@ -293,6 +293,7 @@ internal static class Diagnostics
 
             if(Environment.GetCommandLineArgs().Contains("--stage6-only")){await Task.Delay(500);await Stage6Diagnostics.Run(app,overlay,directory,Check);return;}
 
+            if(Environment.GetCommandLineArgs().Contains("--panel-speed-only")){await PanelSpeedProbe.Run(app,overlay,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-perf-only")){await StartPerformanceDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-design-only")){await StartVisualDiagnostics.Run(app,directory,Check);return;}
             if(diagnosticArguments.Contains("--assistant-look-only")){await AssistantLookDiagnostics.Run(app,directory,Check);return;}
