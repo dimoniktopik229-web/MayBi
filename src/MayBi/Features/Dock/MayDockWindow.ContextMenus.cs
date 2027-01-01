@@ -63,7 +63,7 @@ internal sealed partial class MayDockWindow
             if(browser!=null)
             {
                 menu.Items.Add(Look.Row("menu-window-plus",Localization.Text("New window"),()=>OpenAnother(entry)));
-                if(browser.Private is {} privateWindow)menu.Items.Add(Look.Row("menu-incognito",Localization.Text("New private window"),()=>{if(!coordinator.Fixture)Look.Launch(browser.Executable,privateWindow);}));
+                if(browser.Private is {} privateWindow)menu.Items.Add(Look.Row("menu-incognito",Localization.Text("New private window"),()=>{if(!coordinator.Fixture)_=ProgramLaunch.Run(()=>Look.Launch(browser.Executable,privateWindow));}));
                 menu.Items.Add(Look.Line());
             }
             else if(launchable&&media==null)menu.Items.Add(Look.Row("menu-window-plus",Localization.Text("New window"),()=>coordinator.Open(entry.Shortcut)));
@@ -118,11 +118,12 @@ internal sealed partial class MayDockWindow
         return entry.Shortcut.AppId==null&&target.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?target:null;
     }
     // A running browser gets its own command: opening it again would only bring the window it has.
-    private void OpenAnother(DockEntry entry)
+    private async void OpenAnother(DockEntry entry)
     {
         if(coordinator.Fixture)return;
-        if(entry.Windows.Length>0&&Look.BrowserFor(Executable(entry)) is {} browser&&Look.Launch(browser.Executable,browser.NewWindow))return;
-        coordinator.Open(entry.Shortcut);
+        bool opened=false;
+        if(entry.Windows.Length>0&&Look.BrowserFor(Executable(entry)) is {} browser)await ProgramLaunch.Run(()=>opened=Look.Launch(browser.Executable,browser.NewWindow));
+        if(!opened)coordinator.Open(entry.Shortcut);
     }
     private static string? ApplicationFile(DockEntry entry)
     {
