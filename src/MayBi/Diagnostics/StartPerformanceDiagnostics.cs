@@ -58,7 +58,8 @@ internal static class StartPerformanceDiagnostics
             menu.SetSearchFixture(Enumerable.Range(0,400).Select(i=>new InstalledApp($"Synthetic program {i} {(char)('a'+i%26)}","C:/synthetic/"+i+".lnk")).ToArray());
             try
             {
-                menu.Show();await Task.Delay(1200);
+                // The same that MayBi gets ready by itself a few seconds after its start.
+                menu.Show();await Task.Delay(1200);menu.WarmSearch();StartUniversalSearch.Warm();
                 var openings=new List<Opening>();
                 for(int i=0;i<4;i++)
                 {

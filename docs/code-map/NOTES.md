@@ -64,3 +64,6 @@
 - Everything MayBi opens goes through `App.Open` / `App.Launch` (`ProgramLaunch.cs`): a thread of its own, because Windows answers only after the permission question; Store apps through `shell:AppsFolder`, not through a new explorer.exe; changes of the environment are taken over before the start.
 - Task Scheduler starts a program with a lowered priority of processor, disk and memory, and everything it opens inherits that. `OrdinaryPriority.Restore` must stay the first line of `App.OnStartup`.
 - The Run window shares its list with the Run window of Windows (`WindowsRunList`, the RunMRU key) and obeys the same bans (`NoRun`, the tracking of started programs).
+- Clicks on a dock icon follow the Windows taskbar (`DockTileClicks`): Shift or the middle button opens another window, Ctrl + Shift starts as administrator, Ctrl goes through the windows; something held over an icon for 0.6 s raises its window without the focus.
+- One hook of `VisibilityCoordinator` reports moves of windows for the dock too: Windows sends the steps of the pointer through every such hook (366 calls for 400 steps, measured). The dock reads the list of windows only for a window that is on it or can join it (`Concerns`, `Listable`).
+- ReadyToRun was measured and left out: MayBi starts about 0.13 s sooner, but MayBi.exe grows by 115 MB and the download by 46 MB.
