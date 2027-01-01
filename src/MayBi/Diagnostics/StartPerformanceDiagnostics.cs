@@ -40,7 +40,7 @@ internal static class StartPerformanceDiagnostics
 
     // How long the interface thread is held by one press, and how the frames of the opening follow each other.
     private sealed record Opening(double HeldMs,double FirstFrameMs,double TypeableMs,int Frames,double WorstFrameMs,double AverageFrameMs);
-    private sealed record Typing(double AverageMs,double WorstMs);
+    private sealed record Typing(double AverageMs,double WorstMs,double[] Letters);
     private static async Task<(object Corner,object Dock,object Run)> Speed(App app)
     {
         string place=app.Settings.StartPlace;bool dockWasOn=app.Settings.MayDockEnabled;
@@ -72,7 +72,7 @@ internal static class StartPerformanceDiagnostics
                         var key=Stopwatch.StartNew();menu.SearchBox.Text=word[..length];menu.UpdateLayout();keys.Add(key.Elapsed.TotalMilliseconds);await Task.Delay(30);
                     }
                 var settings=Stopwatch.StartNew();for(int i=0;i<20;i++)StartUniversalSearch.Settings("program");double settingsMs=settings.Elapsed.TotalMilliseconds/20;
-                return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),settingsSearchMs=Math.Round(settingsMs,2),typing=new Typing(Math.Round(keys.Average(),2),Math.Round(keys.Max(),2))};
+                return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),settingsSearchMs=Math.Round(settingsMs,2),typing=new Typing(Math.Round(keys.Average(),2),Math.Round(keys.Max(),2),keys.Select(k=>Math.Round(k,1)).ToArray())};
             }
             finally{menu.DisposeMenu();await Task.Delay(300);}
         }
