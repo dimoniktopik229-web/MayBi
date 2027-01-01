@@ -42,6 +42,23 @@ internal static class PrivacyDotTests
             }
             finally{System.IO.File.Delete(idle);}
         });
+        test("A change in the registry is told at once, also deeper down and more than once",()=>
+        {
+            string path=@"Software\MayBi\SelfTest-"+Guid.NewGuid().ToString("N");
+            try
+            {
+                using var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(path+@"\webcam\App");
+                using var told=new System.Threading.AutoResetEvent(false);
+                using var signal=new RegistrySignal(path,()=>told.Set());
+                Assert(signal.Working);
+                key.SetValue("LastUsedTimeStop",0L);Assert(told.WaitOne(3000));
+                // Several notices may come for one change, so the second change waits until they are over.
+                while(told.WaitOne(200)){}
+                key.SetValue("LastUsedTimeStop",5L);Assert(told.WaitOne(3000));
+            }
+            finally{Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(path,throwOnMissingSubKey:false);}
+            using var missing=new RegistrySignal(path,()=>{});Assert(!missing.Working);
+        });
         test("Camera is green and microphone orange",()=>
         {
             var green=PrivacyDotPolicy.ColorFor(true);var orange=PrivacyDotPolicy.ColorFor(false);
