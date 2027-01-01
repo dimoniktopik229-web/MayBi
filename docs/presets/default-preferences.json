@@ -47,6 +47,7 @@
     "MayFinderLayout": "Capsules",
     "MayFinderCapsuleTransparency": 0,
     "MayFinderStrips": {},
+    "MayFinderLineCleared": true,
     "MayFinderStripItems": "App,Network,Language,Tray,Control,Notifications",
     "MayFinderStripOrder": "Start,Find,App,Network|Language,Tray,Control,Notifications",
     "MayFinderWingsGrow": true,

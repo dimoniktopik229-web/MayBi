@@ -11,6 +11,8 @@ public sealed partial class Settings
     public int MayFinderCapsuleTransparency {get;set;}
     // Every strip style keeps its own look, so switching between them loses nothing.
     public Dictionary<string,MayFinderStripLook> MayFinderStrips {get;set;}=new(StringComparer.Ordinal);
+    // The line became clear by itself: a 0 saved before that was the old default, not a choice.
+    public bool MayFinderLineCleared {get;set;}
     // What the strip shows and in which order, left and right of the island; the three strip styles share it.
     public string MayFinderStripItems {get;set;}=MayBi.MayFinderLayout.DefaultItems;
     public string MayFinderStripOrder {get;set;}=MayBi.MayFinderLayout.DefaultOrder;
@@ -48,10 +50,12 @@ internal static class MayFinderLayout
     internal static bool Strip(Settings settings)=>settings.MayFinderLayout!=Capsules;
     // Wings are as tall as the island, so windows never start under them.
     internal static bool Reserves(Settings settings)=>settings.MayFinderLayout is Line or Plates&&Look(settings) is {Reserve:true,Hide:false};
-    internal static MayFinderStripLook Look(Settings settings)=>settings.MayFinderStrips.TryGetValue(settings.MayFinderLayout,out var look)?look:new();
+    // The line is clear from the start: only icons and words over the wallpaper. Wings and plates keep their glass.
+    internal static MayFinderStripLook Usual(string layout)=>new(){Transparency=layout==Line?100:0};
+    internal static MayFinderStripLook Look(Settings settings)=>settings.MayFinderStrips.TryGetValue(settings.MayFinderLayout,out var look)?look:Usual(settings.MayFinderLayout);
     internal static MayFinderStripLook Edit(Settings settings)
     {
-        if(!settings.MayFinderStrips.TryGetValue(settings.MayFinderLayout,out var look))settings.MayFinderStrips[settings.MayFinderLayout]=look=new();
+        if(!settings.MayFinderStrips.TryGetValue(settings.MayFinderLayout,out var look))settings.MayFinderStrips[settings.MayFinderLayout]=look=Usual(settings.MayFinderLayout);
         return look;
     }
     internal static bool Shows(Settings settings,string item)=>item==Start?StartHere(settings):item==Find?StartHere(settings)&&settings.StartSearchBeside:settings.MayFinderStripItems.Split(',').Contains(item);
@@ -87,6 +91,11 @@ internal static class MayFinderLayout
         settings.MayFinderStripItems=NormalizeItems(settings.MayFinderStripItems);
         settings.MayFinderStripOrder=NormalizeOrder(settings.MayFinderStripOrder);
         settings.MayFinderStrips=(settings.MayFinderStrips??new()).Where(p=>p.Key!=Capsules&&Layouts.Contains(p.Key)&&p.Value!=null).ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
+        if(!settings.MayFinderLineCleared)
+        {
+            if(settings.MayFinderStrips.TryGetValue(Line,out var line)&&line.Transparency==0)line.Transparency=100;
+            settings.MayFinderLineCleared=true;
+        }
         foreach(var look in settings.MayFinderStrips.Values)
         {
             look.Transparency=Math.Clamp(look.Transparency,0,100);look.Height=Math.Clamp(look.Height,LowestHeight,TallestHeight);
