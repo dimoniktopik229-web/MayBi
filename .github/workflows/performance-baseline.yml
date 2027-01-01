@@ -1,0 +1,55 @@
+name: Performance baseline
+
+# Measures the running app on a CI runner: memory, processor time, handles, allocations,
+# waits of the interface thread and startup time. The numbers are comparable only between
+# runs of this workflow; they are not what a person's PC shows.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Diagnostics/PerformanceDiagnostics.cs'
+      - '.github/workflows/performance-baseline.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: performance-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Measure
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'performance'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $arguments = @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--performance-benchmark','--benchmark-seconds','20','--benchmark-runs','1','--startup-trace',('"' + (Join-Path $out 'startup.json') + '"'))
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList $arguments -PassThru
+          if (-not $p.WaitForExit(900000)) { Stop-Process -Id $p.Id -Force; throw 'The measurement did not finish in time.' }
+          Write-Output "exit: $($p.ExitCode)"
+          foreach ($name in 'startup.json','performance.json','retention.json','integration-report.txt') {
+            Write-Output "===== $name"
+            Get-Content (Join-Path $out $name) -ErrorAction SilentlyContinue
+          }
+          if (-not (Test-Path (Join-Path $out 'retention.json'))) { throw 'The measurement did not finish.' }
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: performance-baseline
+          path: ${{ runner.temp }}/performance/
+          retention-days: 30
