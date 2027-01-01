@@ -41,7 +41,7 @@ internal sealed class MonitorFollowPolicy
 }
 public sealed partial class OverlayWindow
 {
-    private readonly DispatcherTimer followSlide=new(){Interval=TimeSpan.FromMilliseconds(16)};
+    private readonly DispatcherTimer followSlide=new(DispatcherPriority.Render);
     private readonly System.Diagnostics.Stopwatch followClock=new();
     private bool followMoving,followOnCurrent;
     private long followPointKey;
@@ -118,7 +118,7 @@ public sealed partial class OverlayWindow
         followStart=new(previous.Left,previous.Top);followTarget=followStart;
         followMoving=!immediate && app.Settings.FollowMonitorAnimation && Motion.Enabled && !IsTucked;
         Native.FollowMonitor=next;ReflowDisplay();
-        if(followMoving){followDuration=app.Settings.FollowMonitorDuration;followClock.Restart();followSlide.Start();}
+        if(followMoving){followDuration=app.Settings.FollowMonitorDuration;followClock.Restart();followSlide.Interval=TimeSpan.FromMilliseconds(1000d/Math.Clamp(Motion.ActionFrameLimit,30,180));followSlide.Start();}
     }
     private void ReflowDisplay()
     {

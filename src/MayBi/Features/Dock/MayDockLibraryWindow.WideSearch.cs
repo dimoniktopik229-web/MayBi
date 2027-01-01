@@ -128,8 +128,7 @@ internal sealed partial class MayDockLibraryWindow
     {
         if(!File.Exists(path)){app.Notify(Localization.Text("Could not open item"),Localization.Text("The file is no longer there."));return;}
         Close();
-        try{Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}
-        catch(Exception ex){app.Notify(Localization.Text("Could not open item"),ex.Message);}
+        _=app.Open(new(){Name=Path.GetFileName(path),Target=path});
     }
 
     private void RevealFile(string path)

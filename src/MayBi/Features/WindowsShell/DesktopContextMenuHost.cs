@@ -47,7 +47,7 @@ internal sealed class DesktopContextMenuHost : IDisposable
             var dispatcher=Dispatcher.CurrentDispatcher;
             Volatile.Write(ref input,dispatcher);
             if(Volatile.Read(ref disposed)!=0)return;
-            settle=new DispatcherTimer(DispatcherPriority.Background,dispatcher){Interval=TimeSpan.FromMilliseconds(100)};
+            settle=new DispatcherTimer(DispatcherPriority.Background,dispatcher){Interval=TimeSpan.FromMilliseconds(30)};
             settle.Tick+=(_,_)=>{settle.Stop();Probe(pointer);};
             if(Native.GetCursorPos(out var initial)){pointer=new(initial.X,initial.Y);settle.Start();}
             hook=Native.SetWindowsHookEx(14,callback,Native.GetModuleHandle(null),0);
@@ -163,8 +163,8 @@ internal sealed class DesktopContextMenuHost : IDisposable
                 refresh:RefreshShellDesktop,
                 nativeOptions:()=>OpenWindowsMenu(target),
                 reportError:error=>{app.Store.Log(error);app.Notify(Localization.Text("Could not run desktop command"),error.Message);},
-                createFolder:()=>CreateDesktopItem(folder:true),
-                createText:()=>CreateDesktopItem(folder:false),
+                createFolder:()=>DesktopContextMenuCommands.AskName(CreateDesktopItem(folder:true),target.Window),
+                createText:()=>DesktopContextMenuCommands.AskName(CreateDesktopItem(folder:false),target.Window),
                 setIconSize:DesktopContextMenuCommands.SetIconSize,
                 sortBy:DesktopContextMenuCommands.SortBy,
                 toggleDesktopIcons:DesktopContextMenuCommands.ToggleIcons);
@@ -268,7 +268,7 @@ internal sealed class DesktopContextMenuHost : IDisposable
         SHChangeNotify(0x00001000,0x0005,desktop,IntPtr.Zero);
     }
 
-    private static void CreateDesktopItem(bool folder)
+    private static string CreateDesktopItem(bool folder)
     {
         string directory=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         if(!Directory.Exists(directory))throw new DirectoryNotFoundException(Localization.Text("Desktop folder is unavailable."));
@@ -279,11 +279,11 @@ internal sealed class DesktopContextMenuHost : IDisposable
             string path=Path.Combine(directory,folder?stem:stem+".txt");
             if(folder)
             {
-                if(CreateDirectory(path,IntPtr.Zero))return;
+                if(CreateDirectory(path,IntPtr.Zero))return path;
                 if(Marshal.GetLastWin32Error()==183)continue;
                 throw new IOException(Localization.Text("Could not create the desktop item."));
             }
-            try{using var file=new FileStream(path,FileMode.CreateNew);return;}
+            try{using var file=new FileStream(path,FileMode.CreateNew);return path;}
             catch(IOException)when(File.Exists(path)||Directory.Exists(path)){}
         }
         throw new IOException(Localization.Text("Could not create the desktop item."));

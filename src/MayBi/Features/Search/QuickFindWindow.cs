@@ -347,12 +347,12 @@ internal sealed class QuickFindWindow:StableWindow
                 switch(row.Kind)
                 {
                     case FindKind.Window:await DockWindowCatalog.SelectAsync((DockWindow)row.Target!,false,default);break;
-                    case FindKind.App:ShortcutService.Open((Shortcut)row.Target!);break;
+                    case FindKind.App:await app.Open((Shortcut)row.Target!);break;
                     case FindKind.Clip:await Paste((ClipItem)row.Target!,home);break;
-                    case FindKind.File:ShortcutService.Open(new(){Name=row.Name,Target=(string)row.Target!});break;
+                    case FindKind.File:await app.Open(new(){Name=row.Name,Target=(string)row.Target!});break;
                     case FindKind.Setting:var found=(SettingsSearchItem)row.Target!;app.ShowSettings(found.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(found);break;
                     case FindKind.Tool:if((string)row.Target! is "notifications")app.OpenNotifications();else app.OpenStartFeature((string)row.Target!);break;
-                    default:StartWebSearch.Open(app.Settings,row.Name);break;
+                    default:await app.Launch(()=>StartWebSearch.Open(app.Settings,row.Name));break;
                 }
             }
             catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}

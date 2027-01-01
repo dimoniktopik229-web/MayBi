@@ -60,6 +60,16 @@ internal sealed partial class CornerStartWindow
             Child=new Viewbox{Child=line,StretchDirection=StretchDirection.DownOnly,Stretch=Stretch.Uniform}};
         StartCards.TextElementFont(bar);MayFinderAppearance.Preserve(bar);return bar;
     }
+    // The first row, tile and hint ever drawn cost far more than all the later ones. Drawn once aside, they no longer
+    // hold up the first letter.
+    internal void WarmSearch()
+    {
+        var palette=MayFinderAppearance.Live;var tile=StartCards.AppTile(new Shortcut{Name="MayBi",Target="MayBi"},FromDock?42:36,false,palette);
+        var aside=new StackPanel{Children={BuildSearchHints(),SearchHeading("Programs",palette),
+            SearchResultVisual("MayBi","MayBi",tile,()=>{},"m",palette,out var key,FromDock)}};
+        key.Visibility=Visibility.Visible;MayFinderAppearance.Apply(aside);
+        aside.Measure(new(600,double.PositiveInfinity));aside.Arrange(new(aside.DesiredSize));aside.UpdateLayout();
+    }
     // The hints follow the theme and the web search setting.
     private void DropSearchHints(){if(searchHints?.Parent is Panel owner)owner.Children.Remove(searchHints);searchHints=null;}
 
@@ -72,8 +82,10 @@ internal sealed partial class CornerStartWindow
     // The letters that matched stand out in the accent colour.
     internal static TextBlock Highlighted(string text,string query,double size,Brush ink,Brush accent)
     {
-        var label=StartCards.Text("",size,ink);
-        foreach(var (part,found) in Split(text,query))
+        var label=StartCards.Text("",size,ink);var parts=Split(text,query).ToArray();
+        // Found through the other keyboard layout: the same letters, as they were meant.
+        if(!parts.Any(part=>part.Found))parts=Split(text,MayDockLibrarySearch.SwapLayout(query)).ToArray();
+        foreach(var (part,found) in parts)
         {
             var run=new Run(part);if(found){run.Foreground=accent;run.FontWeight=FontWeights.Bold;}label.Inlines.Add(run);
         }

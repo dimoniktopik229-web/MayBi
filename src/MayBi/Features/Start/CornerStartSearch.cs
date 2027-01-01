@@ -26,13 +26,20 @@ internal static class StartAppSearch
         show(await catalog.FreshAsync(token));
     }
     internal static InstalledApp[] Match(IEnumerable<InstalledApp> apps,string query)=>Match(apps,new StartSearchQuery(query));
-    internal static InstalledApp[] Match(IEnumerable<InstalledApp> apps,StartSearchQuery query,IReadOnlyDictionary<string,string>? preferred=null)
+    private static readonly Settings plain=new();
+    // The library, Start and the search beside it judge a program alike: the beginning of a word comes before its middle, a program
+    // opened often before one never used, and letters typed in the other keyboard layout or a file name find it too.
+    internal static InstalledApp[] Match(IEnumerable<InstalledApp> apps,StartSearchQuery query,IReadOnlyDictionary<string,string>? preferred=null,Settings? settings=null)
     {
-        return apps.Where(a=>query.Match(a.Name))
-            .OrderByDescending(a=>query.TitleRank(a.Name)).ThenBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase)
-            .ThenByDescending(a=>IsPreferred(a,preferred))
+        settings??=plain;string text=MayDockLibrarySearch.Normalize(query.Text);if(text.Length==0)return [];
+        var found=apps.Select(a=>(App:a,Shortcut:a.ToShortcut())).Select(a=>(a.App,Score:MayDockLibrarySearch.Score(settings,a.Shortcut,text),Uses:Uses(settings,a.Shortcut))).Where(a=>a.Score>0).ToArray();
+        // Versions of one program stay together, so they share the count.
+        var uses=found.GroupBy(a=>a.App.Name,StringComparer.CurrentCultureIgnoreCase).ToDictionary(g=>g.Key,g=>g.Max(a=>a.Uses),StringComparer.CurrentCultureIgnoreCase);
+        return found.OrderByDescending(a=>a.Score).ThenByDescending(a=>uses[a.App.Name]).ThenBy(a=>a.App.Name,StringComparer.CurrentCultureIgnoreCase)
+            .ThenByDescending(a=>IsPreferred(a.App,preferred)).Select(a=>a.App)
             .DistinctBy(a=>a.Identity,StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
     }
+    private static int Uses(Settings settings,Shortcut item)=>settings.MayDockLibraryUsage.Count>0&&settings.MayDockLibraryUsage.TryGetValue(MayDockLibraryPolicy.Id(item),out var usage)?usage.Count:0;
     internal static bool IsPreferred(InstalledApp entry,IReadOnlyDictionary<string,string>? preferred)
         => preferred!=null&&preferred.TryGetValue(entry.Name,out var identity)&&identity.Equals(entry.Identity,StringComparison.OrdinalIgnoreCase);
     internal static string VariantDetail(InstalledApp entry)
@@ -51,6 +58,8 @@ internal sealed partial class CornerStartWindow
     private StartSearchSources searchSources;
     private Action? firstSearchAction;
     private readonly List<(string Identity,Button Button)> searchRows=new();
+    // The programs among the found rows: Ctrl+Shift+Enter starts one as administrator, as in Windows.
+    private readonly Dictionary<Button,Shortcut> searchPrograms=new();
     private string renderedQuery="";
     private ScrollViewer? searchScroll;
     internal int SearchExtraCount {get;private set;}
@@ -113,19 +122,18 @@ internal sealed partial class CornerStartWindow
         string query=matcher.Text;
         SearchExtraCount=0;if(query.Length==0)return;
         var palette=MayFinderAppearance.Live;var preferred=app.Settings.StartPreferredAppVariants;
-        var apps=StartAppSearch.Match(app.Settings.StartSearchApps?installedApps:Array.Empty<InstalledApp>(),matcher,preferred);
+        var apps=StartAppSearch.Match(app.Settings.StartSearchApps?installedApps:Array.Empty<InstalledApp>(),matcher,preferred,app.Settings);
         // A pinned program is found once, not again as an installed one.
         var pinnedIds=pinned.Select(DockPinPolicy.Identity).ToHashSet(StringComparer.OrdinalIgnoreCase);
         apps=apps.Where(found=>!pinnedIds.Contains(DockPinPolicy.Identity(found.ToShortcut()))).ToArray();
         var paths=app.Settings.StartSearchEverything && fileQuery==query?fileResults:Array.Empty<string>();
         void Heading(string text)=>entries.Children.Add(SearchHeading(text,palette));
         if(pinned.Length+apps.Length>0)Heading("Programs");
-        foreach(var saved in pinned)
-        {
-            var row=SearchResult(saved.Name,Localization.Text("Application"),StartCards.AppTile(saved,SearchTile,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(saved),
-                "pinned:"+saved.AppId+"|"+saved.Target+"|"+saved.Name);
-            row.DataContext=saved;entries.Children.Add(row);
-        }
+        // The best match leads, pinned or not, because Enter opens the first row. Between equals the pinned one does.
+        int Score(Shortcut item)=>MayDockLibrarySearch.Score(app.Settings,item,query);
+        int best=apps.Length==0?0:Score(apps[0].ToShortcut());pinned=pinned.OrderByDescending(Score).ToArray();
+        int leading=pinned.Count(item=>Score(item)>=best);
+        foreach(var saved in pinned[..leading])PinnedRow(saved);
         var variants=apps.GroupBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).Where(g=>g.Skip(1).Any())
             .Select(g=>g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         foreach(var appEntry in apps)
@@ -135,15 +143,16 @@ internal sealed partial class CornerStartWindow
             bool isPreferred=showVariant&&StartAppSearch.IsPreferred(appEntry,preferred);
             string detail=showVariant?StartAppSearch.VariantDetail(appEntry):Localization.Text("Application");
             if(isPreferred)detail=Localization.Format("Preferred · {0}",detail);
-            var row=SearchResult(appEntry.Name,detail,StartCards.AppTile(shortcut,SearchTile,!diagnostic||diagnosticIcons,palette),()=>ShortcutService.Open(shortcut),"app:"+appEntry.Identity);
+            var row=SearchResult(appEntry.Name,detail,StartCards.AppTile(shortcut,SearchTile,!diagnostic||diagnosticIcons,palette),()=>app.Open(shortcut),"app:"+appEntry.Identity);
             if(showVariant)
             {
                 System.Windows.Automation.AutomationProperties.SetName(row,appEntry.Name+" · "+detail);
                 if(appEntry.ExecutablePath!=null)row.ToolTip=detail+"\n"+Localization.Format("Shortcut: {0}",appEntry.Target);
                 row.ContextMenu=CreatePreferredAppMenu(row,appEntry,isPreferred);
             }
-            entries.Children.Add(row);SearchExtraCount++;
+            searchPrograms[row]=shortcut;entries.Children.Add(row);SearchExtraCount++;
         }
+        foreach(var saved in pinned[leading..])PinnedRow(saved);
         if(paths.Length>0)Heading("Files");
         AppendFileSearchResults(paths);
         var settings=StartUniversalSearch.Settings(matcher);
@@ -164,6 +173,12 @@ internal sealed partial class CornerStartWindow
             string icon=MayBiTools.Entries.FirstOrDefault(tool=>tool.Id==command.Id).Icon??command.Id switch{"files"=>"folder","timer" or "focus"=>"timer","notifications"=>"remind",_=>"grid"};
             entries.Children.Add(SearchResult(Localization.Text(command.Title),Localization.Text("Open MayBi tool"),ToolTile(icon),()=>{if(target.Id=="notifications")app.OpenNotifications();else app.OpenStartFeature(target.Id);},"action:"+command.Id));SearchExtraCount++;
         }
+        void PinnedRow(Shortcut saved)
+        {
+            var row=SearchResult(saved.Name,Localization.Text("Application"),StartCards.AppTile(saved,SearchTile,!diagnostic||diagnosticIcons,palette),()=>app.Open(saved),
+                "pinned:"+saved.AppId+"|"+saved.Target+"|"+saved.Name);
+            row.DataContext=saved;searchPrograms[row]=saved;entries.Children.Add(row);
+        }
         TextBlock Note(string text){var note=StartCards.Text(text,13,StartCards.Muted(palette),FontWeights.Normal);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(12,12,12,4);MayFinderAppearance.Preserve(note);entries.Children.Add(note);return note;}
         if(app.Settings.StartSearchEverything && fileQuery==query && fileStatus.Length>0)
         {
@@ -173,7 +188,7 @@ internal sealed partial class CornerStartWindow
         if(!app.Settings.StartSearchEverything)Note(Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));
         if(app.Settings.StartSearchWeb)
         {
-            Heading("Internet");Action openWeb=()=>StartWebSearch.Open(app.Settings,query);
+            Heading("Internet");Action openWeb=()=>app.Launch(()=>StartWebSearch.Open(app.Settings,query));
             var web=SearchResult(query,Localization.Format("Search in {0}",app.Settings.StartSearchEngine),StartCards.Tile("search",WebTile,SearchTile),openWeb,"web");
             web.ToolTip=Localization.Text("Ctrl+Enter searches the web in your selected browser.");web.Margin=new(0,0,0,10);entries.Children.Add(web);
         }
@@ -194,7 +209,7 @@ internal sealed partial class CornerStartWindow
         if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;
         string? focused=query==renderedQuery && opened?searchRows.FirstOrDefault(row=>row.Button.IsKeyboardFocusWithin).Identity:null;
         if(query!=renderedQuery){searchScroll?.ScrollToTop();selectedSearchPaths.Clear();searchBatchStatus="";}
-        renderedQuery=query;searchRows.Clear();searchKeys.Clear();firstSearchAction=null;firstSearchButton=null;SetSearchMode(query.Length>0);return focused;
+        renderedQuery=query;searchRows.Clear();searchKeys.Clear();searchPrograms.Clear();firstSearchAction=null;firstSearchButton=null;SetSearchMode(query.Length>0);return focused;
     }
     private void RestoreSearchFocus(string? identity)
     {
@@ -205,19 +220,25 @@ internal sealed partial class CornerStartWindow
     private void SearchResultKey(object sender,KeyEventArgs e)
     {
         if(!opened || renderedQuery.Length==0 || sender is not Button button)return;
-        if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.Control && app.Settings.StartSearchWeb){string query=renderedQuery;Run(()=>StartWebSearch.Open(app.Settings,query));e.Handled=true;return;}
+        if(e.Key==Key.Enter && Keyboard.Modifiers==ModifierKeys.Control && app.Settings.StartSearchWeb){string query=renderedQuery;Run(()=>app.Launch(()=>StartWebSearch.Open(app.Settings,query)));e.Handled=true;return;}
+        if(e.Key==Key.Enter && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){StartElevated(button);e.Handled=true;return;}
+        // Correcting the query does not ask for a way back to the field first.
+        if(e.Key==Key.Back && Keyboard.Modifiers==ModifierKeys.None){search.Focus();search.CaretIndex=search.Text.Length;System.Windows.Documents.EditingCommands.Backspace.Execute(null,search);e.Handled=true;return;}
         if(Keyboard.Modifiers!=ModifierKeys.None || e.Key is not (Key.Up or Key.Down))return;
         int current=searchRows.FindIndex(row=>ReferenceEquals(row.Button,button));if(current<0)return;
         int next=current+(e.Key==Key.Down?1:-1);
         if(next<0)search.Focus();else if(next<searchRows.Count){var target=searchRows[next].Button;target.Focus();target.BringIntoView();}
         e.Handled=true;
     }
+    private void StartElevated(Button row){if(searchPrograms.TryGetValue(row,out var program))Run(()=>app.Open(program,administrator:true));}
     private void SearchKey(object sender,KeyEventArgs e)
     {
+        if(e.Key is Key.Enter or Key.Down)FinishResults();
         if(e.Key==Key.Down && Keyboard.Modifiers==ModifierKeys.None && FirstSearchNavigationButton is Button first){first.Focus();first.BringIntoView();e.Handled=true;}
+        else if(e.Key==Key.Enter && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && firstSearchButton!=null){StartElevated(firstSearchButton);e.Handled=true;}
         else if(e.Key==Key.Enter && (Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Control) && search.Text.Trim().Length>0)
         {
-            string query=search.Text.Trim();if(Keyboard.Modifiers==ModifierKeys.Control){if(app.Settings.StartSearchWeb)Run(()=>StartWebSearch.Open(app.Settings,query));}else if(firstSearchAction!=null)Run(firstSearchAction);e.Handled=true;
+            string query=search.Text.Trim();if(Keyboard.Modifiers==ModifierKeys.Control){if(app.Settings.StartSearchWeb)Run(()=>app.Launch(()=>StartWebSearch.Open(app.Settings,query)));}else if(firstSearchAction!=null)Run(firstSearchAction);e.Handled=true;
         }
     }
 }

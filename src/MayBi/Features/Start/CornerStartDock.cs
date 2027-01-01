@@ -130,7 +130,9 @@ internal sealed partial class CornerStartWindow
         var origin=new Point(dockFrame.Origin.X-dockFrame.Window.X,dockFrame.Origin.Y-dockFrame.Window.Y);
         var growth=StartDockLayout.Growth(origin,p,dockEdge);
         // Closed, the window keeps no surface: neither paint nor clicks.
-        Geometry shape=p<=0?new RectangleGeometry(new Rect(-20,-20,1,1)):new RectangleGeometry(pane,StartDockLayout.Radius,StartDockLayout.Radius,new MatrixTransform(growth));
+        // The grown outline is a rounded rectangle again; without a transform of its own the glass behind it only changes its numbers.
+        double radius=StartDockLayout.Radius*growth.M11;
+        Geometry shape=p<=0?new RectangleGeometry(new Rect(-20,-20,1,1)):new RectangleGeometry(Rect.Transform(pane,growth),radius,radius);
         shape.Freeze();skin.Data=shape;root.Clip=shape;contour=Offset(shape,0,visibilitySlide.Y);
         MayFinderGlass.SetMaterialContour(this,contour);
         skin.Opacity=Math.Clamp(p*1.7,0,1);MayFinderGlass.Opacity(this,skin.Opacity);MayFinderGlass.Shape(this);

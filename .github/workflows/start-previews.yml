@@ -33,6 +33,22 @@ jobs:
       - name: Build without tests
         shell: pwsh
         run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Measure how fast Start and Run open
+        shell: pwsh
+        run: |
+          # The runner's Windows has animations off, and without them nothing is drawn frame by frame.
+          Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint update);'
+          [void][Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]1, 0)
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          foreach ($run in 1, 2) {
+            $out = Join-Path $env:RUNNER_TEMP "speed-$run"
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--start-perf-only') -PassThru
+            if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force }
+            Write-Output "exit: $($p.ExitCode)"
+            Get-Content (Join-Path $out 'start-performance.json') -ErrorAction SilentlyContinue
+            Get-Content (Join-Path $out 'integration-report.txt') -ErrorAction SilentlyContinue | Select-Object -Last 5
+          }
+          [void][Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]0, 0)
       - name: Draw Start
         shell: pwsh
         run: |

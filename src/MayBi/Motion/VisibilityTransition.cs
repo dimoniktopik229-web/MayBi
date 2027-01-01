@@ -38,7 +38,7 @@ internal static class VisibilityTransition
         if(!Motion.Enabled||duration<=0||Math.Abs(from-destination)<.001){target.SetValue(property,destination);completed?.Invoke();return false;}
         state.Active=true;
         var animation=new DoubleAnimation(from,destination,TimeSpan.FromMilliseconds(duration)){EasingFunction=Ease,FillBehavior=FillBehavior.HoldEnd};
-        Timeline.SetDesiredFrameRate(animation,Math.Clamp(Motion.FrameLimit,15,360));
+        Timeline.SetDesiredFrameRate(animation,Math.Clamp(Motion.ActionFrameLimit,15,360));
         var clock=(AnimationClock)animation.CreateClock(true);state.Clock=clock;
         clock.Completed+=(_,_)=>
         {

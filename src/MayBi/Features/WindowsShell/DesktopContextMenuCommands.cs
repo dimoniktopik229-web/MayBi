@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -53,6 +54,38 @@ internal static class DesktopContextMenuCommands
         });
     }
 
+    // A new item waits for its name at once, as after "New" in the menu of Windows. Explorer needs a moment to show
+    // it, and when it never does the item simply keeps its first name.
+    internal static void AskName(string path, IntPtr desktop) => _ = ProgramLaunch.Run(() =>
+    {
+        object? shell = null, window = null;
+        try
+        {
+            SHChangeNotify(Directory.Exists(path) ? 0x8 : 0x2, 0x3005, path, IntPtr.Zero); // created, sent without waiting
+            shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", throwOnError: true)!)!;
+            object location = 0, root = 0;
+            window = ((dynamic)shell).Windows().FindWindowSW(ref location, ref root, 8, out int _, 1);
+            dynamic folder = ((dynamic)shell).NameSpace(Path.GetDirectoryName(path));
+            foreach (string inner in new[] { "SHELLDLL_DefView", "SysListView32" })
+                if (FindWindowEx(desktop, IntPtr.Zero, inner, null) is var found && found != IntPtr.Zero) desktop = found;
+            SetForegroundWindow(Native.GetShellWindow());
+            for (int i = 0; window != null && i < 12; i++)
+            {
+                dynamic item = folder.ParseName(Path.GetFileName(path));
+                if (item != null) ((dynamic)window).Document.SelectItem(item, 3 | 4 | 8 | 16); // edit, alone, in view, focused
+                Thread.Sleep(60);
+                if (FindWindowEx(desktop, IntPtr.Zero, "Edit", null) is var field && field != IntPtr.Zero && Native.IsWindowVisible(field)) return;
+            }
+        }
+        catch (Exception error) when (error is COMException or InvalidCastException or MissingMethodException or
+            System.Reflection.TargetInvocationException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+        finally
+        {
+            if (window != null && Marshal.IsComObject(window)) Marshal.ReleaseComObject(window);
+            if (shell != null && Marshal.IsComObject(shell)) Marshal.ReleaseComObject(shell);
+        }
+    });
+
     private static void WithView(Action<IntPtr> action)
     {
         if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
@@ -83,6 +116,12 @@ internal static class DesktopContextMenuCommands
     private struct PropertyKey { internal Guid Format; internal uint Id; }
     [StructLayout(LayoutKind.Sequential)]
     private struct SortColumn { internal PropertyKey Key; internal int Direction; }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern void SHChangeNotify(int change, uint flags, string item, IntPtr second);
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string? title);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate int GetViewModeAndIconSize(IntPtr self, out uint mode, out int size);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]

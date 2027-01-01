@@ -317,6 +317,7 @@ internal static class DesktopContextMenu
 
     private static void OpenSettings(string page)
     {
-        using var process = Process.Start(new ProcessStartInfo("ms-settings:" + page) { UseShellExecute = true });
+        // The first opening of the Windows settings takes its time; the island and the dock must not wait with it.
+        _ = App.Current?.Launch(() => Process.Start(new ProcessStartInfo("ms-settings:" + page) { UseShellExecute = true })?.Dispose());
     }
 }
