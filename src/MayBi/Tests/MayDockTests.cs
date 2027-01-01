@@ -32,6 +32,18 @@ internal static class MayDockTests
             Assert(!DockWindowActions.ShouldMinimize(window,true,false,other,false,down.Foreground,dock),
                 "A different live foreground on release did not supersede the press.");
         });
+        test("The icons of MayDock take the clicks of the Windows taskbar",()=>
+        {
+            const System.Windows.Input.ModifierKeys none=System.Windows.Input.ModifierKeys.None,shift=System.Windows.Input.ModifierKeys.Shift,control=System.Windows.Input.ModifierKeys.Control;
+            Assert(DockTileClicks.Read(none,false,2,true)==DockTileClick.Ordinary&&DockTileClicks.Read(control,false,1,true)==DockTileClick.Ordinary,"An ordinary click changed.");
+            Assert(DockTileClicks.Read(shift,false,1,true)==DockTileClick.NewWindow&&DockTileClicks.Read(none,true,0,true)==DockTileClick.NewWindow,"Shift or the middle button did not ask for another window.");
+            Assert(DockTileClicks.Read(shift|control,false,1,true)==DockTileClick.Administrator&&DockTileClicks.Read(shift|control,false,1,false)==DockTileClick.Ordinary,"Ctrl + Shift did not ask for an administrator start.");
+            Assert(DockTileClicks.Read(control,false,2,false)==DockTileClick.NextWindow&&DockTileClicks.Read(none,true,2,false)==DockTileClick.Ordinary,"Ctrl did not go through the windows.");
+            DockWindow[] group=[Win(30,"a.exe","3",true),Win(10,"a.exe","1"),Win(20,"a.exe","2")];
+            Assert(DockTileClicks.Next(group,99).Handle==10,"Coming from another app did not bring the window used last.");
+            // The order on the screen changes with every step, the order of the steps must not.
+            Assert(DockTileClicks.Next(group,10).Handle==20&&DockTileClicks.Next([..group.Reverse()],20).Handle==30&&DockTileClicks.Next(group,30).Handle==10,"Repeated clicks did not reach every window.");
+        });
         test("MayDock migrates app labels and shares the selected display's appearance independently of the library",()=>
         {
             var s=JsonSerializer.Deserialize<Settings>("""{"MayDockShowNames":true,"MayDockDisplayProfiles":[{"MonitorId":"one","MayDockShowNames":false}]}""")!;

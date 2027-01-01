@@ -117,8 +117,9 @@ internal sealed partial class MayDockCoordinator:IDisposable
         ConfigureLibrary();if(!headless)ResolvePins();UpdateSurfaces();Evaluate();
         if(!fixture&&Surfaces.Any()&&eventHooks.Count==0)
         {
+            visibility.WindowMoved-=OnWindowMoved;visibility.WindowMoved+=OnWindowMoved;
             const uint foregroundEvent=3,skipOwnProcess=2;
-            foreach(var range in new[]{(foregroundEvent,foregroundEvent),(0x8000u,0x8003u),(0x800Bu,0x800Cu),(0x8017u,0x8018u),(0x16u,0x17u)})
+            foreach(var range in new[]{(foregroundEvent,foregroundEvent),(0x8000u,0x8003u),(0x800Cu,0x800Cu),(0x8017u,0x8018u)})
             {
                 bool observesForeground=range.Item1==foregroundEvent;
                 var handle=SetWinEventHook(range.Item1,range.Item2,IntPtr.Zero,callback,0,0,observesForeground?0:skipOwnProcess);
@@ -141,7 +142,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
     }
     internal void DiagnosticSetDisplays(params DockDisplaySnapshot[] value)
     {RequireDisplayFixture();ValidateDisplayFixture(value);diagnosticDisplays=value.ToArray();ConfigureSurfaces(true);}
-    private void StopEvents(){foreach(var hook in eventHooks)UnhookWinEvent(hook);eventHooks.Clear();lastForegroundEvent=default;dockGenieSnapshots.Clear();debounce.Stop();refresh.Stop();wake.Stop();}
+    private void OnWindowMoved(uint type,IntPtr window)=>OnEvent(IntPtr.Zero,type,window,0,0,0,0);
+    private void StopEvents(){visibility.WindowMoved-=OnWindowMoved;foreach(var hook in eventHooks)UnhookWinEvent(hook);eventHooks.Clear();lastForegroundEvent=default;dockGenieSnapshots.Clear();debounce.Stop();refresh.Stop();wake.Stop();}
     private void OnEvent(IntPtr hook,uint type,IntPtr hwnd,int obj,int child,uint thread,uint time)
     {
         if(disposed||obj!=0||child!=0)return;
@@ -150,14 +152,24 @@ internal sealed partial class MayDockCoordinator:IDisposable
         // event HWND itself, including MayBi and shell windows that replace it.
         if(type==3)lastForegroundEvent=DockWindowCatalog.Identity(hwnd);
         if(blocked||hwnd==IntPtr.Zero||type==3&&lastForegroundEvent.Pid==Environment.ProcessId)return;
-        // Location events are very frequent (including child controls). Only
-        // tracked top-level windows need a geometry refresh; an invisible
-        // panel has no native thumbnail to reposition.
-        if((type is 0x800B or 0x800C)&&(!Surfaces.Any(s=>s.IsVisible)||!windows.Any(w=>w.Handle==hwnd)))return;
+        if(!Concerns(type,hwnd))return;
         if(type==3)foreach(var session in sessions.Values)session.Stage?.ObserveForeground(Native.GetForegroundWindow());
         // A move or a new title concerns one window; reading all of them up to four times a second was the dear part.
-        if(type is 0x800B or 0x800C){moved.Add(hwnd);Queue();}else Request();
+        if((type is 0x800B or 0x800C)&&Tracked(hwnd)){moved.Add(hwnd);Queue();}else Request();
     }
+    private bool Tracked(IntPtr window)=>windows.Any(w=>w.Handle==window);
+    // Every tooltip, menu and button of every program makes these events too. Only a window that is on the list
+    // or can join it is worth a read.
+    private bool Concerns(uint type,IntPtr window)=>type switch
+    {
+        // An invisible panel has no native thumbnail to reposition.
+        0x800B=>Tracked(window)&&Surfaces.Any(s=>s.IsVisible),
+        // A window that came without a title joins the list when it gets one.
+        0x800C=>Tracked(window)?Surfaces.Any(s=>s.IsVisible):DockWindowCatalog.Listable(window),
+        0x8000 or 0x8002 or 0x8018=>DockWindowCatalog.Listable(window),
+        0x8001 or 0x8003 or 0x8017=>reading||Tracked(window),
+        _=>true
+    };
     internal DockWindowIdentity ObservedForegroundForDockPress()
     {
         var observed=lastForegroundEvent;
@@ -179,8 +191,12 @@ internal sealed partial class MayDockCoordinator:IDisposable
     private void Queue()
     {
         if(disposed||fixture||blocked||!Surfaces.Any())return;
-        if(reading){dirty=true;return;}if(!debounce.IsEnabled)debounce.Start();
+        if(reading){dirty=true;return;}
+        if(debounce.IsEnabled)return;
+        // A new window shows at once, as on the taskbar; a stream of changes is still read four times a second.
+        debounce.Interval=TimeSpan.FromMilliseconds(Math.Clamp(250-(Environment.TickCount64-lastRead),30,250));debounce.Start();
     }
+    private long lastRead;
     private async Task Read()
     {
         if(disposed||fixture||blocked||reading||!Surfaces.Any())return;
@@ -201,7 +217,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
             }
         }
         catch(Exception ex){if(!disposed)app.Store.Log(ex);}
-        finally{reading=false;if(dirty&&!disposed)Queue();}
+        finally{reading=false;lastRead=Environment.TickCount64;if(dirty&&!disposed)Queue();}
     }
     private async void ResolvePins()
     {
@@ -342,6 +358,10 @@ internal sealed partial class MayDockCoordinator:IDisposable
                 stage.SetVisible(reveal&&!libraryHere,stopped);needWake|=has&&!stopped&&!normal;
             }
         }
+        // While the pointer waits at the edge the panel must not come a whole step late.
+        static bool Waiting(DockRevealState state)=>state.Entered!=0&&!state.Overridden;
+        var step=TimeSpan.FromMilliseconds(sessions.Values.Any(s=>Waiting(s.DockReveal)||Waiting(s.StageReveal))?30:110);
+        if(wake.Interval!=step)wake.Interval=step;
         if(!fixture&&needWake){if(!wake.IsEnabled)wake.Start();}else wake.Stop();
         // A single periodic fallback for all visible panels. Hidden inventory
         // remains event-driven, even when other monitors run a game.
@@ -483,6 +503,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
         }
         RefreshAfterAction();
     }
+    // The list goes from the front window to the back one, so its first is the one used last.
+    internal void Raise(IReadOnlyList<DockWindow> group){if(!fixture&&!disposed)DockWindowCatalog.Raise(group.FirstOrDefault(w=>!w.Minimized)??group[0]);}
     internal void CloseWindow(DockWindow window){windowActionSequence++;StopDockGenie();dockGenieSnapshots.Forget(window.Handle);if(!fixture)DockWindowCatalog.Close(window);RefreshAfterAction();}
     internal void EndApplication(DockWindow window)
     {

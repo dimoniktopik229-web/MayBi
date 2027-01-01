@@ -800,9 +800,23 @@ internal sealed partial class MayDockWindow:DockSurface
         if(!hot&&(settled||immediate)&&expanded){expanded=false;MayFinderGlass.QueueShape(this);}
         return settled;
     }
-    private void Activate(DockTile tile)
+    private void Activate(DockTile tile,bool middle=false)
     {
         var entry=tile.Entry;
+        var click=DockTileClicks.Read(Keyboard.Modifiers,middle,entry.Windows.Length,DockPinPolicy.Valid(entry.Shortcut));
+        if(click is DockTileClick.NewWindow or DockTileClick.Administrator)
+        {
+            UiSounds.Current?.Play(UiSoundEvents.DockLaunch);ClosePreview();tile.Hop();
+            if(click==DockTileClick.Administrator)coordinator.OpenAsAdministrator(entry.Shortcut);else OpenAnother(entry);
+            return;
+        }
+        if(middle)return;
+        if(click==DockTileClick.NextWindow)
+        {
+            UiSounds.Current?.Play(UiSoundEvents.DockSwitch);ClosePreview();
+            coordinator.SelectWindow(DockTileClicks.Next(entry.Windows,(tile.Root as DockTileButton)?.ClickPress?.Foreground.Handle??IntPtr.Zero),genie:GenieAnchor(tile.Root));
+            return;
+        }
         bool launch=entry.Windows.Length==0&&!(SurfaceSettings.MayDockFolderStacks&&DockPinPolicy.IsFolder(entry.Shortcut));
         UiSounds.Current?.Play(launch?UiSoundEvents.DockLaunch:UiSoundEvents.DockSwitch);
         if(entry.Windows.Length==0)
@@ -945,6 +959,7 @@ internal sealed partial class MayDockWindow:DockSurface
         bool internalItem=e.Data.GetDataPresent(ItemFormat),files=e.Data.GetDataPresent(DataFormats.FileDrop),libraryPin=e.Data.GetDataPresent(MayDockLibraryWindow.PinDragFormat);
         e.Effects=internalItem?DragDropEffects.Move:files||libraryPin?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;
         var point=e.GetPosition(line);bool launcher=files&&e.Data.GetData(DataFormats.FileDrop) is string[] paths&&DockExternalDragPolicy.LauncherDrop(paths);
+        HoldOver(internalItem||libraryPin||launcher?null:AppAt(point));
         var appTarget=files&&!launcher?AppAt(point):null;
         if(appTarget!=null)e.Effects=SurfaceSettings.MayDockFileDropEnabled&&DockFileDropPolicy.Candidate(appTarget.Entry.Shortcut)?DragDropEffects.Copy:DragDropEffects.None;
         string? groupTarget=GroupAt(point);var member=DraggedApp(e.Data);
@@ -970,6 +985,16 @@ internal sealed partial class MayDockWindow:DockSurface
         double position=horizontal?e.GetPosition(surface).X:e.GetPosition(surface).Y,length=horizontal?surface.ActualWidth:surface.ActualHeight;
         double delta=position<24?-8:position>length-24?8:0;
         if(delta!=0){if(horizontal)scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset+delta);else scroll.ScrollToVerticalOffset(scroll.VerticalOffset+delta);}
+    }
+    private DockTile? heldTile;
+    private long heldSince,heldSeen;
+    // Something held over the icon of a running app brings its window forward, as on the Windows taskbar, so it can be dropped inside.
+    private void HoldOver(DockTile? tile)
+    {
+        long now=Environment.TickCount64;
+        if(!ReferenceEquals(tile,heldTile)||now-heldSeen>400){heldTile=tile;heldSince=now;}
+        else if(tile?.Entry.Windows.Length>0&&heldSince!=0&&now-heldSince>=600){heldSince=0;coordinator.Raise(tile.Entry.Windows);}
+        heldSeen=now;
     }
     private const double ReflowMs=300;
     // The icons part to show where the dragged one lands (approved mockup dk-drag).
@@ -1195,6 +1220,7 @@ internal sealed partial class MayDockWindow:DockSurface
             if(owner==null)return;
             owner.motionItems.Add(MotionItem);
             Root.Click+=(_,_)=>{if(!suppressClick)owner.Activate(this);suppressClick=false;};
+            Root.MouseUp+=(_,e)=>{if(e.ChangedButton==MouseButton.Middle&&Root.IsMouseOver){e.Handled=true;owner.Activate(this,true);}};
             owner.WireLook(Root,()=>Entry.Shortcut);
             Root.MouseEnter+=(_,_)=>owner.SchedulePreview(this);Root.MouseLeave+=(_,_)=>owner.LeavePreview(this);
             Root.PreviewMouseRightButtonUp+=(_,e)=>{owner.WindowMenu(Root,Entry);e.Handled=true;};

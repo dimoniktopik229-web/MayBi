@@ -851,7 +851,9 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     }
     private void Launch(Shortcut item)
     {
-        Close();coordinator.Open(item);
+        // Ctrl + Shift starts it as administrator, as in the Start menu of Windows.
+        bool administrator=(Keyboard.Modifiers&(ModifierKeys.Control|ModifierKeys.Shift))==(ModifierKeys.Control|ModifierKeys.Shift);
+        Close();if(administrator)coordinator.OpenAsAdministrator(item);else coordinator.Open(item);
     }
     private string? LibraryId(DragEventArgs e)=>e.Data.GetDataPresent(PinDragFormat)&&e.Data.GetData(PinDragFormat) is string id&&MayDockLibraryPolicy.Find(app.Settings,id)!=null?id:null;
     private void AcceptMove(DragEventArgs e)
