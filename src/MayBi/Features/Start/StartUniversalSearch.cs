@@ -18,10 +18,11 @@ internal sealed class StartSearchQuery(string text)
         foreach(string word in words)if(!candidate.Contains(word,StringComparison.CurrentCultureIgnoreCase))return false;
         return true;
     }
-    // The same answer for long ready texts, without the rules of a language for every letter.
+    // The same answer for long ready texts. Only the Turkish "i" needs the slow rules of a language for every letter.
     internal bool Finds(string candidate)
     {
-        foreach(string word in words)if(!candidate.Contains(word,StringComparison.OrdinalIgnoreCase))return false;
+        var rules=System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName is "tr" or "az"?StringComparison.CurrentCultureIgnoreCase:StringComparison.OrdinalIgnoreCase;
+        foreach(string word in words)if(!candidate.Contains(word,rules))return false;
         return true;
     }
     internal int TitleRank(string title)=>title.Equals(text,StringComparison.CurrentCultureIgnoreCase)?3:title.StartsWith(text,StringComparison.CurrentCultureIgnoreCase)?2:Match(title)?1:0;
