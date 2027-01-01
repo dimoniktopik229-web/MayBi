@@ -1,0 +1,45 @@
+name: Probe ready to run
+on:
+  push:
+    branches: [claude/probe-r2r]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ready: [true, false]
+    env:
+      PublishReadyToRun: ${{ matrix.ready }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          $t = [Diagnostics.Stopwatch]::StartNew()
+          ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+          Write-Output "PROBE build minutes $([math]::Round($t.Elapsed.TotalMinutes,1))"
+      - name: Measure
+        shell: pwsh
+        run: |
+          Add-Type -Namespace Win -Name Spi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint update);'
+          [void][Win.Spi]::SystemParametersInfo(0x1043, 0, [System.IntPtr]1, 0)
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          Write-Output "PROBE ready=$env:PublishReadyToRun exe MB $([math]::Round($exe.Length/1MB,1))"
+          $zip = Join-Path $env:RUNNER_TEMP 'size.zip'; Compress-Archive -Path $exe.FullName -DestinationPath $zip
+          Write-Output "PROBE zip MB $([math]::Round((Get-Item $zip).Length/1MB,1))"
+          foreach ($run in 1, 2, 3) {
+            $out = Join-Path $env:RUNNER_TEMP "speed-$run"
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--isolated-diagnostics','--diagnostics',('"' + $out + '"'),'--start-perf-only') -PassThru
+            $null = $p.Handle; $null = $p.WaitForInputIdle(60000); $idle = $t.ElapsedMilliseconds
+            if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force }
+            Write-Output "PROBE run $run ready after $idle ms, whole $($t.ElapsedMilliseconds) ms, processor $([math]::Round($p.TotalProcessorTime.TotalMilliseconds)) ms"
+            Write-Output ("PROBE json " + ((Get-Content (Join-Path $out 'start-performance.json') -Raw) -replace '\s+', ''))
+          }
