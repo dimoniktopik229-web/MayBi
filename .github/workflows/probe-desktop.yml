@@ -1,0 +1,16 @@
+name: Probe desktop
+on:
+  push:
+    branches: [claude/probe-desktop]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tools/probe/probe.csproj -c Release
