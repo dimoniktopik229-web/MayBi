@@ -1,0 +1,68 @@
+name: First run previews
+
+# Opens the quick setup on a Windows machine, goes through its steps and keeps a picture of each.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Assets/FirstRun/**'
+      - 'src/MayBi/UI/FirstRun/**'
+      - 'src/MayBi/Diagnostics/SetupProbe.cs'
+      - '.github/workflows/first-run-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
+
+concurrency:
+  group: first-run-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  previews:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Go through the quick setup
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"')) -PassThru
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
+          Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
+          Write-Output "exit: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+      # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
+      - name: Print previews into the log
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $quality = [System.Drawing.Imaging.EncoderParameters]::new(1); $quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, 82L)
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          Get-ChildItem -Path $out -Filter *.png -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            $image = [System.Drawing.Image]::FromFile($_.FullName); $small = [IO.MemoryStream]::new(); $image.Save($small, $codec, $quality); $image.Dispose()
+            $text = [Convert]::ToBase64String($small.ToArray()); $name = $_.BaseName + '.jpg'
+            Write-Output "PREVIEW-BEGIN $name"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "PREVIEW-END $name"
+          }
+      - name: Upload previews
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: first-run-previews
+          path: ${{ runner.temp }}/previews/
+          retention-days: 14

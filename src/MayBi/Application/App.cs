@@ -120,6 +120,7 @@ public sealed partial class App : Application
         if(CaptureExitTests.TryRunProbe(args))return;
         if(LocalMediaRegistration.TryHandle(args))return;
         if(TaskbarGuard.TryRun(args))return;
+        if(SetupProbe.TryRun(args))return;
         if(TryRemoveSteamExplorerRegistration(args))return;
         if(args.Length>0&&args[0]=="--wallpaper-web-host")
         {
