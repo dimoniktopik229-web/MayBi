@@ -240,7 +240,7 @@ internal static class DockCardsDiagnostics
         var image=new RenderTargetBitmap(256,256,96,96,PixelFormats.Pbgra32);image.Render(visual);image.Freeze();return image;
     }
     // Plain coloured tiles: no third-party logos in the test pictures.
-    private static BitmapSource Icon(int index)
+    internal static BitmapSource Icon(int index)
     {
         var colors=new[]{"#F8B816","#2FBF71","#2F8CF0","#E8604C","#34343A","#8A5CF0"};
         var visual=new DrawingVisual();

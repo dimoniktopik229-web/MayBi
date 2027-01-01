@@ -209,6 +209,7 @@ internal static class Diagnostics
             if(Environment.GetCommandLineArgs().Contains("--stage-edges-only")){await MayStageEdgeDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--context-menu-material-only")){await ContextMenuMaterialDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--dock-menu-only")){await MayDockMenuDiagnostics.Run(app,directory,Check);return;}
+            if(Environment.GetCommandLineArgs().Contains("--library-look-only")){await LibraryLookDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--dock-cards-only")){await DockCardsDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--strip-only")){await MayFinderStripDiagnostics.Run(app,overlay,directory,Check);await QuickFindDiagnostics.Run(app,directory,Check);return;}
             if(Environment.GetCommandLineArgs().Contains("--start-previews-only")){await StartPreviewDiagnostics.Run(app,directory,Check);return;}
