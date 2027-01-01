@@ -6,7 +6,7 @@ namespace MayBi;
 
 internal static class StartMotion
 {
-    internal static void Pace(Timeline animation)=>Timeline.SetDesiredFrameRate(animation,Math.Clamp(Motion.FrameLimit,30,240));
+    internal static void Pace(Timeline animation)=>Timeline.SetDesiredFrameRate(animation,Math.Clamp(Motion.ActionFrameLimit,30,240));
     internal static void To(Animatable target,DependencyProperty property,double value,int milliseconds)
     {
         double current=(double)target.GetValue(property);target.BeginAnimation(property,null);target.SetValue(property,value);

@@ -87,7 +87,7 @@ internal sealed class RunDialogWindow : StableWindow
         body.Children.Add(header);
 
         var bar = new DockPanel { Margin = new(17, 0, 17, 0), Height = Math.Max(45, 45 * Accessibility.TextScale) };
-        run = UI.Button("Run", () => Run(false));
+        run = UI.Button("Run", () => Run(Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)));
         run.Content = StartCards.Text(Localization.Text("Run it"), 15.5, StartCards.OnAccent(), FontWeights.Bold);
         run.Background = accent;
         run.BorderThickness = new(0);
@@ -435,11 +435,23 @@ internal sealed class RunDialogWindow : StableWindow
         FocusCommand();
     }
 
+    // Like the Windows one, the window is gone at the press of Enter and comes back only with a reason. It stays the active one
+    // meanwhile, so that Windows lets the started program come to the front.
+    private void Appear(bool visible)
+    {
+        Opacity = visible ? 1 : 0;
+        MayFinderGlass.Opacity(this, Opacity);
+    }
+
     private RunSuggestion? Marked => (suggestions.SelectedItem as ListBoxItem)?.Tag as RunSuggestion;
 
     private void HandleKeyboard(object sender, KeyEventArgs e)
     {
         if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; Close(); return; }
+        // The list of the last commands opens with the same keys as in Windows.
+        if (!launching && history.Entries.Count != 0 && (e.Key == System.Windows.Input.Key.F4 && Keyboard.Modifiers == ModifierKeys.None ||
+            e.Key == System.Windows.Input.Key.System && e.SystemKey is System.Windows.Input.Key.Down or System.Windows.Input.Key.Up && Keyboard.Modifiers == ModifierKeys.Alt))
+        { e.Handled = true; ToggleHistory(); return; }
         if (launching || !command.IsKeyboardFocusWithin && !suggestions.IsKeyboardFocusWithin) return;
         var picked = Marked;
         if (e.Key == System.Windows.Input.Key.Enter && Keyboard.Modifiers is ModifierKeys.None or (ModifierKeys.Control | ModifierKeys.Shift))
@@ -479,6 +491,7 @@ internal sealed class RunDialogWindow : StableWindow
         command.IsReadOnly = true;
         browse.IsEnabled = recent.IsEnabled = run.IsEnabled = suggestions.IsEnabled = clear.IsEnabled = false;
         SetStatus(null);
+        Appear(false);
 
         string? error;
         // async void: an exception here would leave the window read-only and stuck.
@@ -498,6 +511,7 @@ internal sealed class RunDialogWindow : StableWindow
         suggestions.IsEnabled = clear.IsEnabled = true;
         Refresh();
         SetStatus(error);
+        Appear(true);
         FocusCommand();
     }
 }

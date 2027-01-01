@@ -27,7 +27,8 @@ internal static class MayFinderGlass
         internal int Width,Height,Dpi;
         internal Geometry? LastContour;
         internal Geometry? MaterialContour,LastMaterialContour;
-        internal bool Updating,ShapeQueued;
+        internal bool Updating,ShapeQueued,Moving;
+        internal (int Width,int Height) MovingRegion;
         internal int ShapeUpdates;
         internal NativeSurfaceBackdrop? Backdrop;
         internal NativeBackdropRecovery? Recovery;
@@ -218,9 +219,14 @@ internal static class MayFinderGlass
         state.Updating=true;
         try
         {
-            if(!sameRegion)
+            if(!sameRegion&&state.Moving&&state.MovingRegion==(width,height))
             {
-                var region=contour==null?state.Reveal<=0?CreateRectRgn(0,0,0,0):RoundedRegion(width,Math.Max(1,(int)Math.Ceiling(height*state.Reveal)),state.Radius,dpi/96d):GeometryRegion(contour,dpi/96d);
+                state.Width=width;state.Height=height;state.Dpi=dpi;state.LastContour=contour;state.LastReveal=state.Reveal;
+            }
+            else if(!sameRegion)
+            {
+                state.MovingRegion=state.Moving?(width,height):default;
+                var region=state.Moving?CreateRectRgn(0,0,width,height):contour==null?state.Reveal<=0?CreateRectRgn(0,0,0,0):RoundedRegion(width,Math.Max(1,(int)Math.Ceiling(height*state.Reveal)),state.Radius,dpi/96d):GeometryRegion(contour,dpi/96d);
                 if(region==IntPtr.Zero)return;
                 var boundsRegion=CreateRectRgn(0,0,width,height);
                 try{CombineRgn(region,region,boundsRegion,1);}finally{DeleteObject(boundsRegion);}
@@ -239,6 +245,13 @@ internal static class MayFinderGlass
             state.Status="Retained translucent readability fallback after native composition failure: "+ex.Message;
         }
         finally{state.Updating=false;}
+    }
+    // While the outline grows or shrinks, the window keeps one region around all of it: a new one for every frame makes Windows
+    // lay the window out again each time. The drawn edge and the clicks follow the outline itself meanwhile.
+    internal static void Moving(Window window,bool moving)
+    {
+        if(!states.TryGetValue(window,out var state)||state.Moving==moving)return;
+        state.Moving=moving;state.MovingRegion=default;state.Width=0;Shape(window);
     }
     private static bool HasRegion(IntPtr handle)
     {

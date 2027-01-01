@@ -72,8 +72,10 @@ internal sealed partial class CornerStartWindow
     // The letters that matched stand out in the accent colour.
     internal static TextBlock Highlighted(string text,string query,double size,Brush ink,Brush accent)
     {
-        var label=StartCards.Text("",size,ink);
-        foreach(var (part,found) in Split(text,query))
+        var label=StartCards.Text("",size,ink);var parts=Split(text,query).ToArray();
+        // Found through the other keyboard layout: the same letters, as they were meant.
+        if(!parts.Any(part=>part.Found))parts=Split(text,MayDockLibrarySearch.SwapLayout(query)).ToArray();
+        foreach(var (part,found) in parts)
         {
             var run=new Run(part);if(found){run.Foreground=accent;run.FontWeight=FontWeights.Bold;}label.Inlines.Add(run);
         }

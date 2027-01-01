@@ -373,10 +373,12 @@ internal sealed partial class MayDockCoordinator:IDisposable
     internal void RefreshPins()=>UpdateSurfaces();
     internal void RefreshAfterAction(){visibility.Request();Request();}
     internal void RequestStageVisibility()=>visibility.Request();
-    internal void Open(Shortcut shortcut)
+    internal void Open(Shortcut shortcut)=>_=OpenAsync(shortcut);
+    private async System.Threading.Tasks.Task OpenAsync(Shortcut shortcut)
     {
         if(fixture)return;
-        try{ShortcutService.Open(shortcut);RecordLibraryLaunch(shortcut);}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}
+        bool opened=await app.Open(shortcut);if(disposed)return;
+        if(opened)RecordLibraryLaunch(shortcut);
         RefreshAfterAction();
     }
     // Native fixture actions are opt-in, isolated, and confined to explicitly
@@ -546,7 +548,7 @@ internal sealed partial class MayDockCoordinator:IDisposable
     internal StartDockAnchor? StartAnchor(string monitor)
         =>(sessions.Values.Select(s=>s.Dock).FirstOrDefault(d=>d?.Monitor==monitor)??Dock)?.StartAnchor();
     internal void OpenRecycleBin()
-    {if(fixture)return;try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true});}catch(Exception ex){app.Notify(Localization.Text("Could not open item"),ex.Message);}}
+    {if(!fixture)_=app.Launch(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true})?.Dispose());}
     internal void SetFixture(DockWindow[] entries)
     {if(!fixture)throw new InvalidOperationException();windows=entries;UpdateSurfaces();Evaluate();}
     public void Dispose()
@@ -677,7 +679,7 @@ internal abstract class DockSurface:StableWindow
         double remaining=retarget&&sliding?Math.Max(1,slideDuration-System.Diagnostics.Stopwatch.GetElapsedTime(slideStamp).TotalMilliseconds):0;
         slideStart=lastPixels.IsEmpty?(visible?HiddenPixels():DesiredPixels):lastPixels;slideTarget=visible?DesiredPixels:HiddenPixels();
         if(slideStart==slideTarget){FinishSlide();return;}
-        slideTimer.Interval=TimeSpan.FromMilliseconds(1000d/Math.Clamp(Motion.FrameLimit,30,180));
+        slideTimer.Interval=TimeSpan.FromMilliseconds(1000d/Math.Clamp(Motion.ActionFrameLimit,30,180));
         // A reversed partial slide covers only its remaining distance. Layout
         // retargets keep the current deadline rather than repeatedly adding a
         // complete easing tail while source dimensions settle.

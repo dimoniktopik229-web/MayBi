@@ -57,7 +57,7 @@ internal sealed partial class CornerStartWindow
         Grid.SetRow(searchSurface,1);content.Children.Add(searchSurface);
         startSearch=searchSurface;
         search.MaxLength=512;search.PreviewKeyDown+=SearchKey;
-        search.TextChanged+=(_,_)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;ShowSearchBox();if(search.Text.Trim()!=renderedQuery){QueueSearch();RenderEntries();}};
+        search.TextChanged+=(_,_)=>{placeholder.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;ShowSearchBox();if(search.Text.Trim()!=renderedQuery||resultsQueued){QueueSearch();RenderResults();}};
 
         var list=new Grid();var listBody=new StackPanel();startListBody=listBody;listBody.Children.Add(entries);finderStartWidgets=app.FinderWidgets?.BuildStartWidgets();if(finderStartWidgets!=null)listBody.Children.Add(finderStartWidgets);var scroll=UI.Scroll(listBody);scroll.Margin=new(0,0,-StartCards.ScrollGutter,0);searchScroll=scroll;scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;scroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;list.Children.Add(scroll);
         empty.Text=Localization.Text("No matches. Try another name.");empty.HorizontalAlignment=HorizontalAlignment.Center;empty.VerticalAlignment=VerticalAlignment.Center;list.Children.Add(empty);Grid.SetRow(list,3);content.Children.Add(list);
@@ -83,11 +83,11 @@ internal sealed partial class CornerStartWindow
         {
             case "home":showPinnedHome=false;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
             case "grid":Run(()=>app.DesktopDock?.OpenLibrary());break;
-            case "folder":Run(()=>ShortcutService.Open(new(){Name="Documents",Target=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)}));break;
+            case "folder":Run(()=>app.Open(new(){Name="Documents",Target=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)}));break;
             case "recent":showPinnedHome=false;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
             case "star":showPinnedHome=true;search.Clear();RenderEntries();searchScroll?.ScrollToTop();break;
-            case "download":Run(()=>ShortcutService.Open(new(){Name="Downloads",Target=DownloadsLocation.KnownFolder()}));break;
-            case "trash":Run(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true}));break;
+            case "download":Run(()=>app.Open(new(){Name="Downloads",Target=DownloadsLocation.KnownFolder()}));break;
+            case "trash":Run(()=>app.Launch(()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe","shell:RecycleBinFolder"){UseShellExecute=true})?.Dispose()));break;
         }
     }
     private void ApplyContentCorner()
@@ -134,17 +134,27 @@ internal sealed partial class CornerStartWindow
     private void RefreshActions()
     {
         actions.Clear();
-        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((ShortcutFolders.Caption(saved),"arrow",()=>ShortcutService.Open(saved),true,saved));}
+        foreach(var shortcut in app.Settings.Shortcuts){var saved=shortcut;actions.Add((ShortcutFolders.Caption(saved),"arrow",()=>app.Open(saved),true,saved));}
         foreach(var tool in CornerStartVisual.DefaultTools)
             actions.Add((tool.Title,tool.Icon,tool.Feature.Length==0?()=>app.ShowSettings():()=>app.OpenStartFeature(tool.Feature),false,null));
         RenderEntries();
     }
+    // The letter shows at once and the found rows follow it; several quick letters need only one list.
+    private bool resultsQueued;
+    private void RenderResults()
+    {
+        if(diagnostic){RenderEntries();return;}
+        if(resultsQueued)return;resultsQueued=true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,FinishResults);
+    }
+    // Enter and the arrows act on the list of what is typed, not on the one before it.
+    private void FinishResults(){if(!resultsQueued)return;resultsQueued=false;if(!disposed)RenderEntries();}
     private void RenderEntries()
     {
-        if(!ContentBuilt)return;
+        if(!ContentBuilt)return;resultsQueued=false;
         var palette=MayFinderAppearance.Live;string query=search.Text.Trim();var matcher=new StartSearchQuery(query);string? focused=BeginSearchRender(query);entries.Children.Clear();recentApart.Children.Clear();
         var searchable=actions.AsEnumerable();if(query.Length>0)searchable=searchable.Concat(MayBiTools.Entries.Where(t=>!actions.Any(a=>!a.User&&a.Name==t.Title)).Select(t=>(Name:t.Title,Icon:t.Icon,Open:(Action)(()=>app.OpenStartFeature(t.Id)),User:false,Saved:(Shortcut?)null)));
-        var matches=searchable.Where(a=>query.Length==0 || matcher.Match(a.Name) || (!a.User && matcher.Match(Localization.Text(a.Name)))).ToArray();
+        var matches=searchable.Where(a=>query.Length==0 || matcher.Match(a.Name) || a.Saved!=null && MayDockLibrarySearch.Score(app.Settings,a.Saved,query)>0 || (!a.User && matcher.Match(Localization.Text(a.Name)))).ToArray();
         visibleEntryCount=matches.Length;
         if(query.Length>0){RenderSearch();return;}
         double available=CornerStartVisual.CardWidth(viewportWidth,Side);
@@ -239,7 +249,7 @@ internal sealed partial class CornerStartWindow
             foreach(var saved in folder.Items)
             {
                 var item=new MenuItem{Header=new TextBlock{Text=saved.Name},Icon=StartGlyphs.Create(StartGlyphs.Kind(saved,"arrow"),17)};
-                item.Click+=(_,_)=>ShortcutService.Open(saved);menu.Items.Add(item);
+                item.Click+=(_,_)=>App.Current?.Open(saved);menu.Items.Add(item);
             }
             menu.IsOpen=true;
         };

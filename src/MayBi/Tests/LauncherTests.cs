@@ -120,9 +120,9 @@ internal static class LauncherTests
             var apps=catalog.DiscoverAsync(CancellationToken.None).GetAwaiter().GetResult();Check(apps.Count==3 && apps.Count(a=>a.AppId!=null)==1 && apps.Any(a=>a.Name=="Website"));
             Check(AppPicker.Search(apps,"  MAIL ").Length==1 && AppPicker.Search(apps,"missing").Length==0);
         });
-        test("Installed launch uses a validated single structured explorer argument",()=>
+        test("Installed launch opens only a validated app address",()=>
         {
-            var info=ShortcutService.InstalledAppStartInfo("Vendor.App_abc!App");Check(!info.UseShellExecute && info.ArgumentList.Count==1 && info.ArgumentList[0]=="shell:AppsFolder\\Vendor.App_abc!App" && info.Arguments=="");
+            var info=ShortcutService.InstalledAppStartInfo("Vendor.App_abc!App");Check(info.UseShellExecute && info.FileName=="shell:AppsFolder\\Vendor.App_abc!App" && info.Arguments=="");
             foreach(var bad in new[]{"", "!", "Vendor!", "!App", "Vendor!!App", "Vendor!App extra", "Vendor!App\"", "Vendor!App;extra"}){bool rejected=false;try{ShortcutService.InstalledAppStartInfo(bad);}catch(ArgumentException){rejected=true;}Check(rejected);}
         });
         test("Installed app identity persists and old Name Target shortcuts remain compatible",()=>

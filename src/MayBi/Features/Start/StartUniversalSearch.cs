@@ -18,6 +18,13 @@ internal sealed class StartSearchQuery(string text)
         foreach(string word in words)if(!candidate.Contains(word,StringComparison.CurrentCultureIgnoreCase))return false;
         return true;
     }
+    // The same answer for long ready texts. Only the Turkish "i" needs the slow rules of a language for every letter.
+    internal bool Finds(string candidate)
+    {
+        var rules=System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName is "tr" or "az"?StringComparison.CurrentCultureIgnoreCase:StringComparison.OrdinalIgnoreCase;
+        foreach(string word in words)if(!candidate.Contains(word,rules))return false;
+        return true;
+    }
     internal int TitleRank(string title)=>title.Equals(text,StringComparison.CurrentCultureIgnoreCase)?3:title.StartsWith(text,StringComparison.CurrentCultureIgnoreCase)?2:Match(title)?1:0;
 }
 internal static class StartUniversalSearch
@@ -36,10 +43,17 @@ internal static class StartUniversalSearch
     // captions are still resolved per match, never cached across language changes.
     private static readonly Lazy<SettingsSearchItem[]> SettingsIndex=new(SettingsWindow.BuildSettingsSearchIndex);
     internal static SettingsSearchItem[] Settings(string query)=>Settings(new StartSearchQuery(query));
-    internal static SettingsSearchItem[] Settings(StartSearchQuery query)=>SettingsIndex.Value
-        .Where(item=>query.Match(Localization.Text(item.Title)+" "+item.Title+" "+item.Keywords))
-        .OrderByDescending(item=>LocalizedTitleRank(item.Title,query))
-        .DistinctBy(item=>item.Title).Take(5).ToArray();
+    // Hundreds of settings are compared at every letter, so their words in the chosen language are put together once.
+    private static (string Language,(SettingsSearchItem Item,string Words)[] Rows) spoken=("",[]);
+    internal static SettingsSearchItem[] Settings(StartSearchQuery query)
+    {
+        if(spoken.Language!=Localization.Language)spoken=(Localization.Language,SettingsIndex.Value.Select(item=>(item,Localization.Text(item.Title)+" "+item.Title+" "+item.Keywords)).ToArray());
+        return spoken.Rows.Where(row=>query.Finds(row.Words)).Select(row=>row.Item)
+            .OrderByDescending(item=>LocalizedTitleRank(item.Title,query))
+            .DistinctBy(item=>item.Title).Take(5).ToArray();
+    }
+    /// <summary>Gets the list of settings ready before the first letter.</summary>
+    internal static void Warm()=>Settings(new StartSearchQuery("-"));
     internal static StartMayBiCommand[] Actions(string query,IEnumerable<string>? visibleToolTitles=null)=>Actions(new StartSearchQuery(query),visibleToolTitles);
     internal static StartMayBiCommand[] Actions(StartSearchQuery query,IEnumerable<string>? visibleToolTitles=null)
     {

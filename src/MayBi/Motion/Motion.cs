@@ -18,6 +18,8 @@ internal static class Motion
     internal static bool SimplifyEffects {get;private set;}
     public static double Duration {get;set;}=420;
     internal static int FrameLimit {get;set;}=180;
+    // For what the person has just set in motion: opening Start, the dock sliding in. The display's own rate, also while the island rests.
+    internal static int ActionFrameLimit {get;set;}=180;
     internal static string Interaction {get;private set;}="Subtle";
     public static void Configure(Settings s)
     {

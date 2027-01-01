@@ -34,13 +34,14 @@ internal sealed partial class MayDockCoordinator
         else if(contents.LaunchAllRequested)LaunchAppGroup(identity);
         else if(contents.Selected is {} selected)Open(selected);
     }
-    internal void LaunchAppGroup(string identity)
+    internal async void LaunchAppGroup(string identity)
     {
         if(disposed||fixture)return;
         var group=DockAppGroupPolicy.Find(Settings,identity);if(group==null)return;
         // Snapshot before launching: settings refreshes and app discoveries
         // must never mutate the sequence that the person explicitly selected.
-        foreach(var item in DockAppGroupPolicy.Members(Settings,group))Open(item);
+        // One after another: the windows come up in the chosen order.
+        foreach(var item in DockAppGroupPolicy.Members(Settings,group).ToArray())await OpenAsync(item);
     }
     internal void AddToAppGroup(string identity,Shortcut item)
     {if(!disposed&&!fixture&&DockAppGroupPolicy.Add(Settings,identity,item)){app.ChangeSettings();Library?.RefreshCollection();}}
@@ -54,7 +55,8 @@ internal sealed partial class MayDockCoordinator
             var info=await ShellWorker.Run(()=>DockFileDropPolicy.CreateStartInfo(item,paths));
             if(disposed)return;
             if(info==null){app.Notify(Localization.Text("Files could not be opened"),Localization.Text("Choose an installed desktop app and existing local files. This app may not support file drops."));return;}
-            Process.Start(info);RecordLibraryLaunch(item);RefreshAfterAction();
+            if(!await app.Launch(()=>{WindowsEnvironment.Refresh();Process.Start(info)?.Dispose();})||disposed)return;
+            RecordLibraryLaunch(item);RefreshAfterAction();
         }
         catch(Exception ex){if(!disposed){app.Store.Log(ex);app.Notify(Localization.Text("Files could not be opened"),Localization.Text("The chosen app could not open these files."));}}
     }

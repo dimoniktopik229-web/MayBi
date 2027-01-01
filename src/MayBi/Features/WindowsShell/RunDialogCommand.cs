@@ -16,12 +16,13 @@ internal readonly record struct RunDialogCommand(string Target, string Arguments
         !string.IsNullOrWhiteSpace(text) && text.IndexOfAny(LineBreaks) < 0;
 
     internal static RunDialogCommand? Parse(string text, string workingDirectory,
-        Func<string, string>? expand = null, Func<string, bool>? directoryExists = null)
+        Func<string, string>? expand = null, Func<string, bool>? directoryExists = null, Func<string, bool>? fileExists = null)
     {
         if (!ValidText(text)) return null;
         text = text.Trim();
         expand ??= Environment.ExpandEnvironmentVariables;
         directoryExists ??= Directory.Exists;
+        fileExists ??= File.Exists;
 
         if (text[0] == '"')
         {
@@ -34,6 +35,9 @@ internal readonly record struct RunDialogCommand(string Target, string Arguments
         if (!ValidText(full)) return null;
         if (IsProtocol(full)) return new(full, "");
 
+        // «D:» is the disk itself, not the folder a program last used on it.
+        if (full.Length == 2 && full[1] == ':') full += @"\";
+
         int split = text.IndexOfAny(Separators);
         if (split < 0) return ExpandedTarget(full, "");
 
@@ -42,8 +46,18 @@ internal readonly record struct RunDialogCommand(string Target, string Arguments
         if (full.IndexOf('"') < 0)
         {
             string path = Path.IsPathRooted(full) ? full : Path.Combine(workingDirectory, full);
-            if (directoryExists(path) || File.Exists(path)) return new(path, "");
+            if (directoryExists(path) || fileExists(path)) return new(path, "");
         }
+        // C:\Program Files\Editor\editor.exe /open, without quotes: the longest beginning that is a file is the program,
+        // so a file named C:\Program.exe never starts in its place.
+        if (Path.IsPathFullyQualified(full))
+            for (int end = text.LastIndexOfAny(Separators); end > 0; end = text.LastIndexOfAny(Separators, end - 1))
+            {
+                string program = expand(text[..end].TrimEnd());
+                if (program.IndexOf('"') >= 0) continue;
+                if (!fileExists(program)) { program += ".exe"; if (!fileExists(program)) continue; }
+                return ExpandedTarget(program, expand(text[end..].TrimStart()));
+            }
 
         string target = expand(text[..split]);
         // A path truncated at its first space must never resolve to a shorter executable.
@@ -69,6 +83,7 @@ internal readonly record struct RunDialogCommand(string Target, string Arguments
         string workingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         try
         {
+            WindowsEnvironment.Refresh();
             if (Parse(text, workingDirectory) is not { } command) return "Quote paths containing spaces when supplying arguments.";
             if (command.Arguments.Length == 0 && !IsProtocol(command.Target))
             {

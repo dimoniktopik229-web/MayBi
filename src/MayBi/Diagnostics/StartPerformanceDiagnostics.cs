@@ -31,9 +31,75 @@ internal static class StartPerformanceDiagnostics
             try{for(int i=0;i<12;i++){menu.Open(false);await Task.Delay(400);menu.MoveCompanion(1);await Task.Delay(280);menu.MoveCompanion(-1);await Task.Delay(280);menu.Collapse();await Task.Delay(280);}}
             finally{CompositionTarget.Rendering-=Frame;}
             watch.Stop();double cpuMs=(process.TotalProcessorTime-cpu).TotalMilliseconds;var sorted=frames.OrderBy(x=>x).ToArray();
-            File.WriteAllText(Path.Combine(directory,"start-performance.json"),JsonSerializer.Serialize(new{cycles=12,idleWindowMs=3000,idleCpuMs=idleMs,idlePaintUpdates,idleShapeUpdates,idleBackdropSyncRequests=afterIdlePosition.Requests-idlePosition.Requests,idleBackdropPositionUpdates=afterIdlePosition.Updates-idlePosition.Updates,activeWallMs=watch.Elapsed.TotalMilliseconds,activeCpuMs=cpuMs,managedAllocatedBytes=GC.GetTotalAllocatedBytes(false)-allocated,frameCount=frames.Count,frameP95Ms=sorted.Length==0?0:sorted[(int)((sorted.Length-1)*.95)],longFramesOver50Ms=frames.Count(x=>x>50),privateBytes=process.PrivateMemorySize64},new JsonSerializerOptions{WriteIndented=true}));
+            var (corner,dock,run)=await Speed(app);
+            File.WriteAllText(Path.Combine(directory,"start-performance.json"),JsonSerializer.Serialize(new{cycles=12,idleWindowMs=3000,idleCpuMs=idleMs,idlePaintUpdates,idleShapeUpdates,idleBackdropSyncRequests=afterIdlePosition.Requests-idlePosition.Requests,idleBackdropPositionUpdates=afterIdlePosition.Updates-idlePosition.Updates,activeWallMs=watch.Elapsed.TotalMilliseconds,activeCpuMs=cpuMs,managedAllocatedBytes=GC.GetTotalAllocatedBytes(false)-allocated,frameCount=frames.Count,frameP95Ms=sorted.Length==0?0:sorted[(int)((sorted.Length-1)*.95)],longFramesOver50Ms=frames.Count(x=>x>50),privateBytes=process.PrivateMemorySize64,corner,dock,run},new JsonSerializerOptions{WriteIndented=true}));
             check("Start performance scenario completes",!menu.IsOpen);
         }
         finally{menu.DisposeMenu();}
+    }
+
+    // How long the interface thread is held by one press, and how the frames of the opening follow each other.
+    private sealed record Opening(double HeldMs,double FirstFrameMs,double TypeableMs,int Frames,double WorstFrameMs,double AverageFrameMs);
+    private sealed record Typing(double AverageMs,double WorstMs);
+    private static async Task<(object Corner,object Dock,object Run)> Speed(App app)
+    {
+        string place=app.Settings.StartPlace;bool dockWasOn=app.Settings.MayDockEnabled;
+        try
+        {
+            app.Settings.StartPlace="Corner";var corner=await Place();
+            app.Settings.StartPlace="Dock";app.Settings.MayDockEnabled=true;var dock=await Place();
+            return(corner,dock,await RunWindow());
+        }
+        finally{app.Settings.StartPlace=place;app.Settings.MayDockEnabled=dockWasOn;}
+
+        async Task<object> Place()
+        {
+            var menu=new CornerStartWindow(app,true);
+            menu.SetSearchFixture(Enumerable.Range(0,400).Select(i=>new InstalledApp($"Synthetic program {i} {(char)('a'+i%26)}","C:/synthetic/"+i+".lnk")).ToArray());
+            try
+            {
+                menu.Show();await Task.Delay(1200);
+                var openings=new List<Opening>();
+                for(int i=0;i<4;i++)
+                {
+                    openings.Add(await Measure(()=>menu.Open(true),()=>menu.SearchBox.IsKeyboardFocusWithin));
+                    if(i<3){menu.Collapse();await Task.Delay(500);}
+                }
+                var keys=new List<double>();
+                foreach(string word in new[]{"program","settings","synthetic 12"})
+                    for(int length=1;length<=word.Length;length++)
+                    {
+                        var key=Stopwatch.StartNew();menu.SearchBox.Text=word[..length];menu.UpdateLayout();keys.Add(key.Elapsed.TotalMilliseconds);await Task.Delay(30);
+                    }
+                var settings=Stopwatch.StartNew();for(int i=0;i<20;i++)StartUniversalSearch.Settings("program");double settingsMs=settings.Elapsed.TotalMilliseconds/20;
+                return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),settingsSearchMs=Math.Round(settingsMs,2),typing=new Typing(Math.Round(keys.Average(),2),Math.Round(keys.Max(),2))};
+            }
+            finally{menu.DisposeMenu();await Task.Delay(300);}
+        }
+        async Task<object> RunWindow()
+        {
+            var openings=new List<Opening>();
+            for(int i=0;i<4;i++)
+            {
+                openings.Add(await Measure(app.OpenRunDialog,()=>app.Windows.OfType<RunDialogWindow>().SingleOrDefault()?.IsKeyboardFocusWithin==true));
+                foreach(var window in app.Windows.OfType<RunDialogWindow>().ToArray())window.Close();
+                await Task.Delay(400);
+            }
+            // Where the time goes: the parts of the window, its native window, the first drawing.
+            var clock=Stopwatch.StartNew();var parts=new RunDialogWindow(new RunDialogHistory(null,["notepad.exe"]),(_,_)=>Task.FromResult<string?>(null),live:false);
+            double built=clock.Elapsed.TotalMilliseconds;clock.Restart();new System.Windows.Interop.WindowInteropHelper(parts).EnsureHandle();double native=clock.Elapsed.TotalMilliseconds;
+            clock.Restart();parts.Show();parts.FocusCommand();double shown=clock.Elapsed.TotalMilliseconds;parts.Close();
+            return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),builtMs=Math.Round(built,1),nativeMs=Math.Round(native,1),shownMs=Math.Round(shown,1)};
+        }
+        static async Task<Opening> Measure(Action open,Func<bool> typeable)
+        {
+            var clock=Stopwatch.StartNew();var times=new List<double>();double ready=-1;
+            void Frame(object? sender,EventArgs e){times.Add(clock.Elapsed.TotalMilliseconds);if(ready<0&&typeable())ready=clock.Elapsed.TotalMilliseconds;}
+            CompositionTarget.Rendering+=Frame;double held;
+            try{open();held=clock.Elapsed.TotalMilliseconds;if(typeable())ready=held;await Task.Delay(700);}
+            finally{CompositionTarget.Rendering-=Frame;}
+            var gaps=times.Where(t=>t<620).Zip(times.Where(t=>t<620).Skip(1),(a,b)=>b-a).ToArray();
+            return new(Math.Round(held,1),Math.Round(times.FirstOrDefault(-1),1),Math.Round(ready,1),times.Count,Math.Round(gaps.DefaultIfEmpty().Max(),1),Math.Round(gaps.DefaultIfEmpty().Average(),1));
+        }
     }
 }
