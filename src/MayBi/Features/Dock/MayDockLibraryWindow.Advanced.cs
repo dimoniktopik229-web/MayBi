@@ -41,7 +41,6 @@ internal sealed partial class MayDockLibraryWindow
         var guides=new CheckBox{Content=Localization.Text("Snap alignment guides"),IsChecked=app.Settings.MayDockLibraryAlignmentGuides,Foreground=Ink,Margin=new(0,12,0,6)};
         UI.LocalizedName(guides,"Snap alignment guides");guides.Click+=(_,_)=>{app.Settings.MayDockLibraryAlignmentGuides=guides.IsChecked==true;coordinator.SaveLibrary();RefreshLibrarySettingExamples();};
         advanced.Children.Add(SettingWithExample(guides,LibrarySettingExample("Snap alignment guides",()=>guides.IsChecked==true?1:0)));
-        viewport.Children.Add(alignmentGuides);Panel.SetZIndex(alignmentGuides,8);
     }
     private Button EditorMenuAction(Panel parent,string caption,Action<Button> action)
     {
