@@ -35,6 +35,15 @@ internal static class MayFinderStripTests
             MayFinderLayout.Edit(s).Hide=true;Assert(!MayFinderLayout.Reserves(s),"A hidden strip still pushes the windows down.");
             s.MayFinderLayout="Capsules";Assert(!MayFinderLayout.Reserves(s)&&!MayFinderLayout.Strip(s),"The capsules act as a strip.");
         });
+        test("The line is clear from the start, also over an old untouched zero",()=>
+        {
+            var fresh=new Settings{MayFinderLayout="Line"};fresh.Normalize();
+            Assert(MayFinderLayout.Look(fresh).Transparency==100,"A new line is not clear.");
+            var old=new Settings{MayFinderLayout="Line",MayFinderStrips=new(){["Line"]=new(){Height=34},["Plates"]=new()}};old.Normalize();
+            Assert(old.MayFinderStrips["Line"] is {Transparency:100,Height:34}&&old.MayFinderStrips["Plates"].Transparency==0,"Only the untouched line becomes clear.");
+            MayFinderLayout.Edit(old).Transparency=0;old.Normalize();Assert(MayFinderLayout.Look(old).Transparency==0,"A chosen zero was lost.");
+            var kept=new Settings{MayFinderStrips=new(){["Line"]=new(){Transparency=40}}};kept.Normalize();Assert(kept.MayFinderStrips["Line"].Transparency==40,"A chosen value was changed.");
+        });
         test("Start stands on the strip only while there is one",()=>
         {
             var s=new Settings{StartPlace="Finder",MayFinderLayout="Line",StartMenuEnabled=true};s.Normalize();

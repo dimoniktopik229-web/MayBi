@@ -46,7 +46,7 @@ internal static partial class PanelSettingPreviewScene
     internal static Border FinderLayoutArt(Settings s,string layout)
     {
         const double w=200,h=92;
-        double clear=layout==MayFinderLayout.Capsules?s.MayFinderCapsuleTransparency/100d:s.MayFinderStrips.TryGetValue(layout,out var look)?look.Transparency/100d:0;
+        double clear=layout==MayFinderLayout.Capsules?s.MayFinderCapsuleTransparency/100d:(s.MayFinderStrips.TryGetValue(layout,out var look)?look:MayFinderLayout.Usual(layout)).Transparency/100d;
         var plan=new Canvas{Width=w,Height=h,ClipToBounds=true};
         Brush Fill(double strength)=>Accessibility.HighContrast?SystemColors.WindowTextBrush:new SolidColorBrush(Color.FromArgb((byte)(230*strength),16,18,23));
         void Hang(double x,double width,double height,double radius,double strength)=>Put(new Rectangle{Width=w*width,Height=height+12,RadiusX=radius,RadiusY=radius,Fill=Fill(strength)},w*x,-12);
