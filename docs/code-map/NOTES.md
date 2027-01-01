@@ -67,3 +67,4 @@
 - Clicks on a dock icon follow the Windows taskbar (`DockTileClicks`): Shift or the middle button opens another window, Ctrl + Shift starts as administrator, Ctrl goes through the windows; something held over an icon for 0.6 s raises its window without the focus.
 - One hook of `VisibilityCoordinator` reports moves of windows for the dock too: Windows sends the steps of the pointer through every such hook (366 calls for 400 steps, measured). The dock reads the list of windows only for a window that is on it or can join it (`Concerns`, `Listable`).
 - ReadyToRun was measured and left out: MayBi starts about 0.13 s sooner, but MayBi.exe grows by 115 MB and the download by 46 MB.
+- The Run window only hides between two openings (`RunDialogWindow.Leave` / `Return`): measured 17 ms instead of 72. `App.OpenRunDialog` makes a new one after any change of settings, theme, accent, text size or display, because the window keeps the colours and words it was made with.

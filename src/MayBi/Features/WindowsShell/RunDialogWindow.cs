@@ -33,7 +33,10 @@ internal sealed class RunDialogWindow : StableWindow
     // The row the person marked, or none on purpose, until they type again. Rows are redrawn when names of programs or folders arrive.
     private bool marked;
     private string? markedText;
-    private int pathRequest;
+    private int pathRequest, visit;
+    // Opening a hidden window takes a quarter of the time of a new one, so the app keeps its window between two openings.
+    internal bool Keep { get; init; }
+    internal bool Resting { get; private set; }
     private (string Input, RunSuggestion[] Items) paths = ("", []);
 
     internal RunDialogWindow(RunDialogHistory history, Func<string, bool, Task<string?>> launch, bool live, RunSuggestions.Catalog? sampleCatalog = null)
@@ -79,7 +82,7 @@ internal sealed class RunDialogWindow : StableWindow
         recent = Tool("history", "Recent commands", "run-dialog-history", ToggleHistory);
         controls.Children.Add(browse);
         controls.Children.Add(recent);
-        controls.Children.Add(Tool("close", "Close", "run-dialog-close", Close));
+        controls.Children.Add(Tool("close", "Close", "run-dialog-close", Leave));
         var title = StartCards.Text(Title, 18.5, palette.Ink, FontWeights.Bold);
         title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
@@ -181,9 +184,52 @@ internal sealed class RunDialogWindow : StableWindow
         PreviewKeyDown += HandleKeyboard;
         ContentRendered += (_, _) => FocusCommand();
         Closed += (_, _) => closed = true;
-        // Like the Windows dialog, the last command waits in the field, selected: typing replaces it, Enter repeats it.
-        if (history.Entries.Count > 0) { command.Text = history.Entries[0].Text; suggestionsDismissed = true; command.SelectAll(); }
+        Begin();
+        if (live) LoadCatalog();
+    }
+
+    // Like the Windows dialog, the last command waits in the field, selected: typing replaces it, Enter repeats it.
+    private void Begin()
+    {
+        bool known = history.Entries.Count > 0;
+        command.Text = known ? history.Entries[0].Text : "";
+        launching = chosen = showHistory = marked = false;
+        suggestionsDismissed = known;
+        markedText = null;
+        pathRequest++;
+        paths = ("", []);
+        command.IsReadOnly = false;
+        browse.IsEnabled = live;
+        suggestions.IsEnabled = clear.IsEnabled = true;
+        // What was typed the last time does not come back with Ctrl + Z.
+        command.IsUndoEnabled = false;
+        command.IsUndoEnabled = true;
+        command.SelectAll();
+        SetStatus(null);
         Refresh();
+    }
+
+    internal void Leave()
+    {
+        if (!Keep) { Close(); return; }
+        visit++;
+        Resting = true;
+        Hide();
+    }
+
+    // In the middle of the display again, like a new window, also when it was dragged away the last time.
+    internal void Return(System.Drawing.Rectangle area, double scale)
+    {
+        Resting = false;
+        Begin();
+        Appear(true);
+        UpdateLayout();
+        double height = ((FrameworkElement)Content).DesiredSize.Height;
+        Native.SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, (int)Math.Round(area.Left + (area.Width - PaneWidth * scale) / 2),
+            (int)Math.Round(area.Top + (area.Height - height * scale) / 2), 0, 0, 0x15);
+        Show();
+        MayFinderGlass.Apply(this);
+        FocusCommand();
         if (live) LoadCatalog();
     }
 
@@ -447,7 +493,7 @@ internal sealed class RunDialogWindow : StableWindow
 
     private void HandleKeyboard(object sender, KeyEventArgs e)
     {
-        if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; Close(); return; }
+        if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; Leave(); return; }
         // The list of the last commands opens with the same keys as in Windows.
         if (!launching && history.Entries.Count != 0 && (e.Key == System.Windows.Input.Key.F4 && Keyboard.Modifiers == ModifierKeys.None ||
             e.Key == System.Windows.Input.Key.System && e.SystemKey is System.Windows.Input.Key.Down or System.Windows.Input.Key.Up && Keyboard.Modifiers == ModifierKeys.Alt))
@@ -488,6 +534,7 @@ internal sealed class RunDialogWindow : StableWindow
         string text = Marked?.Text ?? command.Text.Trim();
         if (!RunDialogCommand.ValidText(text)) { SetStatus("Enter a command, path, or link."); return; }
         launching = true;
+        int mine = visit;
         command.IsReadOnly = true;
         browse.IsEnabled = recent.IsEnabled = run.IsEnabled = suggestions.IsEnabled = clear.IsEnabled = false;
         SetStatus(null);
@@ -502,8 +549,8 @@ internal sealed class RunDialogWindow : StableWindow
             try { history.Update(text); }
             catch (Exception) { /* history is best effort */ }
         }
-        if (closed) return;
-        if (error == null) { Close(); return; }
+        if (closed || mine != visit) return;
+        if (error == null) { Leave(); return; }
 
         launching = false;
         command.IsReadOnly = false;
