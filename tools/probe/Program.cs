@@ -31,6 +31,30 @@ internal static class Program
         return found;
     }
     private static bool Editing(IntPtr list){bool edit=false;EnumChildWindows(list,(c,_)=>{if(Class(c)=="Edit"&&IsWindowVisible(c))edit=true;return true;},IntPtr.Zero);return edit;}
+    private static bool Above(IntPtr a,IntPtr b){int at=0,ia=-1,ib=-1;EnumWindows((w,_)=>{if(w==a)ia=at;if(w==b)ib=at;at++;return true;},IntPtr.Zero);return ia>=0&&ib>=0&&ia<ib;}
+    [DllImport("user32.dll")]private static extern bool SetWindowPos(IntPtr w,IntPtr after,int x,int y,int cx,int cy,uint f);
+    [DllImport("user32.dll")]private static extern int GetWindowLong(IntPtr w,int i);
+    [DllImport("user32.dll")]private static extern bool ShowWindowAsync(IntPtr w,int c);
+    [DllImport("user32.dll")]private static extern bool IsIconic(IntPtr w);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string t,string? n);
+    private static int AskName(string path,IntPtr desktop)
+    {
+        SHChangeNotify(Directory.Exists(path)?0x8:0x2,0x3005,path,IntPtr.Zero);
+        object shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",throwOnError:true)!)!;
+        object location=0,root=0;
+        object? window=((dynamic)shell).Windows().FindWindowSW(ref location,ref root,8,out int _,1);
+        dynamic folder=((dynamic)shell).NameSpace(Path.GetDirectoryName(path));
+        foreach(string inner in new[]{"SHELLDLL_DefView","SysListView32"})if(FindWindowEx(desktop,IntPtr.Zero,inner,null) is var found&&found!=IntPtr.Zero)desktop=found;
+        SetForegroundWindow(GetShellWindow());
+        for(int i=0;window!=null&&i<12;i++)
+        {
+            dynamic item=folder.ParseName(Path.GetFileName(path));
+            if(item!=null)((dynamic)window).Document.SelectItem(item,3|4|8|16);
+            Thread.Sleep(60);
+            if(FindWindowEx(desktop,IntPtr.Zero,"Edit",null) is var field&&field!=IntPtr.Zero&&IsWindowVisible(field))return i+1;
+        }
+        return -1;
+    }
     [STAThread]private static void Main()
     {
         Console.WriteLine($"shell={GetShellWindow()} {Class(GetShellWindow())} list={List()} foreground={Class(GetForegroundWindow())} explorers={Process.GetProcessesByName("explorer").Length}");
@@ -42,28 +66,34 @@ internal static class Program
         for(int i=0;i<400;i++){mouse_event(1,i%2==0?3:-2,1,0,IntPtr.Zero);Pump(2);}
         Pump(200);foreach(var p in seen)Console.WriteLine($"pointer: {p.Key} = {p.Value} for 400 moves");
         GC.KeepAlive(count);
-        // 2. A new folder asks for its name.
-        try
+        // 2. Exactly the steps of DesktopContextMenuCommands.AskName.
+        string desktopPath=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        foreach(bool folder in new[]{true,false})
         {
-            string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),name="New folder "+Environment.TickCount64,path=Path.Combine(desktop,name);
-            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
-            object location=0,root=0;dynamic view=shell.Windows().FindWindowSW(ref location,ref root,8,out int handle,1);
-            Console.WriteLine($"desktop object={view!=null} handle={handle}");
-            Directory.CreateDirectory(path);var clock=Stopwatch.StartNew();
-            SHChangeNotify(8,0x1005,path,IntPtr.Zero);
-            SetForegroundWindow(GetShellWindow());
-            var list=List();
-            for(int i=0;i<20;i++)
-            {
-                try{dynamic item=shell.NameSpace(desktop).ParseName(name);if(item==null)Console.WriteLine("no item");else view!.Document.SelectItem(item,3|4|8|16);}
-                catch(Exception ex){Console.WriteLine($"try {i}: {ex.GetType().Name} {ex.Message}");}
-                Pump(60);
-                if(Editing(list)){Console.WriteLine($"editing after {clock.ElapsedMilliseconds} ms, try {i}, foreground={Class(GetForegroundWindow())}");break;}
-            }
-            if(!Editing(list))Console.WriteLine("never went into editing; foreground="+Class(GetForegroundWindow()));
-            SendKeys.SendWait("Typed name{ENTER}");Pump(600);
-            Console.WriteLine("renamed="+Directory.Exists(Path.Combine(desktop,"Typed name"))+" old="+Directory.Exists(path));
+            string name=(folder?"New folder ":"New text ")+Environment.TickCount64+(folder?"":".txt"),path=Path.Combine(desktopPath,name);
+            if(folder)Directory.CreateDirectory(path);else File.WriteAllText(path,"");
+            var clock=Stopwatch.StartNew();int tries=0;
+            var thread=new Thread(()=>{try{tries=AskName(path,List());}catch(Exception ex){Console.WriteLine(ex);}});thread.SetApartmentState(ApartmentState.STA);thread.Start();
+            while(thread.IsAlive)Pump(5);
+            Console.WriteLine($"ask name folder={folder}: {clock.ElapsedMilliseconds} ms, tries {tries}, editing={Editing(List())}, foreground={Class(GetForegroundWindow())}");
+            string typed="Typed "+(folder?"folder":"text");SendKeys.SendWait(typed+"{ENTER}");Pump(900);
+            string wanted=Path.Combine(desktopPath,folder?typed:typed+".txt");
+            Console.WriteLine($"renamed={Directory.Exists(wanted)||File.Exists(wanted)}");
         }
-        catch(Exception ex){Console.WriteLine(ex);}
+        // 3. A window of another program comes forward without the focus.
+        var first=Process.Start(new ProcessStartInfo("notepad.exe"){UseShellExecute=true})!;Pump(2500);
+        var second=Process.Start(new ProcessStartInfo("mspaint.exe"){UseShellExecute=true})!;Pump(4000);
+        first.Refresh();second.Refresh();
+        IntPtr low=first.MainWindowHandle,high=second.MainWindowHandle;
+        Console.WriteLine($"windows {low} {high} foreground={GetForegroundWindow()} ({Class(GetForegroundWindow())})");
+        if(low!=IntPtr.Zero&&high!=IntPtr.Zero)
+        {
+            SetForegroundWindow(high);Pump(300);Console.WriteLine("before: notepad above paint="+Above(low,high)+" foreground is paint="+(GetForegroundWindow()==high));
+            foreach(int layer in new[]{-1,-2})SetWindowPos(low,new(layer),0,0,0,0,0x4013);
+            Pump(300);Console.WriteLine("after: notepad above paint="+Above(low,high)+" foreground is paint="+(GetForegroundWindow()==high)+" topmost="+((GetWindowLong(low,-20)&8)!=0));
+            ShowWindowAsync(low,6);Pump(600);ShowWindowAsync(low,4);foreach(int layer in new[]{-1,-2})SetWindowPos(low,new(layer),0,0,0,0,0x4013);
+            Pump(600);Console.WriteLine("from minimized: notepad above paint="+Above(low,high)+" iconic="+IsIconic(low)+" foreground is paint="+(GetForegroundWindow()==high));
+        }
+        try{first.Kill();second.Kill();}catch{}
     }
 }
