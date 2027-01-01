@@ -77,13 +77,26 @@ public sealed partial class OverlayWindow
     private static bool MixerVolumeKey(Key key)=>key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End;
 
     private void UpdateMixer()=>UpdateMixer(false);
-    private void UpdateMixer(bool preserveResult)
+    private bool mixerReading;
+    private async void UpdateMixer(bool preserveResult)
     {
-        if(!expanded || commandOpen || activePage!="mixer" || DateTime.UtcNow-mixerReadAt<TimeSpan.FromSeconds(2))return;
+        if(mixerReading || !expanded || commandOpen || activePage!="mixer" || DateTime.UtcNow-mixerReadAt<TimeSpan.FromSeconds(2))return;
         bool editing=MixerInteractionActive(mixerRows.IsMouseCaptureWithin,Keyboard.FocusedElement is Slider slider && mixerRows.IsAncestorOf(slider),
             new[]{Key.Left,Key.Right,Key.Up,Key.Down,Key.PageUp,Key.PageDown,Key.Home,Key.End}.Any(Keyboard.IsKeyDown));
         if(editing)return;
-        mixerReadAt=DateTime.UtcNow;var snapshot=MixerSample??audioMixer.Snapshot();
+        var readAt=mixerReadAt=DateTime.UtcNow;var snapshot=MixerSample;
+        // Asking every sound session takes long enough to be seen in a motion, so only the first list, which the
+        // page needs to open at its size, is read here.
+        if(snapshot==null&&mixerItemRows.Count>0)
+        {
+            mixerReading=true;
+            try{snapshot=await System.Threading.Tasks.Task.Run(audioMixer.Snapshot);}
+            finally{mixerReading=false;}
+            // A change made meanwhile asks for a fresh list; this one still has the old volume.
+            if(mixerReadAt!=readAt){UpdateMixer(preserveResult);return;}
+            if(!expanded || commandOpen || activePage!="mixer" || MixerInteractionActive(mixerRows.IsMouseCaptureWithin,false,false))return;
+        }
+        snapshot??=audioMixer.Snapshot();
         var current=snapshot.Outputs.Concat(snapshot.Apps).Select(x=>x.Target).ToHashSet();
         foreach(var target in mixerItemRows.Keys.Where(x=>!current.Contains(x)).ToArray())mixerItemRows.Remove(target);
         FrameworkElement Row(MixerItem item)

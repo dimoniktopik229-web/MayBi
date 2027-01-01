@@ -203,10 +203,10 @@ internal sealed partial class MayDockCoordinator
         }
     }
     internal void SaveLibrary(){if(!disposed)app.ChangeSettings();}
-    internal async void OpenAsAdministrator(Shortcut item,string target)
+    internal async void OpenAsAdministrator(Shortcut item,string? target=null)
     {
         if(disposed||fixture)return;
-        bool opened=await app.Open(new(){Name=item.Name,Target=target},administrator:true);if(disposed)return;
+        bool opened=await app.Open(target==null?item:new(){Name=item.Name,Target=target},administrator:true);if(disposed)return;
         if(opened)RecordLibraryLaunch(item);
         RefreshAfterAction();
     }

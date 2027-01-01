@@ -19,7 +19,8 @@ public sealed partial class OverlayWindow
     private readonly StackPanel privacyDots=new(){VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right,
         Margin=new(0,0,-11,0),Background=Brushes.Transparent,Opacity=0,IsHitTestVisible=false};
     private DeviceUser[] deviceUsers=[];
-    private bool samplingDevices;
+    private RegistrySignal? deviceSignal;
+    private bool samplingDevices,devicesChanged;
     private int privacyVersion;
 
     private void InitializePrivacyDot(Grid header)
@@ -34,7 +35,7 @@ public sealed partial class OverlayWindow
         privacyTimer.Tick+=ReadDevices;
         Loaded+=(_,_)=>ConfigurePrivacy();
         app.SettingsChanged+=ConfigurePrivacy;
-        Closed+=(_,_)=>{app.SettingsChanged-=ConfigurePrivacy;privacyTimer.Stop();privacyVersion++;};
+        Closed+=(_,_)=>{app.SettingsChanged-=ConfigurePrivacy;privacyTimer.Stop();deviceSignal?.Dispose();deviceSignal=null;privacyVersion++;};
     }
 
     // Isolated previews only: shows sample devices without reading the registry.
@@ -46,17 +47,27 @@ public sealed partial class OverlayWindow
         privacyTimer.Stop();
         if(!IsLoaded||DiagnosticRun||app.DiagnosticMode||!ContentPlaces.Uses(app.Settings,"mic"))
         {
+            deviceSignal?.Dispose();deviceSignal=null;
             ShowDevices([],true);return;
         }
         ShowDevices(deviceUsers.Where(u=>u.Camera||app.Settings.PrivacyDotMicrophone)
             .Select(u=>u with{Microphone=u.Microphone&&app.Settings.PrivacyDotMicrophone}).ToArray(),true);
+        // Windows tells at once when a device is taken or released. The timer stays for a program that went away without a word.
+        if(deviceSignal is not {Working:true})
+        {
+            deviceSignal?.Dispose();
+            deviceSignal=new(DeviceRecords,()=>Dispatcher.BeginInvoke(DispatcherPriority.Background,()=>ReadDevices(null,EventArgs.Empty)));
+        }
+        privacyTimer.Interval=TimeSpan.FromMilliseconds(deviceSignal.Working?10000:1500);
         privacyTimer.Start();ReadDevices(null,EventArgs.Empty);
     }
+    private const string DeviceRecords=@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
 
     private async void ReadDevices(object? sender,EventArgs args)
     {
-        if(samplingDevices||!privacyTimer.IsEnabled)return;
-        samplingDevices=true;
+        if(samplingDevices){devicesChanged=true;return;}
+        if(!privacyTimer.IsEnabled)return;
+        samplingDevices=true;devicesChanged=false;
         int version=privacyVersion;
         bool mic=app.Settings.PrivacyDotMicrophone;
         try
@@ -65,11 +76,11 @@ public sealed partial class OverlayWindow
             if(version==privacyVersion&&!deviceUsers.SequenceEqual(users))ShowDevices(users,false);
         }
         finally{samplingDevices=false;}
+        if(devicesChanged)ReadDevices(null,EventArgs.Empty);
     }
 
     private static List<DeviceUsage> DeviceSamples(bool microphone)
     {
-        const string root=@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
         var result=new List<DeviceUsage>();
         void Read(string path,bool camera,bool nested=false)
         {
@@ -92,8 +103,8 @@ public sealed partial class OverlayWindow
             catch(Exception ex) when(Inaccessible(ex)){}
         }
         static bool Inaccessible(Exception e)=>e is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException or ArgumentException;
-        Read(root+"webcam",true);
-        if(microphone)Read(root+"microphone",false);
+        Read(DeviceRecords+"webcam",true);
+        if(microphone)Read(DeviceRecords+"microphone",false);
         return result;
     }
 
