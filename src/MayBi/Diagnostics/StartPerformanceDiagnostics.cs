@@ -90,6 +90,23 @@ internal static class StartPerformanceDiagnostics
             var clock=Stopwatch.StartNew();var parts=new RunDialogWindow(new RunDialogHistory(null,["notepad.exe"]),(_,_)=>Task.FromResult<string?>(null),live:false);
             double built=clock.Elapsed.TotalMilliseconds;clock.Restart();new System.Windows.Interop.WindowInteropHelper(parts).EnsureHandle();double native=clock.Elapsed.TotalMilliseconds;
             clock.Restart();parts.Show();parts.FocusCommand();double shown=clock.Elapsed.TotalMilliseconds;parts.Close();
+            RunDialogWindow New()=>new(new RunDialogHistory(null,["notepad.exe"]),(_,_)=>Task.FromResult<string?>(null),live:false);
+            void Lay(RunDialogWindow w){var pane=(FrameworkElement)w.Content;pane.Measure(new(RunDialogWindow.PaneWidth,double.PositiveInfinity));pane.Arrange(new(pane.DesiredSize));pane.UpdateLayout();}
+            async Task<double[]> Try(Func<RunDialogWindow> ready,Action<RunDialogWindow> open)
+            {
+                var all=new List<double>();
+                for(int i=0;i<6;i++)
+                {
+                    var w=ready();await Task.Delay(250);var t=Stopwatch.StartNew();open(w);w.FocusCommand();all.Add(Math.Round(t.Elapsed.TotalMilliseconds,1));
+                    await Task.Delay(350);w.Close();await Task.Delay(200);
+                }
+                return all.ToArray();
+            }
+            var fresh=await Try(New,w=>w.Show());
+            var laid=await Try(()=>{var w=New();Lay(w);return w;},w=>w.Show());
+            var handled=await Try(()=>{var w=New();Lay(w);w.WindowStartupLocation=WindowStartupLocation.Manual;w.Left=300;w.Top=200;new System.Windows.Interop.WindowInteropHelper(w).EnsureHandle();return w;},w=>w.Show());
+            var again=await Try(()=>{var w=New();w.Show();w.Hide();return w;},w=>w.Show());
+            Console.WriteLine();System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"run-variants.txt"),$"fresh {string.Join(" ",fresh)}\nlaid {string.Join(" ",laid)}\nhandled {string.Join(" ",handled)}\nagain {string.Join(" ",again)}");
             return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),builtMs=Math.Round(built,1),nativeMs=Math.Round(native,1),shownMs=Math.Round(shown,1)};
         }
         static async Task<Opening> Measure(Action open,Func<bool> typeable)
