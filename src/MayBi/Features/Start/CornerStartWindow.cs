@@ -141,7 +141,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         RefreshGreeting();if(search.Text.Length>0)search.Clear();FinishResults();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         // The first letters may come before the pane has finished growing, so the field waits for them from the start.
-        if(activate){Activate();search.Focus();}
+        if(activate){Activate();if(!diagnostic&&Native.GetForegroundWindow()!=hwnd)RunKeyHook.BringForward(hwnd);search.Focus();}
         if(dock){app.DesktopDock?.RefreshAfterAction();RaiseDockParts();}
         // The parts move inside the growing pane, so there the picture cannot be kept.
         content.CacheMode=Motion.Enabled&&!dock?new BitmapCache():null;MayFinderGlass.Moving(this,true);Animate(HoverProperty,0,100);Animate(ProgressProperty,1,dock?StartDockLayout.OpenMs:360,dock?new QuarticEase{EasingMode=EasingMode.EaseOut}:null,completed:()=>{MayFinderGlass.Moving(this,false);ReleaseContentMotionCache();if(opened && activate && powerFlyout==null && !content.IsKeyboardFocusWithin)search.Focus();});
