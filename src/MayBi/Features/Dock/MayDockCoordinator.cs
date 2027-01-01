@@ -679,7 +679,7 @@ internal abstract class DockSurface:StableWindow
         double remaining=retarget&&sliding?Math.Max(1,slideDuration-System.Diagnostics.Stopwatch.GetElapsedTime(slideStamp).TotalMilliseconds):0;
         slideStart=lastPixels.IsEmpty?(visible?HiddenPixels():DesiredPixels):lastPixels;slideTarget=visible?DesiredPixels:HiddenPixels();
         if(slideStart==slideTarget){FinishSlide();return;}
-        slideTimer.Interval=TimeSpan.FromMilliseconds(1000d/Math.Clamp(Motion.FrameLimit,30,180));
+        slideTimer.Interval=TimeSpan.FromMilliseconds(1000d/Math.Clamp(Motion.ActionFrameLimit,30,180));
         // A reversed partial slide covers only its remaining distance. Layout
         // retargets keep the current deadline rather than repeatedly adding a
         // complete easing tail while source dimensions settle.

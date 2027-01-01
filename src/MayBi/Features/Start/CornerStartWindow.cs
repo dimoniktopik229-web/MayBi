@@ -110,6 +110,24 @@ internal sealed partial class CornerStartWindow:StableWindow
         // Release this window's activation before opening the destination. Never dispatch an action twice.
         Dispatcher.BeginInvoke(new Action(()=>{try{action();app.PetEvent(PetCue.AppLaunch);}catch(Exception ex){app.Store.Log(ex);app.Notify(Localization.Text("Could not open item"),ex.Message);}}));
     }
+    // Building everything at the first press made the person wait for it, and the first search had no programs yet.
+    // A few seconds after MayBi has started, when it has nothing else to do, both are got ready.
+    private bool prepared;
+    private void PrepareQuietly()
+    {
+        if(prepared||diagnostic)return;prepared=true;
+        var later=new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.ApplicationIdle){Interval=TimeSpan.FromSeconds(5)};
+        later.Tick+=(_,_)=>
+        {
+            // Not during a game: then the first press builds it, as before.
+            if(!disposed&&!ContentBuilt&&visibilityCoordinator.Current.GameOn(screen))return;
+            if(disposed||!app.Settings.StartMenuEnabled){later.Stop();return;}
+            // In two steps, so that neither is long enough to be noticed.
+            if(!ContentBuilt){EnsureContent();later.Interval=TimeSpan.FromSeconds(1);return;}
+            later.Stop();StartUniversalSearch.Warm();if(app.Settings.StartSearchApps)SharedAppCatalog.Current.Warm();
+        };
+        later.Start();
+    }
     internal void Open(bool activate=true)
     {
         if(disposed || !app.Settings.StartMenuEnabled || !IsVisible)return;
@@ -118,13 +136,13 @@ internal sealed partial class CornerStartWindow:StableWindow
         bool dock=FromDock;if(dock){MeasureViewport();Paint();}
         app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps){installedApps=SharedAppCatalog.Current.Known??installedApps;SharedAppCatalog.Current.Warm();}app.PetEvent(PetCue.Menu);
         previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
-        RefreshGreeting();if(search.Text.Length>0)search.Clear();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
+        RefreshGreeting();if(search.Text.Length>0)search.Clear();FinishResults();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         // The first letters may come before the pane has finished growing, so the field waits for them from the start.
         if(activate){Activate();search.Focus();}
         if(dock){app.DesktopDock?.RefreshAfterAction();RaiseDockParts();}
         // The parts move inside the growing pane, so there the picture cannot be kept.
-        content.CacheMode=Motion.Enabled&&!dock?new BitmapCache():null;Animate(HoverProperty,0,100);Animate(ProgressProperty,1,dock?StartDockLayout.OpenMs:360,dock?new QuarticEase{EasingMode=EasingMode.EaseOut}:null,completed:()=>{ReleaseContentMotionCache();if(opened && activate && powerFlyout==null && !content.IsKeyboardFocusWithin)search.Focus();});
+        content.CacheMode=Motion.Enabled&&!dock?new BitmapCache():null;MayFinderGlass.Moving(this,true);Animate(HoverProperty,0,100);Animate(ProgressProperty,1,dock?StartDockLayout.OpenMs:360,dock?new QuarticEase{EasingMode=EasingMode.EaseOut}:null,completed:()=>{MayFinderGlass.Moving(this,false);ReleaseContentMotionCache();if(opened && activate && powerFlyout==null && !content.IsKeyboardFocusWithin)search.Focus();});
     }
     internal void Collapse()=>Collapse(true);
     private void Collapse(bool restoreFocus)
@@ -132,7 +150,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(!opened)return;app.MayFinder?.HideStartPanel();HidePower(true);CancelSearchRequest();companionRequested=false;opened=false;UpdateSparkPose();phonePresence?.SetInteractive(false);SyncCompanion();outside?.Dispose();outside=null;content.IsHitTestVisible=false;
         if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;
         if(startBackgroundMenu!=null)startBackgroundMenu.IsOpen=false;
-        content.CacheMode=Motion.Enabled?new BitmapCache():null;Animate(ProgressProperty,0,240,completed:()=>{ReleaseContentMotionCache();if(!opened){content.Visibility=Visibility.Hidden;trigger.IsHitTestVisible=true;trigger.Focusable=true;}});
+        content.CacheMode=Motion.Enabled?new BitmapCache():null;MayFinderGlass.Moving(this,true);Animate(ProgressProperty,0,240,completed:()=>{MayFinderGlass.Moving(this,false);ReleaseContentMotionCache();if(!opened){content.Visibility=Visibility.Hidden;trigger.IsHitTestVisible=true;trigger.Focusable=true;}});
         // Only return focus when our own menu still owns it, never after the person switched apps.
         if(restoreFocus && hwnd!=IntPtr.Zero && (Native.GetForegroundWindow()==hwnd || phone?.IsActive==true) && previousWindow!=IntPtr.Zero && Native.IsWindowVisible(previousWindow))SetForegroundWindow(previousWindow);
         previousWindow=IntPtr.Zero;
@@ -296,7 +314,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(environmentVisible==visible&&!motionMustSettle&&(visible||!hardHide||!IsVisible))return;bool first=environmentVisible==null;environmentVisible=visible;int generation=++visibilityGeneration;
         if(visible)
         {
-            if(!IsVisible){Show();UpdateSparkPose();}
+            if(!IsVisible){Show();UpdateSparkPose();PrepareQuietly();}
             if(first){visibilitySlide.Y=0;Paint();}
             else VisibilityTransition.Go(visibilitySlide,TranslateTransform.YProperty,0,app.Settings);
         }

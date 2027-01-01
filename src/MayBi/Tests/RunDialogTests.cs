@@ -100,6 +100,21 @@ internal static class RunDialogTests
             Check(RunDialogHistory.Join(own, ["regedit"]).SequenceEqual([own[0], own[1], new("regedit")]));
             Check(RunDialogHistory.Join([], ["regedit"]).SequenceEqual([new RunDialogEntry("regedit")]));
         });
+        test("MayBi started by a task takes back the ordinary priority it hands down", () =>
+        {
+            using var own = System.Diagnostics.Process.GetCurrentProcess();
+            var before = OrdinaryPriority.Now(own);
+            try
+            {
+                own.PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; OrdinaryPriority.SetDisk(own, 1); OrdinaryPriority.SetMemory(own, 2);
+                own.Refresh(); var lowered = OrdinaryPriority.Now(own);
+                OrdinaryPriority.Restore();
+                own.Refresh(); var restored = OrdinaryPriority.Now(own);
+                Check(lowered.Class == System.Diagnostics.ProcessPriorityClass.BelowNormal && restored.Class == System.Diagnostics.ProcessPriorityClass.Normal);
+                Check((lowered.Disk != 1 || restored.Disk == 2) && (lowered.Memory != 2 || restored.Memory == 5));
+            }
+            finally { own.PriorityClass = before.Class; }
+        });
         test("Programs start with the environment Windows has now", () =>
         {
             var block = WindowsEnvironment.Parse("=C:=C:\\\0Path=C:\\One;C:\\Two\0EMPTY=\0FORMULA=a=b\0\0rest");

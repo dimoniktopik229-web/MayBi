@@ -71,7 +71,8 @@ internal static class StartPerformanceDiagnostics
                     {
                         var key=Stopwatch.StartNew();menu.SearchBox.Text=word[..length];menu.UpdateLayout();keys.Add(key.Elapsed.TotalMilliseconds);await Task.Delay(30);
                     }
-                return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),typing=new Typing(Math.Round(keys.Average(),2),Math.Round(keys.Max(),2))};
+                var settings=Stopwatch.StartNew();for(int i=0;i<20;i++)StartUniversalSearch.Settings("program");double settingsMs=settings.Elapsed.TotalMilliseconds/20;
+                return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),settingsSearchMs=Math.Round(settingsMs,2),typing=new Typing(Math.Round(keys.Average(),2),Math.Round(keys.Max(),2))};
             }
             finally{menu.DisposeMenu();await Task.Delay(300);}
         }
@@ -84,7 +85,11 @@ internal static class StartPerformanceDiagnostics
                 foreach(var window in app.Windows.OfType<RunDialogWindow>().ToArray())window.Close();
                 await Task.Delay(400);
             }
-            return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1)};
+            // Where the time goes: the parts of the window, its native window, the first drawing.
+            var clock=Stopwatch.StartNew();var parts=new RunDialogWindow(new RunDialogHistory(null,["notepad.exe"]),(_,_)=>Task.FromResult<string?>(null),live:false);
+            double built=clock.Elapsed.TotalMilliseconds;clock.Restart();new System.Windows.Interop.WindowInteropHelper(parts).EnsureHandle();double native=clock.Elapsed.TotalMilliseconds;
+            clock.Restart();parts.Show();parts.FocusCommand();double shown=clock.Elapsed.TotalMilliseconds;parts.Close();
+            return new{first=openings[0],next=openings.Skip(1).OrderBy(o=>o.HeldMs).ElementAt(1),builtMs=Math.Round(built,1),nativeMs=Math.Round(native,1),shownMs=Math.Round(shown,1)};
         }
         static async Task<Opening> Measure(Action open,Func<bool> typeable)
         {

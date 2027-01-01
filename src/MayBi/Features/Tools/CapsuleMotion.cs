@@ -229,7 +229,7 @@ internal sealed class CapsuleStage:IDisposable
         View.BeginAnimation(CapsuleMotionView.TimeProperty,null);View.Time=from;View.InvalidateVisual();
         if(!window.IsVisible)window.Show();
         var play=new DoubleAnimation(from,1,TimeSpan.FromMilliseconds(Math.Max(1,milliseconds*(1-from))));
-        Timeline.SetDesiredFrameRate(play,Math.Clamp(Motion.FrameLimit,15,360));
+        Timeline.SetDesiredFrameRate(play,Math.Clamp(Motion.ActionFrameLimit,15,360));
         play.Completed+=(_,_)=>
         {
             if(mine!=turn||!Active)return;done();

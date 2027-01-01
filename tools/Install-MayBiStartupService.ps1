@@ -52,7 +52,8 @@ try {
     $action=New-ScheduledTaskAction -Execute $appPath -Argument '--background' -WorkingDirectory ([IO.Path]::GetDirectoryName($appPath))
     # Interactive, Limited: the scheduler launches with the logged-on user's ordinary token.
     $principal=New-ScheduledTaskPrincipal -UserId $UserSid -LogonType Interactive -RunLevel Limited
-    $settings=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+    # Without -Priority a task runs at 7, below normal, and MayBi with everything opened from it would too.
+    $settings=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 5
     Register-ScheduledTask -TaskPath '\MayBi\' -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Description 'MayBiStartup owned interactive launch bridge' | Out-Null
     $createdTask=$true
     New-Service -Name MayBiStartup -BinaryPathName ('"'+$serviceExe+'"') -StartupType Automatic -DisplayName 'MayBi startup' -Description 'MayBi dedicated startup service; interactive launch bridge only' | Out-Null

@@ -118,12 +118,23 @@ internal static class OrdinaryPriority
             using var own = Process.GetCurrentProcess();
             if (own.PriorityClass is ProcessPriorityClass.BelowNormal or ProcessPriorityClass.Idle) own.PriorityClass = ProcessPriorityClass.Normal;
             if (Thread.CurrentThread.Priority < ThreadPriority.Normal) Thread.CurrentThread.Priority = ThreadPriority.Normal;
-            int disk = 0, memory = 0;
-            if (NtQueryInformationProcess(own.Handle, 33, ref disk, 4, IntPtr.Zero) == 0 && disk < 2) { disk = 2; NtSetInformationProcess(own.Handle, 33, ref disk, 4); }
-            if (GetProcessInformation(own.Handle, 0, ref memory, 4) && memory < 5) { memory = 5; SetProcessInformation(own.Handle, 0, ref memory, 4); }
+            var now = Now(own);
+            if (now.Disk is 0 or 1) SetDisk(own, 2);
+            if (now.Memory is > 0 and < 5) SetMemory(own, 5);
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException or EntryPointNotFoundException) { /* MayBi then works as it was started. */ }
     }
+
+    // 2 is the ordinary turn at the disk and 5 the ordinary hold on memory; a task gets 1 and 2. Nothing known is -1.
+    internal static (ProcessPriorityClass Class, int Disk, int Memory) Now(Process process)
+    {
+        int disk = 0, memory = 0;
+        if (NtQueryInformationProcess(process.Handle, 33, ref disk, 4, IntPtr.Zero) != 0) disk = -1;
+        if (!GetProcessInformation(process.Handle, 0, ref memory, 4)) memory = -1;
+        return (process.PriorityClass, disk, memory);
+    }
+    internal static void SetDisk(Process process, int value) => NtSetInformationProcess(process.Handle, 33, ref value, 4);
+    internal static void SetMemory(Process process, int value) => SetProcessInformation(process.Handle, 0, ref value, 4);
 
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(IntPtr process, int kind, ref int value, int size, IntPtr written);
     [DllImport("ntdll.dll")] private static extern int NtSetInformationProcess(IntPtr process, int kind, ref int value, int size);

@@ -53,6 +53,7 @@ public sealed partial class OverlayWindow
         if(refreshHz<2)refreshHz=60;
         bool battery=SystemInformation.PowerStatus.PowerLineStatus==PowerLineStatus.Offline;
         Motion.FrameLimit=FrameLimitFor(app.Settings.Performance,(int)refreshHz,expanded || peeking || motion.Active,battery,app.Usage.cpu);
+        Motion.ActionFrameLimit=FrameLimitFor(app.Settings.Performance,(int)refreshHz,true,battery,app.Usage.cpu);
     }
     internal static int FrameLimitFor(string profile,int hz,bool interactive,bool battery,double cpu)
     {

@@ -233,6 +233,7 @@ internal sealed partial class CornerStartWindow
     private void StartElevated(Button row){if(searchPrograms.TryGetValue(row,out var program))Run(()=>app.Open(program,administrator:true));}
     private void SearchKey(object sender,KeyEventArgs e)
     {
+        if(e.Key is Key.Enter or Key.Down)FinishResults();
         if(e.Key==Key.Down && Keyboard.Modifiers==ModifierKeys.None && FirstSearchNavigationButton is Button first){first.Focus();first.BringIntoView();e.Handled=true;}
         else if(e.Key==Key.Enter && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && firstSearchButton!=null){StartElevated(firstSearchButton);e.Handled=true;}
         else if(e.Key==Key.Enter && (Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Control) && search.Text.Trim().Length>0)
