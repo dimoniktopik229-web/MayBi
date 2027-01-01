@@ -1,0 +1,30 @@
+name: Probe live
+on:
+  push:
+    branches: [claude/probe-live]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  live:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Take the ready build of test
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$(cat tools/probe-live/run.txt)" -n MayBi-windows-x64 -D "$RUNNER_TEMP/maybi"
+      - shell: pwsh
+        run: dotnet run --project tools/probe-live/probe-live.csproj -c Release -- "$env:RUNNER_TEMP/maybi"
+      - if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP/shots" -Filter *.png -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); Write-Output "PREVIEW-BEGIN $($_.Name)"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "PREVIEW-END $($_.Name)" }
