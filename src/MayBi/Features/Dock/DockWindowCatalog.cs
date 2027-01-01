@@ -180,6 +180,21 @@ internal static class DockWindowCatalog
         finally{PropVariantClear(ref value);if(store!=null&&Marshal.IsComObject(store))Marshal.ReleaseComObject(store);}
     }
     internal static bool Valid(DockWindow source)=>IsWindow(source.Handle)&&GetWindowThreadProcessId(source.Handle,out uint pid)!=0&&pid==source.Pid&&Native.IsWindowVisible(source.Handle);
+    // Tooltips, menus and the parts inside a window are never on the list, yet most events are about them.
+    internal static bool Listable(IntPtr window)
+    {
+        if(!Native.IsWindowVisible(window)||(Native.GetWindowLong(window,-16)&0x40000000)!=0)return false;
+        var owner=GetWindow(window,4);
+        return EligibleStyle(Native.GetWindowLong(window,-20),owner!=IntPtr.Zero,owner!=IntPtr.Zero&&Native.IsWindowVisible(owner));
+    }
+    // Above the other windows but without the focus: during a drag Windows leaves it with the program the file comes from.
+    internal static void Raise(DockWindow source)
+    {
+        if(!Valid(source))return;
+        if(Native.IsIconic(source.Handle))ShowWindowAsync(source.Handle,4);
+        if((Native.GetWindowLong(source.Handle,-20)&8)!=0)return;
+        foreach(int layer in new[]{-1,-2})Native.SetWindowPos(source.Handle,new(layer),0,0,0,0,0x4013);
+    }
     internal static DockWindow? RefreshState(DockWindow source)
     {
         if(!Valid(source)||DwmGetWindowAttribute(source.Handle,14,out int cloaked,4)==0&&cloaked!=0)return null;

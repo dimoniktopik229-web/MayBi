@@ -35,7 +35,7 @@ internal sealed partial class MayFinderWindow
         CancelSlotClick();pressedSlotInvoker=null;suppressSlotUp=false;slotWheel.Reset();
         if(slotClickDelay==null)
         {
-            slotClickDelay=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime)};
+            slotClickDelay=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(Math.Min(ActivityCapsuleSurface.DoubleClickWaitMs,System.Windows.Forms.SystemInformation.DoubleClickTime))};
             slotClickDelay.Tick+=(_,_)=>
             {
                 var invoker=pendingSlotInvoker;var action=pendingSlotClickAction;var doubleAction=pendingSlotDoubleClickAction;

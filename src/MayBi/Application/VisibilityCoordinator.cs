@@ -63,6 +63,9 @@ internal sealed class VisibilityCoordinator:IDisposable
     // Why the window in front counts as a game ("Steam library", "Game engine"...), or null.
     internal string? GameReason(IntPtr window)=>disposed?null:games.Reason(window);
     internal event Action<VisibilitySnapshot>? Changed;
+    // Windows reports every step of the pointer and of the caret as a move too, once for each hook that asked,
+    // so the dock listens to this one instead of adding its own.
+    internal event Action<uint,IntPtr>? WindowMoved;
     private delegate void NativeEvent(IntPtr hook,uint kind,IntPtr window,int objectId,int childId,uint thread,uint time);
     [DllImport("user32.dll",EntryPoint="SetWinEventHook")]private static extern IntPtr Hook(uint first,uint last,IntPtr module,NativeEvent callback,uint process,uint thread,uint flags);
     [DllImport("user32.dll",EntryPoint="UnhookWinEvent")]private static extern bool Unhook(IntPtr hook);
@@ -84,7 +87,9 @@ internal sealed class VisibilityCoordinator:IDisposable
     }
     private void OnEvent(IntPtr hook,uint kind,IntPtr window,int objectId,int childId,uint thread,uint time)
     {
-        if(objectId!=0||childId!=0||kind==0x800B&&window!=Native.GetForegroundWindow())return;Request();
+        if(objectId!=0||childId!=0)return;
+        if(kind!=3)WindowMoved?.Invoke(kind,window);
+        if(kind==0x800B&&window!=Native.GetForegroundWindow())return;Request();
     }
     internal void Request()
     {
@@ -159,6 +164,6 @@ internal sealed class VisibilityCoordinator:IDisposable
     {
         if(disposed)return;disposed=true;app.SettingsChanged-=Request;app.Exit-=Exit;
         foreach(var hook in new[]{foregroundHook,locationHook,minimizeHook})if(hook!=IntPtr.Zero)Unhook(hook);
-        foregroundHook=locationHook=minimizeHook=IntPtr.Zero;games.Dispose();fullscreen.Dispose();Changed=null;
+        foregroundHook=locationHook=minimizeHook=IntPtr.Zero;games.Dispose();fullscreen.Dispose();Changed=null;WindowMoved=null;
     }
 }

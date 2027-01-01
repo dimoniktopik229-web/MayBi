@@ -113,6 +113,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     // Building everything at the first press made the person wait for it, and the first search had no programs yet.
     // A few seconds after MayBi has started, when it has nothing else to do, both are got ready.
     private bool prepared;
+    private bool searchWarm;
     private void PrepareQuietly()
     {
         if(prepared||diagnostic)return;prepared=true;
@@ -122,8 +123,9 @@ internal sealed partial class CornerStartWindow:StableWindow
             // Not during a game: then the first press builds it, as before.
             if(!disposed&&!ContentBuilt&&visibilityCoordinator.Current.GameOn(screen))return;
             if(disposed||!app.Settings.StartMenuEnabled){later.Stop();return;}
-            // In two steps, so that neither is long enough to be noticed.
+            // In steps, so that none is long enough to be noticed.
             if(!ContentBuilt){EnsureContent();later.Interval=TimeSpan.FromSeconds(1);return;}
+            if(!searchWarm){searchWarm=true;WarmSearch();return;}
             later.Stop();StartUniversalSearch.Warm();if(app.Settings.StartSearchApps)SharedAppCatalog.Current.Warm();
         };
         later.Start();
