@@ -83,7 +83,7 @@ internal sealed class StartExpeditionDrawing:FrameworkElement
     {
         double p=Phase,walk=Sample.Walk;
         double grip=Sample.Grip,curious=Sample.Curiosity;
-        dc.PushOpacity(Math.Min(1,Math.Min(p/.035,(1-p)/.035)));
+        dc.PushOpacity(StartExpeditionChoreography.Reveal(Scene, p));
         double landing=Sample.Squash;
         if(Scene<StartExpeditionChoreography.LongCount&&p>.16&&p<.91)
         {
@@ -97,13 +97,17 @@ internal sealed class StartExpeditionDrawing:FrameworkElement
         dc.PushTransform(new ScaleTransform(.96,.96));
         Layer(dc,"left-foot",new(30.6,82.7,17.9,13.7),walk*13,40,83);
         Layer(dc,"right-foot",new(48.8,82.7,19.1,13.7),-walk*13,60,83);
-        bool atLedge=grip>.07&&(p<.11||p>.93||Scene>=StartExpeditionChoreography.LongCount);
-        if(!atLedge)
-        {
-            dc.PushTransform(new ScaleTransform(-1,1,50,0));
-            Layer(dc,"arm-broad",new(64.5,71.4,12.8,15.3),grip*110-walk*15,68,74);dc.Pop();
-            if(Sample.Prop!=1)Layer(dc,"arm-broad",new(64.5,71.4,12.8,15.3),-grip*110+walk*15,68,74);
-        }
+        double ledgeBlend = (p < .11 || p > .93 || Scene >= StartExpeditionChoreography.LongCount)
+            ? Math.Clamp(grip / .35, 0, 1) : 0;
+        double signalHand = Sample.Prop == 1 ? Math.Clamp(grip * 1.4, 0, 1) : 0;
+        dc.PushOpacity((1 - ledgeBlend) * (Direction < 0 ? 1 - signalHand : 1));
+        dc.PushTransform(new ScaleTransform(-1,1,50,0));
+        Layer(dc,"arm-broad",new(64.5,71.4,12.8,15.3),grip*90-walk*15,68,74);
+        dc.Pop();
+        dc.Pop();
+        dc.PushOpacity((1 - ledgeBlend) * (Direction > 0 ? 1 - signalHand : 1));
+        Layer(dc,"arm-broad",new(64.5,71.4,12.8,15.3),-grip*90+walk*15,68,74);
+        dc.Pop();
         dc.DrawImage(images["body"],new(29.6,70,40.1,13.3));
         dc.DrawImage(images["faceplate"],new(19.8,21,59.9,49.5));
         Layer(dc,"antenna",new(18,5.7,14.9,15.7),curious*12,30,21);
@@ -116,8 +120,9 @@ internal sealed class StartExpeditionDrawing:FrameworkElement
             // CRT glass taps and a tiny antenna transmission: addressed to the viewer.
             double signal=(Math.Sin(p*Math.PI*28)+1)/2;
             dc.PushOpacity(.3+.5*signal);dc.DrawEllipse(null,new Pen(amber,1.2),new(28,10),5+signal*5,4+signal*4);dc.Pop();
-            if(p>.36&&p<.69)
+            if(signalHand>0)
             {
+                dc.PushTransform(new ScaleTransform(Direction, 1, 48, 48));
                 double tapProgress=p>=.503?(p-.503)/.088:(p-.405)/.083;
                 if(tapProgress>=0&&tapProgress<1)
                 {
@@ -125,8 +130,11 @@ internal sealed class StartExpeditionDrawing:FrameworkElement
                     dc.DrawEllipse(null,new Pen(amber,1.2),new(75,38),6+tapProgress*16,4+tapProgress*11);
                     dc.Pop();
                 }
-                var handY=61-19*grip;
-                Layer(dc,"arm-broad",new(66,handY,12,20),-21+25*grip,71,handY+14);
+                var handY=71-29*grip;
+                dc.PushOpacity(signalHand);
+                Layer(dc,"arm-broad",new(66,handY,12,16),-21+25*grip,71,handY+10);
+                dc.Pop();
+                dc.Pop();
             }
         }
         if(Sample.Prop==2)
@@ -134,17 +142,22 @@ internal sealed class StartExpeditionDrawing:FrameworkElement
             // A runaway amber pixel; its orbit contracts into Spark's palm.
             double chase=Math.Clamp((p-.2)/.55,0,1),radius=22*(1-chase);
             double x=72+Math.Sin(p*32)*radius,y=70+Math.Cos(p*25)*radius;
+            dc.PushTransform(new ScaleTransform(Direction, 1, 48, 48));
             dc.PushOpacity(.18);dc.DrawEllipse(amber,null,new(x+2,y+2),8,8);dc.Pop();dc.DrawRectangle(amber,null,new(x,y,4,4));
+            dc.Pop();
         }
         if(Sample.Prop==3)
         {
+            dc.PushTransform(new ScaleTransform(Direction, 1, 48, 48));
             dc.DrawRoundedRectangle(amber,null,new(70,72,8,5),1,1);
             var beam=new StreamGeometry();using(var context=beam.Open()){context.BeginFigure(new(78,74),true,true);context.LineTo(new(96,64),true,false);context.LineTo(new(96,85),true,false);}
             dc.PushOpacity(.18);dc.DrawGeometry(amber,null,beam);dc.Pop();
+            dc.Pop();
         }
         dc.Pop();dc.Pop();dc.Pop();dc.Pop();
-        if(atLedge)
+        if(ledgeBlend>0)
         {
+            dc.PushOpacity(ledgeBlend);
             // The wrists are pinned to the real ledge during the hold.
             // Only the shoulders follow the body as it loads the jump.
             Matrix body=Matrix.Identity;
@@ -152,6 +165,7 @@ internal sealed class StartExpeditionDrawing:FrameworkElement
             body.ScaleAt(1+landing*.06,1-landing*.06,48,88);body.Translate(0,-Math.Abs(walk)*2+landing*3);
             DrawLedgeArm(dc,body.Transform(new Point(34,74)),FirstGrip,grip,-1);
             DrawLedgeArm(dc,body.Transform(new Point(66,74)),SecondGrip,grip,1);
+            dc.Pop();
         }
         dc.Pop();
     }
@@ -235,7 +249,7 @@ internal sealed partial class CornerStartWindow
         expedition=new();faceHost.Opacity=0;trigger.IsHitTestVisible=true;
         expeditionStarted=Environment.TickCount64;DrawExpedition(0);
         if(diagnostic)return;
-        expeditionTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(40)};
+        expeditionTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
         expeditionTimer.Tick+=AdvanceExpedition;expeditionTimer.Start();
     }
     private void AdvanceExpedition(object? sender,EventArgs args)
@@ -246,11 +260,13 @@ internal sealed partial class CornerStartWindow
     }
     private void DrawExpedition(double p)
     {
-        expeditionFaceBlend=Math.Clamp(Math.Min(p/.035,(1-p)/.035),0,1);faceHost.Opacity=1-expeditionFaceBlend;
+        expeditionFaceBlend=StartExpeditionChoreography.Reveal(expeditionScene,p);faceHost.Opacity=1-expeditionFaceBlend;
         var sample=StartExpeditionChoreography.Sample(expeditionScene,p,expeditionHome,expeditionFloor,expeditionVisit,expeditionSurvey,positionScale);
         DrawExpeditionDim(p,sample);
-        expedition?.Place(sample,positionScale,p,expeditionVisit.X>=expeditionHome.X?1:-1,expeditionScene,expeditionGripLeft,expeditionGripRight);
+        expedition?.Place(sample,positionScale,p,ExpeditionInward,expeditionScene,expeditionGripLeft,expeditionGripRight);
     }
+    private double ExpeditionInward => CornerStartLayout.Left(app.Settings.StartMenuCorner) ? 1 : -1;
+
     private void DrawExpeditionDim(double progress,StartExpeditionSample sample)
     {
         if(expeditionScene!=3||progress<=.27||progress>=.78)
@@ -283,9 +299,9 @@ internal sealed partial class CornerStartWindow
             expeditionDim.Show();
             Native.SetWindowPos(expeditionDimHandle,new IntPtr(-1),(int)workArea.Left,(int)workArea.Top,(int)workArea.Width,(int)workArea.Height,0x10);
         }
-        double fade=Math.Clamp(Math.Min((progress-.27)/.07,(.78-progress)/.07),0,1);
+        double fade=StartExpeditionChoreography.LanternFade(progress);
         double x=(sample.Center.X-workArea.Left)/positionScale,y=(sample.Center.Y-workArea.Top)/positionScale;
-        double direction=Math.Abs(sample.Look)>.1?sample.Look:1;
+        double direction=StartExpeditionChoreography.LanternDirection(ExpeditionInward,sample.Look);
         if(expeditionSpotlight!=null){expeditionSpotlight.Center=new(x+direction*135,y+30);expeditionSpotlight.GradientOrigin=new(x+direction*110,y+22);}
         if(expeditionShadow!=null)expeditionShadow.RenderTransform=new TransformGroup{Children=new TransformCollection{new ScaleTransform(1.3,.65),new TranslateTransform(x-direction*62,y+48)}};
         expeditionDim.Opacity=.20*fade;

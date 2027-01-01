@@ -21,6 +21,18 @@ internal static class StartExpeditionChoreography
         _ => 3200   // Stretch and kick the toes out.
     };
 
+    // Blend the native window and the seated icon with the same clock as the preview.
+    internal static double Reveal(int scene, double progress)
+    {
+        double milliseconds = DurationMilliseconds(scene);
+        return Ease(Math.Clamp(Math.Min(progress * milliseconds / 190, (1 - progress) * milliseconds / 230), 0, 1));
+    }
+
+    internal static double LanternFade(double p) =>
+        Ease(Unit(p, .27, .35)) * (1 - Ease(Unit(p, .70, .78)));
+
+    internal static double LanternDirection(double inward, double look) => inward * .78 + look * .22;
+
     internal static (Point Left,Point Right) LedgeGrip(string corner)
     {
         bool left=CornerStartLayout.Left(corner),top=CornerStartLayout.Top(corner);
@@ -50,25 +62,25 @@ internal static class StartExpeditionChoreography
             double reveal = Pulse(p, .04, .32, .94);
             if (scene == 4)
                 return new(home+new Vector(side*9*reveal,edge*15*reveal)*scale,
-                    Grip:reveal, Curiosity:Pulse(p,.26,.51,.79), Look:side*(2*Ease(Unit(p,.30,.74))-1));
+                    Grip:reveal, Curiosity:Pulse(p,.26,.51,.79), Look:side*reveal*(2*Ease(Unit(p,.30,.74))-1));
 
             double kick = Pulse(p,.36,.45,.54)-Pulse(p,.54,.63,.72);
             return new(home+new Vector(side*14*reveal,edge*9*reveal)*scale,
-                Walk:kick, Grip:reveal*.52, Look:-side*.4, Squash:-.5*reveal);
+                Walk:kick, Grip:reveal*.52, Look:-side*.4*reveal, Squash:-.5*reveal);
         }
 
         // Hold the shell edge, load the leap, and briefly land on both feet.
         Point hang = home+new Vector(side*12,edge*30)*scale;
         if (p < .095)
-            return new(Mix(home,hang,Ease(Unit(p,0,.095))), Grip:Pulse(p,0,.062,.105), Look:side*.36, Squash:.45*Pulse(p,.05,.082,.11));
+            return new(Mix(home,hang,Ease(Unit(p,0,.095))), Grip:Pulse(p,0,.062,.105), Look:side*.36*Ease(Unit(p,0,.04)), Squash:.45*Pulse(p,.05,.082,.11));
         if (p < .185)
             return Jump(hang,floor,Unit(p,.095,.185),32*scale,side);
         if (p < .214)
-            return new(floor, Look:side*.25, Squash:.8*Pulse(p,.185,.195,.214));
+            return new(floor, Look:side*.25*Pulse(p,.185,.195,.214), Squash:.8*Pulse(p,.185,.195,.214));
         if (p >= .85)
         {
             if (p < .945) return Jump(floor,hang,Unit(p,.85,.945),44*scale,-side);
-            return new(Mix(hang,home,Ease(Unit(p,.945,1))), Grip:Pulse(p,.93,.964,1), Look:-side*.28, Squash:-.35*Pulse(p,.93,.96,1));
+            return new(Mix(hang,home,Ease(Unit(p,.945,1))), Grip:Pulse(p,.93,.964,1), Look:-side*.28*Pulse(p,.945,.965,1), Squash:-.35*Pulse(p,.93,.96,1));
         }
 
         return scene switch
@@ -106,13 +118,13 @@ internal static class StartExpeditionChoreography
     {
         Point chase = floor+new Vector(side*112,edge*14)*scale;
         Point catchPoint = chase+new Vector(-side*35,edge*11)*scale;
-        if (p < .293) return new(floor, Curiosity:Pulse(p,.214,.264,.293), Look:side, Prop:2);
+        if (p < .293) return new(floor, Curiosity:Pulse(p,.214,.264,.293), Look:side*Pulse(p,.214,.264,.293), Prop:2);
         if (p < .465) return Walk(floor,chase,Unit(p,.293,.465),5) with { Prop = 2 };
-        if (p < .552) return Jump(chase,catchPoint,Unit(p,.465,.552),24*scale,-side) with { Grip = .32, Prop = 2 };
+        if (p < .552) return Jump(chase,catchPoint,Unit(p,.465,.552),24*scale,-side) with { Grip = .32*Pulse(p,.465,.521,.552), Prop = 2 };
         if (p < .705)
         {
             double hold = Pulse(p,.552,.59,.705);
-            return new(catchPoint, Grip:hold, Curiosity:.7*hold, Look:-side*.65, Squash:.6*hold, Prop:2);
+            return new(catchPoint, Grip:hold, Curiosity:.7*hold, Look:-side*.65*hold, Squash:.6*hold, Prop:2);
         }
         return Walk(catchPoint,floor,Unit(p,.705,.85),4);
     }
@@ -125,10 +137,15 @@ internal static class StartExpeditionChoreography
         if (p < .54)
         {
             double q = Unit(p,.37,.54);
-            return new(lookout, Grip:.35, Curiosity:Math.Sin(q*Math.PI), Look:side*Math.Cos(q*Math.PI*2), Prop:3);
+            double attention = Math.Sin(q * Math.PI);
+            return new(lookout, Grip:.35*attention, Curiosity:attention, Look:side*attention*Math.Cos(q*Math.PI*2), Prop:3);
         }
-        if (p < .602) return Jump(lookout,recoil,Unit(p,.54,.602),16*scale,-side) with { Grip = .7, Prop = 3 };
-        if (p < .68) return new(recoil, Grip:.35, Curiosity:.46, Look:side, Squash:.5*Pulse(p,.602,.622,.68), Prop:3);
+        if (p < .602) return Jump(lookout,recoil,Unit(p,.54,.602),16*scale,-side) with { Grip = .7*Pulse(p,.54,.571,.602), Prop = 3 };
+        if (p < .68)
+        {
+            double recovery = Pulse(p,.602,.622,.68);
+            return new(recoil, Grip:.35*recovery, Curiosity:.46*recovery, Look:side*recovery, Squash:.5*recovery, Prop:3);
+        }
         return Walk(recoil,floor,Unit(p,.68,.85),4) with { Prop = 3 };
     }
 
@@ -136,9 +153,15 @@ internal static class StartExpeditionChoreography
         new(Mix(from,to,Ease(t)), Walk:Math.Sin(t*Math.PI*2*cycles)*Math.Min(1,Math.Min(t,1-t)*10),
             Look:Math.Sign(to.X-from.X)*.7*Math.Sin(t*Math.PI));
 
-    private static StartExpeditionSample Jump(Point from, Point to, double t, double arc, double look) =>
-        new(Mix(from,to,t)+new Vector(0,-4*t*(1-t)*arc), Walk:.8*Math.Sin(t*Math.PI), Look:look,
-            Squash:-.65*Math.Sin(t*Math.PI));
+    private static StartExpeditionSample Jump(Point from, Point to, double t, double arc, double look)
+    {
+        // The arc and the body both leave and arrive at rest. Keep the arc in
+        // screen-up even for a bottom corner; only the ledge-to-floor route flips.
+        double travel = Ease(t);
+        double air = Math.Sin(Math.PI * travel);
+        return new(Mix(from, to, travel) + new Vector(0, -arc * air),
+            Walk: .80 * air, Look: look * air, Squash: -.65 * air);
+    }
 
     private static StartExpeditionSample Inspect(Point at, double t) =>
         new(at, Curiosity:Math.Sin(t*Math.PI), Look:Math.Sin(t*2*Math.PI), Squash:-.2*Math.Sin(t*Math.PI));
