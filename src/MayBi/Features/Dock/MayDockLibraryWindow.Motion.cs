@@ -69,9 +69,16 @@ internal sealed partial class MayDockLibraryWindow
         AnimateLibraryValue(libraryOpenShift, horizontal ? TranslateTransform.XProperty : TranslateTransform.YProperty, 0, 250);
     }
 
+    // The person leaves without choosing anything, so the keyboard goes back to the window the library was opened over.
+    private readonly IntPtr openedOver;
+    private bool leaving;
+    internal void LeaveToPrevious() => leaving = IsActive && !coordinator.Fixture;
+    private void ReturnFocus() { if (leaving && Native.IsWindowVisible(openedOver)) RunKeyHook.BringForward(openedOver); }
+
     private void CloseWithLibraryMotion()
     {
         if (closed || libraryMotionClosing) return;
+        LeaveToPrevious();
         // External focus changes, launch and coordinator teardown still use Close()
         // directly, so an exit never delays another application's activation.
         if (!LibraryMotionEnabled || dragging || !IsActive) { Close(); return; }

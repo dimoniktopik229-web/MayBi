@@ -147,7 +147,7 @@ internal sealed partial class MayDockCoordinator
         FlushRibbonHistory(true);
         if(Library?.IsVisible==true)
         {
-            bool same=ReferenceEquals(LibraryDock,dock);Library.Close();if(same)return;
+            bool same=ReferenceEquals(LibraryDock,dock);if(same)Library.LeaveToPrevious();Library.Close();if(same)return;
         }
         if(DockPlacement.GameBlocked(visibility.Current,dock.Monitor))return;
         if(!fixture)Settings.MayDockLibraryMode="Mine";

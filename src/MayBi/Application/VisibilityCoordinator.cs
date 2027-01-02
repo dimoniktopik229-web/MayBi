@@ -54,7 +54,7 @@ internal sealed class VisibilityCoordinator:IDisposable
 {
     private static readonly ConditionalWeakTable<App,VisibilityCoordinator> instances=new();
     internal static VisibilityCoordinator For(App app)=>instances.GetValue(app,static owner=>new(owner));
-    private readonly App app;private readonly bool isolated;private bool disposed;private long sequence;private IntPtr lastExternal;private readonly VisibilityDecisionPump pump;
+    private readonly App app;private readonly bool isolated;private bool disposed;private long sequence;private IntPtr lastExternal,lastFront;private readonly VisibilityDecisionPump pump;
     private readonly ForegroundGameDetector games;
     private readonly FullscreenSurfaceVisibility fullscreen;
     private readonly NativeEvent callback;private IntPtr foregroundHook,locationHook,minimizeHook;
@@ -82,15 +82,23 @@ internal sealed class VisibilityCoordinator:IDisposable
         if(!isolated)
         {
             foregroundHook=Hook(3,3,IntPtr.Zero,callback,0,0,2);locationHook=Hook(0x800B,0x800B,IntPtr.Zero,callback,0,0,2);minimizeHook=Hook(0x16,0x17,IntPtr.Zero,callback,0,0,2);
-            pump.Publish(Capture());Request();
+            lastFront=WindowInFront();pump.Publish(Capture());Request();
         }
     }
     private void OnEvent(IntPtr hook,uint kind,IntPtr window,int objectId,int childId,uint thread,uint time)
     {
         if(objectId!=0||childId!=0)return;
-        if(kind!=3)WindowMoved?.Invoke(kind,window);
+        if(kind!=3)WindowMoved?.Invoke(kind,window);else if(!OwnPanel(window))lastFront=window;
         if(kind==0x800B&&window!=Native.GetForegroundWindow())return;Request();
     }
+    // The window the person works in, for a panel of MayBi that gives the keyboard back when it closes. While the dock or the corner
+    // is pressed Windows names no window, or the dock itself, so then it is the last one that was in front, the desktop too.
+    internal IntPtr WindowInFront()
+    {
+        var now=Native.GetForegroundWindow();if(now!=IntPtr.Zero&&!OwnPanel(now))return now;
+        return lastFront!=IntPtr.Zero&&Native.IsWindowVisible(lastFront)&&!Native.IsIconic(lastFront)?lastFront:IntPtr.Zero;
+    }
+    private static bool OwnPanel(IntPtr window)=>DockWindowCatalog.Identity(window).Pid==Environment.ProcessId&&(Native.GetWindowLong(window,-20)&0x80)!=0;
     internal void Request()
     {
         if(disposed||isolated||app.Dispatcher.HasShutdownStarted)return;pump.Request();
