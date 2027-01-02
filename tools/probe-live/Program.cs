@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -197,6 +197,23 @@ static class Program
             int had = Notes().Count; Type(i == 0 ? "notepad" : "notepad.exe", 20); Thread.Sleep(200); Key(0x0D);
             Say($"Enter starts the program: {Until(() => Notes().Count == had + 1, 9000)} ms, in front {Until(() => Class(GetForegroundWindow()) == "Notepad")} ms, front {Front()}"); Thread.Sleep(900);
         }
+    }
+    delegate void WinEvent(IntPtr hook, uint kind, IntPtr window, int obj, int child, uint thread, uint time);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEvent callback, uint process, uint thread, uint flags);
+    // Every change of the window in front, also those that last a moment.
+    static void Trace()
+    {
+        if (Notes().Count == 0) { Click(Tile("Блокнот")); Until(() => Notes().Count > 0, 9000); Thread.Sleep(900); }
+        var note = Notes()[0]; var clock = Stopwatch.StartNew(); var seen = new List<string>(); void Mark(string what) { lock (seen) seen.Add($"{clock.Elapsed.TotalMilliseconds:0}:{what}"); }
+        WinEvent keep = (_, _, h, _, _, _, _) => Mark($"-> {Class(h)[..Math.Min(12, Class(h).Length)]} '{Title(h)}'");
+        var loop = new Thread(() => { SetWinEventHook(3, 3, 0, keep, 0, 0, 0); Forms.Application.Run(); }) { IsBackground = true }; loop.SetApartmentState(ApartmentState.STA); loop.Start(); Thread.Sleep(300);
+        foreach (string name in new[] { "Пуск MayBi", "Поиск", "Библиотека приложений", "Пуск MayBi" })
+        {
+            ShowWindow(note, 9); SetForegroundWindow(note); Thread.Sleep(600); lock (seen) seen.Clear(); var r = Tile(name);
+            Move(r.X + r.Width / 2, r.Y + r.Height / 2); Thread.Sleep(20); Mark("press"); Press("left"); Thread.Sleep(60); Mark($"held, front '{Title(GetForegroundWindow())}'"); Release("left"); Thread.Sleep(1300); Mark($"open, front '{Title(GetForegroundWindow())}'");
+            Mark("esc"); Key(0x1B); Thread.Sleep(900); Mark($"closed, front '{Title(GetForegroundWindow())}'"); lock (seen) Say($"trace {name}: " + string.Join("; ", seen)); Move(40, 400); Press("left"); Release("left"); Thread.Sleep(600);
+        }
+        GC.KeepAlive(keep);
     }
     // Esc gives the keyboard back to the program in front, whatever was opened from the dock or from MayFinder.
     static void Focus()
