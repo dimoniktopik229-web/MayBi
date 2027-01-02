@@ -17,7 +17,7 @@ internal static class WindowsSettingsSearchTests
         Page("Air","proximity;network-airplanemode","Режим «в самолёте»","bluetooth;wifi"),
         Page("Display","display;display-advanced","Дисплей","экран;яркость"),Page("Display","display","Ночной свет","сон;тёплый экран","Night"),
         Page("Power","energyrecommendations;powersleep;presence","Питание","сон"),Page("Wifi","network-wifi;wifi-provisioning","Wi-Fi","сеть"),
-        Page("Lens","holographic-headset","Шлем",""),Page("Empty","about","",""),
+        Page("Lens","privacy-holographic-environment","Шлем",""),Page("Empty","about","",""),
         Panel(@"Microsoft.PowerOptions\pagePlanSettings","Изменение схемы электропитания","питание"),Panel(@"%windir%\system32\OptionalFeatures.exe","Компоненты Windows","",@"shcond://v1#IsServer;1"),
         Panel(@"%windir%\system32\msdt.exe -id Audio","Устранение неполадок",""),Panel("Microsoft.Fonts","Шрифты","",null,"(filtered)"),Panel("calc.exe","Чужая программа",""),
         Panel(@"%windir%\system32\rundll32.exe sysdm.cpl,EditEnvironmentVariables","Переменные среды","path",@"shcond://v1#RegvalExists;0;Regkey;HKEY_LOCAL_MACHINE\Fixture;Regval;Known")));

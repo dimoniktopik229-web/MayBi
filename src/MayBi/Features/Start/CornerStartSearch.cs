@@ -89,7 +89,7 @@ internal sealed partial class CornerStartWindow
         {
             await Task.Delay(180,token);
             // A slow Windows app catalogue must not delay independent Everything results.
-            await Task.WhenAll(LoadAppResults(query,token),LoadFileResults(query,token));
+            await Task.WhenAll(LoadAppResults(query,token),LoadFileResults(query,token),LoadWindowsSettings(query,token));
             if(CurrentSearch(query,token))app.PetEvent(PetCue.Search);
         }
         catch(OperationCanceledException){}
@@ -108,6 +108,12 @@ internal sealed partial class CornerStartWindow
             if(!CurrentSearch(query,token) || SharedAppCatalog.Same(installedApps,apps))return;
             installedApps=apps;RenderEntries();
         }
+    }
+    // The first question can come before the list of Windows is read.
+    private async Task LoadWindowsSettings(string query,CancellationToken token)
+    {
+        if(diagnostic||WindowsSettingsSearch.Warm() is not {IsCompleted:false} read)return;
+        await read.WaitAsync(token);if(CurrentSearch(query,token))RenderEntries();
     }
     private async Task LoadFileResults(string query,CancellationToken token)
     {
@@ -192,7 +198,7 @@ internal sealed partial class CornerStartWindow
         TextBlock Note(string text){var note=StartCards.Text(text,13,StartCards.Muted(palette),FontWeights.Normal);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(12,12,12,4);MayFinderAppearance.Preserve(note);entries.Children.Add(note);return note;}
         if(app.Settings.StartSearchEverything && fileQuery==query && fileStatus.Length>0)
         {
-            Note(fileStatus);
+            Note(Localization.Text(fileStatus));
             Action connect=()=>app.ShowSettings("StartMenu");var setup=UI.CaptionButton("Connect Everything",()=>Run(connect));setup.Margin=new(12,4,12,4);entries.Children.Add(setup);RegisterSearchResult(setup,connect,"everything",primary:false);
         }
         if(!app.Settings.StartSearchEverything)Note(Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));

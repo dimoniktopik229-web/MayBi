@@ -25,7 +25,7 @@ internal static class StartFileSearch
             asleep=found.Status;Interlocked.Exchange(ref asleepUntil,Environment.TickCount64+Rest);
         }
         var paths=await WindowsFileIndex.Find(query,token).ConfigureAwait(false);
-        return new(paths,paths.Length>0?"":asleep);
+        return new(paths??[],paths==null?asleep:"");
     }
 }
 
@@ -44,13 +44,14 @@ internal static class WindowsFileIndex
     internal static string[] Choose(IEnumerable<string> paths,string text)=>paths.Where(path=>Path.IsPathFullyQualified(path)&&!path.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(path=>Path.GetFileName(path).StartsWith(text,StringComparison.CurrentCultureIgnoreCase)).Take(Shown).ToArray();
 
-    internal static async Task<string[]> Find(string text,CancellationToken token)
+    /// <summary>The files found, or null when the search of Windows is switched off on this PC.</summary>
+    internal static async Task<string[]?> Find(string text,CancellationToken token)
     {
         if(Question(text) is not {} question)return [];
         // The index answers one question at a time; a newer letter does not wait for answers nobody needs any more.
         await one.WaitAsync(token).ConfigureAwait(false);
         try{return Choose(await Task.Run(()=>Ask(question),token).ConfigureAwait(false),text);}
-        catch(Exception error)when(error is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){Trace.TraceInformation("The index of Windows did not answer: "+error.Message);return [];}
+        catch(Exception error)when(error is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){Trace.TraceInformation("The index of Windows did not answer: "+error.Message);return null;}
         finally{one.Release();}
     }
     private static List<string> Ask(string question)

@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 using Microsoft.Win32;
 
@@ -48,14 +49,15 @@ internal sealed record WindowsSetting(string Title,string Place,string Target,st
 internal static partial class WindowsSettingsSearch
 {
     private static WindowsSetting[] list=[];
+    private static readonly TaskCompletionSource read=new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static int started;
 
     /// <summary>Reads the list once, in the background: on a slow PC its names take two seconds.</summary>
-    internal static void Warm()
+    internal static Task Warm()
     {
-        if(Interlocked.Exchange(ref started,1)!=0)return;
-        new Thread(()=>{try{Volatile.Write(ref list,Load());}catch(Exception error){Trace.TraceWarning("The settings of Windows could not be read: "+error.Message);}})
-            {IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="MayBi Windows settings"}.Start();
+        if(Interlocked.Exchange(ref started,1)!=0)return read.Task;
+        new Thread(()=>{try{Volatile.Write(ref list,Load());}catch(Exception error){Trace.TraceWarning("The settings of Windows could not be read: "+error.Message);}finally{read.SetResult();}})
+            {IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="MayBi Windows settings"}.Start();return read.Task;
     }
     internal static WindowsSetting[] Find(string text,int most){Warm();return Find(Volatile.Read(ref list),text,most);}
     internal static WindowsSetting[] Find(IReadOnlyList<WindowsSetting> settings,string text,int most)
@@ -106,7 +108,7 @@ internal static partial class WindowsSettingsSearch
             if(Value(entry,"DeepLink") is {Length:>0} link)return link.StartsWith("ms-settings:",StringComparison.OrdinalIgnoreCase)&&Shown([link[12..]],visibility)?link:null;
             // The names a page has in policies are its addresses too; the shortest is the page itself, the others are its parts.
             var names=Value(entry,"PolicyIds").Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
-            if(names.Length==0||names[0].StartsWith("holographic",StringComparison.OrdinalIgnoreCase)||!Shown(names,visibility))return null;
+            if(names.Length==0||names.Any(name=>name.Contains("holographic",StringComparison.OrdinalIgnoreCase))||!Shown(names,visibility))return null;
             return "ms-settings:"+(names.FirstOrDefault(name=>name is "powersleep" or "regionlanguage")??names.Where(name=>name.Length>3).DefaultIfEmpty(names[0]).MinBy(name=>name.Length));
         }
         string? Classic(XElement entry)
