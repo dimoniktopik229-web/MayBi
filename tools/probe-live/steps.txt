@@ -1,1 +1,1 @@
-seek focus
+smooth

@@ -22,7 +22,7 @@ jobs:
       - shell: powershell
         run: |
           Set-Content "$env:USERPROFILE\Documents\maybi probe report.txt" 'hello'; New-Item -ItemType Directory "$env:USERPROFILE\Documents\Old maybi probes" | Out-Null
-          Set-Service WSearch -StartupType Manual; Start-Service WSearch
+          if ((Get-Content tools/probe-live/steps.txt) -match 'seek') { Set-Service WSearch -StartupType Manual; Start-Service WSearch }
       - shell: pwsh
         run: dotnet run --project tools/probe-live/probe-live.csproj -c Release -- "$env:RUNNER_TEMP/maybi"
       - if: always()

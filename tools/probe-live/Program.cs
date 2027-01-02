@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("run", Run), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -150,6 +150,40 @@ static class Program
     {
         foreach (var w in Mine()) foreach (AutomationElement e in w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)))
             { string? row = null; try { var c = e.Current; if (c.BoundingRectangle.Width > 250 && c.HelpText.Length > 0) row = c.Name + " [" + c.HelpText + "]"; } catch (ElementNotAvailableException) { } if (row != null) yield return row; }
+    }
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, nint w, nint l, uint f, uint ms, out nint r);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
+    // How long the interface of MayBi keeps silent during ordinary work: every pause is a picture that came late.
+    static void Smooth()
+    {
+        var dock = All(h => Pid(h) == app.Id && Title(h) == "MayDock").First(); var clock = Stopwatch.StartNew(); var pauses = new List<(double At, double Long)>(); bool end = false;
+        var meter = new Thread(() => { while (!end) { double at = clock.Elapsed.TotalMilliseconds; SendMessageTimeout(dock, 0, 0, 0, 0, 4000, out _); double took = clock.Elapsed.TotalMilliseconds - at; if (took > 20) lock (pauses) pauses.Add((at, took)); Thread.Sleep(3); } }) { Priority = ThreadPriority.Highest }; meter.Start();
+        void Part(string name, Action act, int rest = 1500)
+        {
+            lock (pauses) pauses.Clear(); double from = clock.Elapsed.TotalMilliseconds; act(); Thread.Sleep(rest); double all = clock.Elapsed.TotalMilliseconds - from;
+            lock (pauses) Say($"pauses {name}: over 20 ms {pauses.Count}, over 50 ms {pauses.Count(p => p.Long > 50)}, longest {(pauses.Count == 0 ? 0 : pauses.Max(p => p.Long)):0}, together {pauses.Sum(p => p.Long):0} of {all:0} ms; " + string.Join(" ", pauses.OrderByDescending(p => p.Long).Take(7).OrderBy(p => p.At).Select(p => $"{p.At - from:0}:{p.Long:0}")));
+        }
+        CloseNotes(); Thread.Sleep(3000); Process? a = null, b = null;
+        Part("idle", () => { }, 15000);
+        for (int i = 0; i < 2; i++)
+        {
+            Part("a program starts", () => a = Process.Start("notepad.exe"), 3000); Part("its second window", () => b = Process.Start("notepad.exe"), 3000);
+            var two = Notes(); if (two.Count < 2) return;
+            Part("switching ten times", () => { for (int k = 0; k < 10; k++) { SetForegroundWindow(two[k % 2]); Thread.Sleep(250); } });
+            Part("a window moves", () => { for (int k = 0; k < 150; k++) { SetWindowPos(two[0], 0, 100 + k * 2, 100 + k, 0, 0, 0x15); Thread.Sleep(15); } });
+            Part("minimize and back", () => { ShowWindow(two[0], 6); Thread.Sleep(900); ShowWindow(two[0], 9); Thread.Sleep(900); });
+            Part("maximize and back", () => { ShowWindow(two[0], 3); Thread.Sleep(1200); ShowWindow(two[0], 9); Thread.Sleep(900); });
+            Part("pointer over the dock", () => { var r = Tile("Пуск MayBi"); for (int k = 0; k < 160; k++) { SetCursorPos((int)r.X + k * 3, (int)(r.Y + 20)); mouse_event(1, 0, 0, 0, 0); Thread.Sleep(15); } Move(500, 300); });
+            Part("Start opens and closes", () => { Click(Tile("Пуск MayBi")); Thread.Sleep(1200); Key(0x1B); });
+            Part("letters in Start", () => { Click(Tile("Пуск MayBi")); Thread.Sleep(900); Type("bluetooth", 120); Thread.Sleep(900); Key(0x1B); Thread.Sleep(200); Key(0x1B); });
+            Part("control centre", () => { Click(Tile("Центр управления")); Thread.Sleep(1200); Move(300, 300); Press("left"); Release("left"); });
+            Part("menu of a dock icon", () => { Click(Tile("Блокнот"), "right"); Thread.Sleep(1000); Key(0x1B); });
+            Part("pointer over the island", () => { for (int k = 0; k < 90; k++) { SetCursorPos(430 + k, 14); mouse_event(1, 0, 0, 0, 0); Thread.Sleep(15); } Thread.Sleep(1200); Move(500, 400); });
+            Part("copying five times", () => { for (int k = 0; k < 5; k++) { Forms.Clipboard.SetText("probe " + k); Thread.Sleep(400); } });
+            Part("volume keys", () => { for (int k = 0; k < 4; k++) { Key(0xAF); Thread.Sleep(200); } });
+            Part("windows close", CloseNotes, 2500);
+        }
+        end = true; meter.Join();
     }
     static void Run()
     {
