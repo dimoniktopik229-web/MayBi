@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("habits", Habits), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -185,6 +185,14 @@ static class Program
         }
         end = true; meter.Join();
     }
+    // What people type into the Start of Windows by habit.
+    static void Habits()
+    {
+        foreach (string word in new[] { "cmd", "powershell", "regedit", "msconfig", "services", "services.msc", "devmgmt.msc", "calc", "mspaint", "notepad", "winver", "control", "%temp%", "C:\\Windows", "\\\\localhost", "ms-settings:", "github.com", "2+2", "сьв", "купувше", "блокнот", "диспетчер", "taskmgr", "explorer", "word", "chrome", "edge" })
+        {
+            Click(Tile("Пуск MayBi")); Type(word, 20); Thread.Sleep(900); Say($"'{word}': " + string.Join(" | ", Rows().Take(4))); Key(0x1B); Thread.Sleep(150); Key(0x1B); Thread.Sleep(300);
+        }
+    }
     // The app "Run" of Windows, found in Start.
     static void RunApp()
     {
@@ -199,7 +207,7 @@ static class Program
     {
         foreach (string word in new[] { "сьв", "тщеузфв", "ылщз", "зфште", "ls" })
         {
-            Click(Tile("Пуск MayBi")); Type("выполнить", 25); Thread.Sleep(500); Key(0x0D); if (Until(() => All(h => Pid(h) == app.Id && Title(h) == "Выполнить").Count > 0, 3000) < 0) { Say("no Run window"); return; }
+            Click(Tile("Пуск MayBi")); Type("run", 25); Thread.Sleep(500); Key(0x0D); if (Until(() => All(h => Pid(h) == app.Id && Title(h) == "Выполнить").Count > 0, 3000) < 0) { Say("no Run window"); return; }
             Thread.Sleep(400); Type(word, 25); Thread.Sleep(500); var list = Find(c => c.ControlType == ControlType.List && c.BoundingRectangle.Width > 100);
             Say($"«Выполнить» '{word}': " + (list == null ? "nothing" : string.Join(" | ", list.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Select(e => e.Current.Name + (e.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object v) && ((SelectionItemPattern)v).Current.IsSelected ? " *" : ""))))); Shot("50-layout-" + word);
             if (word == "сьв") { var was = All(h => Title(h).Length > 0).ToHashSet(); Key(0x0D); Until(() => All(h => Title(h).Length > 0).Any(h => !was.Contains(h) && Pid(h) != app.Id), 5000); Say("    Enter opens: " + string.Join(", ", All(h => Title(h).Length > 0 && !was.Contains(h) && Pid(h) != app.Id).Select(Title))); }
@@ -210,7 +218,7 @@ static class Program
     {
         for (int i = 0; i < 3; i++)
         {
-            var own = Own(); Click(Tile("Пуск MayBi")); Type("выполнить", 25); Thread.Sleep(500); Key(0x0D);
+            var own = Own(); Click(Tile("Пуск MayBi")); Type("run", 25); Thread.Sleep(500); Key(0x0D);
             double shown = Until(() => All(h => Pid(h) == app.Id && Title(h) == "Выполнить").Count > 0, 3000); Say($"the Run window {i + 1}: {shown} ms, in front {Until(() => Title(GetForegroundWindow()) == "Выполнить", 1500)} ms");
             if (shown < 0) { Shot("16-run-none"); return; }
             Thread.Sleep(400); Say($"the box holds '{Text(Find(c => c.AutomationId == "run-dialog-command"))}'"); Shot("16-run-" + i);
