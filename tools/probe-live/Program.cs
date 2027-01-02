@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("scale", Scale), ("habits", Habits), ("folders", Folders), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("scale", Scale), ("scales", Scales), ("habits", Habits), ("folders", Folders), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -314,6 +314,17 @@ static class Program
         foreach (var (x, y) in new[] { (1280, 1024), (1920, 1080), (w, t) })
         {
             mode.Width = x; mode.Height = y; mode.Fields = 0x180000; int r = ChangeDisplaySettings(ref mode, 0); Thread.Sleep(3500); Say($"screen {x}x{y}: {r}, now {Forms.Screen.PrimaryScreen!.Bounds}"); Press3($"at {x}x{y}"); Shot($"42-screen-{x}");
+        }
+    }
+    static void Part(string name, int x, int y, int w, int t) { using var i = new System.Drawing.Bitmap(w, t); using (var g = System.Drawing.Graphics.FromImage(i)) g.CopyFromScreen(x, y, 0, 0, i.Size); using var half = new System.Drawing.Bitmap(i, w / 2, t / 2); half.Save(Path.Combine(shots, name + ".png"), System.Drawing.Imaging.ImageFormat.Png); }
+    static void Scales()
+    {
+        var mode = new Mode { Size = (short)Marshal.SizeOf<Mode>() }; EnumDisplaySettings(null, -1, ref mode); mode.Width = 1920; mode.Height = 1080; mode.Fields = 0x180000; ChangeDisplaySettings(ref mode, 0); Thread.Sleep(3500);
+        foreach (int step in new[] { 0, 2, 1, 0 })
+        {
+            SetScale(0x9F, step, 0, 1); Thread.Sleep(4000); Click(Tile("Открытый или закрытый остров")); Thread.Sleep(1500); Say($"step {step}: {Windows()}"); Part($"63-island-{step}", 320, 0, 1280, 620);
+            foreach (string name in new[] { "Поиск", "Уведомления", "Системный трей", "Язык клавиатуры" }) { Key(0x1B); Move(300, 700); Press("left"); Release("left"); Thread.Sleep(700); var tile = Tile(name); if (tile.IsEmpty) { Say("no " + name); continue; } Click(tile); Thread.Sleep(1200); Part($"64-{step}-{name.Length}", 480, name == "Поиск" ? 400 : 0, 1280, 680); }
+            Key(0x1B); Move(300, 700); Press("left"); Release("left"); Thread.Sleep(700);
         }
     }
     // The scale of Windows changes while MayBi runs: everything has to stand, catch the mouse and open as before.
