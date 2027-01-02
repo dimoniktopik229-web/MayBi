@@ -1,1 +1,1 @@
-seek start dock
+shell

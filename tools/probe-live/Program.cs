@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -240,6 +240,28 @@ static class Program
                 }
                 catch (ElementNotAvailableException) { }
             Say($"open '{name}': {bad} of {seen} buttons lose presses"); if (name.Length > 0) { Key(0x1B); Thread.Sleep(200); Key(0x1B); Thread.Sleep(300); Move(40, 560); Press("left"); Release("left"); Thread.Sleep(900); }
+        }
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Mode { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public short Spec, Driver, Size, Extra; public int Fields, X, Y, Turn, Fixed; public short Color, Duplex, YRes, TT, Collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form; public short Log; public int Bits, Width, Height, Flags, Hz, a, b, c, d, e, f, g, h; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string? d, int n, ref Mode m);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettings(ref Mode m, int f);
+    static string Places() => string.Join(" | ", All(h => Pid(h) == app.Id && Title(h) is "MayDock" or "MayFinder controls" or "MayFinder traffic" or "MayBi" or "MayStage").Where(h => Pid(h) == app.Id).Select(h => { GetWindowRect(h, out var r); return $"{Title(h)} {r.L},{r.T},{r.Rr},{r.B}"; }));
+    static void Press3(string when)
+    {
+        var tile = Tile("Пуск MayBi"); if (tile.IsEmpty) { Say(when + ": no Start icon"); return; }
+        Click(tile); double at = Until(() => Title(GetForegroundWindow()) == "Пуск MayBi", 3000); Type("note", 25); Thread.Sleep(700); Key(0x0D); int n = Notes().Count; double prog = Until(() => Notes().Count > n, 6000);
+        Say($"{when}: Start in front after {at} ms, a program starts after {prog} ms, icons of the tray {Mine().Count()} windows, places {Places()}"); foreach (var h in Notes()) PostMessage(h, 0x10, 0, 0); Thread.Sleep(900);
+    }
+    // The taskbar process of Windows falls and comes back, the screen changes its size: MayBi has to follow.
+    static void Shell()
+    {
+        Press3("before"); Shot("40-before");
+        foreach (var e in Process.GetProcessesByName("explorer")) e.Kill(); Thread.Sleep(1200); if (Process.GetProcessesByName("explorer").Length == 0) Process.Start("explorer.exe");
+        double back = Until(() => All(h => Class(h) == "Shell_TrayWnd").Any(), 30000); Say($"the taskbar is back after {back} ms"); Thread.Sleep(6000); Shot("41-explorer"); Press3("after Explorer came back"); Dump("after Explorer");
+        var mode = new Mode { Size = (short)Marshal.SizeOf<Mode>() }; EnumDisplaySettings(null, -1, ref mode); Say($"screen {mode.Width}x{mode.Height}"); int w = mode.Width, t = mode.Height;
+        foreach (var (x, y) in new[] { (1280, 1024), (1920, 1080), (w, t) })
+        {
+            mode.Width = x; mode.Height = y; mode.Fields = 0x180000; int r = ChangeDisplaySettings(ref mode, 0); Thread.Sleep(3500); Say($"screen {x}x{y}: {r}, now {Forms.Screen.PrimaryScreen!.Bounds}"); Press3($"at {x}x{y}"); Shot($"42-screen-{x}");
         }
     }
     // Start from its own corner: pressed while a program is in front, typed into at once, left with Esc.
