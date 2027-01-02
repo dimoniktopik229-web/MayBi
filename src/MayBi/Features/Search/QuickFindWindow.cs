@@ -103,7 +103,7 @@ internal sealed class QuickFindWindow:StableWindow
         fromDock=!finder;edge=anchor?.Edge??(finder?"Top":app.Settings.MayDockEdge);monitor=screen.DeviceName;icon=anchor?.Icon??Rect.Empty;
         var area=screen.WorkingArea;work=new(area.X,area.Y,area.Width,area.Height);scale=Native.Scale(screen);
         frame=StartDockLayout.Place(work,scale,anchor,edge,size:new(PaneWidth,Tallest),lead:finder?68:null);
-        previous=activate?Native.GetForegroundWindow():IntPtr.Zero;opened=true;answer=null;filter=QuickFind.All;filesFor=filesNote="";files=[];
+        previous=activate?VisibilityCoordinator.For(app).WindowInFront():IntPtr.Zero;opened=true;answer=null;filter=QuickFind.All;filesFor=filesNote="";files=[];
         Width=frame.Window.Width;Height=frame.Window.Height;body.Width=frame.Pane.Width;
         Dress();if(field.Text.Length>0)field.Clear();else Render();
         Left=work.X/scale+frame.Window.X;Top=work.Y/scale+frame.Window.Y;

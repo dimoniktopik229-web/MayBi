@@ -217,7 +217,7 @@ static class Program
         }
         GC.KeepAlive(keep);
         Say($"note {note:X}, windows of MayBi: " + string.Join(", ", All(h => Pid(h) == app.Id).Select(h => $"{h:X} {Title(h)}")));
-        string own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "maybi-trace.txt"); if (File.Exists(own)) foreach (string l in File.ReadLines(own).Take(150)) Say("own " + l);
+        string own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "maybi-trace.txt"); if (File.Exists(own)) foreach (string l in File.ReadLines(own).Take(400)) Say("own " + l);
         foreach (string folder in new[] { Path.GetTempPath(), @"C:\Windows\Temp", @"C:\Windows\SystemTemp", @"C:\Temp", "." })
             try { foreach (string f in Directory.GetFiles(folder, "MayBi*.log")) { Say("file " + f); if (f.Contains("click")) foreach (string l in File.ReadAllLines(f)) Say("click " + l); } } catch (Exception ex) { Say(folder + " " + ex.Message); }
         string errors = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MayBi", "errors.log"); if (File.Exists(errors)) foreach (string l in File.ReadLines(errors).Take(12)) Say("error " + l);

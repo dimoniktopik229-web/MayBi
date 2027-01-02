@@ -116,11 +116,11 @@ internal sealed partial class CornerStartWindow:StableWindow
     private bool searchWarm;
     private void PrepareQuietly()
     {
-        if(prepared||diagnostic)return;prepared=true;
+        if(prepared||diagnostic)return;prepared=true;ProbeTrace.Start();ProbeTrace.Add("prepare starts");
         var later=new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.ApplicationIdle){Interval=TimeSpan.FromSeconds(5)};
         later.Tick+=(_,_)=>
         {
-            // Not during a game: then the first press builds it, as before.
+            ProbeTrace.Add($"prepare tick, built {ContentBuilt} game {visibilityCoordinator.Current.GameOn(screen)}");
             if(!disposed&&!ContentBuilt&&visibilityCoordinator.Current.GameOn(screen))return;
             if(disposed||!app.Settings.StartMenuEnabled){later.Stop();return;}
             // In steps, so that none is long enough to be noticed.
@@ -137,7 +137,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         // The dock may have moved or grown since the last time.
         bool dock=FromDock;if(dock){MeasureViewport();Paint();}
         app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps){installedApps=SharedAppCatalog.Current.Known??installedApps;SharedAppCatalog.Current.Warm();}app.PetEvent(PetCue.Menu);
-        previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;ProbeTrace.Add($"start opens, own {hwnd:X}, previous {previousWindow:X}");
+        previousWindow=activate?visibilityCoordinator.WindowInFront():IntPtr.Zero;ProbeTrace.Add($"start opens, own {hwnd:X}, previous {previousWindow:X}");
         RefreshGreeting();if(search.Text.Length>0)search.Clear();FinishResults();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         // The first letters may come before the pane has finished growing, so the field waits for them from the start.

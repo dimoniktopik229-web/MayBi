@@ -137,6 +137,7 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
     }
     internal MayDockLibraryWindow(MayDockCoordinator coordinator,App app,string monitor)
     {
+        openedOver=VisibilityCoordinator.For(app).WindowInFront();
         this.coordinator=coordinator;this.app=app;
         Title=Localization.Text("Application library");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=false;
         ShowInTaskbar=false;Topmost=true;ShowActivated=true;WindowStartupLocation=WindowStartupLocation.Manual;Background=Brushes.Transparent;
