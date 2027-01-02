@@ -1,0 +1,14 @@
+name: Probe settings
+on:
+  push:
+    branches: [claude/probe-settings]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - shell: powershell
+        run: ./tools/probe-settings/look.ps1
