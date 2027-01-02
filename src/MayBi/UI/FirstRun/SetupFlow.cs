@@ -36,6 +36,7 @@ internal sealed class SetupFlow
     private Task turn = Task.CompletedTask;
     private FloatingNoteData? note;
     private List<Shortcut>? pins;
+    private (bool Waiting, double? At) width;
     private bool settled, busy;
 
     internal SetupFlow(App app)
@@ -66,16 +67,22 @@ internal sealed class SetupFlow
         switch (name)
         {
             // These go one after another, and the page waits for the answer.
-            case "snap": Next(message, kinds => { object[] shots = live.Shots(kinds); return Task.FromResult<object>(new { shots, real = live.Describe() }); }); break;
+            case "snap": Next(message, kinds => { object[] shots = live.Shots(kinds); return Task.FromResult<object>(new { shots, real = live.Describe(true) }); }); break;
             case "apply": Next(message, async kinds =>
             {
                 live.Hold(kinds); bool done = Put(SetupDesk.Read(message.GetProperty("desk")), message.TryGetProperty("bare", out var bare) && bare.GetBoolean());
                 await live.Settle();
-                return new { done, real = live.Describe() };
+                return new { done, real = live.Describe(true) };
             }); break;
             case "release": Next(message, async kinds => { live.Release(kinds); await Task.Delay(40); return new { }; }); break;
-            case "hold": Next(message, async kinds => { live.Hold(kinds); await Task.Delay(1); return new { real = live.Describe() }; }); break;
-            case "width": app.FollowSetup(message.GetProperty("w").ValueKind == JsonValueKind.Number ? message.GetProperty("w").GetDouble() * scene.Bounds.Width / Native.Scale(Forms.Screen.PrimaryScreen!) : null); break;
+            case "hold": Next(message, async kinds => { live.Hold(kinds); await Task.Delay(1); return new { real = live.Describe(false) }; }); break;
+            case "width":
+                // The question changes its width every frame; the capsules follow the newest one.
+                bool waiting = width.Waiting;
+                width = (true, message.GetProperty("w").ValueKind == JsonValueKind.Number ? message.GetProperty("w").GetDouble() * scene.Bounds.Width / Native.Scale(Forms.Screen.PrimaryScreen!) : null);
+                if (!waiting) app.Dispatcher.BeginInvoke(() => { width.Waiting = false; if (!settled) app.FollowSetup(width.At); }, System.Windows.Threading.DispatcherPriority.Render);
+                break;
+            case "sweep": app.DesktopDock?.Dock.SetupSweep(); break;
             case "step": app.SetupHoldsCorners = message.GetProperty("step").GetString() is "hello" or "melt" or "corners" or "back"; break;
             case "start": if (message.GetProperty("open").GetBoolean()) app.StartMenu?.Open(); else app.StartMenu?.Collapse(); break;
             case "save" or "finish" or "load" or "close": Press(name, message); break;

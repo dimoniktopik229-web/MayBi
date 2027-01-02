@@ -85,24 +85,35 @@ internal sealed class SetupLive : IDisposable
         return bar != IntPtr.Zero && IsWindowVisible(bar) && Native.GetWindowRect(bar, out var at) ? new Rect(at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top) : null;
     }
 
-    internal object Describe()
+    // The pictures are made only where the page is about to need them: what the finder and the note say, and every icon.
+    internal object Describe(bool pictures)
     {
         var finder = app.MayFinder;
         // A taskbar that hides itself leaves two pixels on the screen; there is nothing to melt then.
         bool bar = Bar() is { } at && Here(at) && Rect.Intersect(at, new Rect(scene.Bounds.X, scene.Bounds.Y, scene.Bounds.Width, scene.Bounds.Height)) is { Width: > 20, Height: > 20 };
+        string? Face(Window? window)
+        {
+            if (!pictures || window is not { IsVisible: true, Content: FrameworkElement content } || content.ActualWidth < 2 || PresentationSource.FromVisual(content) == null) return null;
+            var at = FullscreenSurfaceVisibility.Painted(window); if (!Here(at)) return null;
+            var part = new Rect(content.PointFromScreen(at.TopLeft), content.PointFromScreen(at.BottomRight));
+            return part.Width < 2 || part.Height < 2 ? null : scene.Keep(SetupPc.Png(Draw(content, part, at.Width / part.Width)), ".png");
+        }
         var start = Windows("start").FirstOrDefault(window => window.IsVisible && (window is not CornerStartWindow corner || corner.SetupFace != null && !corner.IsOpen));
         return new
         {
             bar = bar ? Part(Bar()!.Value) : null, buttons, dock = Place(app.DesktopDock?.Dock), stage = Place(app.DesktopDock?.Stage), isl = Place(app.Island),
-            finL = Place(finder?.TrafficWindow), finR = Place(finder?.ToolsWindow), start = Place(start), note = Place(Windows("note").FirstOrDefault(window => window.IsVisible)), icons = Icons(start)
+            finL = Place(finder?.TrafficWindow), finR = Place(finder?.ToolsWindow), start = Place(start), note = Place(Windows("note").FirstOrDefault(window => window.IsVisible)), icons = Icons(start, pictures),
+            faces = new { finL = Face(finder?.TrafficWindow), finR = Face(finder?.ToolsWindow), note = Face(Windows("note").FirstOrDefault()) }
         };
     }
 
-    private object[] Icons(Window? start)
+    private static string Plain(string key) => key == DockLayoutPolicy.Start ? "start" : key;
+
+    private object[] Icons(Window? start, bool pictures)
     {
         var icons = new List<object>();
-        foreach (var (key, name, element) in app.DesktopDock?.Dock is { IsVisible: true } dock ? dock.SetupIcons() : []) Add(key, name, element);
-        if ((start as CornerStartWindow)?.SetupFace is { } face) Add("start", "", face); else if (start is StartSideHandle side) Add("start", "", side.SetupFace);
+        foreach (var (key, name, element) in app.DesktopDock?.Dock is { IsVisible: true } dock ? dock.SetupIcons() : []) Add(Plain(key), name, element);
+        if ((start as CornerStartWindow)?.SetupFace is { } face) Add("start", "", face); else if (start is StartSideHandle side) Add("start", "", side.SetupFace); else if (app.MayFinder?.SetupStart is { IsVisible: true } chip) Add("start", "", chip);
         return icons.ToArray();
 
         void Add(string key, string name, FrameworkElement element)
@@ -111,16 +122,16 @@ internal sealed class SetupLive : IDisposable
             try
             {
                 var at = new Rect(element.PointToScreen(new Point()), element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight)));
-                if (Here(at)) icons.Add(new { k = key, n = name, at = Part(at), pic = scene.Keep(SetupPc.Png(Draw(element, at.Width / element.ActualWidth)), ".png") });
+                if (Here(at)) icons.Add(new { k = key, n = name, at = Part(at), pic = pictures ? scene.Keep(SetupPc.Png(Draw(element, new Rect(0, 0, element.ActualWidth, element.ActualHeight), at.Width / element.ActualWidth)), ".png") : null });
             }
             catch (InvalidOperationException) { /* It left the window meanwhile. */ }
         }
     }
 
-    private static BitmapSource Draw(FrameworkElement element, double scale)
+    private static BitmapSource Draw(FrameworkElement element, Rect part, double scale)
     {
-        var drawing = new DrawingVisual(); var size = new Rect(0, 0, element.ActualWidth, element.ActualHeight);
-        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = size }, null, size);
+        var drawing = new DrawingVisual(); var size = new Rect(part.Size);
+        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = part }, null, size);
         var picture = new RenderTargetBitmap(Math.Max(1, (int)Math.Round(size.Width * scale)), Math.Max(1, (int)Math.Round(size.Height * scale)), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         picture.Render(drawing); picture.Freeze(); return picture;
     }

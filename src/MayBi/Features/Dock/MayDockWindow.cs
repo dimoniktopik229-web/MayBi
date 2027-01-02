@@ -701,6 +701,20 @@ internal sealed partial class MayDockWindow:DockSurface
     // The icons in their order, for the quick setup: it moves pictures of them from the taskbar of Windows to here.
     internal IEnumerable<(string Key,string Name,FrameworkElement Icon)> SetupIcons()=>motionItems.Where(item=>item.Size>0&&item.Element.IsVisible)
         .Select(item=>(item.Element.Tag as string??"",System.Windows.Automation.AutomationProperties.GetName(item.Element),item.Element));
+    // The quick setup shows the magnifier once: it runs along the icons as if the pointer did, unless the pointer is already there.
+    private Stopwatch? sweep;
+    internal void SetupSweep()
+    {
+        if(sweep!=null||!IsVisible||IsMouseOver||Dragging||dragOver||!Motion.Enabled||Motion.SimplifyEffects)return;
+        sweep=Stopwatch.StartNew();CompositionTarget.Rendering+=Step;
+        void Step(object? sender,EventArgs e)
+        {
+            double at=sweep.Elapsed.TotalSeconds/1.25;
+            if(at<1&&IsVisible&&!IsMouseOver&&!Dragging){double way=(horizontal?line.ActualWidth:line.ActualHeight)*at;UpdateMagnification(horizontal?new Point(way,0):new Point(0,way));return;}
+            CompositionTarget.Rendering-=Step;sweep=null;
+            if(!IsMouseOver&&!Dragging&&!dragOver)UpdateMagnification(null);
+        }
+    }
     private void RegisterMotion(FrameworkElement element,FrameworkElement? icon,double size)
     {
         var item=new DockMotionItem(element,icon,size,SurfaceSettings.MayDockEdge);motionItems.Add(item);

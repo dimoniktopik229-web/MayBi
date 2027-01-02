@@ -39,26 +39,29 @@ jobs:
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews'
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"')) -PassThru
-          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force }
+          if (-not $p.WaitForExit(400000)) { Write-Output 'did not finish'; Stop-Process -Id $p.Id -Force }
           Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
+          Get-ChildItem (Join-Path $out 'profile') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
           Write-Output "exit: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { exit 1 }
-      # A first start on this clean machine: from the chosen desk to the real one.
+      # From the chosen desk to the real one, each time from a clean start.
       - name: Put five desks in place
         if: always()
         shell: pwsh
         run: |
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
-          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          $out = Join-Path $env:RUNNER_TEMP 'previews'; $bad = 0
           foreach ($desk in 'strip','side','windows','corner','taskbar') {
-            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-pictures',('"' + $out + '"'),$desk) -PassThru
-            if (-not $p.WaitForExit(150000)) { Write-Output "$desk did not finish"; Stop-Process -Id $p.Id -Force }
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"'),$desk) -PassThru
+            if (-not $p.WaitForExit(150000)) { Write-Output "$desk did not finish"; Stop-Process -Id $p.Id -Force; $bad++ } elseif ($p.ExitCode -ne 0) { $bad++ }
+            Write-Output "=== $desk, exit $($p.ExitCode)"
+            Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
+            Get-ChildItem (Join-Path $out 'profile') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
             Start-Sleep -Seconds 3
             Get-Process MayBi* -ErrorAction SilentlyContinue | Stop-Process -Force
-            Get-ChildItem "$env:LOCALAPPDATA/MayBi" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "--- $desk $($_.Name)"; Get-Content $_.FullName -Tail 40 }
-            Remove-Item "$env:LOCALAPPDATA/MayBi" -Recurse -Force -ErrorAction SilentlyContinue
           }
-          Get-Content (Join-Path $out 'report.txt') -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $out 'profile') -Recurse -Force -ErrorAction SilentlyContinue
+          if ($bad) { exit 1 }
       # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
       - name: Print previews into the log
         if: always()

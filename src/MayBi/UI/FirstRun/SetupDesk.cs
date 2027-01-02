@@ -55,7 +55,9 @@ internal sealed class SetupDesk
         ApplyLook(s);
         bool strip = Fin is "line" or "wings" or "plates";
         var modules = new DesktopSetupChoices(s);
-        modules.Set("dock", Has("dock")); modules.Set("stage", Has("stage")); modules.Set("start", true);
+        modules.Set("dock", Has("dock")); modules.Set("stage", Has("stage")); 
+        // While the taskbar stays, Start of Windows stands on it. A second one comes only from a corner of the screen.
+        modules.Set("start", Has("dock") || Has("corner") && Hc.ContainsValue("Start"));
         modules.Set("finder", strip || Fin == "caps"); modules.Set("finder-right", strip || Fin == "caps");
         modules.Stage(s);
         s.MayFinderLayout = Fin switch { "line" => MayFinderLayout.Line, "wings" => MayFinderLayout.Wings, "plates" => MayFinderLayout.Plates, _ => MayFinderLayout.Capsules };

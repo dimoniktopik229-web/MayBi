@@ -14,25 +14,25 @@ void main(){ vec3 c=texture(s,v).rgb*.1964; for(int i=1;i<5;i++){ float k=float(
 
 const FS_GL = `#version 300 es
 precision highp float; in vec2 v; out vec4 o;
-uniform vec2 uRes; uniform float uPixel; uniform sampler2D bg,bl,pic; uniform int uN,uM;
+uniform vec2 uRes; uniform float uPixel; uniform sampler2D bg,bl,pic,bare; uniform int uN,uM;
 uniform vec4 uBox[${MAX}], uPar[${MAX}], uTint[${MAX}]; uniform float uOwn[${MAX}], uShow[${MAX}]; uniform vec3 uFill[${MAX}]; // fill: where the new colour landed, how far it spread; show: 1 = drawn here, 0 = the real window stands there
 uniform vec4 uHole[8]; uniform vec4 uHoleP[8];                 // real panels: box ; radius, ring of light
 uniform vec4 uThA,uThB; uniform vec4 uMA,uMB;                  // tint rgb+amount ; bright,frost,edge,sat
-uniform vec3 uAcc; uniform vec2 uLight; uniform float uDim, uTg, uFlat; // uTg: clock of the glass; uFlat: 1 = economy, solid panels
-uniform vec4 uPic; uniform float uPicA; uniform int uPicN;     // the taskbar of Windows on the panel it turns into
+uniform vec3 uAcc; uniform vec2 uLight; uniform float uTg, uFlat; // uTg: clock of the glass; uFlat: 1 = economy, solid panels
+uniform vec4 uPic; uniform float uPicA,uPicB; uniform int uPicN;     // the taskbar of Windows on the panel it turns into
 float sd(vec2 p, vec4 b, float r){ vec2 q=abs(p-b.xy)-b.zw+r; return min(max(q.x,q.y),0.)+length(max(q,0.))-r; }
 float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
 float one(vec2 p,int i){ vec4 q=uPar[i]; float d=sd(p,uBox[i],q.x); return q.z>.02 ? d+q.z*(.62*sin(p.x*.021+uTg*8.5)+.38*sin(p.x*.043-uTg*6.1+1.3))*cos(p.y*.018-uTg*5.) : d; }
 float field(vec2 p){ float d=p.y+7.; for(int i=0;i<uN;i++) d=smin(d,one(p,i),uPar[i].y); return d; }
 vec3 spec(float t){ return .55+.45*cos(6.2832*(t+vec3(.72,.42,.08))); }
 void main(){
-  vec2 uv=vec2(v.x,1.-v.y), p=uv*uRes; vec3 c=vec3(0.); float a=uDim*.26*(1.-smoothstep(.0,.9,uv.y)), ring=0.;
-  for(int i=0;i<uM;i++){ float di=sd(p,uHole[i],uHoleP[i].x); a*=smoothstep(-.5,1.5,di); float fd=length(p-uHoleP[i].yz)-uHoleP[i].w; if(uHoleP[i].w>0.) ring+=exp(-abs(fd)*.16)*smoothstep(.7,-.7,di); }
+  vec2 uv=vec2(v.x,1.-v.y), p=uv*uRes; vec3 c=vec3(0.); float a=0., ring=0.;
+  for(int i=0;i<uM;i++){ float di=sd(p,uHole[i],uHoleP[i].x); float fd=length(p-uHoleP[i].yz)-uHoleP[i].w; if(uHoleP[i].w>0.) ring+=exp(-abs(fd)*.16)*smoothstep(.7,-.7,di); }
   float d=p.y+7., own=0., sel=0., ws=0., old=0., rim=0., vis=0.; vec3 tint=vec3(0.); float amt=0., near=1e5; int nr=-1;
   for(int i=0;i<uN;i++){ float di=one(p,i); d=smin(d,di,uPar[i].y); if(di<near){ near=di; nr=i; } float w=exp(-clamp(di,-30.,30.)*.34); ws+=w; vis+=w*uShow[i]; float ow=w*uOwn[i]; own+=ow; tint+=ow*uTint[i].rgb; amt+=ow*uTint[i].a; sel+=w*uPar[i].w; float fd=length(p-uFill[i].xy)-uFill[i].z; old+=w*smoothstep(-2.5,2.5,fd); rim+=w*exp(-abs(fd)*.16)*step(0.,uFill[i].z); }
   tint/=max(own,1e-4); amt/=max(own,1e-4); ws=max(ws,1e-5); own/=ws; sel/=ws; old/=ws; rim/=ws; vis=clamp(vis/ws,0.,1.);
   if(near>60.){ if(ring>0.){ c=vec3(ring*.34); a=max(a,ring*.34); } o=vec4(c,a); return; }
-  if(d>0.){ float s=exp(-max(field(p-vec2(0.,8.)),0.)*.075)*.27; s*=smoothstep(-9.,10.,p.y-4.)*vis; a=1.-(1.-a)*(1.-s); }
+  if(d>0.){ float s=exp(-max(field(p-vec2(0.,8.)),0.)*.075)*.27; s*=smoothstep(-9.,10.,p.y-4.)*smoothstep(58.,34.,near)*vis; a=1.-(1.-a)*(1.-s); }
   if(d<1.2){
     vec2 n=vec2(0.); float inside=max(-d,0.), band=18.; float t=clamp(1.-inside/band,0.,1.);
     if(t>0.){ float e=1.1; vec2 g=vec2(field(p+vec2(e,0.))-field(p-vec2(e,0.)),field(p+vec2(0.,e))-field(p-vec2(0.,e))); n=g/max(length(g),1e-4); }
@@ -44,7 +44,7 @@ void main(){
     float lum=dot(q,vec3(.2126,.7152,.0722)); q=max(lum+(q-lum)*mix(m.w,1.25,own),0.);
     q*=mix(m.x,.9,own); q=mix(q,th.rgb,th.a*(1.-own)*(1.-.28*f)); q=mix(q,tint,own*amt*(1.-.22*f)); { float dk=(1.-own)*(1.-smoothstep(.4,.6,dot(th.rgb,vec3(.3333)))), y2=dot(q,vec3(.2126,.7152,.0722)); q*=mix(1.,min(1.,(.36+(y2-.36)*.22)/max(y2,.001)),dk); }
     q=mix(q,mix(th.rgb*1.12+.012,tint,own*min(1.,amt*1.5)),uFlat);
-    if(uPicA>.004&&nr==uPicN){ vec2 u=(p-uPic.xy)/uPic.zw; q=mix(q,texture(pic,clamp(u,0.,1.)).rgb,uPicA); }
+    if(uPicA>.004&&nr==uPicN){ vec2 u=(p-uPic.xy)/uPic.zw; q=mix(q,mix(texture(pic,clamp(u,0.,1.)).rgb,texture(bare,clamp(u,0.,1.)).rgb,uPicB),uPicA); }
     float eg=mix(m.z,1.,own)*(1.-.72*uFlat)*(nr==uPicN?1.-uPicA:1.), lg=1.-smoothstep(.55,.8,dot(mix(th.rgb,tint,own),vec3(.3333))); q+=(1.-q)*.05*lg*eg*exp(-inside*.045)*(1.+max(0.,-n.y)); vec2 L=normalize(vec2(-.55,-.83)+uLight*.55); float ld=dot(n,L);
     q*=1.+f*(.05+.07*max(0.,-n.y)-.09*max(0.,n.y))*eg;
     // the edge itself: one hairline, lit from the upper left
@@ -72,7 +72,7 @@ function create(cv, images) {
   const fbo = () => { const t = gl.createTexture(), f = gl.createFramebuffer(); return { t, f, size(w, h) { this.w = w; this.h = h; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); par(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); } }; };
   const F = fbo(), H1 = fbo(), H2 = fbo(), bind = (i, t, p, n) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(p.u(n), i); };
   const into = (f, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); }, tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3), sky = tex(images.wall), ratio = images.wall.width / images.wall.height;
-  let pic = tex(new ImageData(1, 1)), drawn = false; const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  let pic = tex(new ImageData(1, 1)), bare = tex(new ImageData(1, 1)), last = ''; const dbg = gl.getExtension('WEBGL_debug_renderer_info');
   // the still of the desk in the size of the screen, and its frosted copy: once, not in every frame
   function frost(w, h) {
     const k = Math.min(1, 1920 / w); F.size(Math.round(w * k), Math.round(h * k)); const q = [Math.max(8, F.w >> 2), Math.max(8, F.h >> 2)]; H1.size(...q); H2.size(...q); gl.disable(gl.SCISSOR_TEST);
@@ -81,18 +81,22 @@ function create(cv, images) {
   }
   return {
     gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '',
-    resize(w, h) { if (cv.width === w && cv.height === h) return; cv.width = w; cv.height = h; frost(w, h); drawn = false; },
-    picture(im) { gl.deleteTexture(pic); pic = tex(im); },
+    resize(w, h) { if (cv.width === w && cv.height === h) return; cv.width = w; cv.height = h; frost(w, h); last = ''; },
+    picture(im, empty) { gl.deleteTexture(pic); gl.deleteTexture(bare); pic = tex(im); bare = tex(empty); last = ''; },
     draw(s) {
-      const k = cv.width / s.W; into(null, cv.width, cv.height);
-      // nothing but the dimming lies outside the drops, and that needs one full picture only while it changes
-      gl.disable(gl.SCISSOR_TEST); const full = s.full || !drawn || s.n === 0;
+      const k = cv.width / s.W, u = (n, v) => v.length ? gl['uniform' + v.length + 'fv'](C.u(n), v) : gl.uniform1f(C.u(n), v);
+      // a picture that did not change is not drawn again
+      let sum = ''; for (const n in s) if (n !== 'Tg') sum += (s[n].length ? Array.prototype.map.call(s[n].length > 30 ? s[n].subarray(0, s[n].length / MAX * s.n || 32) : s[n], v => v.toFixed(2)) : s[n]) + '|'; let wob = false; for (let i = 0; i < s.n; i++) if (s.parm[i * 4 + 2] > .02) wob = true;
+      if (sum === last && !wob) return; last = sum;
+      // only the places of the drops are worked on, not the whole screen
+      const parts = [], add = (x, y, w, h) => { let b = [x - w - 64, y - h - 64, x + w + 64, y + h + 80]; for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; if (q[0] < b[2] && b[0] < q[2] && q[1] < b[3] && b[1] < q[3]) { b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; parts.splice(i, 1); i = parts.length; } } parts.push(b); };
+      for (let i = 0; i < s.n; i++) add(...s.box.subarray(i * 4, i * 4 + 4)); for (let i = 0; i < s.m; i++) add(...s.hole.subarray(i * 4, i * 4 + 4));
+      into(null, cv.width, cv.height); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (!parts.length) return;
       gl.useProgram(C.p); bind(0, F.t, C, 'bg'); bind(1, H2.t, C, 'bl'); bind(2, pic, C, 'pic');
-      gl.uniform2f(C.u('uRes'), s.W, s.H); gl.uniform1f(C.u('uTg'), s.Tg); gl.uniform1f(C.u('uFlat'), s.flat); gl.uniform1f(C.u('uPixel'), 1 / k); gl.uniform1i(C.u('uN'), s.n); gl.uniform1i(C.u('uM'), s.m);
-      if (s.n) { gl.uniform4fv(C.u('uBox'), s.box); gl.uniform4fv(C.u('uPar'), s.parm); gl.uniform4fv(C.u('uTint'), s.tint); gl.uniform1fv(C.u('uOwn'), s.own); gl.uniform1fv(C.u('uShow'), s.show); gl.uniform3fv(C.u('uFill'), s.fill); }
-      if (s.m) { gl.uniform4fv(C.u('uHole'), s.hole); gl.uniform4fv(C.u('uHoleP'), s.holeP); }
-      gl.uniform4fv(C.u('uThA'), s.thA); gl.uniform4fv(C.u('uThB'), s.thB); gl.uniform4fv(C.u('uMA'), s.mA); gl.uniform4fv(C.u('uMB'), s.mB);
-      gl.uniform3fv(C.u('uAcc'), s.acc); gl.uniform2fv(C.u('uLight'), s.light); gl.uniform1f(C.u('uDim'), s.dim); gl.uniform4fv(C.u('uPic'), s.pic); gl.uniform1f(C.u('uPicA'), s.picA); gl.uniform1i(C.u('uPicN'), s.picN); tri(); drawn = full;
+      gl.uniform2f(C.u('uRes'), s.W, s.H); u('uPixel', 1 / k); gl.uniform1i(C.u('uN'), s.n); gl.uniform1i(C.u('uM'), s.m); gl.uniform1i(C.u('uPicN'), s.picN); u('uPicA', s.picA); u('uPicB', s.picB); bind(3, bare, C, 'bare'); u('uPic', s.pic); u('uTg', s.Tg); u('uFlat', s.flat);
+      gl.uniform4fv(C.u('uBox'), s.box); gl.uniform4fv(C.u('uPar'), s.parm); gl.uniform4fv(C.u('uTint'), s.tint); gl.uniform1fv(C.u('uOwn'), s.own); gl.uniform1fv(C.u('uShow'), s.show); gl.uniform3fv(C.u('uFill'), s.fill); gl.uniform4fv(C.u('uHole'), s.hole); gl.uniform4fv(C.u('uHoleP'), s.holeP);
+      u('uThA', s.thA); u('uThB', s.thB); u('uMA', s.mA); u('uMB', s.mB); u('uAcc', s.acc); u('uLight', s.light);
+      gl.enable(gl.SCISSOR_TEST); for (const q of parts) { const x = Math.max(0, Math.floor(q[0] * k)), y = Math.max(0, Math.floor((s.H - q[3]) * k)); gl.scissor(x, y, Math.max(0, Math.ceil(q[2] * k) - x), Math.max(0, Math.ceil((s.H - q[1]) * k) - y)); tri(); }
     }
   };
 }

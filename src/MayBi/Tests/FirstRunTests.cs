@@ -32,7 +32,7 @@ internal static class FirstRunTests
             Assert(s.UiAccent == "#FFA97B" && s.MayFinderLayout == MayFinderLayout.Capsules && !s.HotCornersEnabled && !s.FloatingNoteEnabled && !s.MayStageEnabled, "The look or the desk is not as chosen.");
             Assert(s.StartMenuWinKey && s.ReplaceSystemVolumeKeys && !s.NativeRunDialogEnabled && !s.DesktopContextMenuEnabled && !s.ExternalNotificationPopup, "Windows is not as chosen.");
             Assert(s.DesktopEffect == "None" && s.UiLanguage == "ru" && s.WindowsTaskbarHotkeyKey == "K", "Something the setup did not ask about was changed.");
-            Assert(Apply(plain.Replace("\"dock\":true", "\"dock\":false")) is { MayDockEnabled: false, WindowsTaskbarHideEnabled: false }, "Without the dock the taskbar must stay.");
+            Assert(Apply(plain.Replace("\"dock\":true", "\"dock\":false")) is { MayDockEnabled: false, WindowsTaskbarHideEnabled: false, StartMenuEnabled: false }, "Without the dock the taskbar and its own Start must stay.");
         });
         test("Every finder, place of Start and hot corner of the quick setup has its setting", () =>
         {
