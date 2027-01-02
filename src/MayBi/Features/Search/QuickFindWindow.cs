@@ -218,7 +218,7 @@ internal sealed class QuickFindWindow:StableWindow
                 string chosen=id;var chip=Chip(Localization.Text(id),filter==id,()=>{filter=chosen;Render();field.Focus();},palette);
                 AutomationProperties.SetAutomationId(chip,"quick-find-"+id);AutomationProperties.SetItemStatus(chip,filter==id?Localization.Text("Selected"):"");chips.Children.Add(chip);
             }
-            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,app.Settings.StartSearchEverything&&filesFor==text?files:[],Clips);
+            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,app.Settings.StartSearchEverything&&filesFor==text?files:[],Clips,diagnostic?null:most=>WindowsSettingsSearch.Find(text,most));
             foreach(var group in groups){Heading(group.Title);foreach(var row in group.Rows)Add(row,text);}
             if(filter==QuickFind.Files&&groups.Length==0&&(!app.Settings.StartSearchEverything||filesNote.Length>0))Note(app.Settings.StartSearchEverything?Localization.Text(filesNote):Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));
             else if(groups.Length==0)Note(Localization.Text("Nothing here. Look in “All”¦find"));
@@ -252,6 +252,7 @@ internal sealed class QuickFindWindow:StableWindow
         {
             FindKind.Window=>StartCards.AppTile(((DockWindow)row.Target!).Shortcut,30,!diagnostic,palette),
             FindKind.App=>StartCards.AppTile((Shortcut)row.Target!,30,!diagnostic,palette),
+            FindKind.WindowsSetting=>StartCards.AppTile(((WindowsSetting)row.Target!).Face,30,!diagnostic,palette),
             FindKind.File=>CornerStartWindow.SearchFileTile((string)row.Target!,30,!diagnostic,palette),
             FindKind.Clip=>StartCards.Tile("clipboard",StartCards.Gradient("#5FC0A8","#2B8A74"),30),
             FindKind.Ask=>StartCards.Tile("messages",StartCards.Gradient("#A08BFF","#6A4FD8"),30),
@@ -351,6 +352,7 @@ internal sealed class QuickFindWindow:StableWindow
                     case FindKind.Clip:await Paste((ClipItem)row.Target!,home);break;
                     case FindKind.File:await app.Open(new(){Name=row.Name,Target=(string)row.Target!});break;
                     case FindKind.Setting:var found=(SettingsSearchItem)row.Target!;app.ShowSettings(found.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(found);break;
+                    case FindKind.WindowsSetting:await app.Launch(((WindowsSetting)row.Target!).Open);break;
                     case FindKind.Tool:if((string)row.Target! is "notifications")app.OpenNotifications();else app.OpenStartFeature((string)row.Target!);break;
                     default:await app.Launch(()=>StartWebSearch.Open(app.Settings,row.Name));break;
                 }

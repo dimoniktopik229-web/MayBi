@@ -155,7 +155,8 @@ internal sealed partial class CornerStartWindow
         foreach(var saved in pinned[leading..])PinnedRow(saved);
         if(paths.Length>0)Heading("Files");
         AppendFileSearchResults(paths);
-        var settings=StartUniversalSearch.Settings(matcher);
+        var settings=StartUniversalSearch.Settings(matcher);var windows=diagnostic?[]:WindowsSettingsSearch.Find(query,3);
+        bool windowsLead=WindowsSettingsSearch.Lead(windows,query,settings,matcher);if(windowsLead)WindowsRows();
         if(settings.Length>0)Heading("MayBi settings");
         foreach(var item in settings)
         {
@@ -163,6 +164,7 @@ internal sealed partial class CornerStartWindow
             entries.Children.Add(SearchResult(Localization.Text(item.Title),SettingsWindow.SearchResultPath(item).Replace("  /  "," › "),StartCards.Tile("settings",SettingTile,SearchTile),
                 ()=>{app.ShowSettings(result.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(result);},"settings:"+item.Title));SearchExtraCount++;
         }
+        if(!windowsLead)WindowsRows();
         var commands=StartUniversalSearch.Actions(matcher,tools.Select(tool=>tool.Name));
         if(tools.Length+commands.Length>0)Heading("MayBi tools");
         foreach(var tool in tools)
@@ -172,6 +174,14 @@ internal sealed partial class CornerStartWindow
             var target=command;
             string icon=MayBiTools.Entries.FirstOrDefault(tool=>tool.Id==command.Id).Icon??command.Id switch{"files"=>"folder","timer" or "focus"=>"timer","notifications"=>"remind",_=>"grid"};
             entries.Children.Add(SearchResult(Localization.Text(command.Title),Localization.Text("Open MayBi tool"),ToolTile(icon),()=>{if(target.Id=="notifications")app.OpenNotifications();else app.OpenStartFeature(target.Id);},"action:"+command.Id));SearchExtraCount++;
+        }
+        void WindowsRows()
+        {
+            if(windows.Length>0)Heading("Windows settings");
+            foreach(var item in windows)
+            {
+                entries.Children.Add(SearchResult(item.Title,Localization.Text(item.Place),StartCards.AppTile(item.Face,SearchTile,!diagnostic||diagnosticIcons,palette),()=>app.Launch(item.Open),"windows:"+item.Target));SearchExtraCount++;
+            }
         }
         void PinnedRow(Shortcut saved)
         {

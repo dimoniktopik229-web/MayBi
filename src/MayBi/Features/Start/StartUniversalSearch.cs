@@ -38,7 +38,7 @@ internal static class StartUniversalSearch
      new("tools-pc-health","PC status","диагностика компьютер процессор память диск pc status diagnostics")];
     internal static bool Match(string text,string query)=>new StartSearchQuery(query).Match(text);
     internal static int TitleRank(string title,string query)=>new StartSearchQuery(query).TitleRank(title);
-    private static int LocalizedTitleRank(string title,StartSearchQuery query)=>Math.Max(query.TitleRank(title),query.TitleRank(Localization.Text(title)));
+    internal static int LocalizedTitleRank(string title,StartSearchQuery query)=>Math.Max(query.TitleRank(title),query.TitleRank(Localization.Text(title)));
     // The raw index contains only static category/control descriptors. Localized
     // captions are still resolved per match, never cached across language changes.
     private static readonly Lazy<SettingsSearchItem[]> SettingsIndex=new(SettingsWindow.BuildSettingsSearchIndex);
@@ -53,7 +53,7 @@ internal static class StartUniversalSearch
             .DistinctBy(item=>item.Title).Take(5).ToArray();
     }
     /// <summary>Gets the list of settings ready before the first letter.</summary>
-    internal static void Warm()=>Settings(new StartSearchQuery("-"));
+    internal static void Warm(){Settings(new StartSearchQuery("-"));WindowsSettingsSearch.Warm();}
     internal static StartMayBiCommand[] Actions(string query,IEnumerable<string>? visibleToolTitles=null)=>Actions(new StartSearchQuery(query),visibleToolTitles);
     internal static StartMayBiCommand[] Actions(StartSearchQuery query,IEnumerable<string>? visibleToolTitles=null)
     {
