@@ -28,8 +28,8 @@ internal static class MayFinderStripDiagnostics
                 s.MayFinderLayout=layout;finder.DiagnosticStripCovered=false;await Apply();
                 check(layout+": both sides stand at the screen edges and meet at the middle of the island",Meets(finder,island));
                 check(layout+": the items stay clear of the island and of each other",Clear(finder,island));
-                Scene("dark",new(.2,.03),0);
-                foreach(var (name,behind) in new[]{("light",new StripBackdrop(.82,.04)),("motley",new StripBackdrop(.5,.2))})
+                MayFinderLayout.Edit(s).Transparency=0;await Apply();Scene("dark",new(.2,.03),0);
+                foreach(var (name,behind) in new[]{("light",new StripBackdrop(.82,.04)),("motley",new StripBackdrop(.5,.2)),("night",new StripBackdrop(.2,.03))})
                     foreach(int clear in new[]{60,100})
                     {
                         MayFinderLayout.Edit(s).Transparency=clear;finder.DiagnosticBehind=behind;await Apply();Scene(name,behind,clear);
