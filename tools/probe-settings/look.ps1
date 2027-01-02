@@ -1,8 +1,16 @@
-
-$f=Get-ChildItem "$env:windir\ImmersiveControlPanel\Settings" -Filter 'AllSystemSettings*.xml' | Select-Object -First 1
-[xml]$x=[IO.File]::ReadAllText($f.FullName)
-$all=$x.DocumentElement.ChildNodes
-"KINDS"; $all | ForEach-Object { ($_.SelectNodes('.//*[not(*)]') | ForEach-Object { $n=$_; $path=''; while($n -and $n.Name -ne 'SearchableContent'){ $path='/'+$n.Name+$path; $n=$n.ParentNode }; $path } | Sort-Object -Unique) -join ' ' } | Group-Object | Sort-Object Count -Descending | Select-Object -First 30 | ForEach-Object { "$($_.Count) $($_.Name)" }
-"CLASSIC"; $all | Where-Object { $_.Filename -like 'Classic*' } | Select-Object -First 400 | Where-Object { $_.OuterXml -match 'DeepLink' } | Select-Object -First 14 | ForEach-Object { $_.OuterXml }
-"LINKS"; $all | ForEach-Object { $_.SelectNodes('.//DeepLink') } | ForEach-Object { $_.InnerText } | Sort-Object -Unique | Select-Object -First 200
-"NOPOLICY"; $all | Where-Object { -not $_.SelectSingleNode('.//PolicyIds') -and $_.Filename -notlike 'Classic*' } | Select-Object -First 3 | ForEach-Object { $_.OuterXml }
+Add-Type -TypeDefinition @'
+using System;using System.Text;using System.Linq;using System.Xml;using System.IO;using System.Collections.Generic;using System.Runtime.InteropServices;
+public static class Look{
+ [DllImport("shlwapi.dll",CharSet=CharSet.Unicode)]static extern int SHLoadIndirectString(string s,StringBuilder o,int n,IntPtr r);
+ static string One(string s){if(string.IsNullOrEmpty(s))return "";var b=new StringBuilder(4096);int h=SHLoadIndirectString(s,b,b.Capacity,IntPtr.Zero);return h==0?b.ToString():"";}
+ static string Get(string s){if(s.StartsWith("@@"))return string.Join(";",s.Split(new[]{'@'},StringSplitOptions.RemoveEmptyEntries).Select(p=>One("@"+p)));return One(s);}
+ static string T(XmlElement e,string p){var n=e.SelectSingleNode(p);return n==null?"":n.InnerText;}
+ public static void Run(){
+  var f=Directory.GetFiles(Environment.ExpandEnvironmentVariables(@"%windir%\ImmersiveControlPanel\Settings"),"AllSystemSettings*.xml")[0];
+  var x=new XmlDocument();x.Load(f);
+  foreach(XmlElement e in x.DocumentElement.ChildNodes.OfType<XmlElement>())
+   Console.WriteLine("D\t"+string.Join("\t",new[]{T(e,"Filename"),T(e,".//PageID"),T(e,".//GroupID"),T(e,".//SettingID"),T(e,".//PolicyIds"),T(e,".//HostID"),T(e,".//Condition"),T(e,".//DeepLink"),Get(T(e,".//Description")),Get(T(e,".//HighKeywords"))+";"+Get(T(e,".//Keywords"))}.Select(v=>v.Replace("\t"," ").Replace("\n"," ").Replace("\r",""))));
+ }}
+'@ -ReferencedAssemblies System.Xml,System.Core
+[Console]::OutputEncoding=[Text.Encoding]::UTF8
+[Look]::Run()
