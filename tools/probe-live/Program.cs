@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -224,6 +224,23 @@ static class Program
         foreach (string folder in new[] { Path.GetTempPath(), @"C:\Windows\Temp", @"C:\Windows\SystemTemp", @"C:\Temp", "." })
             try { foreach (string f in Directory.GetFiles(folder, "MayBi*.log")) { Say("file " + f); if (f.Contains("click")) foreach (string l in File.ReadAllLines(f)) Say("click " + l); } } catch (Exception ex) { Say(folder + " " + ex.Message); }
         string errors = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MayBi", "errors.log"); if (File.Exists(errors)) foreach (string l in File.ReadLines(errors).Take(12)) Say("error " + l);
+    }
+    // The same with everything open: whole windows are looked through, and the buttons that lose presses are named.
+    static void Open()
+    {
+        foreach (string name in new[] { "", "Пуск MayBi", "Поиск", "Библиотека приложений", "Язык клавиатуры", "Системный трей", "Уведомления", "Центр управления", "Открытый или закрытый остров" })
+        {
+            if (name.Length > 0) { Click(Tile(name)); Thread.Sleep(1800); } int seen = 0, bad = 0;
+            foreach (var w in Mine()) foreach (AutomationElement e in w.FindAll(TreeScope.Descendants, new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Slider))))
+                try
+                {
+                    var r = e.Current.BoundingRectangle; if (r.IsEmpty || r.Width < 8 || r.Height < 8 || e.Current.IsOffscreen) continue; int lost = 0; seen++;
+                    for (int i = 1; i < 8; i++) for (int k = 1; k < 8; k++) { var h = WindowFromPoint(new System.Drawing.Point((int)(r.X + r.Width * i / 8), (int)(r.Y + r.Height * k / 8))); if (Title(h).Contains("backdrop")) lost++; }
+                    if (lost > 0) { bad++; Say($"    loses {lost} of 49: '{e.Current.Name}' {r.X:0},{r.Y:0} {r.Width:0}x{r.Height:0}"); }
+                }
+                catch (ElementNotAvailableException) { }
+            Say($"open '{name}': {bad} of {seen} buttons lose presses"); if (name.Length > 0) { Key(0x1B); Thread.Sleep(200); Key(0x1B); Thread.Sleep(300); Move(40, 560); Press("left"); Release("left"); Thread.Sleep(900); }
+        }
     }
     // Start from its own corner: pressed while a program is in front, typed into at once, left with Esc.
     static void Corner()
