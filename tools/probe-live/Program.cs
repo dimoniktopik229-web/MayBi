@@ -229,11 +229,11 @@ static class Program
     static void Corner()
     {
         if (Notes().Count == 0) { Process.Start("notepad.exe"); Until(() => Notes().Count > 0, 9000); Thread.Sleep(900); }
-        var note = Notes()[0]; var corner = Find(c => c.ControlType == ControlType.Button && c.Name.Contains("Пуск") && c.BoundingRectangle.X < 300 && c.BoundingRectangle.Y > 400); if (corner == null) { Say("no corner"); return; }
-        var r = corner.Current.BoundingRectangle; Say($"corner '{corner.Current.Name}' {r}");
+        var note = Notes()[0]; (int X, int Y)[] places = [(995, 692), (985, 690), (1008, 704), (1021, 717)];
+        for (int x = 960; x < 1024; x += 9) Say($"    row {x}: " + string.Concat(Enumerable.Range(0, 8).Select(k => { var h = WindowFromPoint(new System.Drawing.Point(x, 654 + k * 9)); GetWindowThreadProcessId(h, out int pid); return pid != app.Id ? "." : Title(h).Contains("backdrop") ? "b" : "S"; })));
         for (int i = 0; i < 4; i++)
         {
-            ShowWindow(note, 9); SetForegroundWindow(note); Thread.Sleep(600); Move(i % 2 == 0 ? r.X + r.Width / 2 : r.X + 4, i % 2 == 0 ? r.Y + r.Height / 2 : r.Bottom - 3); Thread.Sleep(i < 2 ? 20 : 500); Say("under " + Under()); var clock = Stopwatch.StartNew(); Press("left"); Thread.Sleep(30); Release("left");
+            ShowWindow(note, 9); SetForegroundWindow(note); Thread.Sleep(600); Move(places[i].X, places[i].Y); Thread.Sleep(20); Say("under " + Under()); var clock = Stopwatch.StartNew(); Press("left"); Thread.Sleep(30); Release("left");
             Type("note", 25); Thread.Sleep(900); var box = Mine().SelectMany(w => w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)).Cast<AutomationElement>()).Select(e => e.TryGetCurrentPattern(ValuePattern.Pattern, out object v) ? ((ValuePattern)v).Current.Value : "").Where(t => t.Length > 0);
             Say($"pressed and typed 'note' at once: the box holds '{string.Join("|", box)}', front {Who()}"); Shot("32-corner-" + i);
             Key(0x1B); Thread.Sleep(150); Key(0x1B); double back = Until(() => GetForegroundWindow() == note, 1500); Say($"    Esc: the program is back after {back} ms, front {Who()}"); Move(500, 300); Thread.Sleep(900);
