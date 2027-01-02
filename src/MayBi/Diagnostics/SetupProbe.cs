@@ -121,7 +121,7 @@ internal static class SetupProbe
     {
         Capture("hello");
         // The look is checked with all of its glass, whatever this machine is advised.
-        await scene.Core.ExecuteScriptAsync("QS.S.speed=0");
+        await scene.Core.ExecuteScriptAsync("QS.setSpeed(0)");
         // The taskbar melts into the dock: several pictures on the way.
         var melt = Film("melt", 30); await scene.Core.ExecuteScriptAsync("QS.act('begin','p0')"); await melt;
         await Task.Delay(3500);
