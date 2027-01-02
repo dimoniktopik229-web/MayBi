@@ -137,7 +137,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         // The dock may have moved or grown since the last time.
         bool dock=FromDock;if(dock){MeasureViewport();Paint();}
         app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps){installedApps=SharedAppCatalog.Current.Known??installedApps;SharedAppCatalog.Current.Warm();}app.PetEvent(PetCue.Menu);
-        previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
+        previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;ProbeTrace.Add($"start opens, own {hwnd:X}, previous {previousWindow:X}");
         RefreshGreeting();if(search.Text.Length>0)search.Clear();FinishResults();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         // The first letters may come before the pane has finished growing, so the field waits for them from the start.
@@ -149,6 +149,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal void Collapse()=>Collapse(true);
     private void Collapse(bool restoreFocus)
     {
+        ProbeTrace.Add($"start collapse {restoreFocus} opened {opened} previous {previousWindow:X}");
         if(!opened)return;app.MayFinder?.HideStartPanel();HidePower(true);CancelSearchRequest();companionRequested=false;opened=false;UpdateSparkPose();phonePresence?.SetInteractive(false);SyncCompanion();outside?.Dispose();outside=null;content.IsHitTestVisible=false;
         if(searchPathMenu is {IsOpen:true} menu)menu.IsOpen=false;
         if(startBackgroundMenu!=null)startBackgroundMenu.IsOpen=false;

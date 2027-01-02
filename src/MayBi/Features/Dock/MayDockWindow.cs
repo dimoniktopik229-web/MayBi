@@ -607,6 +607,7 @@ internal sealed partial class MayDockWindow:DockSurface
     internal bool CaptureMouseActivation(IntPtr handle,IntPtr messageInfo)
     {
         pendingMouseActivation=null;frontBeforePress=default;
+        {bool got=Native.GetCursorPos(out var at);var seen=InputHitTest(PointFromScreen(new Point(at.X,at.Y)));ProbeTrace.Add($"activate info {messageInfo:X} cursor {got} {at.X},{at.Y} hit {seen?.GetType().Name}");}
         if(((messageInfo.ToInt64()>>16)&0xffff) is not (0x201 or 0x203)||!Native.GetCursorPos(out var pointer))return false;
 
         var hit=InputHitTest(PointFromScreen(new Point(pointer.X,pointer.Y))) as DependencyObject;
@@ -661,14 +662,14 @@ internal sealed partial class MayDockWindow:DockSurface
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
-            heldPress=beginPress?.Invoke(this);
+            ProbeTrace.Add($"down {Tag} begin {beginPress!=null}");heldPress=beginPress?.Invoke(this);
             preventMouseFocus=heldPress is {} press&&KeepsForeground(press.Foreground);
             try{base.OnMouseLeftButtonDown(e);}
-            finally{preventMouseFocus=false;}
+            finally{preventMouseFocus=false;ProbeTrace.Add($"down done, held {heldPress}");}
         }
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
-            ClickPress=heldPress;heldPress=null;
+            ProbeTrace.Add("up");ClickPress=heldPress;heldPress=null;
             try{base.OnMouseLeftButtonUp(e);}
             finally{ClickPress=null;}
         }

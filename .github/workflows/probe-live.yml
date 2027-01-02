@@ -23,6 +23,14 @@ jobs:
         run: |
           Set-Content "$env:USERPROFILE\Documents\maybi probe report.txt" 'hello'; New-Item -ItemType Directory "$env:USERPROFILE\Documents\Old maybi probes" | Out-Null
           if ((Get-Content tools/probe-live/steps.txt) -match 'seek') { Set-Service WSearch -StartupType Manual; Start-Service WSearch }
+      - name: Take the code of this branch instead
+        shell: pwsh
+        run: |
+          if (Test-Path tools/probe-live/source.txt) {
+            dotnet publish src/MayBi/MayBi.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o "$env:RUNNER_TEMP/own" --nologo -v q
+            if ($LASTEXITCODE -ne 0) { throw "publish failed" }
+            $old = (Get-ChildItem "$env:RUNNER_TEMP/maybi" -Recurse -Filter MayBi.exe)[0]; Copy-Item "$env:RUNNER_TEMP/own/MayBi.exe" $old.FullName -Force
+          }
       - shell: pwsh
         run: dotnet run --project tools/probe-live/probe-live.csproj -c Release -- "$env:RUNNER_TEMP/maybi"
       - if: always()

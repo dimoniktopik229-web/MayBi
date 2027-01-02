@@ -73,7 +73,7 @@ internal sealed partial class MayDockLibraryWindow
     private readonly IntPtr openedOver = Native.GetForegroundWindow();
     private bool leaving;
     internal void LeaveToPrevious() => leaving = IsActive && !coordinator.Fixture;
-    private void ReturnFocus() { if (leaving && Native.IsWindowVisible(openedOver)) RunKeyHook.BringForward(openedOver); }
+    private void ReturnFocus() { ProbeTrace.Add($"library closed, leaving {leaving}, opened over {openedOver:X}"); if (leaving && Native.IsWindowVisible(openedOver)) RunKeyHook.BringForward(openedOver); }
 
     private void CloseWithLibraryMotion()
     {

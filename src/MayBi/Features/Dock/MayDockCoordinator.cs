@@ -628,6 +628,7 @@ internal abstract class DockSurface:StableWindow
     }
     private IntPtr MouseActivation(IntPtr window,int message,IntPtr wparam,IntPtr lparam,ref bool handled)
     {
+        if(this is MayDockWindow&&message is 0x21 or 0x6 or 0x1c or 0x7 or 0x8)ProbeTrace.Add($"dock message {message:X} {wparam:X} {lparam:X}");
         if(message==0x21) // WM_MOUSEACTIVATE precedes WPF mouse/button handling.
         {
             if(this is MayStageWindow stage)
