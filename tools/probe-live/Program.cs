@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -224,6 +224,20 @@ static class Program
         foreach (string folder in new[] { Path.GetTempPath(), @"C:\Windows\Temp", @"C:\Windows\SystemTemp", @"C:\Temp", "." })
             try { foreach (string f in Directory.GetFiles(folder, "MayBi*.log")) { Say("file " + f); if (f.Contains("click")) foreach (string l in File.ReadAllLines(f)) Say("click " + l); } } catch (Exception ex) { Say(folder + " " + ex.Message); }
         string errors = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MayBi", "errors.log"); if (File.Exists(errors)) foreach (string l in File.ReadLines(errors).Take(12)) Say("error " + l);
+    }
+    // Start from its own corner: pressed while a program is in front, typed into at once, left with Esc.
+    static void Corner()
+    {
+        if (Notes().Count == 0) { Process.Start("notepad.exe"); Until(() => Notes().Count > 0, 9000); Thread.Sleep(900); }
+        var note = Notes()[0]; var corner = Find(c => c.ControlType == ControlType.Button && c.Name.Contains("Пуск") && c.BoundingRectangle.X < 300 && c.BoundingRectangle.Y > 400); if (corner == null) { Say("no corner"); return; }
+        var r = corner.Current.BoundingRectangle; Say($"corner '{corner.Current.Name}' {r}");
+        for (int i = 0; i < 4; i++)
+        {
+            ShowWindow(note, 9); SetForegroundWindow(note); Thread.Sleep(600); Move(i % 2 == 0 ? r.X + r.Width / 2 : r.X + 4, i % 2 == 0 ? r.Y + r.Height / 2 : r.Bottom - 3); Thread.Sleep(i < 2 ? 20 : 500); Say("under " + Under()); var clock = Stopwatch.StartNew(); Press("left"); Thread.Sleep(30); Release("left");
+            Type("note", 25); Thread.Sleep(900); var box = Mine().SelectMany(w => w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)).Cast<AutomationElement>()).Select(e => e.TryGetCurrentPattern(ValuePattern.Pattern, out object v) ? ((ValuePattern)v).Current.Value : "").Where(t => t.Length > 0);
+            Say($"pressed and typed 'note' at once: the box holds '{string.Join("|", box)}', front {Who()}"); Shot("32-corner-" + i);
+            Key(0x1B); Thread.Sleep(150); Key(0x1B); double back = Until(() => GetForegroundWindow() == note, 1500); Say($"    Esc: the program is back after {back} ms, front {Who()}"); Move(500, 300); Thread.Sleep(900);
+        }
     }
     // Every button of MayBi has to catch the mouse over its whole face, also while its panel is faded or fully clear.
     static void Holes()
