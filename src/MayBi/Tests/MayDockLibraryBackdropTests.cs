@@ -44,6 +44,12 @@ internal static class MayDockLibraryBackdropTests
             Require(MayDockLibraryWallpaper.ImageBounds("Span",wide,monitor,desktop)==new Rect(-1920,0,3840,1080));
             Require(MayDockLibraryWallpaper.ImageBounds("Span",wide,new(-1920,0,1920,1080),new(-1920,0,3840,1080))==new Rect(0,0,3840,1080));
         });
+        test("Several panels may ask Windows for the wallpaper at the same moment",()=>
+        {
+            // Windows gives every caller the same object; one that let it go for good took it away from the others.
+            var screen=System.Windows.Forms.Screen.PrimaryScreen;if(screen==null)return;
+            Parallel.For(0,1200,new ParallelOptions{MaxDegreeOfParallelism=8},_=>MayDockLibraryWallpaper.Read(screen));
+        });
         test("Library wallpaper composes an image directly without desktop windows or icons",()=>
         {
             // Pure in-memory source: nothing is read from the user's desktop.
