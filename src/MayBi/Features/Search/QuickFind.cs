@@ -40,7 +40,7 @@ internal static class QuickFind
     private static readonly string[] questions="как что где почему зачем когда кто сколько какой какая какие how what where why when who which can".Split(' ');
     internal static bool Question(string text)=>text.Contains('?')||text.Trim().Split(' ') is {Length:>1} words&&questions.Contains(words[0].ToLowerInvariant());
 
-    internal static FindGroup[] Find(string text,string filter,Settings settings,IReadOnlyList<DockWindow> windows,IReadOnlyList<InstalledApp> installed,IReadOnlyList<string> files,IReadOnlyList<ClipItem>? clips=null,Func<int,WindowsSetting[]>? windowsSettings=null)
+    internal static FindGroup[] Find(string text,string filter,Settings settings,IReadOnlyList<DockWindow> windows,IReadOnlyList<InstalledApp> installed,IReadOnlyList<string> files,IReadOnlyList<ClipItem>? clips=null,Func<int,WindowsSetting[]>? windowsSettings=null,Func<string,string?>? where=null)
     {
         text=text.Trim();if(text.Length==0)return [];
         var query=new StartSearchQuery(text);bool all=filter==All;int most=all?Few:Many;var groups=new List<FindGroup>();
@@ -56,7 +56,7 @@ internal static class QuickFind
         var open=windows.Where(w=>query.Match(w.Name+" "+w.Title)).OrderByDescending(w=>query.TitleRank(w.Name)).ToArray();
         var several=open.GroupBy(w=>w.Name,StringComparer.CurrentCultureIgnoreCase).Where(g=>g.Skip(1).Any()).Select(g=>g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         var opened=open.Where(w=>query.Match(w.Name)).Select(w=>w.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-        var apps=!settings.StartSearchApps?[]:StartAppSearch.Match(installed,query,settings.StartPreferredAppVariants,settings).Where(a=>!opened.Contains(a.Name));
+        var apps=!settings.StartSearchApps?[]:StartAppSearch.Match(installed,query,settings.StartPreferredAppVariants,settings,where).Where(a=>!opened.Contains(a.Name));
         Put("Programs",Apps,open.Select(w=>new FindRow(FindKind.Window,w.Name,several.Contains(w.Name)||!opened.Contains(w.Name)?w.Title:Localization.Text("Open, go to the window¦find"),w))
             .Concat(apps.Select(a=>new FindRow(FindKind.App,a.Name,Localization.Text("Application"),a.ToShortcut()))));
         Put("Files",Files,files.Select(path=>new FindRow(FindKind.File,System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(path)) is {Length:>0} name?name:path,CornerStartWindow.ShortPlace(path),path)));

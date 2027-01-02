@@ -65,7 +65,8 @@ internal static partial class WindowsSettingsSearch
         =>Named(settings,text,most) is {Length:>0} found?found:Named(settings,MayDockLibrarySearch.SwapLayout(text),most);
     private static WindowsSetting[] Named(IReadOnlyList<WindowsSetting> settings,string text,int most)
     {
-        text=Plain(text.Trim());var words=Words(text);if(text.Length<2||words.Length==0)return [];
+        // A sum or a path only looks like words.
+        text=Plain(text.Trim());var words=Words(text);if(text.Length<2||words.Length==0||!text.Any(char.IsLetter)||text.IndexOfAny(['\\','%'])>=0)return [];
         // Several settings stand on one page; the best of them is enough to get there.
         return settings.Select(setting=>(Setting:setting,Score:setting.Score(text,words))).Where(found=>found.Score>0)
             .OrderByDescending(found=>found.Score).ThenBy(found=>found.Setting.Title.Length)

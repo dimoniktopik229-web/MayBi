@@ -316,6 +316,28 @@ internal static class StartIntegrationTests
             var settings=new Settings();MayDockLibraryExtras.RecordLaunch(settings,apps[5].ToShortcut(),1);
             Assert(First("pain",settings)=="Painter"&&First("pain")=="Paint"&&First("paint",settings)=="Paint","The use of a program did not decide between equal matches only.");
         });
+        test("Start knows the programs of Windows by their files, whatever Windows calls them",()=>
+        {
+            InstalledApp[] apps=[new("Git CMD","C:/git.lnk"),new("Registry Editor","C:/Registry Editor.lnk"),new("Calculator","shell:calc","Calc_1!App"),new("Regular notes","C:/regular.lnk")];
+            InstalledApp[] Find(string text)=>StartAppSearch.Match(apps,new StartSearchQuery(text),where:file=>file is "cmd.exe" or "services.msc" or "main.cpl"?"C:/Windows/"+file:null);
+            Assert(Find("cmd")[0].Target=="C:/Windows/cmd.exe"&&Find("cmd")[1]==apps[0]&&Find("сьв")[0].Target=="C:/Windows/cmd.exe","«cmd» does not open the command line of Windows first.");
+            Assert(Find("regedit").SequenceEqual([apps[1]])&&Find("regedit.exe").SequenceEqual([apps[1]])&&Find("calc").SequenceEqual([apps[2]]),"A program of Windows stands twice or not under its own name.");
+            Assert(Find("reg")[0]==apps[1]&&Find("reg")[1]==apps[3]&&Find("rege").SequenceEqual([apps[1]]),"The name does not come before the file, or the beginning of a file is not enough.");
+            Assert(Find("services.msc")[0].Target=="C:/Windows/services.msc"&&Find("main.cpl").Length==1&&Find("main").Length==0&&Find("winver").Length==0,"A page is offered that was not written out, or a program that is not there.");
+            Assert(StartAppSearch.Match(apps,"regedit").Length==0,"Without Windows its programs are offered.");
+        });
+        test("A path written into Start is opened, not searched for",()=>
+        {
+            string root=Path.Combine(Path.GetTempPath(),"MayBi path "+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.Combine(root,"Films"));File.WriteAllText(Path.Combine(root,"film list.txt"),"");
+            try
+            {
+                string[] At(string text)=>StartFileSearch.Find(root,text,default).GetAwaiter().GetResult().Paths;
+                Assert(At(root)[0]==root&&At('"'+root+'"')[0]==root&&At(root+"\\").Length==3,"The folder is not first, or what is in it is missing.");
+                Assert(At(root+"\\fil").SequenceEqual([Path.Combine(root,"Films"),Path.Combine(root,"film list.txt")])&&At(root+"\\none").Length==0,"The path does not go on while it is typed.");
+                Assert(StartFileSearch.Place("%windir%")==Environment.GetFolderPath(Environment.SpecialFolder.Windows)&&StartFileSearch.Place("c:")==@"c:\"&&StartFileSearch.Place("report: 50%")==null&&StartFileSearch.Place("a/b")==null&&StartFileSearch.Place("%nothing%")==null,"A question is taken for a place, or a place for a question.");
+            }
+            finally{Directory.Delete(root,true);}
+        });
         test("Start search supports mixed whitespace and prioritizes title matches",()=>
         {
             Assert(StartUniversalSearch.Match("Notes for Work"," work\tNOTES  "),"Multi-word query did not match all title tokens.");

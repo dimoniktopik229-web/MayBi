@@ -103,6 +103,39 @@ internal sealed class RunSuggestions
         return names;
     }
 
+    // The programs of Windows that are called by this text: by the file, or by the name they have in English or in the language of MayBi.
+    // "Installed" adds the programs that gave Windows a short name of their own: «winword», «msedge».
+    internal static IEnumerable<(string File, string[] Names, bool ByFile, bool Exact)> Programs(string text, bool installed)
+    {
+        foreach (var (file, name, _) in known)
+        {
+            bool panel = file.EndsWith(".cpl", Ignore);
+            if (!panel && !file.EndsWith(".exe", Ignore) && !file.EndsWith(".msc", Ignore)) continue;
+            // «main.cpl» and the like are only meant when they are written out.
+            bool exact = file.Equals(text, Ignore) || !panel && Path.GetFileNameWithoutExtension(file).Equals(text, Ignore);
+            bool byFile = exact || !panel && text.Length >= 3 && file.StartsWith(text, Ignore);
+            string[] names = [Localization.Text(name), name];
+            if (byFile || text.Length >= 3 && names.Any(called => called.StartsWith(text, StringComparison.CurrentCultureIgnoreCase))) yield return (file, names, byFile, exact);
+        }
+        string own = text.EndsWith(".exe", Ignore) ? text : text + ".exe";
+        if (installed && Loaded?.Apps.TryGetValue(own, out string? title) == true && !known.Any(item => item.Text.Equals(own, Ignore))) yield return (own, [title], true, true);
+    }
+
+    /// <summary>Where a program called by its file stands, as Windows would look for it, or null.</summary>
+    internal static string? Where(string file)
+    {
+        string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        foreach (string folder in new[] { system, Environment.GetFolderPath(Environment.SpecialFolder.Windows), Path.Combine(system, @"WindowsPowerShell\v1.0"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps") })
+            if (Path.Combine(folder, file) is var path && File.Exists(path)) return path;
+        foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        {
+            using var app = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\" + file);
+            if (Environment.ExpandEnvironmentVariables(app?.GetValue(null) as string ?? "").Trim('"') is { Length: > 0 } path && File.Exists(path)) return path;
+        }
+        return null;
+    }
+
     // True when Windows can start the text as it is typed, so nothing may be offered in its place.
     internal static bool Complete(string input, IEnumerable<string> history, Catalog? loaded)
     {

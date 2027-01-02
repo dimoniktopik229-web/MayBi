@@ -29,15 +29,31 @@ internal static class StartAppSearch
     private static readonly Settings plain=new();
     // The library, Start and the search beside it judge a program alike: the beginning of a word comes before its middle, a program
     // opened often before one never used, and letters typed in the other keyboard layout or a file name find it too.
-    internal static InstalledApp[] Match(IEnumerable<InstalledApp> apps,StartSearchQuery query,IReadOnlyDictionary<string,string>? preferred=null,Settings? settings=null)
+    // "where" finds the file of a program of Windows; without it only the given programs are looked through.
+    internal static InstalledApp[] Match(IEnumerable<InstalledApp> apps,StartSearchQuery query,IReadOnlyDictionary<string,string>? preferred=null,Settings? settings=null,Func<string,string?>? where=null)
     {
         settings??=plain;string text=MayDockLibrarySearch.Normalize(query.Text);if(text.Length==0)return [];
-        var found=apps.Select(a=>(App:a,Shortcut:a.ToShortcut())).Select(a=>(a.App,Score:MayDockLibrarySearch.Score(settings,a.Shortcut,text),Uses:Uses(settings,a.Shortcut))).Where(a=>a.Score>0).ToArray();
+        var found=apps.Select(a=>(App:a,Shortcut:a.ToShortcut())).Select(a=>(a.App,Score:MayDockLibrarySearch.Score(settings,a.Shortcut,text),Uses:Uses(settings,a.Shortcut))).Where(a=>a.Score>0).ToList();
+        if(where!=null&&!Commands(text))Commands(MayDockLibrarySearch.SwapLayout(text));
         // Versions of one program stay together, so they share the count.
         var uses=found.GroupBy(a=>a.App.Name,StringComparer.CurrentCultureIgnoreCase).ToDictionary(g=>g.Key,g=>g.Max(a=>a.Uses),StringComparer.CurrentCultureIgnoreCase);
         return found.OrderByDescending(a=>a.Score).ThenByDescending(a=>uses[a.App.Name]).ThenBy(a=>a.App.Name,StringComparer.CurrentCultureIgnoreCase)
             .ThenByDescending(a=>IsPreferred(a.App,preferred)).Select(a=>a.App)
             .DistinctBy(a=>a.Identity,StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
+        // «regedit» and «cmd» are names too, and «notepad» is one on a Russian Windows: the program stands under the name Windows gives it.
+        bool Commands(string text)
+        {
+            bool any=false;
+            foreach(var (file,names,byFile,exact) in RunSuggestions.Programs(text,found.Count==0))
+            {
+                var program=apps.FirstOrDefault(a=>names.Any(name=>MayDockLibrarySearch.Normalize(name)==MayDockLibrarySearch.Normalize(a.Name)));
+                if(program==null&&byFile&&where(file) is {} path)program=new(names[0],path);
+                if(program==null)continue;any=true;
+                int score=exact?MayDockLibrarySearch.WordStart+50:MayDockLibrarySearch.FileName+50,at=found.FindIndex(a=>a.App.Identity.Equals(program.Identity,StringComparison.OrdinalIgnoreCase));
+                if(at<0)found.Add((program,score,Uses(settings,program.ToShortcut())));else if(found[at].Score<score)found[at]=found[at] with{Score=score};
+            }
+            return any;
+        }
     }
     private static int Uses(Settings settings,Shortcut item)=>settings.MayDockLibraryUsage.Count>0&&settings.MayDockLibraryUsage.TryGetValue(MayDockLibraryPolicy.Id(item),out var usage)?usage.Count:0;
     internal static bool IsPreferred(InstalledApp entry,IReadOnlyDictionary<string,string>? preferred)
@@ -128,11 +144,11 @@ internal sealed partial class CornerStartWindow
         string query=matcher.Text;
         SearchExtraCount=0;if(query.Length==0)return;
         var palette=MayFinderAppearance.Live;var preferred=app.Settings.StartPreferredAppVariants;
-        var apps=StartAppSearch.Match(app.Settings.StartSearchApps?installedApps:Array.Empty<InstalledApp>(),matcher,preferred,app.Settings);
+        var apps=StartAppSearch.Match(app.Settings.StartSearchApps?installedApps:Array.Empty<InstalledApp>(),matcher,preferred,app.Settings,diagnostic||!app.Settings.StartSearchApps?null:RunSuggestions.Where);
         // A pinned program is found once, not again as an installed one.
         var pinnedIds=pinned.Select(DockPinPolicy.Identity).ToHashSet(StringComparer.OrdinalIgnoreCase);
         apps=apps.Where(found=>!pinnedIds.Contains(DockPinPolicy.Identity(found.ToShortcut()))).ToArray();
-        var paths=app.Settings.StartSearchEverything && fileQuery==query?fileResults:Array.Empty<string>();
+        var paths=!app.Settings.StartSearchEverything?[]:fileQuery==query?fileResults:diagnostic?[]:StartFileSearch.Near(query);
         void Heading(string text)=>entries.Children.Add(SearchHeading(text,palette));
         if(pinned.Length+apps.Length>0)Heading("Programs");
         // The best match leads, pinned or not, because Enter opens the first row. Between equals the pinned one does.
