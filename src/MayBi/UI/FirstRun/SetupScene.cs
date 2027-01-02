@@ -209,7 +209,7 @@ internal sealed class SetupScene
     private void Watch()
     {
         using var shade = new SetupShade(screen.Bounds);
-        bool through = true, under = false; Native.Point last = default; int beat = 0, clear = 0;
+        bool through = true; Native.Point last = default; int beat = 0, clear = 0;
         IntPtr handle = window.Handle;
         while (!closed)
         {
@@ -217,8 +217,8 @@ internal sealed class SetupScene
             if (++beat % 12 == 0) OverFinder(handle);
             if (beat % 50 == 25 && !blind)
             {
-                if (Covered()) { clear = 0; if (!under) { under = true; dispatcher.BeginInvoke(() => Feed(true)); } }
-                else if (under && ++clear > 6) { under = false; dispatcher.BeginInvoke(() => Feed(false)); }
+                if (Covered()) { clear = 0; if (!feeding) { feeding = true; SetWindowDisplayAffinity(handle, 0x11); dispatcher.BeginInvoke(() => Feed(true)); } }
+                else if (feeding && ++clear > 6) { clear = 0; dispatcher.BeginInvoke(() => Feed(false)); }
             }
             if (!Native.GetCursorPos(out var at)) continue;
             // A press keeps going where it began.
@@ -278,17 +278,19 @@ internal sealed class SetupScene
     {
         if (closed || controller == null) return;
         if (!value) { Send(new { type = "feed", on = false }); return; }
-        bool begun = !feeding; feeding = true; SetWindowDisplayAffinity(window.Handle, 0x11);
         var all = Forms.SystemInformation.VirtualScreen; var at = screen.Bounds;
         string part = JsonSerializer.Serialize(new[] { (at.X - all.X) / (double)all.Width, (at.Y - all.Y) / (double)all.Height, at.Width / (double)all.Width, at.Height / (double)all.Height });
         try
         {
             string answer = await Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", JsonSerializer.Serialize(new { expression = $"QS.watchScreen({part})", userGesture = true, awaitPromise = true, returnByValue = true }));
             string told = JsonDocument.Parse(answer).RootElement.GetProperty("result").TryGetProperty("value", out var result) ? result.ToString() : "";
-            if (begun) Message?.Invoke("note", JsonSerializer.SerializeToElement(new { text = "Screen in the glass: " + told }));
-            if (!told.Contains('x') && told != "on") { feeding = false; if (!closed) SetWindowDisplayAffinity(window.Handle, 0); blind = true; }
+            if (told != "calm") Message?.Invoke("note", JsonSerializer.SerializeToElement(new { text = "Screen in the glass: " + told }));
+            if (told.Contains('x') || told == "on") return;
+            // Without movement the still of the desk is enough; anything else means that this PC does not allow it.
+            blind = told != "calm";
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException or JsonException or KeyNotFoundException) { feeding = false; blind = true; }
+        catch (Exception error) when (error is COMException or InvalidOperationException or JsonException or KeyNotFoundException) { blind = true; }
+        feeding = false; if (!closed) SetWindowDisplayAffinity(window.Handle, 0);
     }
     private volatile bool blind;
 

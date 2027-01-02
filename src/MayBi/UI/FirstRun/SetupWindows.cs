@@ -19,32 +19,59 @@ internal sealed class SetupWindows
     private readonly Drawing.Rectangle bounds;
     private readonly object turn = new();
     private CancellationTokenSource? going;
+    private volatile IReadOnlyList<Flight>? aimed;
 
     internal SetupWindows(Drawing.Rectangle bounds) => this.bounds = bounds;
 
     // The springs of the page: the pace of a movement and how much it swings.
     private struct Spring(double at, double to, double pace, double rest)
     {
-        internal double At = at;
+        internal double At = at, To = to;
         private double speed;
-        internal void Step(double time) { speed += (pace * pace * (to - At) - 2 * rest * pace * speed) * time; At += speed * time; }
-        internal readonly bool Done => Math.Abs(At - to) < .4 && Math.Abs(speed) < 6;
+        internal void Step(double time) { speed += (pace * pace * (To - At) - 2 * rest * pace * speed) * time; At += speed * time; }
+        internal readonly bool Done => Math.Abs(At - To) < .4 && Math.Abs(speed) < 6;
     }
 
     // Each window leaves its place and comes to another. Landed is called on the thread of the movement, while the pictures still lie there.
-    internal void Fly(IReadOnlyList<Flight> flights, double rate, Action? landed = null) => Run(stage =>
+    internal void Fly(IReadOnlyList<Flight> flights, double rate) => Run(stage => Move(stage, flights, rate, false), null);
+
+    // Until the cards are known each window but the front one goes to where a card is likely to be; one that gets no card goes back.
+    internal void Gather(double rate, bool right, Action landed)
     {
-        var all = flights.Select(flight => (Picture: stage.Add(flight.Window), flight.From, X: new Spring(Middle(flight.From).X, Middle(flight.To).X, 8, .84), Y: new Spring(Middle(flight.From).Y, Middle(flight.To).Y, 8, .84),
+        aimed = null;
+        Run(stage =>
+        {
+            float width = bounds.Width * .09f, height = width * .62f, step = height * 1.35f; var open = Open(bounds).Skip(1).Take(5).ToArray();
+            Move(stage, open.Select((window, i) => new Flight(window.Handle, window.At, new(right ? bounds.Right - width * 1.15f : bounds.Left + width * .15f, bounds.Top + bounds.Height / 2f + (i - (open.Length - 1) / 2f) * step - height / 2, width, height))).ToArray(), rate, true);
+        }, landed);
+    }
+    internal void Aim(IReadOnlyList<Flight> cards) => aimed = cards;
+
+    private void Move(Stage stage, IReadOnlyList<Flight> flights, double rate, bool aim)
+    {
+        // They lie over each other as the windows do, so the ones in front of them are drawn too, where they stand.
+        var open = Open(bounds); int lowest = open.FindLastIndex(window => flights.Any(flight => flight.Window == window.Handle));
+        var all = open.Take(lowest + 1).Reverse().Select(window => flights.FirstOrDefault(flight => flight.Window == window.Handle) is { Window: not 0 } flight ? flight : new Flight(window.Handle, window.At, window.At))
+            .Select(flight => (flight.Window, Picture: stage.Add(flight.Window), flight.From, X: new Spring(Middle(flight.From).X, Middle(flight.To).X, 8, .84), Y: new Spring(Middle(flight.From).Y, Middle(flight.To).Y, 8, .84),
             W: new Spring(flight.From.Width, flight.To.Width, 8, .88), H: new Spring(flight.From.Height, flight.To.Height, 8, .88))).ToArray();
         void Draw() { foreach (var one in all) Put(one.Picture, one.X.At, one.Y.At, one.W.At, one.H.At, 255); }
         Draw(); stage.Show();
-        stage.Go(1.6 / rate, time =>
+        stage.Go((aim ? 4 : 1.6) / rate, time =>
         {
-            bool rest = true;
+            bool rest = !aim;
+            if (aim && aimed is { } cards)
+            {
+                aim = false;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    ref var one = ref all[i]; var window = one.Window; var to = cards.FirstOrDefault(card => card.Window == window) is { Window: not 0 } card ? card.To : one.From;
+                    one.X.To = Middle(to).X; one.Y.To = Middle(to).Y; one.W.To = to.Width; one.H.To = to.Height;
+                }
+            }
             for (int i = 0; i < all.Length; i++) { ref var one = ref all[i]; one.X.Step(time * rate); one.Y.Step(time * rate); one.W.Step(time * rate); one.H.Step(time * rate); rest &= one.X.Done && one.Y.Done && one.W.Done && one.H.Done; }
             Draw(); return !rest;
         });
-    }, landed);
+    }
 
     // The windows that are open come again: smaller and clear at first, over a picture of the desk as it is without them.
     internal void Again(double rate) => Run(stage =>
@@ -59,8 +86,9 @@ internal sealed class SetupWindows
         void Draw(double clear) { for (int i = 0; i < pictures.Length; i++) { var at = open[i].At; var middle = Middle(at); Put(pictures[i], middle.X, middle.Y, at.Width * size.At, at.Height * size.At, (byte)Math.Clamp(shown.At * clear, 0, 255)); } }
         Under(255); Draw(1); stage.Show();
         stage.Go(1.2 / rate, time => { size.Step(time * rate); shown.Step(time * rate); Draw(1); return Math.Abs(size.At - 1) > .0004 || shown.At < 254.5; });
-        double left = 1; size = new(1, 1, 8, 1);
-        stage.Go(.14, time => { left -= time / .12; Under((byte)(255 * Math.Max(0, left))); Draw(Math.Max(0, left)); return left > 0; });
+        // The pictures now lie exactly on the windows, so only the desk between them has to change over.
+        double left = 1; size = new(1, 1, 8, 1); shown = new(255, 255, 8, 1); Draw(1);
+        stage.Go(.14, time => { left -= time / .12; Under((byte)(255 * Math.Max(0, left))); return left > 0; });
     }, null);
 
     internal void Stop() { lock (turn) going?.Cancel(); }

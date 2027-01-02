@@ -197,6 +197,8 @@ internal sealed partial class MayDockCoordinator:IDisposable
         debounce.Interval=TimeSpan.FromMilliseconds(Math.Clamp(250-(Environment.TickCount64-lastRead),30,250));debounce.Start();
     }
     private long lastRead;
+    // The running programs are not in the dock yet, so it will still grow.
+    internal bool SetupReading=>!disposed&&!fixture&&!blocked&&Surfaces.Any()&&(lastRead==0||matching);
     private async Task Read()
     {
         if(disposed||fixture||blocked||reading||!Surfaces.Any())return;
@@ -655,6 +657,8 @@ internal abstract class DockSurface:StableWindow
         var screen=coordinator.ResolveDisplay(monitor);this.monitor=screen.Id;
         Scale=screen.Scale;ScreenPixels=screen.Bounds;WorkPixels=respectTaskbar&&app.WindowsShell?.Hidden!=true?screen.WorkArea:screen.Bounds;
         screenEdge=edge;var previous=DesiredPixels;DesiredPixels=DockPanelOptions.Offset(DockPlacement.Place(WorkPixels,width*Scale,height*Scale,edge,8*Scale),WorkPixels,offsetX*Scale,offsetY*Scale,8*Scale);
+        // A window in sight takes its new place and size in one step. Width and Height would each resize and redraw it once more; they follow by themselves.
+        if(previous!=DesiredPixels&&!sliding&&IsVisible&&hwnd!=IntPtr.Zero){PlaceAt(DesiredPixels);return;}
         Width=DesiredPixels.Width/Scale;Height=DesiredPixels.Height/Scale;
         if(previous==DesiredPixels)return;
         if(sliding)BeginSlide(requestedVisible,true);else if(IsVisible)PlaceAt(DesiredPixels);

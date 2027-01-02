@@ -78,13 +78,18 @@ internal sealed class SetupLive : IDisposable
             new((float)(origin.Left + card.At.X), (float)(origin.Top + card.At.Y), (float)card.At.Width, (float)card.At.Height))).Where(flight => flight.From.Width > 1).ToList();
     }
 
-    // The stage waits out of sight until the windows have flown into its cards.
-    internal async Task Gather(double rate)
+    // The windows leave at once, towards the side of the stage; where its cards are they learn on the way. The stage waits out of sight until they are there.
+    internal void Gather(double rate)
+    {
+        Hold(["stage"]);
+        windows.Gather(rate, app.Settings.MayStageEdge != "Left", () => app.Dispatcher.BeginInvoke(() => { if (!disposed) Release(["stage"]); }));
+    }
+
+    internal async Task Aim()
     {
         var clock = Stopwatch.StartNew(); var cards = Cards(); string last = "";
         for (string now; (now = string.Join('|', cards)) != last || cards.Count == 0 && clock.ElapsedMilliseconds < 900; cards = Cards()) { last = now; await Task.Delay(30); }
-        void Show() { if (!disposed) Release(["stage"]); }
-        if (cards.Count == 0 || disposed) Show(); else windows.Fly(cards, rate, () => app.Dispatcher.BeginInvoke(Show));
+        windows.Aim(cards);
     }
 
     internal void Scatter(double rate) { var cards = Cards(); if (cards.Count > 0) windows.Fly(cards.Select(card => card with { From = card.To, To = card.From }).ToArray(), rate); }
@@ -195,8 +200,12 @@ internal sealed class SetupLive : IDisposable
 
     private object[] Icons(Window? start, Func<BitmapSource, string>? keep)
     {
-        var icons = new List<object>();
-        foreach (var (key, name, element) in app.DesktopDock?.Dock is { IsVisible: true } dock ? dock.SetupIcons() : []) Add(Plain(key), name, element);
+        var icons = new List<object>(); var named = new Dictionary<string, int>();
+        foreach (var (key, name, element) in app.DesktopDock?.Dock is { IsVisible: true } dock ? dock.SetupIcons() : [])
+        {
+            // A program has no key of its own; the same name can stand there twice.
+            if (key.Length > 0) Add(Plain(key), name, element); else { int nth = named[name] = named.GetValueOrDefault(name) + 1; Add("item:" + name + ":" + nth, name, element); }
+        }
         if ((start as CornerStartWindow)?.SetupFace is { } face) Add("start", "", face); else if (start is StartSideHandle side) Add("start", "", side.SetupFace); else if (app.MayFinder?.SetupStart is { IsVisible: true } chip) Add("start", "", chip);
         return icons.ToArray();
 
@@ -290,7 +299,7 @@ internal sealed class SetupLive : IDisposable
             await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
             string now = string.Join('|', app.Windows.Cast<Window>().Where(window => window.IsVisible && held.Contains(Kind(window))).Select(window => FullscreenSurfaceVisibility.Painted(window).ToString()));
             same = now == last ? same + 1 : 0; last = now;
-            if (same >= 2) return;
+            if (same >= 2 && !(held.Contains("dock") && app.DesktopDock?.SetupReading == true)) return;
             await Task.Delay(16);
         }
     }

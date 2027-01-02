@@ -50,6 +50,8 @@ internal static class DockMaterial
     {
         if(material is "Acrylic" or "Solid")return ForOpacity(opacity,draft,material);
         if(!Glass(draft))return ForOpacity(opacity,draft);
+        // A colour that was picked for the glass covers the dock as it covers the island.
+        if((draft??App.Current?.Settings)?.GlassPalette=="Paint")return GlassTransparency.Apply(SurfaceMaterial.GlassIsland,draft);
         opacity=Math.Clamp(opacity,65,100);
         if(!rails.TryGetValue(opacity,out var found))
         {

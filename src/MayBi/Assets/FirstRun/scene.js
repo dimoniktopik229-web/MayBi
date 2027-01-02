@@ -122,7 +122,7 @@ async function change() {
     const fresh = [...g].filter(k => !live.held.has(k)), wave = live.wave && !fly, bar = g.has('dock') && from && !live.held.has('dock');
     if (g.has('start') || g.has('dock')) send('start', { open: false });
     if (fresh.length) {
-      const a = await ask('snap', { groups: bar ? [...fresh, 'bar'] : fresh }); live.still = true; live.sync = false; if (bar) { learn(a.real); seed(); await barIn(a.shots); } take(a.real || {}, fresh, last);
+      const a = await ask('snap', { groups: bar ? [...fresh, 'bar'] : fresh }); live.still = true; live.sync = false; if (bar) { learn(a.real); seed(); await barIn(a.shots); } else if (fresh.includes('dock')) await pictures(a.real); take(a.real || {}, fresh, last);
       await cover((a.shots || []).filter(q => q.g !== 'bar')); await ask('hold', { groups: bar ? [...fresh, 'bar'] : fresh }); fresh.forEach(k => live.held.add(k)); live.still = false; uncover(); layout();
     } else if (wave) { const a = await ask('snap', { groups: ['fin', 'dock', 'start', 'note', 'stage'] }); learn(a.real); layout(); await cover(a.shots || [], true); }
     // Windows brings its taskbar back at once, so the drawn one has to lie there first
@@ -134,12 +134,16 @@ async function change() {
     if (JSON.stringify(wanted()) !== key) continue;
     if (live.held.size) {
       await until(() => JSON.stringify(wanted()) !== key || rest(), 3.2); if (JSON.stringify(wanted()) !== key) continue;
+      // a program may have opened or closed on the way; the drawn panel goes to the new place before the real one is shown
+      for (let i = 0; i < 2 && moved((await ask('hold', { groups: [] })).real); i++) { const r = (await ask('snap', {})).real; await pictures(r); learn(r); layout(); await until(rest, 1.2); }
+      if (JSON.stringify(wanted()) !== key) continue;
       const go = [...live.held].filter(k => k !== 'start' || !want.aside && !want.drag); if (go.length) await ask('release', { groups: go }); for (const k of go) live.held.delete(k); for (const k of PANELS) if (go.includes(GROUP[k])) { sp['s_' + k].to = 0; if (calm) sp['s_' + k].x = 0; }
     }
     break;
   }
   live.busy = false;
 }
+const moved = r => r && (['dock', 'start', 'note'].some(k => live.held.has(k) && (!r[k] !== !live.real[k] || r[k] && r[k].some((v, i) => Math.abs(v - live.real[k][i]) * (i % 2 ? H : W) > 1.5))) || live.held.has('dock') && (r.icons || []).length !== (live.real.icons || []).length);
 const near = (o, ks, d) => ks.every(k => Math.abs(o[k].x - o[k].to) < d && Math.abs(o[k].v) < d * 14);
 const rest = () => !sp.fall.fly && !ev.some(e => /^ico/.test(e.tag || '')) && !V.early && !S.noteFly && PANELS.every(k => sp['s_' + k].to < .5 || near(sp[k], ['x', 'y', 'w', 'h'], .6)) && (sp.s_dock.to < .5 || Object.values(live.icons).every(q => near(sp['i' + q.i], ['x', 'y', 's'], .6))) && near(sp.logo, ['x', 'y', 's'], .7) && Math.abs(sp.pic.x - sp.pic.to) < .02;
 // the drawn panels take the places of the real ones, unseen under the stills
@@ -195,7 +199,7 @@ function uncover() { for (const k in live.faces) if (live.faces[k].old) live.fac
    the graphics card and nowhere else. If the page gets slower by it, it ends for good and the still of the desk stays */
 const feed = { a: 0, to: 0, video: null, at: null, slow: 0, off: false };
 async function watchScreen(at) {
-  if (feed.off || calm) return 'off'; feed.to = 1; if (feed.video) return 'on'; feed.slow = 0;
+  if (calm) return 'calm'; if (feed.off) return 'off'; feed.to = 1; if (feed.video) return 'on'; feed.slow = 0;
   try {
     const s = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { frameRate: { ideal: 30, max: 30 }, cursor: 'never' } }), v = feed.video = document.createElement('video'); v.muted = true; v.srcObject = s; await v.play();
     // the picture may hold all screens side by side

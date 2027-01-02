@@ -76,14 +76,14 @@ internal sealed class SetupFlow
                 var desk = SetupDesk.Read(message.GetProperty("desk")); bool empty = message.TryGetProperty("bare", out var bare) && bare.GetBoolean();
                 // The open windows fly into the cards of MayStage, and back when it goes.
                 bool stage = !empty && desk.On.GetValueOrDefault("stage"), moves = stage != staged && desk.Speed < 2;
-                if (moves) if (stage) live.Hold(["stage"]); else live.Scatter(Pace(desk.Speed));
+                if (moves) if (stage) live.Gather(Pace(desk.Speed)); else live.Scatter(Pace(desk.Speed));
                 live.Hold(kinds);
                 // Put together away from the interface; only the finished settings reach it.
                 var timer = SetupProbe.Clock(); var draft = new SettingsDraft(app.Settings); var ready = Pins(); await Task.Run(() => Compose(draft.Working, empty ? null : desk, true, ready)); timer("composed");
                 bool done = Put(draft, desk, empty); staged = stage; timer("applied");
                 app.WindowsShell?.EndSetupHide();
                 await live.Settle(); timer("settled");
-                if (moves && stage) _ = live.Gather(Pace(desk.Speed));
+                if (moves && stage) _ = live.Aim();
                 var real = await live.Describe(true); timer("drawn");
                 return new { done, real };
             }); break;
