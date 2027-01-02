@@ -201,6 +201,9 @@ static class Program
     delegate void WinEvent(IntPtr hook, uint kind, IntPtr window, int obj, int child, uint thread, uint time);
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEvent callback, uint process, uint thread, uint flags);
     // Every change of the window in front, also those that last a moment.
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point p);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    static string Under() { var h = WindowFromPoint(Forms.Cursor.Position); uint t = GetWindowThreadProcessId(h, out int pid); GetWindowRect(h, out var r); return $"{h:X} {Class(h)[..Math.Min(20, Class(h).Length)]} '{Title(h)}' pid {pid} thread {t} {r.L},{r.T},{r.Rr},{r.B}"; }
     static string Who() { var h = GetForegroundWindow(); return $"{h:X} {(h == 0 ? "none" : Class(h)[..Math.Min(12, Class(h).Length)])} '{Title(h)}'"; }
     static void Trace()
     {
@@ -209,10 +212,10 @@ static class Program
         var note = Notes()[0]; var clock = Stopwatch.StartNew(); var seen = new List<string>(); void Mark(string what) { lock (seen) seen.Add($"{clock.Elapsed.TotalMilliseconds:0}:{what}"); }
         WinEvent keep = (_, _, h, _, _, _, _) => Mark($"-> {Class(h)[..Math.Min(12, Class(h).Length)]} '{Title(h)}'");
         var loop = new Thread(() => { SetWinEventHook(3, 3, 0, keep, 0, 0, 0); Forms.Application.Run(); }) { IsBackground = true }; loop.SetApartmentState(ApartmentState.STA); loop.Start(); Thread.Sleep(300);
-        foreach (string name in new[] { "Пуск MayBi", "Поиск", "Библиотека приложений", "Пуск MayBi" })
+        foreach (string name in new[] { "Поиск", "Поиск", "Пуск MayBi", "Поиск", "Библиотека приложений", "Поиск", "Пуск MayBi" })
         {
             ShowWindow(note, 9); SetForegroundWindow(note); GetWindowRect(note, out var at); Move((at.L + at.Rr) / 2, at.T + 120); Press("left"); Release("left"); Thread.Sleep(600); var r = Tile(name); lock (seen) seen.Clear(); Mark($"before {Who()} at {r.X:0},{r.Y:0}");
-            Move(r.X + r.Width / 2, r.Y + r.Height / 2); Thread.Sleep(20); Mark("press"); Press("left"); Thread.Sleep(60); Mark("held " + Who()); Release("left"); Thread.Sleep(1300); Mark("open " + Who());
+            Move(r.X + r.Width / 2, r.Y + r.Height / 2); Mark("under " + Under()); Shot("30-trace-" + name.Replace(" ", "-")); Mark("press"); Press("left"); Thread.Sleep(60); Mark("held " + Who()); Release("left"); Thread.Sleep(1300); Mark("open " + Who());
             Mark("esc"); Key(0x1B); Thread.Sleep(900); Mark("closed " + Who()); lock (seen) Say($"trace {name}: " + string.Join("; ", seen)); Move(40, 400); Press("left"); Release("left"); Thread.Sleep(600);
         }
         GC.KeepAlive(keep);
