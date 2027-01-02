@@ -355,7 +355,8 @@ public sealed partial class AudioService : IDisposable
                 AudioOperation.ToggleMicrophoneMute=>"Could not mute the microphone. Reconnect it or choose an input in Windows Sound Settings.",
                 _=>"Could not read the audio device. Reconnect it and choose an output in Windows Sound Settings."
             };
-        if(lastLoggedError==error.Message)return;
+        // No sound device is a state, not a fault. Windows words it in two ways by turns, so it used to be logged every two seconds.
+        if(error.HResult==unchecked((int)0x80070490)||lastLoggedError==error.Message)return;
         lastLoggedError=error.Message;
         try { if(log!=null)log(error);else Trace.TraceError(error.ToString()); } catch { /* A logger must not break audio controls. */ }
     }

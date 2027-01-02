@@ -102,6 +102,7 @@ internal sealed partial class MayDockWindow:DockSurface
     private string layoutKey="",layoutStyleKey="";
     private IntPtr active;
     private (Button Tile,DockWindowIdentity Foreground,long Time)? pendingMouseActivation;
+    private IntPtr frontBeforePress;
     private ContextMenu? openMenu;
     private MayDockPreviewWindow? windowPreview;
     private DockTile? hovered,previewTile;
@@ -531,7 +532,8 @@ internal sealed partial class MayDockWindow:DockSurface
     private FrameworkElement Utility(string id,string glyph,string caption,Action clicked)
     {
         bool rounded=SurfaceSettings.MayDockIconStyle!="Original";double size=UtilitySize(SurfaceSettings);
-        var button=CreateButton(ItemName(id,caption),size+5,size+6);
+        // Start, search and the library take the focus themselves, and on Esc give it back to the window that was in front, not to the dock.
+        var button=CreateButton(ItemName(id,caption),size+5,size+6,id is DockLayoutPolicy.Start or DockLayoutPolicy.Search or "utility:library"?_=>true:null);
         string shape=SurfaceSettings.MayDockIconStyle;var icon=DockIconVisual.Create(size,shape,glyph,MayFinderAppearance.Ink);bool tiled=DockIconVisual.Tiled(rounded,DockAppearancePolicy.Get(SurfaceSettings,id));
         DockIconVisual.SetUtility(icon,DockUtilityArtwork.Face(id,app.Settings),size,tiled);
         button.Tag=id;
@@ -604,7 +606,7 @@ internal sealed partial class MayDockWindow:DockSurface
     }
     internal bool CaptureMouseActivation(IntPtr handle,IntPtr messageInfo)
     {
-        pendingMouseActivation=null;
+        pendingMouseActivation=null;frontBeforePress=default;
         if(((messageInfo.ToInt64()>>16)&0xffff) is not (0x201 or 0x203)||!Native.GetCursorPos(out var pointer))return false;
 
         var hit=InputHitTest(PointFromScreen(new Point(pointer.X,pointer.Y))) as DependencyObject;
@@ -614,6 +616,7 @@ internal sealed partial class MayDockWindow:DockSurface
             var foreground=Native.GetForegroundWindow();
             var live=DockWindowCatalog.Identity(foreground);
             var observed=foreground==IntPtr.Zero?coordinator.ObservedForegroundForDockPress():default;
+            frontBeforePress=foreground==IntPtr.Zero?observed.Handle:foreground;
             var target=MouseActivationTarget(live,observed,button.KeepsForeground);
             StageClickTrace.Press("dock-mouse-activate",handle,target,live,observed);
             if(target.Handle==IntPtr.Zero)return false;
@@ -814,7 +817,8 @@ internal sealed partial class MayDockWindow:DockSurface
         if(click==DockTileClick.NextWindow)
         {
             UiSounds.Current?.Play(UiSoundEvents.DockSwitch);ClosePreview();
-            coordinator.SelectWindow(DockTileClicks.Next(entry.Windows,(tile.Root as DockTileButton)?.ClickPress?.Foreground.Handle??IntPtr.Zero),genie:GenieAnchor(tile.Root));
+            // An icon with several windows lets the dock take the focus at the press, so the window in front is the one from just before it.
+            coordinator.SelectWindow(DockTileClicks.Next(entry.Windows,frontBeforePress),genie:GenieAnchor(tile.Root));
             return;
         }
         bool launch=entry.Windows.Length==0&&!(SurfaceSettings.MayDockFolderStacks&&DockPinPolicy.IsFolder(entry.Shortcut));

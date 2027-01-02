@@ -216,9 +216,9 @@ internal sealed partial class MayDockLibraryWindow:StableWindow
         PreviewMouseWheel+=(_,e)=>{if(e.Delta==0||ListMode||editor.IsMouseOver||widgetLayer.IsMouseOver||widgetPicker!=null)return;long time=Environment.TickCount64;if(time-lastPageTurn>=150){lastPageTurn=time;TurnTo(pageIndex+(e.Delta<0?1:-1));}e.Handled=true;};
         PreviewKeyDown+=OnKey;PreviewTextInput+=TypeToSearch;
         Deactivated+=(_,_)=>CloseIfExternalFocus();
-        Closing+=(_,_)=>{SavePageName();if(settingsOpen)coordinator.SaveLibrary();};
+        Closing+=(_,_)=>{leaving&=IsActive;SavePageName();if(settingsOpen)coordinator.SaveLibrary();};
         app.SettingsChanged+=InvalidatePageSnapshot;
-        Closed+=(_,_)=>{closed=true;app.SettingsChanged-=InvalidatePageSnapshot;DisposeLibraryBackdrop();DisposeLibraryExtras();artwork.Clear();pageHover.Stop();if(menu!=null)menu.IsOpen=false;if(child!=null){child.Close();child=null;}};
+        Closed+=(_,_)=>{closed=true;app.SettingsChanged-=InvalidatePageSnapshot;DisposeLibraryBackdrop();DisposeLibraryExtras();artwork.Clear();pageHover.Stop();if(menu!=null)menu.IsOpen=false;if(child!=null){child.Close();child=null;}ReturnFocus();};
         InitializeLibraryMotion();Configure(monitor);Render();
     }
 
