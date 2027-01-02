@@ -127,14 +127,20 @@ internal sealed class RunSuggestions
     {
         string query = input.Trim().TrimStart('"');
         if (query.Length == 0) return Recent(history, now, loaded).Take(Limit).ToArray();
-        var candidates = Recent(history, now, loaded)
-            .Concat(known.Select(item => new RunSuggestion(item.Text, Short(item.Text), Localization.Text(item.Name), item.Kind)))
-            .Concat((loaded?.Apps ?? new Dictionary<string, string>()).OrderBy(app => app.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(app => new RunSuggestion(app.Key, Short(app.Key), app.Value, RunKind.App)));
-        return candidates.Where(item => !item.Text.Equals(input, StringComparison.Ordinal))
-            .Select((item, order) => (Item: item, Order: order, Rank: Rank(item, query)))
-            .Where(found => found.Rank < 3).OrderBy(found => found.Rank).ThenBy(found => found.Order).Select(found => found.Item)
-            .DistinctBy(item => item.Text, StringComparer.OrdinalIgnoreCase).Take(Limit).ToArray();
+        // Typed in the other keyboard layout, «сьв» offers cmd, but only when the letters as they are offer nothing.
+        var offered = Offer(query);
+        return offered.Length > 0 || query.Length < 3 ? offered : Offer(MayDockLibrarySearch.SwapLayout(query));
+        RunSuggestion[] Offer(string query)
+        {
+            var candidates = Recent(history, now, loaded)
+                .Concat(known.Select(item => new RunSuggestion(item.Text, Short(item.Text), Localization.Text(item.Name), item.Kind)))
+                .Concat((loaded?.Apps ?? new Dictionary<string, string>()).OrderBy(app => app.Key, StringComparer.OrdinalIgnoreCase)
+                    .Select(app => new RunSuggestion(app.Key, Short(app.Key), app.Value, RunKind.App)));
+            return candidates.Where(item => !item.Text.Equals(input, StringComparison.Ordinal))
+                .Select((item, order) => (Item: item, Order: order, Rank: Rank(item, query)))
+                .Where(found => found.Rank < 3).OrderBy(found => found.Rank).ThenBy(found => found.Order).Select(found => found.Item)
+                .DistinctBy(item => item.Text, StringComparer.OrdinalIgnoreCase).Take(Limit).ToArray();
+        }
     }
     private static int Rank(RunSuggestion item, string query) => item.Text.TrimStart('"').StartsWith(query, Ignore) ? 0 : Match(item.Title, query) >= 0 ? 1 : Match(item.Detail, query) >= 0 ? 2 : 3;
 
