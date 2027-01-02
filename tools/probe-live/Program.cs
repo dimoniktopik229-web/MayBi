@@ -204,6 +204,7 @@ static class Program
     static void Trace()
     {
         if (Notes().Count == 0) { Click(Tile("Блокнот")); Until(() => Notes().Count > 0, 9000); Thread.Sleep(900); }
+        string marker = Path.Combine(Path.GetTempPath(), "MayBi-stage-click-trace.enable"); File.WriteAllText(marker, "");
         var note = Notes()[0]; var clock = Stopwatch.StartNew(); var seen = new List<string>(); void Mark(string what) { lock (seen) seen.Add($"{clock.Elapsed.TotalMilliseconds:0}:{what}"); }
         WinEvent keep = (_, _, h, _, _, _, _) => Mark($"-> {Class(h)[..Math.Min(12, Class(h).Length)]} '{Title(h)}'");
         var loop = new Thread(() => { SetWinEventHook(3, 3, 0, keep, 0, 0, 0); Forms.Application.Run(); }) { IsBackground = true }; loop.SetApartmentState(ApartmentState.STA); loop.Start(); Thread.Sleep(300);
@@ -214,6 +215,8 @@ static class Program
             Mark("esc"); Key(0x1B); Thread.Sleep(900); Mark($"closed, front '{Title(GetForegroundWindow())}'"); lock (seen) Say($"trace {name}: " + string.Join("; ", seen)); Move(40, 400); Press("left"); Release("left"); Thread.Sleep(600);
         }
         GC.KeepAlive(keep);
+        Say($"note {note:X}, windows of MayBi: " + string.Join(", ", All(h => Pid(h) == app.Id).Select(h => $"{h:X} {Title(h)}")));
+        foreach (string f in Directory.GetFiles(Path.GetTempPath(), "MayBi-stage-click-trace-*.log")) foreach (string l in File.ReadAllLines(f)) Say("click " + l);
     }
     // Esc gives the keyboard back to the program in front, whatever was opened from the dock or from MayFinder.
     static void Focus()
