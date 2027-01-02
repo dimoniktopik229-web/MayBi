@@ -344,7 +344,7 @@ internal static class StartVisualDiagnostics
         var previous=(settings.MayFinderStyle,settings.GlassOpacity,settings.GlassPalette,settings.GlassTintColor,
             settings.GlassTintStrength,settings.AccessibilityHighContrast,settings.EcoMode);
         var phone=new StartCompanionPanel(app,_=>{},()=>{},()=>{},synthetic:true);
-        var skin=((Grid)menu.Content).Children.OfType<System.Windows.Shapes.Path>().First();
+        var skin=((Grid)menu.Content).Children.OfType<System.Windows.Shapes.Path>().First(shape=>shape.Stroke!=null);
         var evidence=new System.Collections.Generic.List<object>();
         string[] startButtons=["Start home","Library","Documents","Power","Pin Start"];
         try
