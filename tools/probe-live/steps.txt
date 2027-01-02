@@ -1,1 +1,1 @@
-trace focus
+trace start seek

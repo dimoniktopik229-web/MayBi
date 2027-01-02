@@ -86,7 +86,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         SourceInitialized+=(_,_)=>
         {
             hwnd=new WindowInteropHelper(this).Handle;Native.SetWindowLong(hwnd,-20,Native.GetWindowLong(hwnd,-20)|0x80);
-            source=HwndSource.FromHwnd(hwnd);source?.AddHook(Message);initializingSource=true;try{ApplySettings();}finally{initializingSource=false;}
+            ProbeTrace.Start();source=HwndSource.FromHwnd(hwnd);source?.AddHook(Message);initializingSource=true;try{ApplySettings();}finally{initializingSource=false;}
         };
         Closing+=(_,e)=>{if(!disposed && !app.Quitting){e.Cancel=true;Collapse();}};
         app.SettingsChanged+=ApplySettings;app.Updated+=Tick;Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
@@ -116,7 +116,7 @@ internal sealed partial class CornerStartWindow:StableWindow
     private bool searchWarm;
     private void PrepareQuietly()
     {
-        if(prepared||diagnostic)return;prepared=true;ProbeTrace.Start();ProbeTrace.Add("prepare starts");
+        if(prepared||diagnostic)return;prepared=true;ProbeTrace.Add("prepare starts");
         var later=new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.ApplicationIdle){Interval=TimeSpan.FromSeconds(5)};
         later.Tick+=(_,_)=>
         {

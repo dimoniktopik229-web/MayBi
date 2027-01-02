@@ -134,7 +134,7 @@ static class Program
     static void Seek()
     {
         foreach (var h in Notes()) ShowWindow(h, 6); Thread.Sleep(500);
-        foreach (string word in new[] { "bluetooth", "uninstall", "device manager", "wifi", "environment", "maybi probe", "startup" })
+        foreach (string word in new[] { "bluetooth", "uninstall", "device manager", "wifi", "environment", "maybi probe", "startup", ",k.nep", "идгуещщ", "ьфниш зкщиу" })
         {
             Click(Tile("Пуск MayBi")); Type(word, 25); Thread.Sleep(2200); Say($"'{word}': " + string.Join(" | ", Rows())); Shot("23-seek-" + word.Replace(" ", "-")); Key(0x1B); Thread.Sleep(250); Key(0x1B); Thread.Sleep(500);
         }
