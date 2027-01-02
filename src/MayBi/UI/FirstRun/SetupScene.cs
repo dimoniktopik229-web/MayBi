@@ -188,6 +188,20 @@ internal sealed class SetupScene
     internal void Activate() { if (!closed && shown) { SetForegroundWindow(window.Handle); Focus(); } }
     private void Focus() { if (!closed && controller != null && shown) try { controller.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); } catch (Exception error) when (error is COMException or ArgumentException or InvalidOperationException) { } }
 
+    // The wings of the finder reach under the island, and the question stands in its place, so it lies over them.
+    private static void OverFinder(IntPtr handle)
+    {
+        for (IntPtr next = GetWindow(handle, 3); next != IntPtr.Zero; next = GetWindow(next, 3))
+        {
+            GetWindowThreadProcessId(next, out uint process);
+            if (process != Environment.ProcessId || !IsWindowVisible(next)) continue;
+            // The ordinary way to read a title waits for the interface thread.
+            var title = new char[32]; int length = GetWindowText(next, title, title.Length);
+            if (new string(title, 0, length) is not ("MayFinder traffic" or "MayFinder controls")) continue;
+            Native.SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x4000); return;
+        }
+    }
+
     // Only the drops and what belongs to them take the mouse. Everywhere else it goes to the real windows under the page.
     private void Watch()
     {
@@ -197,6 +211,7 @@ internal sealed class SetupScene
         while (!closed)
         {
             Thread.Sleep(8); shade.Step(dim);
+            if (++beat % 12 == 0) OverFinder(handle);
             if (!Native.GetCursorPos(out var at)) continue;
             // A press keeps going where it began.
             bool held = GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0, over = Array.Exists(solid, box => box.Contains(at.X, at.Y));
@@ -206,7 +221,7 @@ internal sealed class SetupScene
                 int style = Native.GetWindowLong(handle, -20);
                 Native.SetWindowLong(handle, -20, through ? style | ClickThrough : style & ~ClickThrough);
             }
-            if (++beat % 3 != 0 || at.X == last.X && at.Y == last.Y) continue;
+            if (beat % 3 != 0 || at.X == last.X && at.Y == last.Y) continue;
             last = at; bool outside = through;
             dispatcher.BeginInvoke(DispatcherPriority.Input, () => Send(new
             {
@@ -304,5 +319,9 @@ internal sealed class SetupScene
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint relation);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "InternalGetWindowText")] private static extern int GetWindowText(IntPtr window, [Out] char[] text, int length);
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 }
