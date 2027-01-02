@@ -38,7 +38,8 @@ public sealed partial class OverlayWindow : StableWindow
     private IntPtr hwnd;
     internal double PaintedWidth=>surface.SurfaceWidth;
     // The open music panel is wide, so the side capsules step aside instead of lying under it.
-    internal double MayFinderAnchorWidth=>expanded && ShowLyricsLayout?Math.Max(ClosedSurfaceWidth,expandedWidth):ClosedSurfaceWidth;
+    // During the quick setup its question hangs in place of the island and is wider.
+    internal double MayFinderAnchorWidth=>app.SetupIslandWidth is {} question?question:expanded && ShowLyricsLayout?Math.Max(ClosedSurfaceWidth,expandedWidth):ClosedSurfaceWidth;
     internal double PaintedHeight=>surface.SurfaceHeight;
     internal bool IsAnimating=>motion.Active;
     internal bool IsExpanded=>expanded;

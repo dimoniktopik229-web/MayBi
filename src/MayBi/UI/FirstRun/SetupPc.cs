@@ -157,7 +157,7 @@ internal static class SetupPc
         return true;
     }
 
-    private static byte[] Save(Drawing.Bitmap picture)
+    internal static byte[] Save(Drawing.Bitmap picture)
     {
         // Not packed: packing a 4K picture takes longer than everything else at the start.
         using var file = new MemoryStream(); picture.Save(file, Drawing.Imaging.ImageFormat.Bmp); return file.ToArray();

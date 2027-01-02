@@ -4,34 +4,100 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
 namespace MayBi;
 
-// The quick setup from its first screen to the real desk. Nothing is changed before "Try it", "My settings" or "Close" after
-// "Give Windows back"; a setup that is closed earlier is offered again at the next start.
+// The settings as they were before the quick setup, kept on the disk while it goes on. A start of MayBi that finds them puts them back.
+public sealed class SetupReturn
+{
+    internal const string Document = "setup-return";
+    public string Settings { get; set; } = "";
+
+    internal static bool Waiting(string folder) => File.Exists(Path.Combine(folder, Document + ".json"));
+    internal static void Forget(Store store) => File.Delete(Path.Combine(store.DirectoryPath, Document + ".json"));
+
+    internal static void Recover(Store store, Settings settings)
+    {
+        if (!Waiting(store.DirectoryPath)) return;
+        if (SettingsPresetPolicy.Apply(store.Load<SetupReturn>(Document).Settings, settings)) store.Save("settings", settings);
+        Forget(store);
+    }
+}
+
+// The quick setup from its first screen to the last. It goes on over the live desk, so every choice is put in place at once;
+// leaving before "Try it" gives everything back, and a setup that was closed earlier is offered again at the next start.
 internal sealed class SetupFlow
 {
     private readonly App app;
     private readonly SetupScene scene;
-    private bool busy;
+    private readonly SetupLive live;
+    private readonly string before;
+    private Task turn = Task.CompletedTask;
+    private FloatingNoteData? note;
+    private List<Shortcut>? pins;
+    private bool settled, busy;
 
     internal SetupFlow(App app)
     {
-        this.app = app;
-        scene = new SetupScene(Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens[0]) { May = app.Assistant.Options.Enabled && app.Store.Load<WelcomeState>("welcome").Completed };
+        this.app = app; before = SettingsPresetPolicy.Capture(app.Settings);
+        scene = new SetupScene(Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens[0], SetupProbe.Live) { May = app.Assistant.Options.Enabled && app.Store.Load<WelcomeState>("welcome").Completed };
+        live = new(app, scene);
         scene.Message += Receive;
-        scene.Failed += reason => { app.Store.Log(new InvalidOperationException("Quick setup page: " + reason)); scene.Close(); if (!busy) app.ShowWelcomeWindow(); };
-        scene.Closed += (_, _) => app.SetupClosed(this);
+        scene.Failed += reason => { app.Store.Log(new InvalidOperationException("Quick setup page: " + reason)); bool first = !settled; scene.Close(); if (first) app.ShowWelcomeWindow(); };
+        scene.Closed += () => { GiveBack(); live.Dispose(); app.SetupClosed(this); };
     }
 
     internal SetupScene Scene => scene;
-    internal void Start() => _ = scene.Start();
     internal void Activate() => scene.Activate();
 
-    private async void Receive(string name, JsonElement message)
+    internal void Start()
+    {
+        app.Store.Save(SetupReturn.Document, new SetupReturn { Settings = before });
+        TaskbarGuard.Ensure(app.Store.DirectoryPath);
+        // The setup begins on a plain Windows desk. The island belongs to the question until the end.
+        live.Hold(["isl"]);
+        if (!Put(null)) { scene.Close(); return; }
+        _ = live.ReadButtons(); _ = scene.Start();
+    }
+
+    private void Receive(string name, JsonElement message)
+    {
+        switch (name)
+        {
+            // These go one after another, and the page waits for the answer.
+            case "snap": Next(message, kinds => { object[] shots = live.Shots(kinds); return Task.FromResult<object>(new { shots, real = live.Describe() }); }); break;
+            case "apply": Next(message, async kinds =>
+            {
+                live.Hold(kinds); bool done = Put(SetupDesk.Read(message.GetProperty("desk")), message.TryGetProperty("bare", out var bare) && bare.GetBoolean());
+                await live.Settle();
+                return new { done, real = live.Describe() };
+            }); break;
+            case "release": Next(message, async kinds => { live.Release(kinds); await Task.Delay(40); return new { }; }); break;
+            case "hold": Next(message, async kinds => { live.Hold(kinds); await Task.Delay(1); return new { real = live.Describe() }; }); break;
+            case "width": app.FollowSetup(message.GetProperty("w").ValueKind == JsonValueKind.Number ? message.GetProperty("w").GetDouble() * scene.Bounds.Width / Native.Scale(Forms.Screen.PrimaryScreen!) : null); break;
+            case "step": app.SetupHoldsCorners = message.GetProperty("step").GetString() is "hello" or "melt" or "corners" or "back"; break;
+            case "start": if (message.GetProperty("open").GetBoolean()) app.StartMenu?.Open(); else app.StartMenu?.Collapse(); break;
+            case "save" or "finish" or "load" or "close": Press(name, message); break;
+            case "gone": scene.Close(); break;
+        }
+    }
+
+    private void Next(JsonElement message, Func<string[], Task<object>> work)
+    {
+        string[] kinds = message.GetProperty("groups").EnumerateArray().Select(kind => kind.GetString() ?? "").ToArray(); int id = message.GetProperty("id").GetInt32();
+        turn = Run(turn);
+        async Task Run(Task earlier)
+        {
+            await earlier;
+            object answer = new { done = false };
+            try { answer = await work(kinds); }
+            catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { app.Store.Log(error); live.Release(kinds); }
+            scene.Send(new { type = "answer", id, answer });
+        }
+    }
+
+    private void Press(string name, JsonElement message)
     {
         if (busy) return;
         try
@@ -40,57 +106,69 @@ internal sealed class SetupFlow
             {
                 case "save": SavePreset(SetupDesk.Read(message.GetProperty("desk"))); break;
                 case "finish":
-                    busy = true;
                     var desk = SetupDesk.Read(message.GetProperty("desk"));
-                    if (!Apply(s => desk.Apply(s, Pins()))) return;
-                    ApplyAssistant(desk.Ai);
-                    if (desk.On.GetValueOrDefault("note") && app.Tools.DesktopNotes.Document.Items.Count == 0) app.NewNote();
-                    await Reveal();
-                    SetupTip.Show(app, message);
+                    if (!Put(desk)) return;
+                    ApplyAssistant(desk.Ai); Done();
+                    if (message.TryGetProperty("tips", out _)) SetupTip.Show(app, message);
                     break;
-                case "load":
-                    busy = true;
-                    if (PickSettings() is { } loaded && Apply(s => SettingsPresetPolicy.Apply(SettingsPresetPolicy.Capture(loaded), s))) await Reveal();
-                    else busy = false;
-                    break;
-                case "close": busy = true; 
-                    if (!Apply(SetupDesk.Clear)) return;
+                case "load": if (PickSettings() is { } loaded && Write(settings => SettingsPresetPolicy.Apply(SettingsPresetPolicy.Capture(loaded), settings))) Done(); break;
+                case "close":
+                    if (!Put(null)) return;
                     // Nothing of MayBi stays in sight; the top edge of the screen or the tray brings the island.
                     if (!app.InterfaceHidden) app.ToggleInterface();
-                    await Reveal(); break;
+                    Done(); break;
             }
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             app.Store.Log(error);
             // A desk that could not be saved is still on the screen and can be used.
-            if (name == "save") MessageBox.Show(scene, Localization.Text("The preset file could not be saved."), "MayBi"); else Refuse(error.Message);
+            if (name == "save") app.Notify(Localization.Text("Quick setup"), Localization.Text("The preset file could not be saved.")); else scene.Close();
         }
     }
 
-    // One step: the settings as they were stay in "Back to before" among the presets.
-    private bool Apply(Action<Settings> change)
+    // From here on the desk is the person's own; the settings as they were stay in "Back to before" among the presets.
+    private void Done()
     {
-        var draft = new SettingsDraft(app.Settings) { ReturnPoint = new(SettingsPresetPolicy.Capture(app.Settings)) };
-        change(draft.Working);
-        if (!app.ApplySettingsDraft(draft)) { Refuse(app.SettingsApplyError); return false; }
-        WelcomeSetup.Complete(app.Store);
+        busy = settled = true;
+        var library = SettingsPresetPolicy.Normalize(app.Store.Load<SettingsPresetLibrary>(SettingsPresetPolicy.Document));
+        library.Before = before; app.Store.Save(SettingsPresetPolicy.Document, library);
+        WelcomeSetup.Complete(app.Store); if (!SetupProbe.Live) SetupReturn.Forget(app.Store);
+        app.FollowSetup(null); app.SetupHoldsCorners = false; live.Release(["isl", "dock", "fin", "start", "note", "stage"]);
+        scene.Send(new { type = "finished" });
+    }
+
+    // Left in the middle: everything stands again as it did before the first step.
+    internal void GiveBack()
+    {
+        if (settled) return;
+        settled = true; app.FollowSetup(null); app.SetupHoldsCorners = false;
+        try
+        {
+            if (note != null) app.Tools.DesktopNotes.Delete(note);
+            if (Write(settings => SettingsPresetPolicy.Apply(before, settings))) SetupReturn.Forget(app.Store);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { app.Store.Log(error); }
+    }
+
+    // Each choice is laid over the settings as they were, so a choice taken back leaves nothing behind. Without a desk Windows stands alone.
+    private void Compose(Settings settings, SetupDesk? desk)
+    {
+        SettingsPresetPolicy.Apply(before, settings);
+        if (desk == null) SetupDesk.Clear(settings); else desk.Apply(settings, Pins());
+    }
+
+    private bool Put(SetupDesk? desk, bool bare = false)
+    {
+        if (!Write(settings => Compose(settings, bare ? null : desk))) { app.Notify(Localization.Text("Quick setup"), Localization.Text(app.SettingsApplyError)); return false; }
+        if (!bare && desk?.On.GetValueOrDefault("note") == true && app.Tools.DesktopNotes.Document.Items.Count == 0) note = app.Tools.DesktopNotes.Create();
         return true;
     }
 
-    private void Refuse(string reason)
+    private bool Write(Action<Settings> change)
     {
-        scene.Close();
-        app.Notify(Localization.Text("Quick setup"), Localization.Text(reason));
-    }
-
-    // MayBi's own windows come back under the page, get a moment to be drawn, and the page melts into them.
-    private async Task Reveal()
-    {
-        app.ShowPanelsAfterSetup();
-        await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-        await Task.Delay(500);
-        await scene.Leave();
+        var draft = new SettingsDraft(app.Settings); change(draft.Working);
+        return app.ApplySettingsDraft(draft);
     }
 
     private void ApplyAssistant(string choice)
@@ -102,7 +180,7 @@ internal sealed class SetupFlow
 
     private void SavePreset(SetupDesk desk)
     {
-        var copy = new SettingsDraft(app.Settings).Working; desk.Apply(copy, Pins());
+        var copy = new SettingsDraft(app.Settings).Working; Compose(copy, desk);
         var library = SettingsPresetPolicy.Normalize(app.Store.Load<SettingsPresetLibrary>(SettingsPresetPolicy.Document));
         if (SettingsPresetPolicy.Save(library, Localization.Text("My desk"), copy, DateTime.UtcNow)) app.Store.Save(SettingsPresetPolicy.Document, library);
         else app.Notify(Localization.Text("Quick setup"), Localization.Text("You can save up to 24 presets."));
@@ -114,12 +192,13 @@ internal sealed class SetupFlow
         {
             Title = Localization.Text("Load MayBi settings"), Filter = "MayBi backup|*" + SettingsBackupFile.Extension + "|JSON|*.json"
         };
-        if (dialog.ShowDialog(scene) != true) return null;
+        scene.Show(false); bool picked = dialog.ShowDialog() == true; scene.Show(true);
+        if (!picked) return null;
         try { return SettingsBackupFile.ImportCandidate(SettingsBackupFile.Read(dialog.FileName), app.Settings, out _); }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or JsonException)
         {
             app.Store.Log(error);
-            MessageBox.Show(scene, Localization.Text("Loading settings failed: ") + Localization.Text(error.Message), "MayBi");
+            app.Notify(Localization.Text("Quick setup"), Localization.Text("Loading settings failed: ") + Localization.Text(error.Message));
             return null;
         }
     }
@@ -127,8 +206,9 @@ internal sealed class SetupFlow
     // Windows deletes its own link when a program is unpinned from the taskbar, so the dock gets a copy.
     private List<Shortcut> Pins()
     {
+        if (pins != null || scene.Pins.Count == 0) return pins ?? [];
         string folder = Path.Combine(app.Store.DirectoryPath, "dock-links");
-        return scene.Pins.Select(pin =>
+        return pins = scene.Pins.Select(pin =>
         {
             if (!pin.Target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return pin;
             try

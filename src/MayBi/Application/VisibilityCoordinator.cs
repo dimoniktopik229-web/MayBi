@@ -113,7 +113,7 @@ internal sealed class VisibilityCoordinator:IDisposable
     }
     private VisibilitySnapshot ManageFullscreen(VisibilitySnapshot snapshot)
     {
-        if(app.InterfaceHidden||app.SetupOpen)
+        if(app.InterfaceHidden)
         {
             fullscreen.Prepare(FullscreenSurfaceVisibility.Everywhere,IntPtr.Zero);
             return snapshot with{FullscreenManaged=true,FullscreenRevealed=fullscreen.Revealed,Forced=false,ForcedTuck=false};

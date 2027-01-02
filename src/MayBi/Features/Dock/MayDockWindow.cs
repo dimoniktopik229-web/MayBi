@@ -698,6 +698,9 @@ internal sealed partial class MayDockWindow:DockSurface
         names.AddOrUpdate(button,text);
         if(ReferenceEquals(namedButton,button)&&nameCapsule?.Shown==true&&nameCapsule.Text!=text)PresentName(button);
     }
+    // The icons in their order, for the quick setup: it moves pictures of them from the taskbar of Windows to here.
+    internal IEnumerable<(string Key,string Name,FrameworkElement Icon)> SetupIcons()=>motionItems.Where(item=>item.Size>0&&item.Element.IsVisible)
+        .Select(item=>(item.Element.Tag as string??"",System.Windows.Automation.AutomationProperties.GetName(item.Element),item.Element));
     private void RegisterMotion(FrameworkElement element,FrameworkElement? icon,double size)
     {
         var item=new DockMotionItem(element,icon,size,SurfaceSettings.MayDockEdge);motionItems.Add(item);

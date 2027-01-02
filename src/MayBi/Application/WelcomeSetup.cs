@@ -28,17 +28,18 @@ internal static class WelcomeSetup
 public sealed partial class App
 {
     private SetupFlow? setup;
-    // While the setup covers the screen, MayBi's own windows stay away and nothing wakes them.
-    internal bool SetupOpen {get;private set;}
+    // While the setup arranges the hot corners, or has given Windows back, a corner does nothing by itself.
+    internal bool SetupHoldsCorners {get;set;}
+    // The width of the question that hangs in place of the island; the panels beside it follow.
+    internal double? SetupIslandWidth {get;private set;}
+    internal void FollowSetup(double? width){if(SetupIslandWidth==width)return;SetupIslandWidth=width;MayFinder?.FollowIsland();}
     internal void ShowWelcome()
     {
         if(setup!=null){setup.Activate();return;}
-        SetupOpen=true;VisibilityCoordinator.For(this).Request();
-        setup=new SetupFlow(this);setup.Start();
+        ShowInterface();setup=new SetupFlow(this);setup.Start();
     }
     internal SetupScene? SetupPage=>setup?.Scene;
-    internal void ShowPanelsAfterSetup(){SetupOpen=false;VisibilityCoordinator.For(this).Request();}
-    internal void SetupClosed(SetupFlow closed){if(setup!=closed)return;setup=null;ShowPanelsAfterSetup();}
+    internal void SetupClosed(SetupFlow closed){if(setup==closed)setup=null;}
 
     // The plain window of questions, for a PC where the page cannot be shown.
     private WelcomeWindow? welcomeWindow;

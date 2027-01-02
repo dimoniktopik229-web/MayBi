@@ -52,10 +52,13 @@ internal static class TaskbarGuard
             {
                 bool alive=WaitForSingleObject(parent,ended==null?5000u:1000u)==Timeout;
                 if(!alive)ended??=DateTime.UtcNow;
-                switch(TaskbarGuardPolicy.Decide(alive,lease.Exists,!alive&&NewInstance(),ended is {} at?DateTime.UtcNow-at:TimeSpan.Zero))
+                switch(TaskbarGuardPolicy.Decide(alive,lease.Exists||SetupReturn.Waiting(directory),!alive&&NewInstance(),ended is {} at?DateTime.UtcNow-at:TimeSpan.Zero))
                 {
                     case TaskbarGuardStep.Leave:return 0;
-                    case TaskbarGuardStep.Restore:return new TaskbarVisibilitySession(new NativeTaskbarWindows(),lease).Restore()?0:1;
+                    case TaskbarGuardStep.Restore:
+                        // A quick setup that was cut off may have moved the Start button of Windows too.
+                        if(SetupReturn.Waiting(directory))TaskbarAlign.Sync(new Store(directory),"Keep");
+                        return new TaskbarVisibilitySession(new NativeTaskbarWindows(),lease).Restore()?0:1;
                 }
             }
         }

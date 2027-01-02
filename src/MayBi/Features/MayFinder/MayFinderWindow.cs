@@ -297,6 +297,7 @@ internal sealed partial class MayFinderWindow:IDisposable
  internal int DiagnosticPlacementComputations {get;private set;}
  internal int DiagnosticPopupLayouts {get;private set;}
  internal void DiagnosticPositionCapsules(){if(!diagnostics)throw new InvalidOperationException("Capsule placement fixtures require isolated diagnostics.");Position(null,EventArgs.Empty);}
+ internal void FollowIsland()=>Position(null,EventArgs.Empty);
  private void QueueCapsulePosition()
  {
   if(disposed||capsulePositionQueued)return;capsulePositionQueued=true;

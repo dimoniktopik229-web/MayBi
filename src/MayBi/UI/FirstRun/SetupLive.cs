@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Drawing = System.Drawing;
+
+namespace MayBi;
+
+// The real panels under the page of the quick setup: where they stand, how they look right now, and which of them keep out of sight
+// for the half second in which the page draws their movement. All places go to the page as parts of the screen.
+internal sealed class SetupLive : IDisposable
+{
+    private readonly App app;
+    private readonly SetupScene scene;
+    private readonly HashSet<string> held = [];
+    private readonly HashSet<IntPtr> cloaked = [];
+    private object[] buttons = [];
+    private bool disposed;
+
+    internal SetupLive(App app, SetupScene scene)
+    {
+        this.app = app; this.scene = scene;
+        FullscreenSurfaceVisibility.Opened += Cover;
+    }
+
+    private static string Kind(Window window) => window switch
+    {
+        MayDockWindow => "dock", MayStageWindow => "stage", OverlayWindow => "isl", CornerStartWindow or StartSideHandle => "start", FloatingNoteWindow => "note",
+        _ => window.Title is "MayFinder traffic" or "MayFinder controls" ? "fin" : ""
+    };
+
+    private IEnumerable<Window> Windows(string kind) => app.Windows.Cast<Window>().Where(window => Kind(window) == kind);
+
+    // ---- out of sight and back ----
+    internal void Hold(IEnumerable<string> kinds)
+    {
+        held.UnionWith(kinds);
+        foreach (Window window in app.Windows.Cast<Window>().ToArray()) Cover(window);
+    }
+
+    internal void Release(IEnumerable<string> kinds)
+    {
+        held.ExceptWith(kinds);
+        foreach (Window window in app.Windows.Cast<Window>().ToArray()) Cover(window);
+        cloaked.RemoveWhere(window => !IsWindow(window));
+    }
+
+    // A panel that opens while it is held never shows even for one frame.
+    private void Cover(Window window)
+    {
+        if (disposed || Kind(window) is not { Length: > 0 } kind) return;
+        IntPtr handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero) return;
+        bool away = held.Contains(kind);
+        foreach (IntPtr part in new[] { handle, FullscreenSurfaceVisibility.BackdropOf(handle) })
+            if (part != IntPtr.Zero && cloaked.Contains(part) != away && Cloak(part, away)) { if (away) cloaked.Add(part); else cloaked.Remove(part); }
+    }
+
+    private static bool Cloak(IntPtr window, bool value) { int on = value ? 1 : 0; return DwmSetWindowAttribute(window, 13, ref on, sizeof(int)) == 0; }
+
+    // ---- where everything stands ----
+    private double[] Part(Rect at) =>
+        [(at.X - scene.Bounds.Left) / scene.Bounds.Width, (at.Y - scene.Bounds.Top) / scene.Bounds.Height, at.Width / scene.Bounds.Width, at.Height / scene.Bounds.Height];
+
+    private bool Here(Rect at) => !at.IsEmpty && at.Width > 1 && at.Height > 1 && at.IntersectsWith(new Rect(scene.Bounds.X, scene.Bounds.Y, scene.Bounds.Width, scene.Bounds.Height));
+
+    private double[]? Place(Window? window)
+    {
+        if (window is not { IsVisible: true }) return null;
+        var at = FullscreenSurfaceVisibility.Painted(window);
+        return Here(at) ? Part(at) : null;
+    }
+
+    private static Rect? Bar()
+    {
+        IntPtr bar = FindWindow("Shell_TrayWnd", null);
+        return bar != IntPtr.Zero && IsWindowVisible(bar) && Native.GetWindowRect(bar, out var at) ? new Rect(at.Left, at.Top, at.Right - at.Left, at.Bottom - at.Top) : null;
+    }
+
+    internal object Describe()
+    {
+        var finder = app.MayFinder;
+        // A taskbar that hides itself leaves two pixels on the screen; there is nothing to melt then.
+        bool bar = Bar() is { } at && Here(at) && Rect.Intersect(at, new Rect(scene.Bounds.X, scene.Bounds.Y, scene.Bounds.Width, scene.Bounds.Height)) is { Width: > 20, Height: > 20 };
+        var start = Windows("start").FirstOrDefault(window => window.IsVisible && (window is not CornerStartWindow corner || corner.SetupFace != null && !corner.IsOpen));
+        return new
+        {
+            bar = bar ? Part(Bar()!.Value) : null, buttons, dock = Place(app.DesktopDock?.Dock), stage = Place(app.DesktopDock?.Stage), isl = Place(app.Island),
+            finL = Place(finder?.TrafficWindow), finR = Place(finder?.ToolsWindow), start = Place(start), note = Place(Windows("note").FirstOrDefault(window => window.IsVisible)), icons = Icons(start)
+        };
+    }
+
+    private object[] Icons(Window? start)
+    {
+        var icons = new List<object>();
+        foreach (var (key, name, element) in app.DesktopDock?.Dock is { IsVisible: true } dock ? dock.SetupIcons() : []) Add(key, name, element);
+        if ((start as CornerStartWindow)?.SetupFace is { } face) Add("start", "", face); else if (start is StartSideHandle side) Add("start", "", side.SetupFace);
+        return icons.ToArray();
+
+        void Add(string key, string name, FrameworkElement element)
+        {
+            if (element.ActualWidth < 2 || element.ActualHeight < 2 || PresentationSource.FromVisual(element) == null) return;
+            try
+            {
+                var at = new Rect(element.PointToScreen(new Point()), element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight)));
+                if (Here(at)) icons.Add(new { k = key, n = name, at = Part(at), pic = scene.Keep(SetupPc.Png(Draw(element, at.Width / element.ActualWidth)), ".png") });
+            }
+            catch (InvalidOperationException) { /* It left the window meanwhile. */ }
+        }
+    }
+
+    private static BitmapSource Draw(FrameworkElement element, double scale)
+    {
+        var drawing = new DrawingVisual(); var size = new Rect(0, 0, element.ActualWidth, element.ActualHeight);
+        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = size }, null, size);
+        var picture = new RenderTargetBitmap(Math.Max(1, (int)Math.Round(size.Width * scale)), Math.Max(1, (int)Math.Round(size.Height * scale)), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        picture.Render(drawing); picture.Freeze(); return picture;
+    }
+
+    // ---- how everything looks ----
+    // One still for each panel, taken from the screen itself, so that it covers the panel without a seam.
+    internal object[] Shots(IReadOnlyCollection<string> kinds)
+    {
+        var shots = new List<object>();
+        scene.Unseen(true);
+        try
+        {
+            foreach (string kind in kinds.Where(kind => !held.Contains(kind)))
+            {
+                if (kind == "bar") { if (Bar() is { } bar && Here(bar)) Take("bar", bar, 0); continue; }
+                foreach (var window in Windows(kind).Where(window => window.IsVisible).ToArray())
+                {
+                    var at = FullscreenSurfaceVisibility.Painted(window);
+                    if (Here(at)) Take(kind == "fin" ? window.Title == "MayFinder traffic" ? "finL" : "finR" : kind, at, 14);
+                }
+            }
+        }
+        finally { scene.Unseen(false); }
+        return shots.ToArray();
+
+        void Take(string name, Rect at, double around)
+        {
+            at.Inflate(around, around);
+            var part = Drawing.Rectangle.FromLTRB((int)Math.Floor(at.Left), (int)Math.Floor(at.Top), (int)Math.Ceiling(at.Right), (int)Math.Ceiling(at.Bottom)); part.Intersect(scene.Bounds);
+            if (scene.Shot(part) is { } picture) shots.Add(new { g = name, at = Part(new Rect(part.X, part.Y, part.Width, part.Height)), pic = picture });
+        }
+    }
+
+    // The buttons of the Windows taskbar. Windows answers this slowly, so it is asked once, away from the interface.
+    internal async Task ReadButtons()
+    {
+        IntPtr bar = FindWindow("Shell_TrayWnd", null);
+        if (bar == IntPtr.Zero) return;
+        var found = Task.Run(() =>
+        {
+            try
+            {
+                var all = AutomationElement.FromHandle(bar).FindAll(TreeScope.Descendants, new OrCondition(
+                    new PropertyCondition(AutomationElement.ClassNameProperty, "Taskbar.TaskListButtonAutomationPeer"), new PropertyCondition(AutomationElement.AutomationIdProperty, "StartButton")));
+                return all.Cast<AutomationElement>().Select(button => (button.Current.AutomationId == "StartButton" ? "start" : button.Current.Name, At: button.Current.BoundingRectangle))
+                    .Where(button => Here(button.At)).Select(button => (object)new { n = button.Item1, at = Part(button.At) }).ToArray();
+            }
+            catch (Exception error) when (error is ElementNotAvailableException or COMException or InvalidOperationException or TimeoutException) { return []; }
+        });
+        if (await Task.WhenAny(found, Task.Delay(3000)) == found) buttons = await found;
+    }
+
+    // ---- after a change ----
+    // Waits until the held panels have taken their new places. They do it unseen, so without their own slide.
+    internal async Task Settle()
+    {
+        var clock = Stopwatch.StartNew(); string last = "";
+        for (int same = 0; clock.ElapsedMilliseconds < 1200;)
+        {
+            if (held.Contains("dock") && app.DesktopDock?.Dock is { } dock) dock.SetVisible(true, true);
+            await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            string now = string.Join('|', app.Windows.Cast<Window>().Where(window => window.IsVisible && held.Contains(Kind(window))).Select(window => FullscreenSurfaceVisibility.Painted(window).ToString()));
+            same = now == last ? same + 1 : 0; last = now;
+            if (same >= 2) return;
+            await Task.Delay(16);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true; FullscreenSurfaceVisibility.Opened -= Cover;
+        foreach (IntPtr window in cloaked) Cloak(window, false);
+        cloaked.Clear(); held.Clear();
+    }
+
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "FindWindowW")] private static extern IntPtr FindWindow(string kind, string? name);
+}

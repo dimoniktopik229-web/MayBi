@@ -61,6 +61,8 @@ internal sealed partial class CornerStartWindow:StableWindow
     internal bool IsOpen=>opened;
     internal double RevealProgress=>Progress;
     internal Geometry Contour=>contour;
+    // The icon while it stands on the desk by itself.
+    internal FrameworkElement? SetupFace=>trigger.Visibility==Visibility.Visible?faceHost:null;
     internal TextBox SearchBox=>search;
     internal int VisibleEntryCount=>visibleEntryCount;
 

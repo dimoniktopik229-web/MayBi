@@ -45,6 +45,7 @@ internal sealed class StartSideHandle : Window
     private string iconKey = "";
 
     internal StartDockAnchor? Anchor { get; private set; }
+    internal FrameworkElement SetupFace => face;
 
     internal StartSideHandle(App app, Action press, Action moved)
     {

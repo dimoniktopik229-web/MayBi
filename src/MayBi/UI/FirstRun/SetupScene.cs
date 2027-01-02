@@ -1,68 +1,79 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Input;
-using System.Windows.Interop;
-using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.Wpf;
+using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
 namespace MayBi;
 
-// The quick setup: one page over the whole main screen, drawn by the graphics card. The page is part of MayBi
-// (Assets/FirstRun), reaches neither the internet nor the disk, and only tells what was pressed through Message.
-internal sealed class SetupScene : Window
+// The quick setup: one clear page over the whole main screen, drawn by the graphics card. Under it is the live desk; only the question,
+// its drops and Spark are on the page, and the mouse goes through everywhere else. The page is part of MayBi (Assets/FirstRun),
+// reaches neither the internet nor the disk, and only tells what was pressed through Message.
+internal sealed class SetupScene
 {
     private const string Origin = "https://setup.maybi.invalid/";
+    private const int ClickThrough = 0x20;
     private readonly Forms.Screen screen;
-    private readonly WebView2 view = new() { DefaultBackgroundColor = System.Drawing.Color.Black, AllowExternalDrop = false };
+    private readonly Host window;
+    private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private readonly Dictionary<string, byte[]> pictures = new(StringComparer.Ordinal);
+    private readonly Queue<string> shots = new();
     private readonly bool measure;
-    private string host = "", profile = "";
-    private bool shown, closed;
+    private CoreWebView2Controller? controller;
+    private string host = "";
+    private int shotNumber;
+    private bool shown;
+    private volatile bool closed;
+    // What of the page takes the mouse, in pixels of the screen.
+    private volatile Drawing.RectangleF[] solid = [];
 
     // The name of the message and the whole message.
     internal event Action<string, JsonElement>? Message;
     // The page cannot be shown or has stopped; the window is to be closed.
     internal event Action<string>? Failed;
+    internal event Action? Closed;
     // May Ai is in use already, so the page does not start with it switched off.
     internal bool May { get; init; }
     internal string Graphics { get; private set; } = "";
-    internal string Screen => $"{screen.Bounds.Width}x{screen.Bounds.Height}, {Native.RefreshRate(screen)} Hz, {VisualTreeHelper.GetDpi(this).PixelsPerInchX / 96:0.##}x";
+    internal Drawing.Rectangle Bounds => screen.Bounds;
+    internal string Screen => $"{screen.Bounds.Width}x{screen.Bounds.Height}, {Native.RefreshRate(screen)} Hz, {Native.Scale(screen):0.##}x";
     // The programs of the Windows taskbar, for the dock; open ones that are not pinned stay out.
     internal IReadOnlyList<Shortcut> Pins { get; private set; } = [];
-    internal CoreWebView2 Core => view.CoreWebView2;
+    internal CoreWebView2 Core => controller!.CoreWebView2;
 
     internal SetupScene(Forms.Screen screen, bool measure = false)
     {
-        this.screen = screen; this.measure = measure;
-        Title = "MayBi"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Topmost = true; ShowActivated = false;
-        Background = Brushes.Black; WindowStartupLocation = WindowStartupLocation.Manual;
-        // On the right screen from the start: the size in pixels follows once the window exists.
-        Left = screen.Bounds.Left; Top = screen.Bounds.Top; Width = Height = 400;
-        Content = view;
-        view.PreviewKeyDown += (_, e) =>
-        {
-            // The page has the keyboard, so Windows never sees these keys itself.
-            if (e.Key == Key.System && e.SystemKey == Key.F4) { e.Handled = true; Close(); }
-        };
+        this.screen = screen; this.measure = measure; window = new(this);
     }
 
-    protected override void OnSourceInitialized(EventArgs e)
+    // A window without a picture of its own: where the page is clear, the desk shows.
+    private sealed class Host(SetupScene scene) : Forms.NativeWindow
     {
-        base.OnSourceInitialized(e);
-        // Unseen and letting the mouse through until the page is drawn.
-        IntPtr handle = new WindowInteropHelper(this).Handle;
-        Native.SetWindowLong(handle, -20, Native.GetWindowLong(handle, -20) | 0x80000 | 0x20);
-        Alpha(0);
-        Native.SetWindowPos(handle, new IntPtr(-1), screen.Bounds.Left, screen.Bounds.Top, screen.Bounds.Width, screen.Bounds.Height, 0x10);
+        internal void Create(Drawing.Rectangle at) => CreateHandle(new Forms.CreateParams
+        {
+            // Popup; above all, not in the list of windows, layered so that the mouse can go through, no bitmap behind the page.
+            Caption = "MayBi", X = at.X, Y = at.Y, Width = at.Width, Height = at.Height, Style = unchecked((int)0x82000000), ExStyle = 0x200000 | 0x80000 | 0x80 | ClickThrough | 0x8
+        });
+
+        protected override void WndProc(ref Forms.Message message)
+        {
+            switch (message.Msg)
+            {
+                case 0x10: scene.Close(); return;
+                case 0x14: message.Result = 1; return;
+                case 0x07: scene.Focus(); break;
+            }
+            base.WndProc(ref message);
+        }
     }
 
     internal async Task Start()
@@ -74,13 +85,14 @@ internal sealed class SetupScene : Window
             var apps = ReadApps();
             var engine = Task.Run(SetupPc.WallpaperEngine);
             var pc = SetupPc.Read();
-            Show();
+            window.Create(bounds); SetLayeredWindowAttributes(window.Handle, 0, 255, 2);
+            Native.SetWindowPos(window.Handle, new IntPtr(-1), bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0x10 | 0x40);
             await Prepare();
             if (await desk is {} picture) pictures["desk.bmp"] = picture;
             var (text, best) = await pc;
             host = "window.MB_HOST=" + JsonSerializer.Serialize(new
             {
-                apps = await apps, wall = pictures.ContainsKey("desk.bmp") ? "desk.bmp" : null, we = await engine, perf = measure, ai = May ? "chat" : null, pc = new { text, best }
+                live = true, apps = await apps, wall = pictures.ContainsKey("desk.bmp") ? "desk.bmp" : null, we = await engine, perf = measure, ai = May ? "chat" : null, pc = new { text, best }
             });
             if (!closed) Core.Navigate(Origin + "index.html");
         }
@@ -105,7 +117,7 @@ internal sealed class SetupScene : Window
 
     private async Task Prepare()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "MayBi setup");
+        string folder = Path.Combine(Path.GetTempPath(), "MayBi setup"), profile;
         try { if (Directory.Exists(folder)) Directory.Delete(folder, true); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         profile = Path.Combine(folder, Guid.NewGuid().ToString("N")); Directory.CreateDirectory(profile);
         // Everything the page needs comes from MayBi itself, so no name on the network resolves.
@@ -113,8 +125,13 @@ internal sealed class SetupScene : Window
             { AllowSingleSignOnUsingOSPrimaryAccount = false };
         var environment = await CoreWebView2Environment.CreateAsync(null, profile, options);
         environment.BrowserProcessExited += (_, _) => Forget(profile);
-        var controller = environment.CreateCoreWebView2ControllerOptions(); controller.IsInPrivateModeEnabled = true;
-        await view.EnsureCoreWebView2Async(environment, controller);
+        var privately = environment.CreateCoreWebView2ControllerOptions(); privately.IsInPrivateModeEnabled = true;
+        controller = await environment.CreateCoreWebView2ControllerAsync(window.Handle, privately);
+        if (closed) { controller.Close(); throw new InvalidOperationException("Closed."); }
+        controller.DefaultBackgroundColor = Drawing.Color.Transparent; controller.AllowExternalDrop = false;
+        controller.Bounds = new(0, 0, screen.Bounds.Width, screen.Bounds.Height); controller.IsVisible = true;
+        // The page has the keyboard, so Windows never sees these keys itself.
+        controller.AcceleratorKeyPressed += (_, e) => { if (e.VirtualKey == 0x73 && e.KeyEventKind == CoreWebView2KeyEventKind.SystemKeyDown) { e.Handled = true; dispatcher.BeginInvoke(Close); } };
         var settings = Core.Settings;
         settings.AreDefaultScriptDialogsEnabled = settings.AreHostObjectsAllowed = settings.AreDevToolsEnabled = settings.AreDefaultContextMenusEnabled =
             settings.AreBrowserAcceleratorKeysEnabled = settings.IsZoomControlEnabled = settings.IsPinchZoomEnabled = settings.IsSwipeNavigationEnabled =
@@ -144,6 +161,13 @@ internal sealed class SetupScene : Window
         var message = document.RootElement.Clone();
         string name = type.GetString() ?? "";
         if (name == "fail") { Fail(message.TryGetProperty("error", out var error) ? error.ToString() : ""); return; }
+        if (name == "solid")
+        {
+            var at = screen.Bounds;
+            solid = message.GetProperty("at").EnumerateArray().Select(box => box.EnumerateArray().Select(value => value.GetSingle()).ToArray())
+                .Select(box => new Drawing.RectangleF(at.Left + box[0] * at.Width, at.Top + box[1] * at.Height, box[2] * at.Width, box[3] * at.Height)).ToArray();
+            return;
+        }
         if (name == "ready")
         {
             if (message.TryGetProperty("gpu", out var gpu)) Graphics = gpu.ToString();
@@ -152,40 +176,90 @@ internal sealed class SetupScene : Window
         Message?.Invoke(name, message);
     }
 
-    private async void Appear()
+    private void Appear()
     {
         if (shown || closed) return;
         shown = true;
-        IntPtr handle = new WindowInteropHelper(this).Handle;
-        Native.SetWindowLong(handle, -20, Native.GetWindowLong(handle, -20) & ~0x20);
-        Activate(); view.Focus();
-        await Fade(0, 255, 320);
+        new Thread(Watch) { IsBackground = true, Name = "MayBi setup mouse" }.Start();
+        Activate();
     }
 
-    // The real panels stand in their places already; the drawn desk melts into the real one.
-    internal async Task Leave()
-    {
-        IntPtr handle = new WindowInteropHelper(this).Handle;
-        if (!closed) Native.SetWindowLong(handle, -20, Native.GetWindowLong(handle, -20) | 0x20);
-        await Fade(255, 0, 420);
-        if (!closed) Close();
-    }
+    internal void Activate() { if (!closed && shown) { SetForegroundWindow(window.Handle); Focus(); } }
+    private void Focus() { if (!closed && controller != null && shown) try { controller.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); } catch (Exception error) when (error is COMException or ArgumentException or InvalidOperationException) { } }
 
-    private Task Fade(byte from, byte to, double ms)
+    // Only the drops and what belongs to them take the mouse. Everywhere else it goes to the real windows under the page.
+    private void Watch()
     {
-        var done = new TaskCompletionSource(); var clock = Stopwatch.StartNew();
-        void Step(object? sender, EventArgs e)
+        bool through = true; Native.Point last = default; int beat = 0;
+        IntPtr handle = window.Handle;
+        while (!closed)
         {
-            double t = closed ? 1 : Math.Min(1, clock.Elapsed.TotalMilliseconds / ms), ease = t * t * (3 - 2 * t);
-            if (!closed) Alpha((byte)Math.Round(from + (to - from) * ease));
-            if (t < 1) return;
-            CompositionTarget.Rendering -= Step; done.TrySetResult();
+            Thread.Sleep(8);
+            if (!Native.GetCursorPos(out var at)) continue;
+            // A press keeps going where it began.
+            bool held = GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0, over = Array.Exists(solid, box => box.Contains(at.X, at.Y));
+            if (!held && over == through)
+            {
+                through = !over;
+                int style = Native.GetWindowLong(handle, -20);
+                Native.SetWindowLong(handle, -20, through ? style | ClickThrough : style & ~ClickThrough);
+            }
+            if (++beat % 3 != 0 || at.X == last.X && at.Y == last.Y) continue;
+            last = at; bool outside = through;
+            dispatcher.BeginInvoke(DispatcherPriority.Input, () => Send(new
+            {
+                type = "mouse", x = (at.X - screen.Bounds.Left) / (double)screen.Bounds.Width, y = (at.Y - screen.Bounds.Top) / (double)screen.Bounds.Height, outside
+            }));
         }
-        CompositionTarget.Rendering += Step;
-        return done.Task;
     }
 
-    private void Alpha(byte value) => SetLayeredWindowAttributes(new WindowInteropHelper(this).Handle, 0, value, 2);
+    internal void Send(object message)
+    {
+        if (closed || controller == null) return;
+        try { Core.PostWebMessageAsJson(JsonSerializer.Serialize(message)); }
+        catch (Exception error) when (error is COMException or InvalidOperationException) { /* The page has stopped; ProcessFailed tells about it. */ }
+    }
+
+    // A picture of a part of the screen without the page itself. It lives in memory until a few later ones have come.
+    internal string? Shot(Drawing.Rectangle part)
+    {
+        part.Intersect(screen.Bounds);
+        if (closed || part.Width < 2 || part.Height < 2) return null;
+        try
+        {
+            using var picture = new Drawing.Bitmap(part.Width, part.Height, Drawing.Imaging.PixelFormat.Format24bppRgb);
+            using (var graphics = Drawing.Graphics.FromImage(picture)) graphics.CopyFromScreen(part.Location, Drawing.Point.Empty, part.Size);
+            return Keep(SetupPc.Save(picture), ".bmp");
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or ExternalException or ArgumentException) { return null; }
+    }
+
+    // While it lasts, pictures of the screen do not contain the page.
+    internal void Unseen(bool value)
+    {
+        if (closed) return;
+        SetWindowDisplayAffinity(window.Handle, value ? 0x11u : 0u);
+        if (value) { DwmFlush(); DwmFlush(); }
+    }
+
+    internal string Keep(byte[] picture, string kind)
+    {
+        string name = "shot" + ++shotNumber + kind; pictures[name] = picture; shots.Enqueue(name);
+        while (shots.Count > 60) pictures.Remove(shots.Dequeue());
+        return name;
+    }
+
+    // For the time of a window of Windows, such as the choice of a file.
+    internal void Show(bool value) { if (!closed) ShowWindow(window.Handle, value ? 8 : 0); }
+
+    internal void Close()
+    {
+        if (closed) return;
+        closed = true; solid = [];
+        try { controller?.Close(); } catch (Exception error) when (error is COMException or InvalidOperationException) { }
+        if (window.Handle != IntPtr.Zero) window.DestroyHandle();
+        pictures.Clear(); Closed?.Invoke();
+    }
 
     private void Fail(string reason) { if (!closed) Failed?.Invoke(reason); }
 
@@ -223,7 +297,10 @@ internal sealed class SetupScene : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { /* The next start of the setup removes what is left. */ }
     }
 
-    protected override void OnClosed(EventArgs e) { closed = true; base.OnClosed(e); view.Dispose(); }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr window, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr window, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr window, uint affinity);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 }
