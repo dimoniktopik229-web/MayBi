@@ -35,7 +35,7 @@ public sealed partial class App
     internal Task<bool> Open(Shortcut shortcut, bool administrator = false)
     {
         // «Run» of Windows, found in Start or kept in the dock, opens the same window as Win + R: ours only while the keys are ours.
-        if (runKeys != null && shortcut.AppId == "Microsoft.Windows.Shell.RunDialog") { OpenRunDialog(); return Task.FromResult(true); }
+        if (runKeys != null && shortcut.Target.EndsWith(@"\System Tools\Run.lnk", StringComparison.OrdinalIgnoreCase)) { OpenRunDialog(); return Task.FromResult(true); }
         return Launch(() => ShortcutService.Open(shortcut, administrator));
     }
 
