@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("habits", Habits), ("places", Places), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("habits", Habits), ("folders", Folders), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -205,7 +205,7 @@ static class Program
         }
     }
     // Folders opened one after another, each window closed before the next one.
-    static void Places()
+    static void Folders()
     {
         foreach (var (word, wait, rest) in new[] { ("C:\\Windows", 20, 700), ("C:\\Windows", 20, 3000), ("%temp%", 20, 700), ("C:\\Windows", 20, 3000), ("C:\\Users", 900, 700), ("C:\\Windows\\System32", 900, 3000), ("D:", 900, 700) })
         {
