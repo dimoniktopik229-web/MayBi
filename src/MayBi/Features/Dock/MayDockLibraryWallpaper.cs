@@ -96,7 +96,8 @@ internal static class MayDockLibraryWallpaper
         }
         catch(Exception ex) when(ex is COMException or InvalidCastException or ArgumentException or NotSupportedException)
         {return null;}
-        finally{if(desktop!=null)Marshal.FinalReleaseComObject(desktop);}
+        // Windows gives one shared object to everybody who asks; each caller lets go only of its own hold.
+        finally{if(desktop!=null)Marshal.ReleaseComObject(desktop);}
     }
 
     private static string Position(uint position)=>position switch
