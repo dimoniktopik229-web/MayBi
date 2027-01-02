@@ -303,6 +303,10 @@ internal static class MayFinderGlass
         }
         finally{DeleteObject(copy);}
     }
+    // Windows lets a press through fully clear pixels, down to the glass window that lies below and does nothing with it. A surface that
+    // fades away but is still there to be pressed fills its place with this, too faint to see.
+    internal static readonly Brush Touch=Frozen(new SolidColorBrush(Color.FromArgb(1,0,0,0)));
+    private static Brush Frozen(Brush brush){brush.Freeze();return brush;}
     internal static bool Contains(Window window,Point point)
     {
         if(!states.TryGetValue(window,out var state)||state.Dpi<=0)return false;
