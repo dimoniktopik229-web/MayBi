@@ -19,6 +19,12 @@ internal static class StartFileSearch
     private static string asleep="";
     internal static async Task<EverythingResult> Find(string root,string query,CancellationToken token)
     {
+        var found=await Ask(root,query,token).ConfigureAwait(false);
+        // Typed in the other keyboard layout: asked again only when the letters as they are find nothing.
+        return found.Paths.Length>0||found.Status.Length>0||MayDockLibrarySearch.SwapLayout(query) is var other&&other==query?found:await Ask(root,other,token).ConfigureAwait(false);
+    }
+    private static async Task<EverythingResult> Ask(string root,string query,CancellationToken token)
+    {
         if(Environment.TickCount64>=Interlocked.Read(ref asleepUntil))
         {
             var found=await EverythingSearch.Find(root,query,token).ConfigureAwait(false);if(found.Status.Length==0)return found;

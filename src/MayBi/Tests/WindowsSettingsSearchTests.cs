@@ -45,6 +45,7 @@ internal static class WindowsSettingsSearchTests
             Assert(Find("bluetooth")[0]=="Bluetooth и другие устройства"&&Find("блют")[0]=="Bluetooth и другие устройства","The page with that name does not lead.");
             Assert(Find("wifi")[0]=="Wi-Fi"&&Find("wi-fi")[0]=="Wi-Fi","Wi-Fi is not found with and without the dash.");
             Assert(Find("самолете")[0].StartsWith("Режим",StringComparison.Ordinal)&&Find("схема пит").Length==0&&Find("схемы эл").Length==1,"Words are not found by their beginnings.");
+            Assert(Find("gbnfybt")[0]=="Питание"&&Find("цшаш")[0]=="Wi-Fi","A name typed in the other keyboard layout is not found.");
             Assert(Find("экран").Length==1&&Find("н").Length==0&&Find("ход").Length==0,"One page stands twice, or a piece from the middle of a word is enough.");
         });
         test("The Control Panel opens at the page Windows names",()=>

@@ -60,7 +60,10 @@ internal static partial class WindowsSettingsSearch
             {IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="MayBi Windows settings"}.Start();return read.Task;
     }
     internal static WindowsSetting[] Find(string text,int most){Warm();return Find(Volatile.Read(ref list),text,most);}
+    // Words typed in the other keyboard layout are found too, when as they are they mean nothing.
     internal static WindowsSetting[] Find(IReadOnlyList<WindowsSetting> settings,string text,int most)
+        =>Named(settings,text,most) is {Length:>0} found?found:Named(settings,MayDockLibrarySearch.SwapLayout(text),most);
+    private static WindowsSetting[] Named(IReadOnlyList<WindowsSetting> settings,string text,int most)
     {
         text=Plain(text.Trim());var words=Words(text);if(text.Length<2||words.Length==0)return [];
         // Several settings stand on one page; the best of them is enough to get there.

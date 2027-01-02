@@ -48,7 +48,9 @@ internal static class StartUniversalSearch
     internal static SettingsSearchItem[] Settings(StartSearchQuery query)
     {
         if(spoken.Language!=Localization.Language)spoken=(Localization.Language,SettingsIndex.Value.Select(item=>(item,Localization.Text(item.Title)+" "+item.Title+" "+item.Keywords)).ToArray());
-        return spoken.Rows.Where(row=>query.Finds(row.Words)).Select(row=>row.Item)
+        // Words typed in the other keyboard layout are found too, when as they are they mean nothing.
+        return Found(query) is {Length:>0} found?found:Found(new StartSearchQuery(MayDockLibrarySearch.SwapLayout(query.Text)));
+        static SettingsSearchItem[] Found(StartSearchQuery query)=>spoken.Rows.Where(row=>query.Finds(row.Words)).Select(row=>row.Item)
             .OrderByDescending(item=>LocalizedTitleRank(item.Title,query))
             .DistinctBy(item=>item.Title).Take(5).ToArray();
     }
