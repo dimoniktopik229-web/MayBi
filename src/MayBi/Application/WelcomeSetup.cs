@@ -36,10 +36,10 @@ public sealed partial class App
     internal void ShowWelcome()
     {
         if(setup!=null){setup.Activate();return;}
-        ShowInterface();setup=new SetupFlow(this);setup.Start();
+        ActionHints.Waiting=true;ShowInterface();setup=new SetupFlow(this);setup.Start();
     }
     internal SetupScene? SetupPage=>setup?.Scene;
-    internal void SetupClosed(SetupFlow closed){if(setup==closed)setup=null;}
+    internal void SetupClosed(SetupFlow closed){if(setup==closed)setup=null;ActionHints.Waiting=setup!=null;}
 
     // The plain window of questions, for a PC where the page cannot be shown.
     private WelcomeWindow? welcomeWindow;

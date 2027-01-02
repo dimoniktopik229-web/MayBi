@@ -37,7 +37,7 @@ internal sealed class SetupFlow
     private FloatingNoteData? note;
     private List<Shortcut>? pins;
     private (bool Waiting, double? At) width;
-    private bool settled, busy;
+    private bool settled, busy, staged;
 
     internal SetupFlow(App app)
     {
@@ -70,9 +70,14 @@ internal sealed class SetupFlow
             case "snap": Next(message, kinds => { object[] shots = live.Shots(kinds); return Task.FromResult<object>(new { shots, real = live.Describe(true) }); }); break;
             case "apply": Next(message, async kinds =>
             {
-                live.Hold(kinds); bool done = Put(SetupDesk.Read(message.GetProperty("desk")), message.TryGetProperty("bare", out var bare) && bare.GetBoolean());
+                var desk = SetupDesk.Read(message.GetProperty("desk")); bool empty = message.TryGetProperty("bare", out var bare) && bare.GetBoolean();
+                // The open windows fly into the cards of MayStage, and back when it goes.
+                bool stage = !empty && desk.On.GetValueOrDefault("stage"), moves = stage != staged && desk.Speed < 2;
+                if (moves) if (stage) live.Hold(["stage"]); else live.Scatter(Pace(desk.Speed));
+                live.Hold(kinds); bool done = Put(desk, empty); staged = stage;
                 app.WindowsShell?.EndSetupHide();
                 await live.Settle();
+                if (moves && stage) _ = live.Gather(Pace(desk.Speed));
                 return new { done, real = live.Describe(true) };
             }); break;
             case "release": Next(message, async kinds => { live.Release(kinds); await Task.Delay(40); return new { }; }); break;
@@ -83,13 +88,16 @@ internal sealed class SetupFlow
                 width = (true, message.GetProperty("w").ValueKind == JsonValueKind.Number ? message.GetProperty("w").GetDouble() * scene.Bounds.Width / Native.Scale(Forms.Screen.PrimaryScreen!) : null);
                 if (!waiting) app.Dispatcher.BeginInvoke(() => { width.Waiting = false; if (!settled) app.FollowSetup(width.At); }, System.Windows.Threading.DispatcherPriority.Render);
                 break;
-            case "sweep": app.DesktopDock?.Dock.SetupSweep(); break;
-            case "step": app.SetupHoldsCorners = message.GetProperty("step").GetString() is "hello" or "melt" or "corners" or "back"; break;
+            case "sweep": app.DesktopDock?.Dock.SetupSweep(); if (message.TryGetProperty("again", out var speed)) live.OpenAgain(Pace(speed.GetInt32())); break;
+            case "step": live.Step = message.GetProperty("step").GetString() ?? ""; app.SetupHoldsCorners = live.Step is "hello" or "melt" or "corners" or "back"; break;
             case "start": if (message.GetProperty("open").GetBoolean()) app.StartMenu?.Open(); else app.StartMenu?.Collapse(); break;
             case "save" or "finish" or "load" or "close": Press(name, message); break;
             case "gone": scene.Close(); break;
         }
     }
+
+    // As fast as the page moves at the chosen speed.
+    private static double Pace(int speed) => speed == 1 ? 1.9 : 1;
 
     private void Next(JsonElement message, Func<string[], Task<object>> work)
     {

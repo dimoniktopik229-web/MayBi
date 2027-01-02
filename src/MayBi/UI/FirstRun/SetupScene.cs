@@ -32,7 +32,7 @@ internal sealed class SetupScene
     private string host = "";
     private int shotNumber;
     private bool shown;
-    private volatile bool closed, dim;
+    private volatile bool closed, dim, drag, feeding;
     // What of the page takes the mouse, in pixels of the screen.
     private volatile Drawing.RectangleF[] solid = [];
 
@@ -121,7 +121,9 @@ internal sealed class SetupScene
         try { if (Directory.Exists(folder)) Directory.Delete(folder, true); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         profile = Path.Combine(folder, Guid.NewGuid().ToString("N")); Directory.CreateDirectory(profile);
         // Everything the page needs comes from MayBi itself, so no name on the network resolves.
-        var options = new CoreWebView2EnvironmentOptions("--disable-background-networking --disable-component-update --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"")
+        var options = new CoreWebView2EnvironmentOptions("--disable-background-networking --disable-component-update --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\" " +
+            // The glass may look at the screen while a window lies under it (Feed): this screen, without a question and without a frame around it.
+            "--use-fake-ui-for-media-stream --disable-features=AllowWgcScreenCapturer,AllowWgcWindowCapturer,AllowWgcZeroHz")
             { AllowSingleSignOnUsingOSPrimaryAccount = false };
         var environment = await CoreWebView2Environment.CreateAsync(null, profile, options);
         environment.BrowserProcessExited += (_, _) => Forget(profile);
@@ -168,6 +170,7 @@ internal sealed class SetupScene
                 .Select(box => new Drawing.RectangleF(at.Left + box[0] * at.Width, at.Top + box[1] * at.Height, box[2] * at.Width, box[3] * at.Height)).ToArray();
             return;
         }
+        if (name == "fed") { feeding = false; SetWindowDisplayAffinity(window.Handle, 0); return; }
         if (name == "dim") { dim = message.GetProperty("to").GetDouble() > 0; return; }
         if (name == "ready")
         {
@@ -206,12 +209,17 @@ internal sealed class SetupScene
     private void Watch()
     {
         using var shade = new SetupShade(screen.Bounds);
-        bool through = true; Native.Point last = default; int beat = 0;
+        bool through = true, under = false; Native.Point last = default; int beat = 0, clear = 0;
         IntPtr handle = window.Handle;
         while (!closed)
         {
             Thread.Sleep(8); shade.Step(dim);
             if (++beat % 12 == 0) OverFinder(handle);
+            if (beat % 50 == 25 && !blind)
+            {
+                if (Covered()) { clear = 0; if (!under) { under = true; dispatcher.BeginInvoke(() => Feed(true)); } }
+                else if (under && ++clear > 6) { under = false; dispatcher.BeginInvoke(() => Feed(false)); }
+            }
             if (!Native.GetCursorPos(out var at)) continue;
             // A press keeps going where it began.
             bool held = GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0, over = Array.Exists(solid, box => box.Contains(at.X, at.Y));
@@ -221,14 +229,18 @@ internal sealed class SetupScene
                 int style = Native.GetWindowLong(handle, -20);
                 Native.SetWindowLong(handle, -20, through ? style | ClickThrough : style & ~ClickThrough);
             }
-            if (beat % 3 != 0 || at.X == last.X && at.Y == last.Y) continue;
+            bool end = drag && GetAsyncKeyState(1) >= 0; if (end) drag = false;
+            if (!end && (!drag && beat % 3 != 0 || at.X == last.X && at.Y == last.Y)) continue;
             last = at; bool outside = through;
             dispatcher.BeginInvoke(DispatcherPriority.Input, () => Send(new
             {
-                type = "mouse", x = (at.X - screen.Bounds.Left) / (double)screen.Bounds.Width, y = (at.Y - screen.Bounds.Top) / (double)screen.Bounds.Height, outside
+                type = "mouse", x = (at.X - screen.Bounds.Left) / (double)screen.Bounds.Width, y = (at.Y - screen.Bounds.Top) / (double)screen.Bounds.Height, outside, end
             }));
         }
     }
+
+    // A real panel is being dragged: until the button is up the page hears of every movement.
+    internal void Drag(string kind) { drag = true; Send(new { type = "drag", kind }); }
 
     internal void Send(object message)
     {
@@ -255,9 +267,33 @@ internal sealed class SetupScene
     internal void Unseen(bool value)
     {
         if (closed) return;
+        if (feeding) return;
         SetWindowDisplayAffinity(window.Handle, value ? 0x11u : 0u);
         if (value) { DwmFlush(); DwmFlush(); }
     }
+
+    // While an open window lies under the drops, their glass bends what is really there. The page takes that from the screen by itself, with the page
+    // left out; the pictures stay on the graphics card of this PC.
+    private async void Feed(bool value)
+    {
+        if (closed || controller == null) return;
+        if (!value) { Send(new { type = "feed", on = false }); return; }
+        bool begun = !feeding; feeding = true; SetWindowDisplayAffinity(window.Handle, 0x11);
+        var all = Forms.SystemInformation.VirtualScreen; var at = screen.Bounds;
+        string part = JsonSerializer.Serialize(new[] { (at.X - all.X) / (double)all.Width, (at.Y - all.Y) / (double)all.Height, at.Width / (double)all.Width, at.Height / (double)all.Height });
+        try
+        {
+            string answer = await Core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", JsonSerializer.Serialize(new { expression = $"QS.watchScreen({part})", userGesture = true, awaitPromise = true, returnByValue = true }));
+            string told = JsonDocument.Parse(answer).RootElement.GetProperty("result").TryGetProperty("value", out var result) ? result.ToString() : "";
+            if (begun) Message?.Invoke("note", JsonSerializer.SerializeToElement(new { text = "Screen in the glass: " + told }));
+            if (!told.Contains('x') && told != "on") { feeding = false; if (!closed) SetWindowDisplayAffinity(window.Handle, 0); blind = true; }
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException or JsonException or KeyNotFoundException) { feeding = false; blind = true; }
+    }
+    private volatile bool blind;
+
+    // Is there an open window of a program under what the page draws?
+    private bool Covered() => solid is { Length: > 0 } parts && SetupWindows.Open(screen.Bounds).Exists(window => Array.Exists(parts, part => { part.Inflate(30, 30); return part.IntersectsWith(window.At); }));
 
     internal string Keep(byte[] picture, string kind)
     {

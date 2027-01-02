@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -22,13 +23,15 @@ internal sealed class SetupLive : IDisposable
     private readonly SetupScene scene;
     private readonly HashSet<string> held = [];
     private readonly HashSet<IntPtr> cloaked = [];
+    private readonly SetupWindows windows;
     private object[] buttons = [];
     private bool disposed;
 
     internal SetupLive(App app, SetupScene scene)
     {
-        this.app = app; this.scene = scene;
+        this.app = app; this.scene = scene; windows = new(scene.Bounds);
         FullscreenSurfaceVisibility.Opened += Cover;
+        InputManager.Current.PreProcessInput += Pull;
     }
 
     private static string Kind(Window window) => window switch
@@ -49,6 +52,7 @@ internal sealed class SetupLive : IDisposable
     internal void Release(IEnumerable<string> kinds)
     {
         held.ExceptWith(kinds);
+        if (lifted != null && !pulled && kinds.Contains("start")) { lifted.Opacity = 1; lifted = null; }
         foreach (Window window in app.Windows.Cast<Window>().ToArray()) Cover(window);
         cloaked.RemoveWhere(window => !IsWindow(window));
     }
@@ -65,6 +69,68 @@ internal sealed class SetupLive : IDisposable
     }
 
     private static bool Cloak(IntPtr window, bool value) { int on = value ? 1 : 0; return DwmSetWindowAttribute(window, 13, ref on, sizeof(int)) == 0; }
+
+    // ---- open windows and the cards of MayStage ----
+    private List<SetupWindows.Flight> Cards()
+    {
+        if (app.DesktopDock?.Stage is not { IsVisible: true } stage || !Native.GetWindowRect(new WindowInteropHelper(stage).Handle, out var origin)) return [];
+        return stage.SetupCards().Select(card => new SetupWindows.Flight(card.Window, SetupWindows.Frame(card.Window),
+            new((float)(origin.Left + card.At.X), (float)(origin.Top + card.At.Y), (float)card.At.Width, (float)card.At.Height))).Where(flight => flight.From.Width > 1).ToList();
+    }
+
+    // The stage waits out of sight until the windows have flown into its cards.
+    internal async Task Gather(double rate)
+    {
+        var clock = Stopwatch.StartNew(); var cards = Cards(); string last = "";
+        for (string now; (now = string.Join('|', cards)) != last || cards.Count == 0 && clock.ElapsedMilliseconds < 900; cards = Cards()) { last = now; await Task.Delay(30); }
+        void Show() { if (!disposed) Release(["stage"]); }
+        if (cards.Count == 0 || disposed) Show(); else windows.Fly(cards, rate, () => app.Dispatcher.BeginInvoke(Show));
+    }
+
+    internal void Scatter(double rate) { var cards = Cards(); if (cards.Count > 0) windows.Fly(cards.Select(card => card with { From = card.To, To = card.From }).ToArray(), rate); }
+    internal void OpenAgain(double rate) => windows.Again(rate);
+
+    // ---- the dock and the icon of Start, dragged by hand ----
+    // A click stays a click of the real panel. Once the pointer has moved with the button down, the panel lets go of it and the page draws the rest.
+    internal string Step = "";
+    private (string Kind, Window Panel, Native.Point At)? press;
+    private bool pulled;
+    private FrameworkElement? lifted;
+
+    private void Pull(object sender, PreProcessInputEventArgs input)
+    {
+        if (input.StagingItem.Input is not MouseEventArgs mouse || mouse.RoutedEvent != Mouse.PreviewMouseMoveEvent && mouse.RoutedEvent != Mouse.PreviewMouseDownEvent && mouse.RoutedEvent != Mouse.PreviewMouseUpEvent) return;
+        if (mouse.RoutedEvent == Mouse.PreviewMouseDownEvent)
+        {
+            press = null; pulled = false;
+            if (mouse is MouseButtonEventArgs { ChangedButton: MouseButton.Left } && Mouse.DirectlyOver is DependencyObject under && Window.GetWindow(under) is { } panel && Handle(under, panel) is { } kind && Native.GetCursorPos(out var from)) press = (kind, panel, from);
+            return;
+        }
+        if (press is not { } begun) return;
+        if (mouse.RoutedEvent == Mouse.PreviewMouseUpEvent || mouse.LeftButton != MouseButtonState.Pressed)
+        {
+            press = null; if (!pulled) return;
+            pulled = false; begun.Panel.ReleaseMouseCapture(); input.Cancel(); return;
+        }
+        if (!pulled)
+        {
+            if (!Native.GetCursorPos(out var at) || Math.Max(Math.Abs(at.X - begun.At.X), Math.Abs(at.Y - begun.At.Y)) < 4) return;
+            pulled = true; Mouse.Capture(null); Mouse.Capture(begun.Panel); scene.Drag(begun.Kind);
+            // The icon in the dock or on the strip is in the hand now.
+            if (begun.Kind == "start" && StartIcon(begun.Panel) is { } icon) { lifted = icon; icon.Opacity = .001; }
+        }
+        input.Cancel();
+    }
+
+    private FrameworkElement? StartIcon(Window panel) => panel is MayDockWindow dock ? dock.SetupIcons().FirstOrDefault(item => Plain(item.Key) == "start").Icon : Kind(panel) == "fin" ? app.MayFinder?.SetupStart : null;
+
+    private string? Handle(DependencyObject under, Window panel)
+    {
+        if (Step == "desk") return panel is MayDockWindow ? "dock" : null;
+        if (Step != "start") return null;
+        if (Kind(panel) == "start") return panel is CornerStartWindow { IsOpen: true } ? null : "start";
+        return StartIcon(panel) is { } icon && (under == icon || under is Visual seen && seen.IsDescendantOf(icon)) ? "start" : null;
+    }
 
     // ---- where everything stands ----
     private double[] Part(Rect at) =>
@@ -222,7 +288,7 @@ internal sealed class SetupLive : IDisposable
     public void Dispose()
     {
         if (disposed) return;
-        disposed = true; FullscreenSurfaceVisibility.Opened -= Cover;
+        disposed = true; windows.Stop(); FullscreenSurfaceVisibility.Opened -= Cover; InputManager.Current.PreProcessInput -= Pull;
         foreach (IntPtr window in cloaked) Cloak(window, false);
         cloaked.Clear(); held.Clear();
     }

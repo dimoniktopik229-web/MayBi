@@ -21,6 +21,8 @@ internal sealed class SetupShade : IDisposable
         // Layered, not in the list of windows, lets the mouse through, never the active one.
         window = CreateWindowEx(0x80000 | 0x80 | 0x20 | 0x8000000, "Static", null, 0x80000000, at.X, at.Y, at.Width, at.Height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         if (window == IntPtr.Zero) return;
+        // The glass of the page looks at the screen without the shade, as in the approved page.
+        SetWindowDisplayAffinity(window, 0x11);
         using var picture = new Drawing.Bitmap(at.Width, at.Height, Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using (var graphics = Drawing.Graphics.FromImage(picture))
         {
@@ -69,6 +71,7 @@ internal sealed class SetupShade : IDisposable
 
     [StructLayout(LayoutKind.Sequential)] private struct Message { public IntPtr Window; public uint Kind; public IntPtr First, Second; public uint Time; public int X, Y, Extra; }
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateWindowExW")] private static extern IntPtr CreateWindowEx(uint extended, string kind, string? name, uint style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr window, uint affinity);
     [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr parent);

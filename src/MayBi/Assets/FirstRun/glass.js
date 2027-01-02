@@ -1,13 +1,14 @@
 /* Liquid glass of the MayBi quick setup. The page is clear: one WebGL2 canvas draws only the drops and the panels that are on their way,
-   and everything else on the screen is the live desk. The glass bends a still of the desk, blurred once at the start. */
+   and everything else on the screen is the live desk. The glass bends a still of the desk, blurred once at the start, and while an open
+   window lies under it, what the screen shows there (feed). */
 (function (root) {
 'use strict';
 const MAX = 34;
 const VS = `#version 300 es
 in vec2 a; out vec2 v; void main(){ v = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
 const FS_COPY = `#version 300 es
-precision mediump float; in vec2 v; out vec4 o; uniform sampler2D s; uniform vec2 uK;
-void main(){ o=vec4(texture(s,(vec2(v.x,1.-v.y)-.5)*uK+.5).rgb,1.); }`;
+precision mediump float; in vec2 v; out vec4 o; uniform sampler2D s; uniform vec2 uK,uO;
+void main(){ o=vec4(texture(s,(vec2(v.x,1.-v.y)-.5)*uK+uO).rgb,1.); }`;
 const FS_BLUR = `#version 300 es
 precision mediump float; in vec2 v; out vec4 o; uniform sampler2D s; uniform vec2 d;
 void main(){ vec3 c=texture(s,v).rgb*.1964; for(int i=1;i<5;i++){ float k=float(i)*1.9; float w=i==1?.1749:i==2?.1210:i==3?.0650:.0409; c+=(texture(s,v+d*k).rgb+texture(s,v-d*k).rgb)*w; } o=vec4(c,1.); }`;
@@ -69,19 +70,23 @@ function create(cv, images) {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const par = () => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); };
   const tex = im => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); par(); return t; };
-  const fbo = () => { const t = gl.createTexture(), f = gl.createFramebuffer(); return { t, f, size(w, h) { this.w = w; this.h = h; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); par(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); } }; };
+  const fbo = () => { const t = gl.createTexture(), f = gl.createFramebuffer(); return { t, f, size(w, h) { if (this.w === w && this.h === h) return; this.w = w; this.h = h; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); par(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); } }; };
   const F = fbo(), H1 = fbo(), H2 = fbo(), bind = (i, t, p, n) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(p.u(n), i); };
   const into = (f, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); }, tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3), sky = tex(images.wall), ratio = images.wall.width / images.wall.height;
   let pic = tex(new ImageData(1, 1)), bare = tex(new ImageData(1, 1)), last = ''; const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  let live = null, size = [0, 0];
   // the still of the desk in the size of the screen, and its frosted copy: once, not in every frame
   function frost(w, h) {
     const k = Math.min(1, 1920 / w); F.size(Math.round(w * k), Math.round(h * k)); const q = [Math.max(8, F.w >> 2), Math.max(8, F.h >> 2)]; H1.size(...q); H2.size(...q); gl.disable(gl.SCISSOR_TEST);
-    gl.useProgram(A.p); into(F.f, F.w, F.h); bind(0, sky, A, 's'); const ar = w / h; gl.uniform2f(A.u('uK'), ar > ratio ? 1 : ar / ratio, ar > ratio ? ratio / ar : 1); tri();
+    gl.useProgram(A.p); into(F.f, F.w, F.h); bind(0, sky, A, 's'); const ar = w / h; gl.uniform2f(A.u('uK'), ar > ratio ? 1 : ar / ratio, ar > ratio ? ratio / ar : 1); gl.uniform2f(A.u('uO'), .5, .5); tri();
+    if (live && live.a > 0) { bind(0, live.t, A, 's'); gl.uniform2f(A.u('uK'), live.at[2], live.at[3]); gl.uniform2f(A.u('uO'), live.at[0] + live.at[2] / 2, live.at[1] + live.at[3] / 2); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, live.a); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); tri(); gl.disable(gl.BLEND); }
     gl.useProgram(B.p); const blur = (src, dst, x, y) => { into(dst.f, dst.w, dst.h); bind(0, src.t, B, 's'); gl.uniform2f(B.u('d'), x, y); tri(); }, s = 3.2 / 720, px = s * h / w, py = s; blur(F, H1, px * .5, 0); blur(H1, H2, 0, py * .5); blur(H2, H1, px, 0); blur(H1, H2, 0, py);
   }
   return {
     gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '',
-    resize(w, h) { if (cv.width === w && cv.height === h) return; cv.width = w; cv.height = h; frost(w, h); last = ''; },
+    resize(w, h) { if (cv.width === w && cv.height === h) return; cv.width = w; cv.height = h; size = [w, h]; frost(w, h); last = ''; },
+    // what the screen shows right now: a new picture of it, the part that is this screen, and how much it covers the still (0: the still alone)
+    feed(video, at, a) { if (!live) live = { t: tex(new ImageData(1, 1)) }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, live.t); if (video) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video); live.at = at; live.a = a; frost(...size); last = ''; },
     picture(im, empty) { gl.deleteTexture(pic); gl.deleteTexture(bare); pic = tex(im); bare = tex(empty); last = ''; },
     draw(s) {
       const k = cv.width / s.W, u = (n, v) => v.length ? gl['uniform' + v.length + 'fv'](C.u(n), v) : gl.uniform1f(C.u(n), v);

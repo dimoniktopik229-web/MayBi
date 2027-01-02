@@ -93,7 +93,9 @@ const box = a => a && { x: (a[0] + a[2] / 2) * W, y: (a[1] + a[3] / 2) * H, w: a
 const until = (c, max) => new Promise(ok => live.until.push({ c, end: T + max, ok }));
 function told(type, m) {
   if (type === 'answer') { const ok = live.wait[m.id]; delete live.wait[m.id]; if (ok) ok(m.answer || {}); }
-  else if (type === 'mouse') { ptr = [m.x * W, m.y * H]; mouse = [m.x * 2 - 1, m.y * 2 - 1]; if (m.outside) for (const n of DROPS) if (sp[n].hot) dom[n].hot(false); }
+  else if (type === 'mouse') { ptr = [m.x * W, m.y * H]; mouse = [m.x * 2 - 1, m.y * 2 - 1]; if (drag) pulling(m.end); if (m.outside) for (const n of DROPS) if (sp[n].hot) dom[n].hot(false); }
+  else if (type === 'drag') pull(m.kind);
+  else if (type === 'feed') { if (!m.on) feed.to = 0; }
   else if (type === 'finished') { V.over = true; send('dim', { to: 0 }); dom.stage.classList.add('bye'); setTimeout(() => send('gone'), calm ? 30 : 340); }
 }
 // while the corners are chosen, Start steps out of its corner
@@ -102,13 +104,13 @@ const aside = () => S.step === 'corners' && hasLogo() && !isBar() && place() ===
 function wanted() {
   const d = Object.assign(deskNow(), { bare: S.bare || S.off }); d.on = { ...S.on };
   if (S.finPrev) { d.on.dock = S.finPrev !== 'win' && (S.fin === 'win' || S.on.dock); d.fin = S.finPrev; } if (S.placePrev) d.place = S.placePrev;
-  if (S.fxPrev === 'glow') d.glow = true; else if (S.fxPrev) d.fx = S.fxPrev; else if (S.step === 'speed' && !S.fx) d.fx = 'snow'; if (aside()) d.aside = 1; return Object.assign(d, V.early);
+  if (S.fxPrev === 'glow') d.glow = true; else if (S.fxPrev) d.fx = S.fxPrev; else if (S.step === 'speed' && !S.fx) d.fx = 'snow'; if (aside()) d.aside = 1; if (drag && drag.k === 'start') d.drag = 1; return Object.assign(d, V.early);
 }
 const onBar = d => !d || d.bare || d.fin === 'win' || !d.on.dock;
 function changed(a, b) {
   const g = new Set(), ne = k => JSON.stringify(a[k]) !== JSON.stringify(b[k]); if (!a) a = { ...b, bare: true };
   if (a.bare && b.bare) return g; if (a.bare !== b.bare) { for (const k of ['fin', 'dock', 'start', 'note']) g.add(k); return g; }
-  if (ne('fin')) g.add('fin'); if (ne('aside')) g.add('start'); if (onBar(a) !== onBar(b) || ne('edge')) { g.add('dock'); g.add('start'); }
+  if (ne('fin')) g.add('fin'); if (ne('aside') || ne('drag')) g.add('start'); if (onBar(a) !== onBar(b) || ne('edge')) { g.add('dock'); g.add('start'); }
   if (ne('place') || ne('corner') || ne('side') || ne('hc') || ne('ver') || a.on.corner !== b.on.corner || g.has('fin') && (a.place === 'finder' || b.place === 'finder')) { const w = [a.place, b.place]; if (ne('hc') && !(Object.values(a.hc).includes('Start') || Object.values(b.hc).includes('Start')) && !ne('place')) ; else { g.add('start'); if (w.includes('dock')) g.add('dock'); if (w.includes('finder')) g.add('fin'); } }
   if (a.on.note !== b.on.note) g.add('note'); return g;
 }
@@ -126,13 +128,13 @@ async function change() {
     // Windows brings its taskbar back at once, so the drawn one has to lie there first
     if (to && !from) await until(() => !onBar(wanted()) || isBar() && Math.abs(sp.dock.w.x - sp.dock.w.to) < 6 && Math.abs(sp.dock.y.x - sp.dock.y.to) < 1.5 && sp.pic.x > .97, 2.5);
     if (to && !from && !onBar(wanted())) continue;
-    const b = await ask('apply', { groups: [...live.held], desk: want, bare: !!want.bare }); live.desk = want; live.applied = key; live.sync = JSON.stringify(wanted()) === key;
-    if (to && !from) for (let i = 0; i < 25 && !(b.real && b.real.bar); i++) { await new Promise(ok => setTimeout(ok, 60)); b.real = (await ask('snap', {})).real; }
+    const mine = d => JSON.stringify({ ...d, aside: 0, drag: 0 }), b = last && mine(last) === mine(want) ? { real: live.real } : await ask('apply', { groups: [...live.held], desk: want, bare: !!want.bare }); live.desk = want; live.applied = key; live.sync = JSON.stringify(wanted()) === key;
+    if (to && !from && live.bar) for (let i = 0; i < 25 && !(b.real && b.real.bar); i++) { await new Promise(ok => setTimeout(ok, 60)); b.real = (await ask('snap', {})).real; }
     await pictures(b.real, from); learn(b.real); layout(); if (wave && live.wave) live.wave.ready = true; else if (live.wave) live.wave = null;
     if (JSON.stringify(wanted()) !== key) continue;
     if (live.held.size) {
       await until(() => JSON.stringify(wanted()) !== key || rest(), 3.2); if (JSON.stringify(wanted()) !== key) continue;
-      const go = [...live.held].filter(k => k !== 'start' || !want.aside); if (go.length) await ask('release', { groups: go }); for (const k of go) live.held.delete(k); for (const k of PANELS) if (go.includes(GROUP[k])) { sp['s_' + k].to = 0; if (calm) sp['s_' + k].x = 0; }
+      const go = [...live.held].filter(k => k !== 'start' || !want.aside && !want.drag); if (go.length) await ask('release', { groups: go }); for (const k of go) live.held.delete(k); for (const k of PANELS) if (go.includes(GROUP[k])) { sp['s_' + k].to = 0; if (calm) sp['s_' + k].x = 0; }
     }
     break;
   }
@@ -150,11 +152,14 @@ function take(real, fresh, last) {
   const l = startNow(last); if (l) for (const k in l) { sp.logo[k].x = sp.logo[k].to = l[k]; sp.logo[k].v = 0; }
 }
 const button = n => { const q = (live.real.buttons || []).find(b => b.n.toLowerCase().startsWith(n.toLowerCase())); return q && box(q.at); };
-const barBox = () => box(live.bar) || { x: W / 2, y: H - 24, w: W, h: 48 };
+// a taskbar that hides itself is not there: its glass waits under the edge of the screen
+const barBox = () => box(live.bar) || { x: W / 2, y: H + 26, w: W, h: 48 };
 function startNow(d) { if (onBar(d)) { const b = button('start'); return b && { x: b.x, y: b.y, s: Math.min(b.w, b.h) * .55 }; } const q = (live.real.icons || []).find(i => i.k === 'start'), b = q && box(q.at); return b && { x: b.x, y: b.y, s: b.w }; }
+// with no taskbar in sight its programs rise from under the edge together with the glass
+function under() { const l = ['start', ...(HOST.apps || []).filter(a => a.pin !== false).map(a => a.name)].slice(0, ICONS); return l.map((n, i) => ({ n, at: [.5 + ((i - l.length / 2) * 46) / W, 1 + 4 / H, 44 / W, 44 / H] })); }
 // what MayBi told about the places is kept for the next time; panels beside the island are kept by their distance to it
 function learn(real) {
-  if (!real) return; if (real.bar) live.bar = real.bar; if (!(real.buttons || []).length && live.real.buttons) real.buttons = live.real.buttons; live.real = real; real.iw = live.w || (real.isl ? real.isl[2] * W : sp.isl.w.to);
+  if (!real) return; if (real.bar) live.bar = real.bar; if (!(real.buttons || []).length && live.real.buttons) real.buttons = live.real.buttons; if (!live.bar && !(real.buttons || []).length) real.buttons = under(); live.real = real; real.iw = live.w || (real.isl ? real.isl[2] * W : sp.isl.w.to);
 }
 // small pictures that fly with the glass: the icons of the dock, the words of the finder, the note
 async function pictures(real, from) {
@@ -186,6 +191,24 @@ function empty(i, names) {
   const l = names.map(button).filter(Boolean).map(a => [Math.round((a.x - a.w / 2 - b.x + b.w / 2) * k), Math.round(a.w * k)]).sort((a, q) => a[0] - q[0]); const from = Math.max(0, (l[0] || [4])[0] - 3); for (const [a, w] of l) x.drawImage(i, from, 0, 1, i.height, a - 1, 0, w + 2, i.height); return c;
 }
 function uncover() { for (const k in live.faces) if (live.faces[k].old) live.faces[k].t = T; const l = live.shots; live.shots = []; l.forEach(q => q.i.classList.add('out')); setTimeout(() => l.forEach(q => q.i.remove()), 260); }
+/* while an open window lies under the glass, the glass bends what the screen shows. MayBi starts it; the pictures go from the screen to
+   the graphics card and nowhere else. If the page gets slower by it, it ends for good and the still of the desk stays */
+const feed = { a: 0, to: 0, video: null, at: null, slow: 0, off: false };
+async function watchScreen(at) {
+  if (feed.off || calm) return 'off'; feed.to = 1; if (feed.video) return 'on'; feed.slow = 0;
+  try {
+    const s = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { frameRate: { ideal: 30, max: 30 }, cursor: 'never' } }), v = feed.video = document.createElement('video'); v.muted = true; v.srcObject = s; await v.play();
+    // the picture may hold all screens side by side
+    const wide = Math.abs(v.videoWidth / v.videoHeight - W / H) > .02; feed.at = wide ? at : [0, 0, 1, 1];
+    const next = () => { if (feed.video !== v) return; feed.fresh = true; v.requestVideoFrameCallback(next); }; v.requestVideoFrameCallback(next); return v.videoWidth + 'x' + v.videoHeight;
+  } catch (e) { feed.off = true; feed.to = 0; return String(e); }
+}
+function unwatch() { const v = feed.video; feed.video = null; if (v && v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); }
+function bend(dt) {
+  if (!feed.video || !feed.at) return; const a = feed.a; feed.a = clamp(a + (feed.to ? dt : -dt) / .3, 0, 1);
+  if (dt > .025) { if (++feed.slow > 14) { feed.off = true; feed.to = 0; send('note', { text: 'The screen in the glass was too slow' }); } } else feed.slow = Math.max(0, feed.slow - .12);
+  if (feed.fresh || feed.a !== a) { gl.feed(feed.fresh ? feed.video : null, feed.at, feed.a); feed.fresh = false; } if (!feed.to && feed.a === 0) { unwatch(); feed.at = null; send('fed', {}); }
+}
 /* ---------- where everything stands ---------- */
 const isBar = () => S.finPrev ? S.finPrev === 'win' || S.fin !== 'win' && !S.on.dock : !S.on.dock, fin = () => { const f = S.bare || S.off ? 'none' : S.finPrev || S.fin; return f === 'win' ? 'none' : f; }, strip = f => f === 'line' || f === 'wings' || f === 'plates', hung = () => fin() === 'caps' || fin() === 'wings';
 const hasLogo = () => !hotSpot();
@@ -195,8 +218,9 @@ const SIZE = { hello: [500, 148, 0, 152], look: [560, 146, 0, 146], fin: [560, 1
 const islSize = () => { const z = S.open && SIZE[S.step === 'start' && S.ver === 'win' ? 'startw' : S.step] || null; if (!z) { const r = live.real.isl; return S.off ? [30, 0] : r ? [r[2] * W, (r[1] + r[3]) * H] : [232, 41]; } return nar ? [W - 20, z[3] || z[1]] : [z[0] * Z, z[1] * Z]; };
 const keyOf = k => k === 'dock' ? [k, S.edge, hasLogo() && place() === 'dock'].join() : k === 'start' ? [k, place(), S.corner, S.side || '', hotSpot() || '', S.edge].join() : k === 'note' ? k : [k, fin(), hasLogo() && place() === 'finder'].join();
 // does the panel stand on the chosen desk: told by MayBi once the desk is in place, before that by its rules
-const has = k => { const r = k === 'dock' || (k === 'start' ? !isBar() && hasLogo() && (place() === 'corner' || place() === 'side') : k === 'note' ? S.on.note && !S.bare : fin() !== 'none'); return r && (!live.sync || !live.applied || k === 'dock' || !!live.real[k]); };
+const has = k => { if (k === 'start' && drag && drag.k === k) return true; const r = k === 'dock' || (k === 'start' ? !isBar() && hasLogo() && (place() === 'corner' || place() === 'side') : k === 'note' ? S.on.note && !S.bare : fin() !== 'none'); return r && (!live.sync || !live.applied || k === 'dock' || !!live.real[k]); };
 function where(k) {
+  if (k === 'start' && drag && drag.k === k) return { x: drag.x, y: drag.y, w: 54, h: 54 };
   const iw = sp.isl.w.to / 2, L = W / 2 - iw, R = W / 2 + iw, b0 = live.sync && live.applied && box(live.real[k]); if (b0) { if (GROUP[k] === 'fin' && hung()) b0.off = k === 'finL' ? W / 2 - live.real.iw / 2 - b0.x : b0.x - W / 2 - live.real.iw / 2; live.known[keyOf(k)] = b0; }
   const q = live.known[keyOf(k)]; if (q) return q.off == null ? q : { ...q, x: k === 'finL' ? L - q.off : R + q.off };
   if (k === 'note') return { x: W - 132, y: 150, w: 216, h: 136 };
@@ -215,6 +239,7 @@ function formed(k, b, f, bar) {
 // where a panel that is not on the desk comes out of
 function home(k) { const iw = sp.isl.w.to / 2; if (k === 'finL' || k === 'finR') return { x: W / 2 + (k === 'finL' ? 40 - iw : iw - 40), y: 0, w: 0, h: 0 }; if (k === 'note') return { w: 0, h: 0 }; const [x, y] = k === 'dock' ? [W / 2, H + 40] : logoAt(); return { x, y, w: 0, h: 0 }; }
 function logoAt() {
+  if (drag && drag.k === 'start') return [drag.x, drag.y, 30];
   if (isBar()) { const b = button('start'); return b ? [b.x, b.y, Math.min(b.w, b.h) * .55] : [W / 2 - 120, H - 24, 26]; } if (!hasLogo()) return [W / 2, H - 45, 0];
   const q = live.sync && live.applied && startNow(live.desk); if (q) return [q.x, q.y, q.s]; const p = place();
   if (p === 'dock') { const d = where('dock'), v = S.edge !== 'bottom', t = Math.min(d.w, d.h); return [v ? d.x : d.x - d.w / 2 + t / 2, v ? d.y - d.h / 2 + t / 2 : d.y, t * .7]; } if (p === 'finder') { const b = where('finL'); return [b.x - b.w / 2 + 17, b.y, 29]; }
@@ -328,10 +353,10 @@ const copyDesk = () => JSON.stringify(KEEP.map(k => S[k])), saved = () => V.save
 function saveDesk(n) { V.saved = copyDesk(); send('save', { desk: deskNow() }); S.pills[1] = SAVED; fillDrops(); drops(); sp[n].k.x = 36; sp[n].w.v = -420; spark.happy = 1.6; jump(300); $('#donetext').textContent = 'Он лежит в пресетах, вернуть можно одной кнопкой.'; }
 function bringDesk() { const q = JSON.parse(V.saved); KEEP.forEach((k, i) => S[k] = q[i]); S.from = S.to = S.look; S.setup = S.gathered = true; S.off = S.bare = false; still(); accent(); hat(); V.early = null; splash(); layout(); after(1.1, free); }
 
-/* beauty or speed: the desk answers at once. The real panels take the new speed, the glass turns solid on the last step */
+/* beauty or speed: the desk answers at once. Windows open again at the new speed, the glass turns solid on the last step */
 function setSpeed(v) {
   v = clamp(v, 0, 2); if (v === S.speed) return; S.speed = v; still(); paintChoices(); layout(); if (calm) return;
-  send('sweep'); sp.isl.wob.x = 1.2; jump(260);
+  send('sweep', { again: v }); sp.isl.wob.x = 1.2; sp.dock.wob.x = 1.6; jump(260);
 }
 function still() { calm = calmUser || S.speed === 2; if (dom.stage) { dom.stage.classList.toggle('calm', calm); dom.stage.classList.toggle('eco', S.speed === 2); } }
 
@@ -363,7 +388,7 @@ function lit(n, x, y) { const s = sp[n], t = V.theme && s.f && Math.hypot((x == 
 
 /* a drop that falls on the Windows taskbar and melts it into the dock */
 function throwDrop(from, rgb, a, early, then) {
-  V.early = early; const s = sp[from], f = sp.fall, hitY = H - barBox().h + 2, land = () => { V.early = null; then(s.x.x, hitY); }; put('fall', { x: s.x.x, y: s.y.x, w: Math.min(s.w.x, 64), h: Math.min(s.h.x, 52), r: 24, k: 34, own: 1, wob: 2 }); f.tint = [...rgb, a]; f.w.to = 40; f.h.to = 54; f.r.to = 20; f.fly = { vy: -150, hitY, then: land, x: s.x.x };
+  V.early = early; const s = sp[from], f = sp.fall, hitY = live.bar ? H - barBox().h + 2 : H - 8, land = () => { V.early = null; then(s.x.x, hitY); }; put('fall', { x: s.x.x, y: s.y.x, w: Math.min(s.w.x, 64), h: Math.min(s.h.x, 52), r: 24, k: 34, own: 1, wob: 2 }); f.tint = [...rgb, a]; f.w.to = 40; f.h.to = 54; f.r.to = 20; f.fly = { vy: -150, hitY, then: land, x: s.x.x };
   put(from, { w: 0, h: 0 }); if (calm) { f.fly = null; put('fall', { w: 0, h: 0 }); land(); }
 }
 function splash() { const d = sp.dock; d.wob.x = isBar() ? 5 : 2.4; d.y.v += isBar() ? 60 : 210; if (spark.mode === 'free' && spark.y > H - 120) { spark.vy = -300; spark.happy = Math.max(spark.happy, 1); } }
@@ -416,6 +441,15 @@ function toggle(id, n) {
   if (on && id === 'corner') after(.9, () => { S.demo = id; layout(); after(.7, () => { if (S.demo === id && !sp[n].hot) { S.demo = null; layout(); } }, 'demo'); }, 'demo');
 }
 function setEdge(e) { if (!S.on.dock || S.edge === e) return; S.edge = e; sp.dock.wob.x = 3.4; layout(); paintChoices(); }
+/* the real dock and the real icon of Start are dragged by hand: the glass goes with the pointer and lands where it is let go */
+function pull(k) { if (calm && k === 'start' || k === 'dock' && !S.on.dock || k === 'start' && (S.step !== 'start' || isBar() || !hasLogo()) || !ptr) return; drag = { k, x: ptr[0], y: ptr[1] }; if (k === 'start') { coach(null); drop('auto'); layout(); } }
+function pulling(end) {
+  const [x, y] = ptr; if (drag.k === 'dock') { const l = x / W, b = (H - y) / H, q = b < .2 ? 'bottom' : l < .22 ? 'left' : l > .78 ? 'right' : null; if (end) drag = null; if (q) setEdge(q); return; }
+  drag.x = x; drag.y = y; if (!end) { layout(); if (sp.s_start.to) { sp.logo.x.x = x; sp.logo.y.x = y; } return; }
+  const d = sp.dock, top = y < H / 2, c = (top ? 't' : 'b') + (x < W / 2 ? 'l' : 'r'); drag = null;
+  if (S.on.dock && Math.abs(x - d.x.x) < d.w.x / 2 + 26 && Math.abs(y - d.y.x) < d.h.x / 2 + 26) return setPlace('dock'); if (y < 62 && strip(fin())) return setPlace('finder');
+  if (Math.hypot(Math.min(x, W - x), Math.min(y, H - y)) < 130 && !(top && (strip(fin()) || S.on.corner))) return setPlace('corner', { corner: c }); setPlace('side', { side: [x < W / 2 ? 0 : 1, y / H] });
+}
 function setWall(w) { S.wall = w; paintChoices(); }
 function setPlace(p, o) { const hs = hotSpot(); if (hs) S.hc[hs] = 'None'; coach(null); Object.assign(S, { place: p, placePrev: null }, o); if (p === 'dock') sp.dock.wob.x = 1.8; if (p === 'finder') sp.finL.wob.x = 1.4; paintChoices(); layout(); if (S.step === 'start') after(.55, () => showStart(), 'auto'); }
 function setVer(v) { S.ver = v; S.why = null; drop('auto'); coach(null); paintChoices(); layout(); if (v === 'win') after(.1, () => showStart(), 'auto'); }
@@ -457,7 +491,7 @@ function sparkSvg() {
 }
 function hat() { const q = 765 / 39, ux = q / 12.78, uy = q / 12.3, ox = 253 / 12.78, oy = 258 / 12.3, n = HATS[S.hat]; for (const c of ['neck', 'tip', 'head']) dom.spark.querySelector('.' + c).innerHTML = ''; for (const [p, x, y, w, h] of HATBOX[n] || []) dom.spark.querySelector('.' + p.toLowerCase()).innerHTML = `<image href="a/${n}_${p}.png" x="${ox + x * ux}" y="${oy + y * uy}" width="${w * ux}" height="${h * uy}" preserveAspectRatio="none" style="image-rendering:pixelated"/>`; }
 const dockTop = () => sp.dock.y.x - sp.dock.h.x / 2 + 1, sideDock = () => !isBar() && S.edge !== 'bottom' && Math.abs(sp.dock.x.x - sp.dock.x.to) < 5 && Math.abs(sp.dock.h.x - sp.dock.h.to) < 14;
-const floorAt = x => { if (spark.top) return dockTop(); const d = sp.dock; if (d.w.x > W * .95) return d.y.x - d.h.x / 2; return Math.abs(x - d.x.x) < d.w.x / 2 - 8 && d.y.x > H * .8 ? d.y.x - d.h.x / 2 + 1 : H - 3; };
+const floorAt = x => { if (spark.top) return dockTop(); const d = sp.dock; if (d.w.x > W * .95) return Math.min(H - 3, d.y.x - d.h.x / 2); return Math.abs(x - d.x.x) < d.w.x / 2 - 8 && d.y.x > H * .8 ? d.y.x - d.h.x / 2 + 1 : H - 3; };
 function sparkIn() { if (calm) { Object.assign(spark, { mode: 'free', top: null, hop: null, x: sparkGoal(), y: floorAt(sparkGoal()), vy: 0, scale: 1 }); return; } Object.assign(spark, { mode: 'free', top: null, hop: null, x: W / 2 + (nar ? 90 : 190), y: 60, vy: 40, scale: .5, happy: 0 }); sp.isl.wob.x = 1.2; }
 function sparkOut() { Object.assign(spark, { mode: 'free', top: null, hop: null, vy: -60, scale: .5 }); }
 function sparkHome() { const s = spark; if (s.mode !== 'free') return; s.mode = 'leap'; s.top = s.hop = null; s.t = 0; s.x0 = s.x; s.y0 = s.y; s.happy = 2; }
@@ -538,7 +572,7 @@ function paintDom() {
      off = V.pic ? clamp((1 - sp.pic.x) * 14, 0, 1) : 1; for (let i = 0; i < ICONS; i++) { const s = sp['i' + i]; tf(dom['i' + i], s.x.x - 32, s.y.x - 32, s.s.x / 64, dk * off * s.s.x / 12); }
   for (const k of ['finL', 'finR', 'note']) { const q = live.faces[k], s = sp[k], o = clamp(sp['s_' + k].x * 3, 0, 1); if (!q || o < .01 || live.still || !q.old && !has(k)) { tf(dom[k], 0, 0, 1, 0); continue; } const age = T - q.t; if (q.old) { tf(dom[k], s.x.x + q.dx, s.y.x + q.dy, 1, o * clamp(1 - age / .14, 0, 1)); continue; }
     const b = where(k), ln = k !== 'note' && fin() === 'line', t = ln ? null : formed(k, b, fin()), near = ln ? 1 : clamp((Math.min(s.w.x / (t.w || 1), s.h.x / (t.h || 1)) - .75) * 5, 0, 1) * clamp(1.6 - Math.abs(s.x.x - t.x) / 25 - Math.abs(s.y.x - t.y) / 25, 0, 1); tf(dom[k], b.x + (ln ? 0 : s.x.x - t.x), b.y + (ln ? 0 : s.y.x - t.y), 1, o * near * clamp(age / .16, 0, 1)); }
-  const g = sp.logo, own = isBar() || place() === 'dock' ? 's_dock' : place() === 'finder' ? 's_finL' : 's_start', lo = hasLogo() || isBar() ? clamp(Math.max(sp[own].x * 3, g.keep || 0), 0, 1) : 0; g.keep = sp[own].x > .99 ? 1 : Math.max(0, (g.keep || 0) * (sp.s_start.to || sp.s_dock.to ? 1 : .7)); tf(dom.logo, g.x.x - 24, g.y.x - 24, g.s.x / 48, lo * off * g.s.x / 8); dom.logo.firstChild.style.opacity = V.logo ? bar : 1; dom.logo.lastChild.style.opacity = V.logo ? 1 - bar : 0;
+  const g = sp.logo, own = drag && drag.k === 'start' ? 's_start' : isBar() || place() === 'dock' ? 's_dock' : place() === 'finder' ? 's_finL' : 's_start', lo = hasLogo() || isBar() ? clamp(Math.max(sp[own].x * 3, g.keep || 0), 0, 1) : 0; g.keep = sp[own].x > .99 ? 1 : Math.max(0, (g.keep || 0) * (sp.s_start.to || sp.s_dock.to ? 1 : .7)); tf(dom.logo, g.x.x - 24, g.y.x - 24, g.s.x / 48, lo * off * g.s.x / 8); dom.logo.firstChild.style.opacity = V.logo ? bar : 1; dom.logo.lastChild.style.opacity = V.logo ? 1 - bar : 0;
   for (const k in SPOTS) { const s = sp['c' + k], [x, y] = spotAt(k), sx = x ? -1 : 1, mid = midSpot(k), r = s.w.x / 2, i = mid ? .46 : .36, b = dom['c' + k], t = dom['l' + k]; tf(b, x + sx * r * i - 24, mid ? y - 24 : y + (y ? -1 : 1) * r * i - 24, clamp(r / 50, .5, 1.3), (r - 24) / 12 * (S.hc[k] === 'None' ? .6 : 1)); ink(b, lit('c' + k)); b.tabIndex = S.step === 'corners' ? 0 : -1;
     const show = S.step === 'corners' && r > 20, tz = Z; if (!show && t.style.visibility === 'hidden') continue; const tw = (t.w0 || (t.w0 = t.offsetWidth)) * tz; tf(t, sx > 0 ? r + 12 : W - r - 12 - tw, mid ? y - 16 * tz : y ? H - 46 * tz : 14, tz, show ? (r - 22) / 5 : 0); }
   const t = sp.tip, tw = dom.tip.w0 || 1; tf(dom.tip, t.x.x - tw / 2, t.y.x - 18, clamp(t.w.x / tw, 0, 1), (t.w.x / tw - .6) * 3); ink(dom.tip, lit('tip'));
@@ -592,12 +626,12 @@ function small(im, w, blur) { const c = document.createElement('canvas'), x = c.
 async function boot() {
   build(); const im = { wall: await load(HOST.wall || 'wall').catch(() => plain()) }; await Promise.all(['400 12px Inter', '500 12px Inter', '600 12px Inter', '700 12px Inter', '700 12px Manrope', '600 12px Manrope', '500 12px Manrope'].map(f => document.fonts.load(f, 'Привет')));
   tintFrom(im.wall); dom.stage.style.setProperty('--wall', small(im.wall, 256)); dom.stage.style.setProperty('--frost', small(im.wall, 640, 5)); gl = MayBiGlass.create($('#cv'), im); if (!gl) throw new Error('webgl2'); reset(); size(); hat(); reset();
-  window.QS = { go, act, undo, hint, step, draw, setVer, setAlign, setSpeed, setPlace, pickSpot, setHot, get S() { return S; }, get sp() { return sp; }, get W() { return W; }, get H() { return H; }, at(x, y) { ptr = x == null ? null : [x, y]; }, spark, free, moveDrop, setWall, setEdge, toggle, live, V, run(s) { for (let i = 0; i < s * 60; i++) step(1 / 60); draw(); }, get ev() { return ev; } };
+  window.QS = { watchScreen, go, act, undo, hint, step, draw, setVer, setAlign, setSpeed, setPlace, pickSpot, setHot, get S() { return S; }, get sp() { return sp; }, get W() { return W; }, get H() { return H; }, at(x, y) { ptr = x == null ? null : [x, y]; }, spark, free, moveDrop, setWall, setEdge, toggle, live, V, run(s) { for (let i = 0; i < s * 60; i++) step(1 / 60); draw(); }, get ev() { return ev; } };
   // everything is drawn once before the page is seen, so that nothing is prepared in the middle of a movement
   const all = [...$$('.pane'), ...$$('.pop')]; dom.stage.classList.add('ready', 'warm'); for (const e of all) e.classList.add('on'); S.drops = Object.keys(LOOKS).map(k => ({ id: k, name: LOOKS[k].name, look: 1 })); fillDrops(); await Promise.all([...document.images].filter(i => i.src).map(i => i.decode().catch(() => { }))); draw(); await frames(3); for (const e of all) e.classList.remove('on'); reset(); fillDrops(); await frames(2); dom.stage.classList.remove('warm');
   send('ready', { gpu: gl.gpu }); const first = (await ask('snap', {})).real; live.ready = true; learn(first); live.applied = live.key = JSON.stringify(wanted()); layout(true); if (window.QSTEST) return; go('hello');
   let last = 0, slow = 0;
-  (function loop(t) { requestAnimationFrame(loop); if (last) { const ms = t - last; if (HOST.perf) { const q = perf[S.step] || (perf[S.step] = { n: 0, sum: 0, max: 0, slow: 0 }); q.n++; q.sum += ms; q.max = Math.max(q.max, ms); if (ms > 25) q.slow++; q.cap = cap; } step(ms / 1000); slow = slow * .97 + (ms > 24 ? .03 : 0); if (slow > .55 && cap > .8) { cap = cap > 1.25 ? 1.2 : cap > 1 ? 1 : .75; slow = 0; size(); } } last = t || 0; draw(); })();
+  (function loop(t) { requestAnimationFrame(loop); if (last) { const ms = t - last; if (HOST.perf) for (const n of feed.video ? [S.step, 'windows in the glass'] : [S.step]) { const q = perf[n] || (perf[n] = { n: 0, sum: 0, max: 0, slow: 0 }); q.n++; q.sum += ms; q.max = Math.max(q.max, ms); if (ms > 25) q.slow++; q.cap = cap; } step(ms / 1000); bend(ms / 1000); slow = slow * .97 + (ms > 24 ? .03 : 0); if (slow > .55 && cap > .8) { cap = cap > 1.25 ? 1.2 : cap > 1 ? 1 : .75; slow = 0; size(); } } last = t || 0; draw(); })();
 }
 boot().catch(e => { console.error(e); send('fail', { error: String(e && e.message || e) }); $('#stage').classList.add('fail'); });
 })();

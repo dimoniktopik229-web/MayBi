@@ -151,6 +151,8 @@ internal sealed partial class MayFinderWindow
         var look=MayFinderLayout.Look(app.Settings);
         // Over a large window clear items could not be read, so there the strip is always glass.
         bool under=covered&&(app.Settings.MayFinderLayout==MayFinderLayout.Wings||!look.Reserve||look.Hide);
+        // Windows start below a line that keeps its place, so a fully clear one always has the wallpaper behind it and never turns to glass.
+        if(!under&&MayFinderLayout.Unseen(app.Settings))return 1;
         return under||smart?0:look.Transparency/100d;
     }
     private void ApplyStripClear()

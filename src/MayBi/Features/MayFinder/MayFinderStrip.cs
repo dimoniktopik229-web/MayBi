@@ -153,7 +153,7 @@ internal sealed class MayFinderStrip
     internal void Clear(double clear,StripBackdrop? behind,string style)
     {
         clear=Accessibility.HighContrast?0:Math.Clamp(clear,0,1);
-        Ink.Update(behind,clear,style);Surface.Material=1-clear;Surface.Shade=Ink.Shade;
+        Ink.Update(behind,clear,style);Surface.Material=1-clear;Surface.Shade=place.Layout==MayFinderLayout.Line&&clear>=1?0:Ink.Shade;
         double motley=behind?.Spread??0;
         // A narrow halo keeps the words apart from the wallpaper; over glass there is nothing to keep apart.
         row.Effect=clear<.05?null:new DropShadowEffect{ShadowDepth=0,BlurRadius=3+7*Math.Min(1,motley*3),Opacity=clear*(.4+Math.Min(.5,motley*1.6)),Color=Ink.Dark?Colors.White:Colors.Black,RenderingBias=RenderingBias.Performance};
