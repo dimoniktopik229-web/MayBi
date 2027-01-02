@@ -32,7 +32,12 @@ internal static class ProgramLaunch
 
 public sealed partial class App
 {
-    internal Task<bool> Open(Shortcut shortcut, bool administrator = false) => Launch(() => ShortcutService.Open(shortcut, administrator));
+    internal Task<bool> Open(Shortcut shortcut, bool administrator = false)
+    {
+        // «Run» of Windows, found in Start or kept in the dock, opens the same window as Win + R: ours only while the keys are ours.
+        if (runKeys != null && shortcut.AppId == "Microsoft.Windows.Shell.RunDialog") { OpenRunDialog(); return Task.FromResult(true); }
+        return Launch(() => ShortcutService.Open(shortcut, administrator));
+    }
 
     internal async Task<bool> Launch(Action start)
     {
