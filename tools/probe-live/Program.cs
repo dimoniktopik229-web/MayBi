@@ -218,7 +218,7 @@ static class Program
     }
     static void Links()
     {
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        dynamic shell = Activator.CreateInstance(System.Type.GetTypeFromProgID("WScript.Shell")!)!;
         foreach (var place in new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory })
             foreach (string file in Directory.GetFiles(Environment.GetFolderPath(place), "*.lnk", new EnumerationOptions { RecurseSubdirectories = place is Environment.SpecialFolder.StartMenu or Environment.SpecialFolder.CommonStartMenu, IgnoreInaccessible = true }))
             { dynamic link = shell.CreateShortcut(file); if (file.Contains("Chrome") || file.Contains("Edge") || file.Contains("Firefox")) Say($"{file} -> {link.TargetPath} [{link.Arguments}]"); }
