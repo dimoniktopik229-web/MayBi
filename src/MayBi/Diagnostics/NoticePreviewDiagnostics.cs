@@ -94,6 +94,7 @@ internal static class NoticePreviewDiagnostics
         {
             hints.Update("a",Service("a","It starts another copy of the app",10));await Show("Out of the island");
             check("A request hangs out of the island with two buttons and a cross",overlay.ActionHintOpen&&Buttons().Count==3&&Says("Update MayBi service"));
+            check("The reason of a request fits on one line",Diagnostics.Descendants(Card()!).OfType<TextBlock>().First(words=>words.Text==Localization.Text("It starts another copy of the app")).ActualHeight<20*Accessibility.TextScale);
             app.Notifications.Post(s,new InternalNotice("timer","Time's up","",null,"MayBi",Reason:"timer:"),false,_=>{},DateTimeOffset.UtcNow,insideOnly:true);await Task.Delay(300);
             check("An alert waits while a request is open",overlay.ActionHintOpen&&!overlay.NoticeBannerOpen);app.Notifications.Clear();await Task.Delay(300);
             check("Clearing alerts leaves the request alone",overlay.ActionHintOpen);

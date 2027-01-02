@@ -59,7 +59,7 @@ internal static class NoticeLook
         "smart-warning"=>Reason(notice) switch{"disk"=>(orange,"drive"),"ram"=>(violet,"chip"),"hung"=>(red,"hourglass"),_=>(orange,"warning-triangle")},
         "rights"=>(green,"shield-check"),
         // Something the person has to do; Reason names the sign.
-        "action"=>(teal,Reason(notice)),
+        "action"=>(teal,Reason(notice) is "refresh"?"arrow-sync":Reason(notice)),
         "failure"=>(red,"error-circle"),
         _=>(blue,null)
     };
@@ -185,6 +185,8 @@ internal sealed class NoticeCard
             if(line){actions.Visibility=Visibility.Collapsed;unfold=actions;}
         }
         Root=new Border{Child=content,Cursor=steady?Cursors.Arrow:Cursors.Hand,Background=look==NoticeLook.Glow&&!picture&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
+        // Letters as wide as the font draws them: the reason of a request fits on one line.
+        if(steady){body.Margin=new(0,line?0:1,line?0:-4,0);TextOptions.SetTextFormattingMode(Root,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(Root,TextRenderingMode.Grayscale);}
         AutomationProperties.SetName(Root,NotificationCenterText.Kind(notice)+": "+headline);
         Root.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject source&&Inside<Button>(source))return;e.Handled=true;Activated?.Invoke();};
         Root.MouseEnter+=(_,_)=>Unfold(true);Root.MouseLeave+=(_,_)=>Unfold(false);
@@ -268,6 +270,8 @@ internal sealed class NoticeCard
             "calendar"=>"F0 M7,2 H9 V4 H15 V2 H17 V4 H18 A3,3 0 0 1 21,7 V19 A3,3 0 0 1 18,22 H6 A3,3 0 0 1 3,19 V7 A3,3 0 0 1 6,4 H7 Z M5,9.5 V19 A1,1 0 0 0 6,20 H18 A1,1 0 0 0 19,19 V9.5 Z M7,12 H9 V14 H7 Z M11,12 H13 V14 H11 Z M15,12 H17 V14 H15 Z M7,16 H9 V18 H7 Z M11,16 H13 V18 H11 Z",
             "error-circle"=>"F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,6.5 V13.5 H13 V6.5 Z M11,15.5 V17.5 H13 V15.5 Z",
             "downloads"=>"M11,3 H13 V13.6 L16.8,9.8 L18.2,11.2 L12,17.4 L5.8,11.2 L7.2,9.8 L11,13.6 Z M5,19 H19 V21 H5 Z",
+            // Fluent UI System Icons, arrow_sync_24_regular.
+            "arrow-sync"=>"F1 M16.25 5.18c-.25.33-.19.8.14 1.05a7.24 7.24 0 0 1-3.6 12.98l.68-.68a.75.75 0 0 0-.98-1.13l-.08.07-2 2a.75.75 0 0 0-.07.98l.07.08 2 2a.75.75 0 0 0 1.13-.98l-.07-.08-.75-.75A8.75 8.75 0 0 0 17.3 5.04a.75.75 0 0 0-1.05.14m-5.72-3.71c-.3.3-.3.77 0 1.06l.75.75a8.75 8.75 0 0 0-4.85 15.47.75.75 0 1 0 .96-1.16A7.23 7.23 0 0 1 11.2 4.8l-.68.68a.75.75 0 1 0 1.06 1.06l2-2c.3-.3.3-.77 0-1.06l-2-2a.75.75 0 0 0-1.06 0",
             "chat"=>"M12,2 A10,10 0 1 1 7,20.7 L2,22 L3.3,17 A10,10 0 0 1 12,2 Z M7.5,9 H16.5 V11 H7.5 Z M7.5,13 H13.5 V15 H7.5 Z",
             _=>null
         };
