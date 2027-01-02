@@ -39,7 +39,8 @@ internal static class StartAppSearch
         var uses=found.GroupBy(a=>a.App.Name,StringComparer.CurrentCultureIgnoreCase).ToDictionary(g=>g.Key,g=>g.Max(a=>a.Uses),StringComparer.CurrentCultureIgnoreCase);
         return found.OrderByDescending(a=>a.Score).ThenByDescending(a=>uses[a.App.Name]).ThenBy(a=>a.App.Name,StringComparer.CurrentCultureIgnoreCase)
             .ThenByDescending(a=>IsPreferred(a.App,preferred)).Select(a=>a.App)
-            .DistinctBy(a=>a.Identity,StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
+            // A shortcut on the desktop and one in the Start menu that start the same thing are one program.
+            .DistinctBy(a=>a.Arguments is {} arguments?a.Name+"\n"+a.ExecutablePath+"\n"+arguments:a.Identity,StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
         // «regedit» and «cmd» are names too, and «notepad» is one on a Russian Windows: the program stands under the name Windows gives it.
         bool Commands(string text)
         {

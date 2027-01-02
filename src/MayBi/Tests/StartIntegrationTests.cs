@@ -304,6 +304,8 @@ internal static class StartIntegrationTests
             Assert(matches.Length==3&&matches[0]==one&&matches[1]==two,"App search ranking/deduplication failed.");
             Assert(StartAppSearch.VariantDetail(one).Contains("59.1")&&StartAppSearch.VariantDetail(one).Contains("C:/normal/browser.exe")
                 &&StartAppSearch.VariantDetail(two)=="C:/c.lnk","Available version/source or unresolved shortcut was lost.");
+            InstalledApp Same(string shortcut,string arguments)=>new("Browser",shortcut){ExecutablePath="C:/normal/browser.exe",Arguments=arguments};
+            Assert(StartAppSearch.Match(new[]{Same("C:/menu.lnk",""),Same("C:/desktop.lnk",""),Same("C:/private.lnk","--private")},"browser").Select(a=>a.Target).SequenceEqual(["C:/menu.lnk","C:/private.lnk"]),"Two shortcuts of one program stand twice, or one with its own arguments is lost.");
             var preference=new Settings{StartPreferredAppVariants=new(){{"Browser",two.Identity}}};preference.NormalizeStartMenu();
             Assert(StartAppSearch.Match(matches,new StartSearchQuery("browser"),preference.StartPreferredAppVariants)[0]==two,"Preferred app did not lead its own group.");
         });
