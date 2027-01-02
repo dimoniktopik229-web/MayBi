@@ -23,6 +23,8 @@ internal sealed partial class CornerStartWindow:StableWindow
     private readonly bool diagnostic;
     private readonly Grid root=new();
     private readonly Path skin=new(){Fill=Brushes.Black,StrokeThickness=1,IsHitTestVisible=false};
+    // Closed, only the icon is painted; the rest of its corner, down to the last pixel of the screen, opens Start as well.
+    private readonly Path touch=new(){Fill=MayFinderGlass.Touch,IsHitTestVisible=false};
     private readonly Grid content=new(){Margin=CornerStartVisual.ContentMargin,Opacity=0,Visibility=Visibility.Hidden};
     internal const double SparkLaneWidth=68;
     internal const double SparkLaneHeight=70;
@@ -71,7 +73,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         Title=Localization.Text("MayBi Start");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=true;Background=Brushes.Transparent;MayFinderGlass.Attach(this,0,()=>contour,scaleBackdropWithThemeOpacity:false);MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);ShowInTaskbar=false;ShowActivated=false;Topmost=true;
         Width=WindowWidth;Height=WindowHeight;FontSize=13;FontFamily=StartCards.Font;
-        root.Children.Add(skin);Content=root;
+        root.Children.Add(touch);root.Children.Add(skin);Content=root;
         // A bare presenter avoids the standard button hover fill covering the drop's shape.
         trigger=UI.CaptionButton("Open MayBi Start",()=>{if(opened&&spark!=null)Collapse();else Open();});trigger.Template=Presenter();trigger.Background=Brushes.Transparent;
         trigger.Margin=new(0);trigger.Padding=new(0);trigger.HorizontalContentAlignment=HorizontalAlignment.Stretch;trigger.VerticalContentAlignment=VerticalAlignment.Stretch;
@@ -230,7 +232,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         // Closed, the drop sits in the very corner; opening, the pane leaves the screen edges by the gap.
         double gap=CornerStartVisual.PaneGap,down=gap*(top?p:1-p),across=spark!=null?left?Lane:0:gap*(left?p:1-p);
         var pane=Offset(paintedContour,across,down);
-        skin.Data=pane;inputShape=pane;
+        skin.Data=pane;inputShape=pane;touch.Data=spark==null?pane:null;
         if(spark!=null)
         {
             var petBounds=new Rect(left?0:WindowWidth-SparkLaneWidth,top?0:WindowHeight-SparkLaneHeight,SparkLaneWidth,SparkLaneHeight);

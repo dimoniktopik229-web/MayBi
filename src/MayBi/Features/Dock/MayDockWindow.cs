@@ -84,9 +84,8 @@ internal sealed partial class MayDockWindow:DockSurface
     private readonly Grid surface=new(){Background=Brushes.Transparent};
     private readonly Grid railHost=new();
     private readonly System.Windows.Shapes.Path rail=new(){IsHitTestVisible=false,StrokeThickness=.65,Stretch=Stretch.None};
-    // Windows lets a press through fully clear pixels. While the rail of the idle dock is faded away this one, too faint to see, keeps
-    // the place clickable: without it a press inside the ring of the search icon or between two icons was lost.
-    private readonly System.Windows.Shapes.Path touch=new(){IsHitTestVisible=false,Stretch=Stretch.None,Fill=new SolidColorBrush(Color.FromArgb(1,0,0,0))};
+    // While the rail of the idle dock is faded away, a press inside the ring of the search icon or between two icons would be lost.
+    private readonly System.Windows.Shapes.Path touch=new(){IsHitTestVisible=false,Stretch=Stretch.None,Fill=MayFinderGlass.Touch};
     private LiquidShapeLayer? liquid;
     private readonly ScaleTransform railScale=new(1,1);
     private readonly Canvas dragOverlay=new(){IsHitTestVisible=false};
