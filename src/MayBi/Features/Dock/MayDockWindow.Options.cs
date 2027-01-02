@@ -30,7 +30,7 @@ internal sealed partial class MayDockWindow
             customDividers.Values.Contains(item.Element))).ToArray():[];
         var body=CreateRailGeometry(SurfaceSettings,horizontal,railWidth,railCross,RailContentStart(),slots);
         railSegmentCount=body.Children.Count;
-        rail.Data=body;
+        rail.Data=touch.Data=body;
     }
     // Where the glass of the dock can be seen right now, in screen pixels: one piece, or several when it is
     // split. Nothing while the dock is away, slides or shows icons without a rail.
