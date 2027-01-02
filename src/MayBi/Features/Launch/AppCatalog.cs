@@ -12,6 +12,8 @@ namespace MayBi;
 public sealed record InstalledApp(string Name,string Target,string? AppId=null)
 {
     internal string? ExecutablePath{get;init;}
+    // Known only together with the executable: two shortcuts that start the same thing are one program.
+    internal string? Arguments{get;init;}
     internal string? FileVersion{get;init;}
     public string Identity=>AppId is null?Path.GetFullPath(Target):AppId;
     public Shortcut ToShortcut()=>new(){Name=Name,Target=Target,AppId=AppId};
@@ -96,7 +98,7 @@ internal sealed class WindowsAppCatalog:IAppCatalog
             {
                 string? executable=WorkspaceService.MatchExecutable(app.Target);
                 if(executable==null)return app;
-                return app with{ExecutablePath=executable,FileVersion=FileVersionInfo.GetVersionInfo(executable).FileVersion};
+                return app with{ExecutablePath=executable,Arguments=WorkspaceService.ShortcutArguments(app.Target),FileVersion=FileVersionInfo.GetVersionInfo(executable).FileVersion};
             }
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception){return app;}
         }).ToArray();

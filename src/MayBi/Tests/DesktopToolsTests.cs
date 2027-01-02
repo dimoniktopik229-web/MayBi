@@ -77,11 +77,11 @@ internal static class DesktopToolsTests
                     shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!);link=((dynamic)shell!).CreateShortcut(shortcut);
                     ((dynamic)link).TargetPath=target;((dynamic)link).Arguments="--synthetic-fixture \"text with spaces\"";((dynamic)link).Save();
                     string? matched=WorkspaceService.MatchExecutable(shortcut);
-                    return(Matched:matched,Arguments:(string)((dynamic)link).Arguments);
+                    return(Matched:matched,Arguments:(string)((dynamic)link).Arguments,Read:WorkspaceService.ShortcutArguments(shortcut));
                 }
                 finally{ShellWorker.Release(link);ShellWorker.Release(shell);}
             }).GetAwaiter().GetResult();
-            check("Workspace native shortcut read resolves its selected local executable for HWND matching",string.Equals(result.Matched,target,StringComparison.OrdinalIgnoreCase));
+            check("Workspace native shortcut read resolves its selected local executable for HWND matching, and its arguments",string.Equals(result.Matched,target,StringComparison.OrdinalIgnoreCase)&&result.Read==result.Arguments);
             var start=WorkspaceService.LaunchInfo(shortcut);
             check("Workspace launches original chosen shortcut without reconstructing its arguments",start.FileName==shortcut&&start.UseShellExecute&&start.Arguments.Length==0&&start.ArgumentList.Count==0&&result.Arguments=="--synthetic-fixture \"text with spaces\"");
             check("Workspace shortcut target policy rejects UNC and unsupported target types",WorkspaceService.MatchExecutable(shortcut,_=>"\\\\server\\app.exe")==null&&WorkspaceService.MatchExecutable(shortcut,_=>"//server/app.exe")==null&&WorkspaceService.MatchExecutable(shortcut,_=>"https://example.org/")==null&&WorkspaceService.MatchExecutable(shortcut,_=>Path.Combine(folder,"missing.exe"))==null);

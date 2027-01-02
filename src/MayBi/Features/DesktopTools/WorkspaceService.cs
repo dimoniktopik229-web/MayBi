@@ -77,17 +77,19 @@ internal sealed class WorkspaceService
         if(string.IsNullOrWhiteSpace(target))return null;target=Environment.ExpandEnvironmentVariables(target);
         return SafeLaunch(target)&&Path.IsPathFullyQualified(target)&&Path.GetExtension(target).Equals(".exe",StringComparison.OrdinalIgnoreCase)?Path.GetFullPath(target):null;
     }
-    private static string? ReadShortcut(string path)
+    // No Resolve call: reading the saved local target never follows a
+    // missing network destination or executes shortcut arguments.
+    private static string? ReadShortcut(string path)=>Read(path,(link,text)=>link.GetPath(text,text.Capacity,IntPtr.Zero,4));
+    internal static string? ShortcutArguments(string path)=>Read(path,(link,text)=>link.GetArguments(text,text.Capacity))?.Trim();
+    private static string? Read(string path,Func<IShellLink,StringBuilder,int> look)
     {
         object? link=null;
         try
         {
             link=Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046"))!);
             ((System.Runtime.InteropServices.ComTypes.IPersistFile)link!).Load(path,0);
-            var target=new StringBuilder(32768);Marshal.ThrowExceptionForHR(((IShellLink)link!).GetPath(target,target.Capacity,IntPtr.Zero,4));
-            // No Resolve call: reading the saved local target never follows a
-            // missing network destination or executes shortcut arguments.
-            return target.ToString();
+            var text=new StringBuilder(32768);Marshal.ThrowExceptionForHR(look((IShellLink)link!,text));
+            return text.ToString();
         }
         catch{return null;}
         finally{if(link!=null&&Marshal.IsComObject(link))Marshal.ReleaseComObject(link);}
@@ -213,5 +215,8 @@ internal sealed class WorkspaceService
     [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out int value,int size);
     [ComImport,Guid("000214F9-0000-0000-C000-000000000046"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IShellLink
-    {[PreserveSig]int GetPath([Out,MarshalAs(UnmanagedType.LPWStr)]StringBuilder path,int size,IntPtr findData,uint flags);}
+    {[PreserveSig]int GetPath([Out,MarshalAs(UnmanagedType.LPWStr)]StringBuilder path,int size,IntPtr findData,uint flags);
+     // The six entries between them are not called.
+     void GetIDList();void SetIDList();void GetDescription();void SetDescription();void GetWorkingDirectory();void SetWorkingDirectory();
+     [PreserveSig]int GetArguments([Out,MarshalAs(UnmanagedType.LPWStr)]StringBuilder arguments,int size);}
 }
