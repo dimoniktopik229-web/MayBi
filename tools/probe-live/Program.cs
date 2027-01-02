@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("habits", Habits), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("habits", Habits), ("places", Places), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -203,6 +203,18 @@ static class Program
             var fresh = All(h => Title(h).Length > 0 && !was.Contains(h)).ToArray(); Say($"'{word}' and Enter at once, {at} ms: " + string.Join(", ", fresh.Select(h => $"{Title(h)} ({Class(h)})")) + ", front " + Who()); Shot("53-habit-" + new string(word.Where(char.IsLetterOrDigit).ToArray()));
             foreach (var h in fresh) PostMessage(h, 0x10, 0, 0); Key(0x1B); Thread.Sleep(700);
         }
+    }
+    // Folders opened one after another, each window closed before the next one.
+    static void Places()
+    {
+        foreach (var (word, wait, rest) in new[] { ("C:\\Windows", 20, 700), ("C:\\Windows", 20, 3000), ("%temp%", 20, 700), ("C:\\Windows", 20, 3000), ("C:\\Users", 900, 700), ("C:\\Windows\\System32", 900, 3000), ("D:", 900, 700) })
+        {
+            var was = All(h => Title(h).Length > 0).ToHashSet(); Click(Tile("Пуск MayBi")); Type(word, 20); Thread.Sleep(wait); string rows = string.Join(" | ", Rows().Take(3)); Key(0x0D);
+            double at = Until(() => Class(GetForegroundWindow()) == "CabinetWClass", 6000); Thread.Sleep(1200);
+            var fresh = All(h => Title(h).Length > 0 && !was.Contains(h)).ToArray(); Say($"'{word}' [{rows}], {at} ms: " + string.Join(", ", fresh.Select(h => $"{Title(h)} ({Class(h)})")) + ", front " + Who()); Shot("56-place-" + rest + new string(word.Where(char.IsLetterOrDigit).ToArray()));
+            foreach (var h in All(h => Class(h) == "CabinetWClass")) PostMessage(h, 0x10, 0, 0); Key(0x1B); Thread.Sleep(rest);
+        }
+        foreach (string log in Directory.GetFiles(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "*.log", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Where(f => f.Contains("MayBi"))) { Say("log " + Path.GetFileName(log)); foreach (string line in File.ReadAllLines(log).TakeLast(12)) Say("    " + line[..Math.Min(line.Length, 300)]); }
     }
     // The app "Run" of Windows, found in Start.
     static void RunApp()
