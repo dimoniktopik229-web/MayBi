@@ -118,9 +118,9 @@ internal sealed class ExternalNotificationWatcher : IDisposable
     private void SetStatus(string value){if(Status==value)return;Status=value;StatusChanged?.Invoke();}
     internal static async Task<UserNotificationListenerAccessStatus> AccessAsync()
     {
-        var listener=UserNotificationListener.Current;
-        var access=listener.GetAccessStatus();
-        return access==UserNotificationListenerAccessStatus.Unspecified?await listener.RequestAccessAsync():access;
+        // Windows can take a tenth of a second to answer, and this is asked again and again. Only the question to the person needs the interface.
+        var access=await Task.Run(()=>UserNotificationListener.Current.GetAccessStatus());
+        return access==UserNotificationListenerAccessStatus.Unspecified?await UserNotificationListener.Current.RequestAccessAsync():access;
     }
     private async Task Poll()
     {

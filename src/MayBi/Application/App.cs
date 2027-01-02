@@ -533,7 +533,8 @@ public sealed partial class App : Application
     internal string SettingsApplyError {get;private set;}="Could not apply changes. Your draft is still available.";
     // "Show on my screen" on the Position and size page; nothing is saved.
     internal void ShowIslandOnScreen(Settings draft)=>IslandScreenPreview.Stand(draft,overlay);
-    internal bool ApplySettingsDraft(SettingsDraft draft)
+    // Keep: also write them to the disk. The quick setup tries many desks in a row and writes the last one.
+    internal bool ApplySettingsDraft(SettingsDraft draft,bool keep=true)
     {
         SettingsSaveSucceeded=false;
         SettingsApplyError="Could not apply changes. Your draft is still available.";
@@ -550,7 +551,7 @@ public sealed partial class App : Application
                     {
                         if(!diagnosticMode && (candidate.AutoStart!=Settings.AutoStart || candidate.StartupMode!=Settings.StartupMode))
                             StartupService.ApplyWithRollback(candidate.AutoStart,candidate.StartupMode,()=>Store.Save("settings",candidate));
-                        else Store.Save("settings",candidate);
+                        else if(keep)Store.Save("settings",candidate);
                     }
 
                     if(!diagnosticMode && candidate.MayFilesOperationStyleEnabled!=Settings.MayFilesOperationStyleEnabled)
@@ -633,7 +634,7 @@ public sealed partial class App : Application
         if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
         // This update reaches every window at once, so a theme change still under way is not needed.
         appearanceUpdate?.Cancel();
-        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
+        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);if(SetupProbe.Live)SetupProbe.Timed(SettingsChanged);else SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
     }
     internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);
     internal bool CanEnableExplorerReplacement => !diagnosticMode && !SetupProbe.Live &&

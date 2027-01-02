@@ -21,7 +21,7 @@ permissions:
 jobs:
   previews:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -111,6 +111,35 @@ jobs:
           print('==== everything'); show(tot,0,last*.004)
           '@ | Set-Content "$out/p.py" -Encoding utf8
           python "$out/p.py" $out
+          # The desk after the setup, with nobody at the PC: what still works there.
+          $idle = Join-Path $env:RUNNER_TEMP 'idle'; New-Item -ItemType Directory $idle -Force | Out-Null
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $idle + '"'),'idle') -PassThru
+          Start-Sleep -Seconds 38
+          $a = @{}; (Get-Process -Id $p.Id).Threads | ForEach-Object { $a[$_.Id] = $_.TotalProcessorTime.TotalMilliseconds }
+          Start-Sleep -Seconds 8
+          Write-Output 'IDLE threads, ms of processor in 8 s'
+          (Get-Process -Id $p.Id).Threads | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Ms = [math]::Round($_.TotalProcessorTime.TotalMilliseconds - $a[$_.Id]) } } | Sort-Object Ms -Descending | Select-Object -First 12 | Format-Table | Out-String | Write-Output
+          dotnet-trace collect -p $p.Id --profile dotnet-sampled-thread-time --duration 00:00:15 --format speedscope -o "$idle/t.nettrace" *> "$idle/trace.txt"
+          @'
+          import json,sys,glob
+          f=glob.glob(sys.argv[1]+'/*.speedscope.json')[0]; d=json.load(open(f,encoding='utf-8-sig')); names=[x['name'] for x in d['shared']['frames']]
+          for q in d['profiles']:
+              st=[];last=None;t={};tot=0
+              for e in q['events']:
+                  if last is not None and st and 'CPU_TIME' in st[-1]:
+                      dt=e['at']-last;tot+=dt;seen=set()
+                      for n in st:
+                          if ('MayBi' in n or 'Render' in n or 'Tick' in n) and n not in seen: seen.add(n);t[n]=t.get(n,0)+dt
+                      leaf=st[-2] if len(st)>1 else '';t['leaf '+leaf]=t.get('leaf '+leaf,0)+dt
+                  last=e['at']
+                  if e['type']=='O': st.append(names[e['frame']])
+                  elif st: st.pop()
+              if tot>150:
+                  print('IDLE thread',q['name'],round(tot))
+                  for n,v in sorted(t.items(),key=lambda x:-x[1])[:45]: print('   ',round(v),n[:170])
+          '@ | Set-Content "$idle/q.py" -Encoding utf8
+          python "$idle/q.py" $idle
+          $null = $p.WaitForExit(60000); if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
       # From the chosen desk to the real one, each time from a clean start.
       - name: Put five desks in place
         if: always()

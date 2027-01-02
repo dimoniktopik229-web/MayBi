@@ -161,30 +161,39 @@ internal sealed class SetupLive : IDisposable
     }
 
     // The pictures are made only where the page is about to need them: what the finder and the note say, and every icon.
-    internal object Describe(bool pictures)
+    internal async Task<object> Describe(bool pictures)
+    {
+        var drawn = new List<(string Name, BitmapSource Picture)>();
+        object told = Describe(pictures ? picture => { string name = scene.Name(".png"); drawn.Add((name, picture)); return name; } : null);
+        // Packed away from the interface, which has to go on moving meanwhile.
+        if (drawn.Count > 0) { var packed = await Task.Run(() => drawn.AsParallel().AsOrdered().Select(item => SetupPc.Png(item.Picture)).ToArray()); for (int i = 0; i < packed.Length; i++) scene.Keep(drawn[i].Name, packed[i]); }
+        return told;
+    }
+
+    private object Describe(Func<BitmapSource, string>? keep)
     {
         var finder = app.MayFinder;
         // A taskbar that hides itself leaves two pixels on the screen; there is nothing to melt then.
         bool bar = Bar() is { } at && Here(at) && Rect.Intersect(at, new Rect(scene.Bounds.X, scene.Bounds.Y, scene.Bounds.Width, scene.Bounds.Height)) is { Width: > 20, Height: > 20 };
         string? Face(Window? window)
         {
-            if (!pictures || window is not { IsVisible: true, Content: FrameworkElement content } || content.ActualWidth < 2 || PresentationSource.FromVisual(content) == null) return null;
+            if (keep == null || window is not { IsVisible: true, Content: FrameworkElement content } || content.ActualWidth < 2 || PresentationSource.FromVisual(content) == null) return null;
             var at = FullscreenSurfaceVisibility.Painted(window); if (!Here(at)) return null;
             var part = new Rect(content.PointFromScreen(at.TopLeft), content.PointFromScreen(at.BottomRight));
-            return part.Width < 2 || part.Height < 2 ? null : scene.Keep(SetupPc.Png(Draw(content, part, at.Width / part.Width)), ".png");
+            return part.Width < 2 || part.Height < 2 ? null : keep(Draw(content, part, at.Width / part.Width));
         }
         var start = Windows("start").FirstOrDefault(window => window.IsVisible && (window is not CornerStartWindow corner || corner.SetupFace != null && !corner.IsOpen));
         return new
         {
             bar = bar ? Part(Bar()!.Value) : null, buttons, dock = Place(app.DesktopDock?.Dock), stage = Place(app.DesktopDock?.Stage), isl = Place(app.Island),
-            finL = Place(finder?.TrafficWindow), finR = Place(finder?.ToolsWindow), start = Corner(start) ?? Place(start), note = Place(Windows("note").FirstOrDefault(window => window.IsVisible)), icons = Icons(start, pictures),
+            finL = Place(finder?.TrafficWindow), finR = Place(finder?.ToolsWindow), start = Corner(start) ?? Place(start), note = Place(Windows("note").FirstOrDefault(window => window.IsVisible)), icons = Icons(start, keep),
             faces = new { finL = Face(finder?.TrafficWindow), finR = Face(finder?.ToolsWindow), note = Face(Windows("note").FirstOrDefault()) }
         };
     }
 
     private string Plain(string key) => key == DockLayoutPolicy.Start && StartDockLayout.InDock(app.Settings) ? "start" : key;
 
-    private object[] Icons(Window? start, bool pictures)
+    private object[] Icons(Window? start, Func<BitmapSource, string>? keep)
     {
         var icons = new List<object>();
         foreach (var (key, name, element) in app.DesktopDock?.Dock is { IsVisible: true } dock ? dock.SetupIcons() : []) Add(Plain(key), name, element);
@@ -197,7 +206,7 @@ internal sealed class SetupLive : IDisposable
             try
             {
                 var at = new Rect(element.PointToScreen(new Point()), element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight)));
-                if (Here(at)) icons.Add(new { k = key, n = name, at = Part(at), pic = pictures && Draw(element, new Rect(0, 0, element.ActualWidth, element.ActualHeight), at.Width / element.ActualWidth) is var picture && !Empty(picture) ? scene.Keep(SetupPc.Png(picture), ".png") : null });
+                if (Here(at)) icons.Add(new { k = key, n = name, at = Part(at), pic = keep != null && Draw(element, new Rect(0, 0, element.ActualWidth, element.ActualHeight), at.Width / element.ActualWidth) is var picture && !Empty(picture) ? keep(picture) : null });
             }
             catch (InvalidOperationException) { /* It left the window meanwhile. */ }
         }
@@ -223,30 +232,31 @@ internal sealed class SetupLive : IDisposable
 
     // ---- how everything looks ----
     // One still for each panel, taken from the screen itself, so that it covers the panel without a seam.
-    internal object[] Shots(IReadOnlyCollection<string> kinds)
+    internal async Task<object[]> Shots(IReadOnlyCollection<string> kinds)
     {
-        var shots = new List<object>();
-        scene.Unseen(true);
-        try
+        var parts = new List<(string Name, Drawing.Rectangle At)>();
+        foreach (string kind in kinds.Where(kind => !held.Contains(kind)))
         {
-            foreach (string kind in kinds.Where(kind => !held.Contains(kind)))
+            if (kind == "bar") { if (Bar() is { } bar && Here(bar)) Take("bar", bar, 0); continue; }
+            foreach (var window in Windows(kind).Where(window => window.IsVisible))
             {
-                if (kind == "bar") { if (Bar() is { } bar && Here(bar)) Take("bar", bar, 0); continue; }
-                foreach (var window in Windows(kind).Where(window => window.IsVisible).ToArray())
-                {
-                    var at = FullscreenSurfaceVisibility.Painted(window);
-                    if (Here(at)) Take(kind == "fin" ? window.Title == "MayFinder traffic" ? "finL" : "finR" : kind, at, 14);
-                }
+                var at = FullscreenSurfaceVisibility.Painted(window);
+                if (Here(at)) Take(kind == "fin" ? window.Title == "MayFinder traffic" ? "finL" : "finR" : kind, at, 14);
             }
         }
-        finally { scene.Unseen(false); }
-        return shots.ToArray();
+        if (parts.Count == 0) return [];
+        var taken = await Task.Run(() => { scene.Unseen(true); try { return parts.Select(part => scene.Shot(part.At)).ToArray(); } finally { scene.Unseen(false); } });
+        return parts.Zip(taken).Where(shot => shot.Second != null).Select(shot =>
+        {
+            var at = shot.First.At; string name = scene.Name(".bmp"); scene.Keep(name, shot.Second!);
+            return (object)new { g = shot.First.Name, at = Part(new Rect(at.X, at.Y, at.Width, at.Height)), pic = name };
+        }).ToArray();
 
         void Take(string name, Rect at, double around)
         {
             at.Inflate(around, around);
             var part = Drawing.Rectangle.FromLTRB((int)Math.Floor(at.Left), (int)Math.Floor(at.Top), (int)Math.Ceiling(at.Right), (int)Math.Ceiling(at.Bottom)); part.Intersect(scene.Bounds);
-            if (scene.Shot(part) is { } picture) shots.Add(new { g = name, at = Part(new Rect(part.X, part.Y, part.Width, part.Height)), pic = picture });
+            parts.Add((name, part));
         }
     }
 
@@ -277,7 +287,7 @@ internal sealed class SetupLive : IDisposable
         for (int same = 0; clock.ElapsedMilliseconds < 1200;)
         {
             if (held.Contains("dock") && app.DesktopDock?.Dock is { } dock) dock.SetVisible(true, true);
-            await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
             string now = string.Join('|', app.Windows.Cast<Window>().Where(window => window.IsVisible && held.Contains(Kind(window))).Select(window => FullscreenSurfaceVisibility.Painted(window).ToString()));
             same = now == last ? same + 1 : 0; last = now;
             if (same >= 2) return;

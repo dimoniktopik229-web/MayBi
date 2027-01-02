@@ -125,6 +125,7 @@ internal sealed partial class CornerStartWindow:StableWindow
             // Not during a game: then the first press builds it, as before.
             if(!disposed&&!ContentBuilt&&visibilityCoordinator.Current.GameOn(screen))return;
             if(disposed||!app.Settings.StartMenuEnabled){later.Stop();return;}
+            if(app.SetupMoves){later.Interval=TimeSpan.FromMilliseconds(700);return;}
             // In steps, so that none is long enough to be noticed.
             if(!ContentBuilt){EnsureContent();later.Interval=TimeSpan.FromSeconds(1);return;}
             if(!searchWarm){searchWarm=true;WarmSearch();return;}

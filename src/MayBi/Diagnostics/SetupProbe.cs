@@ -30,6 +30,7 @@ internal static class SetupProbe
     private static readonly Dictionary<string, string> Desks = new()
     {
         ["strip"] = "fin:'line',place:'dock',acc:'#8FC7FF',on:{dock:true,stage:false,note:true,corner:false}",
+        ["idle"] = "fin:'line',place:'finder',on:{dock:true,stage:true,note:true,corner:true},hc:{tl:'Library',tr:'Library',bl:'None',br:'ShowDesktop',l:'None',r:'None'}",
         ["side"] = "look:'graph',fin:'caps',place:'side',side:[1,.5],edge:'left',on:{dock:true,stage:false,note:false,corner:false}",
         ["windows"] = "look:'warm',fin:'wings',ver:'win',walign:'left',place:'finder',on:{dock:true,stage:false,note:false,corner:false}",
         ["corner"] = "look:'black',fin:'plates',on:{dock:true,stage:true,note:false,corner:true},hc:{tl:'TaskView',tr:'Library',bl:'Start',br:'None',l:'None',r:'None'}",
@@ -168,6 +169,7 @@ internal static class SetupProbe
         await Task.Delay(7000); Capture(name + "-1-done");
         await scene.Core.ExecuteScriptAsync("QS.act('try','p0')");
         await Task.WhenAny(gone, Task.Delay(20000)); await Task.Delay(900); Capture(name + "-2-real");
+        if (name == "idle") { await Task.Delay(40000); return; }
         await Task.Delay(1700); Capture(name + "-3-tip");
         if (app.StartMenu is { } start) { start.Open(); await Task.Delay(2500); Capture(name + "-4-start"); if (app.Settings.StartKind == "Windows") Forms.SendKeys.SendWait("{ESC}"); else start.Collapse(); await Task.Delay(600); }
         if (!gone.IsCompleted) Environment.ExitCode = 1;
@@ -197,6 +199,22 @@ internal static class SetupProbe
             return picture;
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException) { Note("No picture: " + error.Message); return null; }
+    }
+
+    // How long each part of a change holds the interface, and who takes more than a frame of it.
+    internal static Action<string> Clock()
+    {
+        var clock = Stopwatch.StartNew(); long last = 0;
+        return Live ? part => { long now = clock.ElapsedMilliseconds; if (now - last > 30) Note($"{part} in {now - last} ms"); last = now; } : _ => { };
+    }
+
+    internal static void Timed(Action? changed)
+    {
+        foreach (var one in changed?.GetInvocationList().Cast<Action>() ?? [])
+        {
+            var clock = Stopwatch.StartNew(); one();
+            if (clock.ElapsedMilliseconds > 12) Note($"   {one.Method.DeclaringType?.Name}.{one.Method.Name}: {clock.ElapsedMilliseconds} ms");
+        }
     }
 
     private static void Note(string line) => log.Append(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append(' ').AppendLine(line);

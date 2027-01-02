@@ -39,6 +39,8 @@ public sealed partial class App
         ActionHints.Waiting=true;ShowInterface();setup=new SetupFlow(this);setup.Start();
     }
     internal SetupScene? SetupPage=>setup?.Scene;
+    // Something of the desk is moving in the setup right now: work that can wait waits.
+    internal bool SetupMoves=>setup?.Moves==true;
     internal void SetupClosed(SetupFlow closed){if(setup==closed)setup=null;ActionHints.Waiting=setup!=null;}
 
     // The plain window of questions, for a PC where the page cannot be shown.

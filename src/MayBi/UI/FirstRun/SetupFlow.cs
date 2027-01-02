@@ -38,6 +38,9 @@ internal sealed class SetupFlow
     private List<Shortcut>? pins;
     private (bool Waiting, double? At) width;
     private bool settled, busy, staged;
+    private long moved;
+    private int running;
+    internal bool Moves => running > 0 || Environment.TickCount64 - moved < 1500;
 
     internal SetupFlow(App app)
     {
@@ -67,24 +70,28 @@ internal sealed class SetupFlow
         switch (name)
         {
             // These go one after another, and the page waits for the answer.
-            case "snap": Next(message, kinds => { object[] shots = live.Shots(kinds); return Task.FromResult<object>(new { shots, real = live.Describe(true) }); }); break;
+            case "snap": Next(message, async kinds => { var shots = await live.Shots(kinds); return new { shots, real = await live.Describe(true) }; }); break;
             case "apply": Next(message, async kinds =>
             {
                 var desk = SetupDesk.Read(message.GetProperty("desk")); bool empty = message.TryGetProperty("bare", out var bare) && bare.GetBoolean();
                 // The open windows fly into the cards of MayStage, and back when it goes.
                 bool stage = !empty && desk.On.GetValueOrDefault("stage"), moves = stage != staged && desk.Speed < 2;
                 if (moves) if (stage) live.Hold(["stage"]); else live.Scatter(Pace(desk.Speed));
-                live.Hold(kinds); bool done = Put(desk, empty); staged = stage;
+                live.Hold(kinds);
+                // Put together away from the interface; only the finished settings reach it.
+                var timer = SetupProbe.Clock(); var draft = new SettingsDraft(app.Settings); var ready = Pins(); await Task.Run(() => Compose(draft.Working, empty ? null : desk, true, ready)); timer("composed");
+                bool done = Put(draft, desk, empty); staged = stage; timer("applied");
                 app.WindowsShell?.EndSetupHide();
-                await live.Settle();
+                await live.Settle(); timer("settled");
                 if (moves && stage) _ = live.Gather(Pace(desk.Speed));
-                return new { done, real = live.Describe(true) };
+                var real = await live.Describe(true); timer("drawn");
+                return new { done, real };
             }); break;
             case "release": Next(message, async kinds => { live.Release(kinds); await Task.Delay(40); return new { }; }); break;
-            case "hold": Next(message, async kinds => { live.Hold(kinds); if (kinds.Contains("bar")) app.WindowsShell?.HideForSetup(); await Task.Delay(1); return new { real = live.Describe(false) }; }); break;
+            case "hold": Next(message, async kinds => { live.Hold(kinds); if (kinds.Contains("bar")) app.WindowsShell?.HideForSetup(); await Task.Delay(1); return new { real = await live.Describe(false) }; }); break;
             case "width":
                 // The question changes its width every frame; the capsules follow the newest one.
-                bool waiting = width.Waiting;
+                bool waiting = width.Waiting; moved = Environment.TickCount64;
                 width = (true, message.GetProperty("w").ValueKind == JsonValueKind.Number ? message.GetProperty("w").GetDouble() * scene.Bounds.Width / Native.Scale(Forms.Screen.PrimaryScreen!) : null);
                 if (!waiting) app.Dispatcher.BeginInvoke(() => { width.Waiting = false; if (!settled) app.FollowSetup(width.At); }, System.Windows.Threading.DispatcherPriority.Render);
                 break;
@@ -102,13 +109,14 @@ internal sealed class SetupFlow
     private void Next(JsonElement message, Func<string[], Task<object>> work)
     {
         string[] kinds = message.GetProperty("groups").EnumerateArray().Select(kind => kind.GetString() ?? "").ToArray(); int id = message.GetProperty("id").GetInt32();
-        turn = Run(turn);
+        running++; turn = Run(turn);
         async Task Run(Task earlier)
         {
             await earlier;
             object answer = new { done = false };
             try { answer = await work(kinds); }
             catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { app.Store.Log(error); live.Release(kinds); }
+            running--; moved = Environment.TickCount64;
             scene.Send(new { type = "answer", id, answer });
         }
     }
@@ -149,7 +157,7 @@ internal sealed class SetupFlow
         busy = settled = true;
         var library = SettingsPresetPolicy.Normalize(app.Store.Load<SettingsPresetLibrary>(SettingsPresetPolicy.Document));
         library.Before = before; app.Store.Save(SettingsPresetPolicy.Document, library);
-        WelcomeSetup.Complete(app.Store); if (!SetupProbe.Live) SetupReturn.Forget(app.Store);
+        app.Store.Save("settings", app.Settings); WelcomeSetup.Complete(app.Store); if (!SetupProbe.Live) SetupReturn.Forget(app.Store);
         app.FollowSetup(null); app.SetupHoldsCorners = false; live.Release(["isl", "dock", "fin", "start", "note", "stage"]);
         scene.Send(new { type = "finished" });
     }
@@ -162,21 +170,29 @@ internal sealed class SetupFlow
         try
         {
             if (note != null) app.Tools.DesktopNotes.Delete(note);
-            if (Write(settings => SettingsPresetPolicy.Apply(before, settings))) SetupReturn.Forget(app.Store);
+            if (Write(settings => SettingsPresetPolicy.Apply(before, settings))) { app.Store.Save("settings", app.Settings); SetupReturn.Forget(app.Store); }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { app.Store.Log(error); }
     }
 
     // Each choice is laid over the settings as they were, so a choice taken back leaves nothing behind. Without a desk Windows stands alone.
-    private void Compose(Settings settings, SetupDesk? desk)
+    private void Compose(Settings settings, SetupDesk? desk, bool sight, List<Shortcut> programs)
     {
         SettingsPresetPolicy.Apply(before, settings);
-        if (desk == null) SetupDesk.Clear(settings); else desk.Apply(settings, Pins());
+        if (desk == null) { SetupDesk.Clear(settings); return; }
+        desk.Apply(settings, programs); if (sight) SetupDesk.KeepInSight(settings);
     }
 
-    private bool Put(SetupDesk? desk, bool bare = false, bool last = false)
+    private bool Put(SetupDesk? desk, bool last = false)
     {
-        if (!Write(settings => { Compose(settings, bare ? null : desk); if (!last && !bare && desk != null) SetupDesk.KeepInSight(settings); })) { app.Notify(Localization.Text("Quick setup"), Localization.Text(app.SettingsApplyError)); return false; }
+        var draft = new SettingsDraft(app.Settings); Compose(draft.Working, desk, !last, Pins());
+        return Put(draft, desk, desk == null);
+    }
+
+    // The settings are written down once, with the last choice; until then the file keeps what was before the setup.
+    private bool Put(SettingsDraft draft, SetupDesk? desk, bool bare)
+    {
+        if (!app.ApplySettingsDraft(draft, false)) { app.Notify(Localization.Text("Quick setup"), Localization.Text(app.SettingsApplyError)); return false; }
         if (!bare && desk?.On.GetValueOrDefault("note") == true && app.Tools.DesktopNotes.Document.Items.Count == 0) 
             note = app.Tools.DesktopNotes.Create(.985, .085); // At the right under the capsule, where the page brings it.
         return true;
@@ -185,7 +201,7 @@ internal sealed class SetupFlow
     private bool Write(Action<Settings> change)
     {
         var draft = new SettingsDraft(app.Settings); change(draft.Working);
-        return app.ApplySettingsDraft(draft);
+        return app.ApplySettingsDraft(draft, false);
     }
 
     private void ApplyAssistant(string choice)
@@ -197,7 +213,7 @@ internal sealed class SetupFlow
 
     private void SavePreset(SetupDesk desk)
     {
-        var copy = new SettingsDraft(app.Settings).Working; Compose(copy, desk);
+        var copy = new SettingsDraft(app.Settings).Working; Compose(copy, desk, false, Pins());
         var library = SettingsPresetPolicy.Normalize(app.Store.Load<SettingsPresetLibrary>(SettingsPresetPolicy.Document));
         if (SettingsPresetPolicy.Save(library, Localization.Text("My desk"), copy, DateTime.UtcNow)) app.Store.Save(SettingsPresetPolicy.Document, library);
         else app.Notify(Localization.Text("Quick setup"), Localization.Text("You can save up to 24 presets."));

@@ -109,7 +109,7 @@ internal sealed class SetupScene
         {
             string? running = entry.Windows.FirstOrDefault()?.Path;
             if (await MayDockLibraryIcons.GetAsync(entry.Shortcut, 128, running) is not {} icon) continue;
-            string name = "app" + apps.Count + ".png"; pictures[name] = SetupPc.Png(icon);
+            string name = "app" + apps.Count + ".png"; pictures[name] = await Task.Run(() => SetupPc.Png(icon));
             apps.Add(new { name = entry.Shortcut.Name, icon = name, pin = entry.Pinned, run = entry.Windows.Length > 0 });
         }
         return apps.ToArray();
@@ -250,7 +250,7 @@ internal sealed class SetupScene
     }
 
     // A picture of a part of the screen without the page itself. It lives in memory until a few later ones have come.
-    internal string? Shot(Drawing.Rectangle part)
+    internal byte[]? Shot(Drawing.Rectangle part)
     {
         part.Intersect(screen.Bounds);
         if (closed || part.Width < 2 || part.Height < 2) return null;
@@ -258,7 +258,7 @@ internal sealed class SetupScene
         {
             using var picture = new Drawing.Bitmap(part.Width, part.Height, Drawing.Imaging.PixelFormat.Format24bppRgb);
             using (var graphics = Drawing.Graphics.FromImage(picture)) graphics.CopyFromScreen(part.Location, Drawing.Point.Empty, part.Size);
-            return Keep(SetupPc.Save(picture), ".bmp");
+            return SetupPc.Save(picture);
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or ExternalException or ArgumentException) { return null; }
     }
@@ -295,11 +295,11 @@ internal sealed class SetupScene
     // Is there an open window of a program under what the page draws?
     private bool Covered() => solid is { Length: > 0 } parts && SetupWindows.Open(screen.Bounds).Exists(window => Array.Exists(parts, part => { part.Inflate(30, 30); return part.IntersectsWith(window.At); }));
 
-    internal string Keep(byte[] picture, string kind)
+    internal string Name(string kind) => "shot" + ++shotNumber + kind;
+    internal void Keep(string name, byte[] picture)
     {
-        string name = "shot" + ++shotNumber + kind; pictures[name] = picture; shots.Enqueue(name);
-        while (shots.Count > 60) pictures.Remove(shots.Dequeue());
-        return name;
+        pictures[name] = picture; shots.Enqueue(name);
+        while (shots.Count > 90) pictures.Remove(shots.Dequeue());
     }
 
     // For the time of a window of Windows, such as the choice of a file.
