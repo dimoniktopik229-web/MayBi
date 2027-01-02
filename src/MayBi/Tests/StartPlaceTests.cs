@@ -75,6 +75,6 @@ internal static class StartPlaceTests
             Assert(Marked("Chrome","xyz")=="Chrome"&&Marked("","a")=="","Marks appeared without a match.");
             Assert(CornerStartWindow.ShortPlace(@"C:\Users\Me\Pictures\Holiday\sea.jpg")=="Pictures › Holiday","The place is not short: "+CornerStartWindow.ShortPlace(@"C:\Users\Me\Pictures\Holiday\sea.jpg"));
         });
-        test("Start place travels with profiles and resets with Start",()=>SettingPathTests.Follow((nameof(Settings.StartPlace),"Dock"),(nameof(Settings.StartNameLines),"Two")));
+        test("Start place travels with profiles and resets with Start",()=>SettingPathTests.Follow((nameof(Settings.StartPlace),"Dock"),(nameof(Settings.StartKind),"Windows"),(nameof(Settings.StartSide),"Left"),(nameof(Settings.StartSideAt),.25),(nameof(Settings.StartWindowsAlign),"Left"),(nameof(Settings.StartNameLines),"Two")));
     }
 }

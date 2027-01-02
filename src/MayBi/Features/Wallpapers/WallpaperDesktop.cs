@@ -91,7 +91,7 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
                 var screen=screens.FirstOrDefault(x=>x.Bounds==bounds);int index=screen==null?(int)i:Array.IndexOf(screens,screen);
                 result.Add(new(id,(screen?.DeviceName??Localization.Text("Display"))+" · "+bounds.Width+" × "+bounds.Height,index,bounds,screen?.Primary??false));
             }
-        }finally{Marshal.FinalReleaseComObject(desktop);}
+        }finally{Marshal.ReleaseComObject(desktop);}
         return result;
     }
     public IDisposable ShowCover(string path,WallpaperMonitor monitor,string placement)=>new DesktopSceneCover(path,monitor,placement);
@@ -102,7 +102,7 @@ internal sealed class WallpaperDesktop:IWallpaperDesktop
             // IDesktopWallpaper placement is global, while images are per monitor.
             // The UI explains this Windows limitation before Apply.
             desktop.SetPosition((uint)Array.IndexOf(new[]{"Center","Tile","Stretch","Fit","Fill","Span"},placement));desktop.SetWallpaper(monitor.Id,path);
-        }finally{Marshal.FinalReleaseComObject(desktop);}
+        }finally{Marshal.ReleaseComObject(desktop);}
     }
     public IVideoWallpaper CreateVideo(string path,WallpaperMonitor monitor,string placement,double volume,Action<Exception> failed)=>new DesktopVideoWindow(path,monitor,placement,volume,failed);
     public IVideoWallpaper CreateParallax(string path,WallpaperMonitor monitor,string placement,ParallaxOptions options,Action<Exception> failed)=>new DesktopParallaxWallpaper(path,monitor,placement,options,failed);

@@ -19,6 +19,11 @@ internal static class ActionHintsTests
         check("A snoozed action hint disappears",hints.Count==1&&hints.Visible[0].Id=="b");
         hints.Tick(DateTimeOffset.UtcNow.AddHours(2));
         check("A snoozed action hint returns after its time",hints.Count==2);
+        hints.Waiting=true;hints.Update("late",Hint("late"));
+        check("During the quick setup no action hint shows",hints.Count==0);
+        hints.Waiting=false;
+        check("After the quick setup the waiting action hints show",hints.Count==3);
+        hints.Update("late",null);
         hints.Update("a",null);
         check("A solved action hint is removed",hints.Count==1);
         int ran=0;hints.Update("c",new("c","x","T","D","Go",()=>ran++,1,true));

@@ -56,7 +56,7 @@ internal sealed partial class CornerStartWindow
     }
     private void ConfigureStartKeys(VisibilitySnapshot? snapshot=null)
     {
-        bool wanted=!disposed && !diagnostic && hwnd!=IntPtr.Zero && app.Settings.StartMenuEnabled && app.Settings.StartMenuWinKey;
+        bool wanted=!disposed && !diagnostic && hwnd!=IntPtr.Zero && app.Settings.StartMenuEnabled && app.Settings.StartMenuWinKey && app.Settings.StartKind!="Windows";
         if(!wanted){startKeys?.Dispose();startKeys=null;return;}
         bool suspended=StartKeyPolicy.SuspendFor(snapshot??visibilityCoordinator.Current);
         if(startKeys==null)startKeys=new StartKeyHook(Dispatcher,()=>
@@ -73,7 +73,7 @@ internal sealed partial class CornerStartWindow
         try
         {
             var point=CornerStartLayout.Position(workArea,positionScale,WindowWidth,WindowHeight,app.Settings.StartMenuCorner);
-            bool dock=FromDock;var frame=dockFrame.Window;double windowWidth=dock?frame.Width:WindowWidth,windowHeight=dock?frame.Height:WindowHeight;
+            bool dock=FromIcon;var frame=dockFrame.Window;double windowWidth=dock?frame.Width:WindowWidth,windowHeight=dock?frame.Height:WindowHeight;
             if(dock)point=new(workArea.X+frame.X*positionScale,workArea.Y+frame.Y*positionScale);
             double reserve=phoneFits?(StartCompanionPanel.PanelWidth+StartCompanionPanel.Gap)*positionScale*CompanionReveal:0;
             // Over the dock both panes stay centred together, inside the screen.
@@ -98,5 +98,5 @@ internal sealed partial class CornerStartWindow
     [System.Runtime.InteropServices.DllImport("user32.dll")]private static extern bool ShowWindow(IntPtr window,int command);
     private bool AdditionalArea(Point point)=>phone?.ContainsScreenPoint(point)==true || app.MayFinder?.ContainsScreenPoint(point)==true || SearchPathMenuContains(point)
         // The icon Start grew from closes it itself; a press there must not close it first.
-        || FromDock&&dockIconPixels.Contains(point);
+        || FromIcon&&dockIconPixels.Contains(point);
 }

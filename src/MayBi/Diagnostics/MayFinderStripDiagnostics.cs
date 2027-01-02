@@ -72,7 +72,7 @@ internal static class MayFinderStripDiagnostics
                 finder.DiagnosticSecondScreen=s.MayFinderAllScreens=false;await Apply();check(layout+": back on one monitor, the second strip is gone",finder.OtherScreens.Count==0);
                 // The ideas: glass under a maximized window, its buttons, and the empty place.
                 s.MayFinderWindowButtons=true;MayFinderLayout.Edit(s).Transparency=100;finder.DiagnosticStripCovered=true;app.ChangeSettings();finder.DiagnosticPositionCapsules();finder.DiagnosticEnvironment();await Settle(500);
-                check(layout+": under a maximized window a clear strip is glass again",finder.StripClear()==0);
+                check(layout+": under a maximized window a clear strip is glass again, a clear line stays unseen",finder.StripClear()==(layout==MayFinderLayout.Line?1:0));
                 var buttons=Diagnostics.Descendants(finder.TrafficWindow).Concat(Diagnostics.Descendants(finder.ToolsWindow)).OfType<Button>().Where(b=>System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith("strip-window-",StringComparison.Ordinal)&&b.IsVisible).ToArray();
                 check(layout+": the three window buttons stand beside the name",buttons.Length==3);Scene("window-buttons",new(.2,.03),0);
                 s.MayFinderSmartClear=false;app.ChangeSettings();check(layout+": without the switch only an uncovered strip stays clear",(finder.StripClear()==1)==(layout!=MayFinderLayout.Wings));

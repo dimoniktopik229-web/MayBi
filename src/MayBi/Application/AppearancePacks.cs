@@ -67,7 +67,7 @@ internal static class AppearancePackPolicy
     {
         if(!Guid.TryParseExact(p.Id,"N",out _))p.Id=Guid.NewGuid().ToString("N");p.Name=(p.Name??"").Trim();if(p.Name.Length>64)p.Name=p.Name[..64];
         if(p.Style is not ("Glass" or "Light" or "Dark" or "System"))p.Style="Glass";
-        if(p.Palette is not ("Neutral" or "Original" or "Warm" or "Custom" or "Wallpaper"))p.Palette="Neutral";
+        if(p.Palette is not ("Neutral" or "Original" or "Warm" or "Custom" or "Wallpaper" or "Paint"))p.Palette="Neutral";
         p.Tint=Color(p.Tint,"#909090");p.Accent=Color(p.Accent,"#FFFFFF");p.UiAccent=Color(p.UiAccent,SettingsTheme.DefaultAccent);p.IslandColor=Color(p.IslandColor,"#000000");p.CollapsedColor=Color(p.CollapsedColor,"#000000");
         if(p.SurfaceAccents!=null)p.SurfaceAccents=ThemePalette.NormalizeOverrides(p.SurfaceAccents);
         p.TintStrength=Number(p.TintStrength,0,1,.65);p.GlassOpacity=Number(p.GlassOpacity,.2,1,.65);p.GlassStrength=Number(p.GlassStrength,0,1,1);p.CornerRadius=Number(p.CornerRadius,0,64,16);p.CollapsedOpacity=Number(p.CollapsedOpacity,.2,1,1);

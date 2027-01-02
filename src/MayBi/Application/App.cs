@@ -234,6 +234,7 @@ public sealed partial class App : Application
             catch(Exception error){Directory.CreateDirectory(e.Args[at+1]);File.WriteAllText(Path.Combine(e.Args[at+1],"integration-report.txt"),"FAIL  "+error);Shutdown(1);}
             return;
         }
+        if(SetupProbe.Live&&!await SetupProbe.Step()){Shutdown();return;}
         bool assistantFixture=Array.Exists(e.Args,a=>a=="--assistant-only") && Array.Exists(e.Args,a=>a=="--diagnostics");
         bool showcaseFixture=Array.Exists(e.Args,a=>a=="--showcase") && Array.Exists(e.Args,a=>a=="--diagnostics");
         bool isolatedFixture=Array.Exists(e.Args,a=>a=="--isolated-diagnostics") && Array.IndexOf(e.Args,"--diagnostics") is int diagnosticAt && diagnosticAt>=0 && diagnosticAt+1<e.Args.Length;
@@ -252,7 +253,7 @@ public sealed partial class App : Application
         // The independent observer can be attaching while normal app
         // settings and services load; do not delay it until UI construction.
         var trayReady=TrayCaptureHost.StartReady(diagnosticMode);
-        Store=new(diagnosticPath==null ? null : Path.Combine(diagnosticPath,"test-profile"));bool existingProfile=File.Exists(Path.Combine(Store.DirectoryPath,"settings.json"));Settings=diagnosticPath==null?Store.Load<Settings>("settings"):new Settings();Settings.Normalize();if(diagnosticPath==null)Settings.StartEverythingPath=EverythingLocator.Resolve(Settings.StartEverythingPath);int languageAt=Array.IndexOf(e.Args,"--language");if(languageAt>=0 && languageAt+1<e.Args.Length && new[]{"ru","en","es","id"}.Contains(e.Args[languageAt+1])){Settings.UiLanguage=e.Args[languageAt+1];Store.Save("settings",Settings);}Localization.Configure(Settings);if(!diagnosticMode)StartupService.Reconcile(Settings);
+        Store=new(SetupProbe.Live?SetupProbe.Profile:diagnosticPath==null ? null : Path.Combine(diagnosticPath,"test-profile"));bool existingProfile=File.Exists(Path.Combine(Store.DirectoryPath,"settings.json"));Settings=diagnosticPath==null?Store.Load<Settings>("settings"):new Settings();Settings.Normalize();if(diagnosticPath==null)SetupReturn.Recover(Store,Settings);if(diagnosticPath==null)Settings.StartEverythingPath=EverythingLocator.Resolve(Settings.StartEverythingPath);int languageAt=Array.IndexOf(e.Args,"--language");if(languageAt>=0 && languageAt+1<e.Args.Length && new[]{"ru","en","es","id"}.Contains(e.Args[languageAt+1])){Settings.UiLanguage=e.Args[languageAt+1];Store.Save("settings",Settings);}Localization.Configure(Settings);if(!diagnosticMode)StartupService.Reconcile(Settings);
         if (CanEnableExplorerReplacement && Environment.ProcessPath is string currentExecutable)
             Settings.ExplorerReplacementEnabled = ExplorerRoutingRegistration.ResolveSavedPreference(
                 currentExecutable, Settings.ExplorerReplacementEnabled);
@@ -291,6 +292,7 @@ public sealed partial class App : Application
         overlay=new OverlayWindow(this);MainWindow=overlay;StartupTrace.Attach(overlay,e.Args,Store.Log);overlay.Show();Previews=new(this,overlay.OpenFeaturePage);
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
+        ConfigureTaskbarAlign();
         ConfigureLocalMediaRegistration();
         SyncMayFilesOperationStyle();
         MayFinder=new MayFinderWindow(this,overlay,diagnosticMode);
@@ -328,11 +330,11 @@ public sealed partial class App : Application
         {
             if(updateChannel==Settings.MayBiUpdateChannel)return;
             updateChannel=Settings.MayBiUpdateChannel;
-            if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check(true);
+            if(!diagnosticMode && !isolatedFixture && !assistantFixture && !SetupProbe.Live)_=ReleaseFeed.Check(true);
         };
-        if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
-        if(!diagnosticMode && !isolatedFixture && !assistantFixture)MayBiAutoUpdate.AfterStart(this);
-        if(!diagnosticMode && !isolatedFixture && !assistantFixture)_=ReportEarlierCrashes();
+        if(!diagnosticMode && !isolatedFixture && !assistantFixture && !SetupProbe.Live)_=ReleaseFeed.Check();
+        if(!diagnosticMode && !isolatedFixture && !assistantFixture && !SetupProbe.Live)MayBiAutoUpdate.AfterStart(this);
+        if(!diagnosticMode && !isolatedFixture && !assistantFixture && !SetupProbe.Live)_=ReportEarlierCrashes();
         Updates.UpdateAvailable+=release=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update available"),release.Version+" · "+Localization.Text("Open Settings > Application to review."))));
         Updates.DownloadReady+=()=>Dispatcher.BeginInvoke(()=>PostNotice(new("updates",Localization.Text("Update ready to install"),Localization.Text("Open Settings > Application to install and restart when ready."))));
         InitializeActionHints();
@@ -356,7 +358,7 @@ public sealed partial class App : Application
         tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
         tick.Tick+=(_,_)=>
         {
-            if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture)_=ReleaseFeed.Check();
+            if(counter%60==0 && !diagnosticMode && !isolatedFixture && !assistantFixture && !SetupProbe.Live)_=ReleaseFeed.Check();
             ActionHintsTick(counter);
             CheckCountdowns();Tools?.RefreshContent(DateTimeOffset.UtcNow);Notifications.Heartbeat(Settings,DateTimeOffset.UtcNow,notificationBusy);
             try{Awake.Tick(DateTimeOffset.UtcNow);}catch(Exception ex){Store.Log(ex);Notify(Localization.Text("Could not update keep awake"),ex.Message);}
@@ -382,15 +384,15 @@ public sealed partial class App : Application
         PrivateDiagnostics.SetServiceState(DiagnosticService.Application,DiagnosticServiceState.Ready);
         PrivateDiagnostics.Record(DiagnosticStage.Application,DiagnosticCode.Completed,startupClock.Elapsed);
         if(diagnosticPath==null)UpdateHandoff.SignalStarted(e.Args);
-        if(diagnosticPath==null && instance=="Local\\MayBi" && Environment.ProcessPath is {} setupLinkHandler)SetupLinkInbox.Register(setupLinkHandler,ex=>Store.Log(ex));
+        if(diagnosticPath==null && !SetupProbe.Live && instance=="Local\\MayBi" && Environment.ProcessPath is {} setupLinkHandler)SetupLinkInbox.Register(setupLinkHandler,ex=>Store.Log(ex));
 
         if(diagnosticPath!=null) _=Diagnostics.Run(this,overlay,diagnosticPath);
         else
         {
             bool offerWelcome=false;
-            try{offerWelcome=WelcomeSetup.ShouldOffer(Store,existingProfile);}catch(Exception ex){Store.Log(ex);}
+            try{offerWelcome=SetupProbe.Live||WelcomeSetup.ShouldOffer(Store,existingProfile);}catch(Exception ex){Store.Log(ex);}
             splash?.Ready(offerWelcome||Array.Exists(e.Args,a=>a=="--settings"));
-            if(offerWelcome)ShowWelcome();
+            if(offerWelcome){ShowWelcome();SetupProbe.Drive(this);}
             else if(Array.Exists(e.Args,a=>a=="--settings"))ShowSettings();
         }
     }
@@ -531,7 +533,8 @@ public sealed partial class App : Application
     internal string SettingsApplyError {get;private set;}="Could not apply changes. Your draft is still available.";
     // "Show on my screen" on the Position and size page; nothing is saved.
     internal void ShowIslandOnScreen(Settings draft)=>IslandScreenPreview.Stand(draft,overlay);
-    internal bool ApplySettingsDraft(SettingsDraft draft)
+    // Keep: also write them to the disk. The quick setup tries many desks in a row and writes the last one.
+    internal bool ApplySettingsDraft(SettingsDraft draft,bool keep=true)
     {
         SettingsSaveSucceeded=false;
         SettingsApplyError="Could not apply changes. Your draft is still available.";
@@ -548,7 +551,7 @@ public sealed partial class App : Application
                     {
                         if(!diagnosticMode && (candidate.AutoStart!=Settings.AutoStart || candidate.StartupMode!=Settings.StartupMode))
                             StartupService.ApplyWithRollback(candidate.AutoStart,candidate.StartupMode,()=>Store.Save("settings",candidate));
-                        else Store.Save("settings",candidate);
+                        else if(keep)Store.Save("settings",candidate);
                     }
 
                     if(!diagnosticMode && candidate.MayFilesOperationStyleEnabled!=Settings.MayFilesOperationStyleEnabled)
@@ -590,6 +593,7 @@ public sealed partial class App : Application
     {
         ConfigureVolumeKeys();
         ConfigureDesktopContextMenu();
+        ConfigureTaskbarAlign();
         ConfigureLocalMediaRegistration();
         Media.Configure(Settings);Media.SetEnabled(MediaFeaturesWanted);Brightness.Start(!diagnosticMode && Settings.ReactiveFeedback && Settings.BrightnessFeedback);Audio.SpectrumEnabled=!GameForegroundPaused&&Settings.WaveformSource=="Spectrum";UI.ResourceBrush("Accent",ThemePalette.LiveAccentBrush(ThemeSurface.Island, Settings));ApplyAppearance();Motion.Configure(Settings);
         Productivity?.ApplyClipboardSettings(Settings);Productivity?.SetClipboardEnabled(Settings.ClipboardHistory);
@@ -598,7 +602,7 @@ public sealed partial class App : Application
     internal bool LocalMediaRegistrationFailed { get; private set; }
     private void SyncMayFilesOperationStyle()
     {
-        if(diagnosticMode)return;
+        if(diagnosticMode||SetupProbe.Live)return;
         try{FileOperationStyleRegistration.Sync(Settings.MayFilesOperationStyleEnabled);}
         catch(Exception error) when(LocalMediaRegistration.IsRegistryFailure(error))
         {
@@ -609,6 +613,7 @@ public sealed partial class App : Application
 
     private void ConfigureLocalMediaRegistration()
     {
+        if(SetupProbe.Live)return;
         try
         {
             LocalMediaRegistration.Sync(Settings.LocalMediaRegistrationEnabled,diagnosticMode);
@@ -629,10 +634,10 @@ public sealed partial class App : Application
         if(Settings.NotificationDelivery is "Off" or "Windows" || NotificationPolicy.Quiet(Settings,DateTimeOffset.UtcNow))Notifications.Clear();
         // This update reaches every window at once, so a theme change still under way is not needed.
         appearanceUpdate?.Cancel();
-        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
+        Previews?.ApplySettings();AssistantOrb.ApplyLivePetSettings(Settings);if(SetupProbe.Live)SetupProbe.Timed(SettingsChanged);else SettingsChanged?.Invoke();WeatherTick(true);Tools?.RefreshContent(DateTimeOffset.UtcNow);PublishUpdate(RuntimeChange.Settings);
     }
     internal bool OpenExplorer(string? path = null) => ExplorerLaunch.TryStart(path);
-    internal bool CanEnableExplorerReplacement => !diagnosticMode &&
+    internal bool CanEnableExplorerReplacement => !diagnosticMode && !SetupProbe.Live &&
         Environment.ProcessPath is string path && OfficialUpdates.IsAutomaticInstallPath(path);
     internal bool ExplorerReplacementActive => !diagnosticMode &&
         Environment.ProcessPath is string path && ExplorerRoutingRegistration.IsEnabled(path);
@@ -739,6 +744,8 @@ public sealed partial class App : Application
     {
         quitting=true;
         if(savingBeforeQuit)return;
+        // A quick setup left open gives the desk back while there are still windows to change.
+        try{setup?.GiveBack();if(SetupProbe.Live)TaskbarAlign.Sync(Store,"Keep");}catch(Exception ex){Store?.Log(ex);}
         // A running recording is saved first, while the windows still answer.
         try{if(Tools?.FinishRecordingForExit() is {} saving){savingBeforeQuit=true;await saving;}}
         catch(Exception ex){Store?.Log(ex);}
@@ -799,6 +806,7 @@ public sealed partial class App : Application
         });
         Safe(()=>{trayIcon?.Dispose();trayIcon=null;});
         Safe(()=>{openWait?.Unregister(null);exitWait?.Unregister(null);});Safe(()=>{openEvent?.Dispose();exitEvent?.Dispose();});Safe(()=>mutex?.Dispose());
+        Safe(SetupProbe.Leave);
         base.OnExit(e);
     }
     public bool Quitting=>quitting;

@@ -151,6 +151,8 @@ internal sealed partial class MayFinderWindow
         var look=MayFinderLayout.Look(app.Settings);
         // Over a large window clear items could not be read, so there the strip is always glass.
         bool under=covered&&(app.Settings.MayFinderLayout==MayFinderLayout.Wings||!look.Reserve||look.Hide);
+        // Windows start below a line that keeps its place, so a fully clear one always has the wallpaper behind it and never turns to glass.
+        if(!under&&MayFinderLayout.Unseen(app.Settings))return 1;
         return under||smart?0:look.Transparency/100d;
     }
     private void ApplyStripClear()
@@ -337,6 +339,7 @@ internal sealed partial class MayFinderWindow
     // The item on another monitor that was just pressed, or that what is open now came from.
     private StripChip? Pressed(string id)=>pressedChip is {} chip&&chip.Id==id&&screens.Any(screen=>screen.Chips.Contains(chip))&&
         (Environment.TickCount64-pressedAt<1000||(id==MayFinderLayout.Find?app.Find?.IsOpen:app.StartMenu?.IsOpen)==true)?chip:null;
+    internal FrameworkElement? SetupStart=>MayFinderLayout.StartHere(app.Settings)?stripLeft?.Chip(MayFinderLayout.Start)??stripRight?.Chip(MayFinderLayout.Start):null;
     internal StartDockAnchor? StartAnchor(string id=MayFinderLayout.Start)
     {
         if(!MayFinderLayout.StartHere(app.Settings)||(Pressed(id)??stripLeft?.Chip(id)??stripRight?.Chip(id)) is not {} chip)return null;

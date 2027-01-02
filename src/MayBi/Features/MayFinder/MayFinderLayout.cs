@@ -52,6 +52,8 @@ internal static class MayFinderLayout
     internal static bool Reserves(Settings settings)=>settings.MayFinderLayout is Line or Plates&&Look(settings) is {Reserve:true,Hide:false};
     // The line is clear from the start: only icons and words over the wallpaper. Wings and plates keep their glass.
     internal static MayFinderStripLook Usual(string layout)=>new(){Transparency=layout==Line?100:0};
+    // A line at full transparency is not to be noticed at all: no edge, no shade, only what stands on it.
+    internal static bool Unseen(Settings settings)=>settings.MayFinderLayout==Line&&Look(settings).Transparency>=100;
     internal static MayFinderStripLook Look(Settings settings)=>settings.MayFinderStrips.TryGetValue(settings.MayFinderLayout,out var look)?look:Usual(settings.MayFinderLayout);
     internal static MayFinderStripLook Edit(Settings settings)
     {

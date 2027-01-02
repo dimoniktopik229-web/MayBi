@@ -133,6 +133,8 @@ internal sealed partial class MayStageWindow:DockSurface
     internal bool HasStageContent=>entries.Length>0||activeEntry!=null;
     internal int NativeThumbnailCount=>thumbnails.Values.Count(t=>t.Active&&t.Rendered);
     internal int VisibleCardCount=>visual.Count;
+    // The live pictures on the cards, in pixels of this window, for the flight in the quick setup.
+    internal IEnumerable<(IntPtr Window,Rect At)> SetupCards()=>thumbnails.Where(t=>t.Value.Rendered).Select(t=>(t.Key,t.Value.LastFit));
     internal int DiagnosticPropertyWrites=>coordinator.Fixture?thumbnails.Values.Sum(t=>t.PropertyWrites):0;
     internal FrameworkElement? DiagnosticCardRoot(IntPtr source)=>coordinator.Fixture&&visual.TryGetValue(source,out var card)?card.Root:null;
     internal FrameworkElement? DiagnosticActiveChip(IntPtr source)=>coordinator.Fixture&&activeEntry?.Handle==source?activeButton:null;

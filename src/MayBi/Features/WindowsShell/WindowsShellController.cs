@@ -15,7 +15,7 @@ internal sealed class WindowsShellController : IDisposable
     private readonly DispatcherTimer retry;
     private HwndSource? source;
     private uint shellCreated;
-    private bool registered,disposed;
+    private bool registered,disposed,early;
     private string configuration="",error="";
     internal event Action? Changed;
     internal bool Hidden=>session.Hidden;
@@ -50,7 +50,9 @@ internal sealed class WindowsShellController : IDisposable
         // Restore before changing the recovery shortcut, including conflicts
         // with newly configured island shortcuts. Keep recovery if restoration
         // fails; the timer retries before releasing the registration.
-        if(!TryRestore())
+        // A taskbar the quick setup has already taken away is not shown for a moment in between.
+        bool keep=early && s.WindowsTaskbarHideEnabled && !conflict;early=false;
+        if(!keep && !TryRestore())
         {configuration="";retry.Start();Changed?.Invoke();return;}
         Unregister();
         if(!s.WindowsTaskbarHideEnabled){retry.Stop();Changed?.Invoke();return;}
@@ -61,7 +63,7 @@ internal sealed class WindowsShellController : IDisposable
             EnsureReceiver();
             registered=RegisterHotKey(source!.Handle,HotkeyId,WindowsShellHotkeyPolicy.Modifiers(s.WindowsTaskbarHotkeyModifiers)|0x4000,(uint)s.WindowsTaskbarHotkeyKey[0]);
             if(!registered)
-            {error="Taskbar shortcut unavailable. Choose another combination before hiding Windows taskbars.";retry.Stop();Changed?.Invoke();return;}
+            {TryRestore();error="Taskbar shortcut unavailable. Choose another combination before hiding Windows taskbars.";retry.Stop();Changed?.Invoke();return;}
             session.SetHidden(true,true);retry.Start();Guard();
         }
         catch(Exception ex)
@@ -108,8 +110,17 @@ internal sealed class WindowsShellController : IDisposable
     internal void Restore()
     {
         if(disposed || app.DiagnosticMode)return;
-        error="";TryRestore();Changed?.Invoke();
+        error="";early=false;TryRestore();Changed?.Invoke();
     }
+    // The quick setup has laid its picture of the taskbar over the real one, so the real one goes before the slower work begins.
+    internal void HideForSetup()
+    {
+        if(disposed || app.DiagnosticMode || session.Hidden)return;
+        try{session.SetHidden(true,true);early=true;Guard();}
+        catch(Exception ex){TryRestore();app.Store.Log(ex);}
+    }
+    // The choice was taken back before it reached the settings.
+    internal void EndSetupHide(){if(early)Restore();}
     // For the buttons a person presses by hand. Panels that are already on the screen come back without a question.
     internal void AskAndRestore(System.Windows.Window? owner=null)
     {

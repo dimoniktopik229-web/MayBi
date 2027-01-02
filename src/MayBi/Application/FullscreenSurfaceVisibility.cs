@@ -45,6 +45,8 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
     private static readonly Dictionary<IntPtr,IntPtr> backdrops=new();
     private static event Action? SurfaceChanged;
     private static FullscreenSurfaceVisibility? active;
+    // A panel has got its window and is about to show, or its backdrop has come.
+    internal static event Action<Window>? Opened;
     private readonly App app;
     private readonly bool isolated;
     private readonly Action request;
@@ -66,7 +68,7 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
     {
         if(surfaces.TryGetValue(window,out _))return;
         var state=new Surface(contour);surfaces.Add(window,state);
-        window.SourceInitialized+=(_,_)=>{state.Handle=new WindowInteropHelper(window).Handle;SurfaceChanged?.Invoke();};
+        window.SourceInitialized+=(_,_)=>{state.Handle=new WindowInteropHelper(window).Handle;SurfaceChanged?.Invoke();Opened?.Invoke(window);};
         window.IsVisibleChanged+=(_,_)=>SurfaceChanged?.Invoke();
         window.Closed+=(_,_)=>
         {
@@ -80,6 +82,7 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
         if(!OwnWindow(foreground)||!OwnWindow(backdrop))return;
         backdrops[foreground]=backdrop;
         if(active?.cloaked.Contains(foreground)==true)active.SetCloaked(backdrop,true);
+        if(Opened!=null&&HwndSource.FromHwnd(foreground)?.RootVisual is Window window)Opened(window);
     }
     internal static void UnregisterBackdrop(IntPtr foreground,IntPtr backdrop)
     {if(backdrops.GetValueOrDefault(foreground)==backdrop)backdrops.Remove(foreground);active?.Forget(backdrop);}
@@ -144,6 +147,9 @@ internal sealed class FullscreenSurfaceVisibility:IDisposable
         }
         finally{applying=false;}
     }
+    internal static IntPtr BackdropOf(IntPtr foreground)=>backdrops.GetValueOrDefault(foreground);
+    // What the window paints, in pixels of the screen, without the clear room around it.
+    internal static Rect Painted(Window window)=>surfaces.TryGetValue(window,out var registration)?PaintedBounds(window,registration):Rect.Empty;
     private static Rect PaintedBounds(Window window,Surface registration)
     {
         var local=registration.Contour?.Invoke()?.Bounds??new Rect(0,0,Math.Max(1,window.ActualWidth),Math.Max(1,window.ActualHeight));

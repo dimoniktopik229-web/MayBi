@@ -1,0 +1,186 @@
+name: First run previews
+
+# Opens the quick setup on a Windows machine, goes through its steps and keeps a picture of each.
+on:
+  pull_request:
+    paths:
+      - 'src/MayBi/Assets/FirstRun/**'
+      - 'src/MayBi/UI/FirstRun/**'
+      - 'src/MayBi/Diagnostics/SetupProbe.cs'
+      - '.github/workflows/first-run-previews.yml'
+  # Also by hand, to look at the combined build.
+  workflow_dispatch:
+
+concurrency:
+  group: first-run-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  previews:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build without tests
+        shell: pwsh
+        run: ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/maybi"
+      - name: Go through the quick setup
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          # Two more windows, for MayStage and for the speed step.
+          Start-Process notepad; Start-Process explorer C:\; Start-Sleep -Seconds 4
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"')) -PassThru
+          if (-not $p.WaitForExit(400000)) { Write-Output 'did not finish'; Stop-Process -Id $p.Id -Force }
+          Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
+          Get-ChildItem (Join-Path $out 'profile') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          Write-Output "exit: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+      # TEMPORARY: where the interface thread spends its time.
+      - name: Profile the interface thread
+        if: always()
+        shell: pwsh
+        run: |
+          dotnet tool install -g dotnet-trace | Out-Null; $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'profiled'; New-Item -ItemType Directory $out -Force | Out-Null
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"')) -PassThru
+          Start-Sleep -Milliseconds 1500
+          dotnet-trace collect -p $p.Id --profile dotnet-sampled-thread-time --duration 00:01:50 --format speedscope -o "$out/t.nettrace" *> "$out/trace.txt"
+          Get-Content "$out/trace.txt" -Tail 8
+          $null = $p.WaitForExit(200000); if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
+          @'
+          import json,sys,glob
+          f=glob.glob(sys.argv[1]+'/*.speedscope.json')[0]; d=json.load(open(f,encoding='utf-8-sig')); names=[x['name'] for x in d['shared']['frames']]
+          best=None
+          for q in d['profiles']:
+              used={e['frame'] for e in q['events']}
+              if any('App.Main' in names[i] or 'Application.Run' in names[i] for i in used) and (best is None or len(q['events'])>len(best['events'])): best=q
+          print('profile',best['name'],len(best['events']),best.get('unit'))
+          class N:
+              def __init__(s,n,a): s.n=n;s.a=a;s.t=0;s.c={}
+          stack=[];spans=[]
+          def add(path,t,root):
+              o=root
+              for n in path:
+                  o=o.c.setdefault(n,N(n,0)); o.t+=t
+          cur=None;last=0;skip=('GetMessage','WaitForSingle','MsgWait')
+          def idle(st):
+              k=[i for i,n in enumerate(st) if 'PushFrameImpl' in n]
+              return not k or any(any(w in n for w in skip) for n in st[k[0]:]) or len(st)<=k[0]+1
+          for e in best['events']:
+              at=e['at']; dt=at-last
+              if dt>0:
+                  if idle(stack):
+                      if cur and dt>1.5: spans.append(cur);cur=None
+                  else:
+                      if cur is None: cur=[last,0,N('',0)]
+                      cur[1]+=dt
+                      k=[i for i,n in enumerate(stack) if 'PushFrameImpl' in n][0]
+                      add([n for n in stack[k+1:] if 'CPU_TIME' not in n],dt,cur[2])
+              last=at
+              if e['type']=='O': stack.append(names[e['frame']])
+              elif stack: stack.pop()
+          if cur: spans.append(cur)
+          print('busy spans',len(spans),'over 60 ms',sum(s[1]>60 for s in spans),'total busy',round(sum(s[1] for s in spans)),'of',round(last))
+          def show(n,d,least):
+              for c in sorted(n.c.values(),key=lambda c:-c.t):
+                  if c.t<least: continue
+                  m=c
+                  own='MayBi' in m.n
+                  if own or not any('MayBi' in x for x in [m.n]) and d<2 and False: print('  '*d+f'{m.t:.0f} '+m.n[:170])
+                  elif not m.c or c.t-sum(x.t for x in m.c.values())>least: print('  '*d+f'{m.t:.0f} . '+m.n[:150])
+                  show(m,d+(1 if own else 0),least)
+          for s in sorted(spans,key=lambda s:-s[1])[:22]:
+              print(f'==== at {s[0]:.0f} ms, {s[1]:.0f} ms'); show(s[2],0,max(12,s[1]*.05))
+          tot=N('',0)
+          def merge(a,b):
+              for k,c in b.c.items(): o=a.c.setdefault(k,N(k,0)); o.t+=c.t; merge(o,c)
+          for s in spans: merge(tot,s[2])
+          print('==== everything'); show(tot,0,last*.004)
+          '@ | Set-Content "$out/p.py" -Encoding utf8
+          python "$out/p.py" $out
+          # The desk after the setup, with nobody at the PC: what still works there.
+          $idle = Join-Path $env:RUNNER_TEMP 'idle'; New-Item -ItemType Directory $idle -Force | Out-Null
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $idle + '"'),'idle') -PassThru
+          Start-Sleep -Seconds 38
+          $a = @{}; (Get-Process -Id $p.Id).Threads | ForEach-Object { $a[$_.Id] = $_.TotalProcessorTime.TotalMilliseconds }
+          Start-Sleep -Seconds 8
+          Write-Output 'IDLE threads, ms of processor in 8 s'
+          (Get-Process -Id $p.Id).Threads | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Ms = [math]::Round($_.TotalProcessorTime.TotalMilliseconds - $a[$_.Id]) } } | Sort-Object Ms -Descending | Select-Object -First 12 | Format-Table | Out-String | Write-Output
+          dotnet-trace collect -p $p.Id --profile dotnet-sampled-thread-time --duration 00:00:15 --format speedscope -o "$idle/t.nettrace" *> "$idle/trace.txt"
+          @'
+          import json,sys,glob
+          f=glob.glob(sys.argv[1]+'/*.speedscope.json')[0]; d=json.load(open(f,encoding='utf-8-sig')); names=[x['name'] for x in d['shared']['frames']]
+          for q in d['profiles']:
+              st=[];last=None;t={};tot=0
+              for e in q['events']:
+                  if last is not None and st and 'CPU_TIME' in st[-1]:
+                      dt=e['at']-last;tot+=dt;seen=set()
+                      for n in st:
+                          if ('MayBi' in n or 'Render' in n or 'Tick' in n) and n not in seen: seen.add(n);t[n]=t.get(n,0)+dt
+                      leaf=st[-2] if len(st)>1 else '';t['leaf '+leaf]=t.get('leaf '+leaf,0)+dt
+                  last=e['at']
+                  if e['type']=='O': st.append(names[e['frame']])
+                  elif st: st.pop()
+              if tot>150:
+                  print('IDLE thread',q['name'],round(tot))
+                  for n,v in sorted(t.items(),key=lambda x:-x[1])[:45]: print('   ',round(v),n[:170])
+          '@ | Set-Content "$idle/q.py" -Encoding utf8
+          python "$idle/q.py" $idle
+          $null = $p.WaitForExit(60000); if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+      # From the chosen desk to the real one, each time from a clean start.
+      - name: Put five desks in place
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'previews'; $bad = 0
+          foreach ($desk in 'strip','side','windows','corner','taskbar') {
+            $begun = Get-Date
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"'),$desk) -PassThru
+            if (-not $p.WaitForExit(150000)) { Write-Output "$desk did not finish"; Stop-Process -Id $p.Id -Force; $bad++ } elseif ($p.ExitCode -ne 0) { $bad++ }
+            Write-Output "=== $desk, exit $($p.ExitCode)"
+            # What Windows wrote down about a crash: the module and the managed stack.
+            if ($p.HasExited -and $p.ExitCode -ne 0) { Start-Sleep -Seconds 4; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $begun } -ErrorAction SilentlyContinue | Where-Object ProviderName -in '.NET Runtime', 'Application Error' | ForEach-Object { Write-Output $_.Message } }
+            Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
+            Get-ChildItem (Join-Path $out 'profile') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
+            Start-Sleep -Seconds 3
+            Get-Process MayBi* -ErrorAction SilentlyContinue | Stop-Process -Force
+          }
+          Remove-Item (Join-Path $out 'profile') -Recurse -Force -ErrorAction SilentlyContinue
+          if ($bad) { exit 1 }
+      # The same pictures as text in the log, for reviewers whose network can reach the log but not artifact storage.
+      - name: Print previews into the log
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $quality = [System.Drawing.Imaging.EncoderParameters]::new(1); $quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, 82L)
+          $out = Join-Path $env:RUNNER_TEMP 'previews'
+          Get-ChildItem -Path $out -Filter *.png -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+            $image = [System.Drawing.Image]::FromFile($_.FullName); $small = [IO.MemoryStream]::new(); $image.Save($small, $codec, $quality); $image.Dispose()
+            $text = [Convert]::ToBase64String($small.ToArray()); $name = $_.BaseName + '.jpg'
+            Write-Output "PREVIEW-BEGIN $name"
+            for ($i = 0; $i -lt $text.Length; $i += 3000) { Write-Output ("PREVIEW|" + $text.Substring($i, [Math]::Min(3000, $text.Length - $i))) }
+            Write-Output "PREVIEW-END $name"
+          }
+      - name: Upload previews
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: first-run-previews
+          path: ${{ runner.temp }}/previews/
+          retention-days: 14

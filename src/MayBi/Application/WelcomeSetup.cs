@@ -27,8 +27,25 @@ internal static class WelcomeSetup
 
 public sealed partial class App
 {
-    private WelcomeWindow? welcomeWindow;
+    private SetupFlow? setup;
+    // While the setup arranges the hot corners, or has given Windows back, a corner does nothing by itself.
+    internal bool SetupHoldsCorners {get;set;}
+    // The width of the question that hangs in place of the island; the panels beside it follow.
+    internal double? SetupIslandWidth {get;private set;}
+    internal void FollowSetup(double? width){if(SetupIslandWidth==width)return;SetupIslandWidth=width;MayFinder?.FollowIsland();}
     internal void ShowWelcome()
+    {
+        if(setup!=null){setup.Activate();return;}
+        ActionHints.Waiting=true;ShowInterface();setup=new SetupFlow(this);setup.Start();
+    }
+    internal SetupScene? SetupPage=>setup?.Scene;
+    // Something of the desk is moving in the setup right now: work that can wait waits.
+    internal bool SetupMoves=>setup?.Moves==true;
+    internal void SetupClosed(SetupFlow closed){if(setup==closed)setup=null;ActionHints.Waiting=setup!=null;}
+
+    // The plain window of questions, for a PC where the page cannot be shown.
+    private WelcomeWindow? welcomeWindow;
+    internal void ShowWelcomeWindow()
     {
         if(welcomeWindow==null)
         {

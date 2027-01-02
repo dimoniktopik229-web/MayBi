@@ -38,7 +38,7 @@ public sealed partial class Settings
     public bool StartPhoneWindowsSettings {get;set;}=true;
     internal void NormalizeStartMenu()
     {
-        NormalizeStartContent();StartPlace=StartDockLayout.Normalize(StartPlace);StartNameLines=StartPinnedName.Normalize(StartNameLines);
+        NormalizeStartContent();StartPlace=StartDockLayout.Normalize(StartPlace);StartSide=StartSide=="Left"?"Left":"Right";StartSideAt=double.IsFinite(StartSideAt)?Math.Clamp(StartSideAt,.05,.95):.5;StartKind=StartKind=="Windows"?"Windows":"MayBi";StartWindowsAlign=TaskbarAlign.Choices.Contains(StartWindowsAlign)?StartWindowsAlign:"Keep";StartNameLines=StartPinnedName.Normalize(StartNameLines);
         StartSectionOrder=StartSections.Join(StartSections.Parse(StartSectionOrder));
         NormalizeStartBackground();
         StartMenuIconStyle=CornerStartIcon.Normalize(StartMenuIconStyle);StartMenuIconBefore=CornerStartIcon.Normalize(StartMenuIconBefore);if(StartMenuIconBefore=="WindowsWhite")StartMenuIconBefore="Concept10";

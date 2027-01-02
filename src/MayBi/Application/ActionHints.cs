@@ -32,6 +32,9 @@ internal sealed class ActionHints
     // Hints that should be shown right now: not hidden, not snoozed, most important first.
     internal IReadOnlyList<ActionHint> Visible=>visible;
     internal int Count=>visible.Count;
+    // While the quick setup is open the hints wait; they show themselves once it is over.
+    private bool waiting;
+    internal bool Waiting {get=>waiting;set{if(waiting==value)return;waiting=value;Rebuild();}}
     internal bool IsBusy(string id)=>busy.ContainsKey(id);
     internal void Update(string id,ActionHint? hint)
     {
@@ -65,7 +68,7 @@ internal sealed class ActionHints
     private void Rebuild()
     {
         var now=DateTimeOffset.UtcNow;
-        visible=active.Values.Where(h=>!hidden.Contains(h.Id)&&!(snoozed.TryGetValue(h.Id,out var until)&&until>now)).OrderBy(h=>h.Priority).ThenBy(h=>h.Id,StringComparer.Ordinal).ToArray();
+        visible=waiting?[]:active.Values.Where(h=>!hidden.Contains(h.Id)&&!(snoozed.TryGetValue(h.Id,out var until)&&until>now)).OrderBy(h=>h.Priority).ThenBy(h=>h.Id,StringComparer.Ordinal).ToArray();
         Raise();
     }
     private void Raise(){try{Changed?.Invoke();}catch(Exception){/* A broken listener must not break the queue. */}}
