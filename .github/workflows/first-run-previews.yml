@@ -51,7 +51,7 @@ jobs:
         run: |
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews'; $bad = 0
-          foreach ($desk in 'strip','side','windows','corner','taskbar') {
+          foreach ($desk in 'strip','strip','strip','strip','strip','strip','strip','strip','side','windows','corner','taskbar') {
             $begun = Get-Date
             $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"'),$desk) -PassThru
             if (-not $p.WaitForExit(150000)) { Write-Output "$desk did not finish"; Stop-Process -Id $p.Id -Force; $bad++ } elseif ($p.ExitCode -ne 0) { $bad++ }
