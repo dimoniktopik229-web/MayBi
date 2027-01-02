@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("scale", Scale), ("scales", Scales), ("habits", Habits), ("folders", Folders), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("scale", Scale), ("scales", Scales), ("habits", Habits), ("links", Links), ("folders", Folders), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -215,6 +215,13 @@ static class Program
             foreach (var h in All(h => Class(h) == "CabinetWClass")) PostMessage(h, 0x10, 0, 0); Key(0x1B); Thread.Sleep(rest);
         }
         foreach (string log in Directory.GetFiles(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "*.log", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Where(f => f.Contains("MayBi"))) { Say("log " + Path.GetFileName(log)); foreach (string line in File.ReadAllLines(log).TakeLast(12)) Say("    " + line[..Math.Min(line.Length, 300)]); }
+    }
+    static void Links()
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        foreach (var place in new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu, Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory })
+            foreach (string file in Directory.GetFiles(Environment.GetFolderPath(place), "*.lnk", new EnumerationOptions { RecurseSubdirectories = place is Environment.SpecialFolder.StartMenu or Environment.SpecialFolder.CommonStartMenu, IgnoreInaccessible = true }))
+            { dynamic link = shell.CreateShortcut(file); if (file.Contains("Chrome") || file.Contains("Edge") || file.Contains("Firefox")) Say($"{file} -> {link.TargetPath} [{link.Arguments}]"); }
     }
     // The app "Run" of Windows, found in Start.
     static void RunApp()
