@@ -132,6 +132,8 @@ internal sealed class SetupDesk
         var pack = AppearancePackPolicy.BuiltIn.First(item => item.Caption == name).Pack;
         AppearancePackPolicy.Apply(s, pack);
         if (Look == "win") { s.MayFinderStyle = "System"; s.PreviousAppearance = null; }
+        // The glass looks were drawn as glass that bends the wallpaper, and MayBi has that glass.
+        if (Look is "wall" or "warm" or "graph") s.LiquidGlass = true;
         // One colour for everything; each part may get its own later.
         s.SurfaceAccents = []; s.Accent = "#FFFFFF";
         if (Settings.ValidColor(Acc)) s.UiAccent = Acc;

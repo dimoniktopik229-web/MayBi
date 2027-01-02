@@ -120,9 +120,9 @@ async function change() {
     const fresh = [...g].filter(k => !live.held.has(k)), wave = live.wave && !fly, bar = g.has('dock') && from && !live.held.has('dock');
     if (g.has('start') || g.has('dock')) send('start', { open: false });
     if (fresh.length) {
-      const a = await ask('snap', { groups: bar ? [...fresh, 'bar'] : fresh }); live.still = true; take(a.real || {}, fresh, last);
-      await cover((a.shots || []).filter(q => q.g !== 'bar'), a.shots); await ask('hold', { groups: fresh }); fresh.forEach(k => live.held.add(k)); live.still = false; uncover(); layout();
-    } else if (wave) { const a = await ask('snap', { groups: ['fin', 'dock', 'start', 'note', 'stage'] }); learn(a.real); layout(); await cover(a.shots || [], null, true); }
+      const a = await ask('snap', { groups: bar ? [...fresh, 'bar'] : fresh }); live.still = true; live.sync = false; if (bar) { learn(a.real); await barIn(a.shots); } take(a.real || {}, fresh, last);
+      await cover((a.shots || []).filter(q => q.g !== 'bar')); await ask('hold', { groups: bar ? [...fresh, 'bar'] : fresh }); fresh.forEach(k => live.held.add(k)); live.still = false; uncover(); layout();
+    } else if (wave) { const a = await ask('snap', { groups: ['fin', 'dock', 'start', 'note', 'stage'] }); learn(a.real); layout(); await cover(a.shots || [], true); }
     // Windows brings its taskbar back at once, so the drawn one has to lie there first
     if (to && !from) await until(() => !onBar(wanted()) || isBar() && Math.abs(sp.dock.w.x - sp.dock.w.to) < 6 && Math.abs(sp.dock.y.x - sp.dock.y.to) < 1.5 && sp.pic.x > .97, 2.5);
     if (to && !from && !onBar(wanted())) continue;
@@ -162,19 +162,23 @@ async function pictures(real, from) {
   const ics = (real.icons || []).filter(q => q.k !== 'start' && q.pic), st = (real.icons || []).find(q => q.k === 'start' && q.pic), set = [];
   for (const q of ics) { get(q.pic); set.push(q); } if (st) get(st.pic); for (const k of ['finL', 'finR', 'note']) if (real.faces && real.faces[k]) get(real.faces[k]); await Promise.all(list);
   const keep = {}; for (const q of set) { let o = live.icons[q.k]; if (!o) { const used = new Set([...Object.values(live.icons), ...Object.values(keep)].map(a => a.i)); let i = 0; while (used.has(i)) i++; if (i >= ICONS) continue; o = { i }; const b = from && button(q.n), p = sp['i' + i], t = b ? { x: b.x, y: b.y, s: Math.min(b.w, b.h) * .55 } : { x: sp.dock.x.x, y: sp.dock.y.x, s: 0 }; for (const k in t) { p[k].x = p[k].to = t[k]; p[k].v = 0; } } o.n = q.n; o.at = q.at; keep[q.k] = o; const im = dom['i' + o.i]; if (im.src !== q.pic) im.src = q.pic; }
-  if (set.length) live.icons = keep; if (st) { dom.logo.lastChild.src = st.pic; V.logo = true; }
+  if (set.length) live.icons = keep; if (V.shot) { gl.picture(V.shot, empty(V.shot, ['start', ...set.map(q => q.n)])); V.shot = null; } if (st) { dom.logo.lastChild.src = st.pic; V.logo = true; }
   for (const k of ['finL', 'finR', 'note']) { const f = real.faces && real.faces[k], b = box(real[k]), e = dom[k].firstChild; if (!f || !b) continue; e.src = f; e.style.width = b.w + 'px'; e.style.height = b.h + 'px'; live.faces[k] = { t: T }; }
 }
 // stills of the panels, laid over them before anything moves
-async function cover(list, all, wave) {
-  const bar = (all || []).find(q => q.g === 'bar'), jobs = []; if (bar) { const i = new Image(); i.src = bar.pic; jobs.push(i.decode().then(() => { V.pic = box(bar.at); gl.picture(i, empty(i)); }).catch(() => { })); }
+async function cover(list, wave) {
+  const jobs = [];
   const im = list.map(q => { const i = new Image(); i.src = q.pic; i.className = 'shot'; const b = box(q.at), c = sp.isl.w.x / 2, l = b.x - b.w / 2; i.style.cssText = `left:${q.at[0] * W}px;top:${q.at[1] * H}px;width:${b.w}px;height:${b.h}px`; const a = box(live.real[q.g]) || b, al = a.x - a.w / 2, at = a.y - a.h / 2, cut = [at - b.y + b.h / 2, b.x + b.w / 2 - Math.min(al + a.w, q.g === 'finL' ? W / 2 - c : W), b.y + b.h / 2 - at - a.h, Math.max(al, q.g === 'finR' ? W / 2 + c : 0) - l], rr = q.g === 'stage' ? 0 : (formed(q.g, a, fin()).r * .8).toFixed(1); i.style.clipPath = `inset(${cut.map(v => v.toFixed(2) + 'px').join(' ')} round ${at < 3 ? `0 0 ${rr}px ${rr}px` : rr + 'px'})`; jobs.push(i.decode().catch(() => { })); return { g: q.g, i, b }; });
   await Promise.all(jobs); for (const q of im) { dom.shots.append(q.i); if (!wave) live.shots.push(q); } if (wave) { if (live.wave) live.wave.shots = im; else im.forEach(q => q.i.remove()); } await frames(2);
 }
-// the taskbar without its icons: each place is filled with the bar beside it, the icons themselves fly as pictures
-function empty(i) {
+// the taskbar lies in the glass before the drawn one is seen; its icons stay on it until they can fly as pictures
+async function barIn(all) {
+  const q = (all || []).find(q => q.g === 'bar'), i = new Image(); V.shot = null; if (!q) return; i.src = q.pic; try { await i.decode(); } catch { return; } V.pic = box(q.at); V.shot = i; gl.picture(i, empty(i, ['start']));
+}
+// the taskbar without its icons: each place is filled with the bar beside it
+function empty(i, names) {
   const c = document.createElement('canvas'), x = c.getContext('2d'), b = V.pic, k = i.width / b.w; c.width = i.width; c.height = i.height; x.drawImage(i, 0, 0);
-  const l = ['start', ...Object.values(live.icons).map(q => q.n), ...DOCK.map(a => a.name)].map(button).filter(Boolean).map(a => [Math.round((a.x - a.w / 2 - b.x + b.w / 2) * k), Math.round(a.w * k)]).sort((a, q) => a[0] - q[0]); const from = Math.max(0, (l[0] || [4])[0] - 3); for (const [a, w] of l) x.drawImage(i, from, 0, 1, i.height, a - 1, 0, w + 2, i.height); return c;
+  const l = names.map(button).filter(Boolean).map(a => [Math.round((a.x - a.w / 2 - b.x + b.w / 2) * k), Math.round(a.w * k)]).sort((a, q) => a[0] - q[0]); const from = Math.max(0, (l[0] || [4])[0] - 3); for (const [a, w] of l) x.drawImage(i, from, 0, 1, i.height, a - 1, 0, w + 2, i.height); return c;
 }
 function uncover() { for (const k in live.faces) if (live.faces[k].old) live.faces[k].t = T; const l = live.shots; live.shots = []; l.forEach(q => q.i.classList.add('out')); setTimeout(() => l.forEach(q => q.i.remove()), 260); }
 /* ---------- where everything stands ---------- */
@@ -374,7 +378,7 @@ function hint(id, on) {
 function popups() {
   const p = S.popup, n = pv('notif'), r = pv('run'), m = pv('menu'), c = (e, k, v) => e.classList.toggle(k, !!v);
   c(dom.runw, 'on', p === 'run' && r !== 'mod'); c(dom.runw, 'old', !r); c(dom.runm, 'on', p === 'run' && r === 'mod'); dom.runm.dataset.k = S.rlook;
-  c(dom.ctx, 'on', p === 'menu'); c(dom.ctx, 'old', !m); c(dom.ctx, 'glass', m === 'glass'); c(dom.toast, 'on', p === 'notif' && !n); c(dom.ncard, 'on', p === 'notif' && n === 'card');
+  c(dom.ctx, 'on', p === 'menu'); c(dom.ctx, 'old', !m); c(dom.ctx, 'glass', m === 'glass'); { const q = box(live.real.start); dom.toast.style.setProperty('--up', (q && q.x + q.w / 2 > W - 388 && q.y > H - 200 ? H - q.y + q.h / 2 + 2 : 64) + 'px'); } c(dom.toast, 'on', p === 'notif' && !n); c(dom.ncard, 'on', p === 'notif' && n === 'card');
 }
 
 function act(id, n) {

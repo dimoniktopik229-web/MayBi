@@ -79,6 +79,15 @@ internal sealed class SetupLive : IDisposable
         return Here(at) ? Part(at) : null;
     }
 
+    // Start in a corner is its icon alone; its window is larger and reaches the edge.
+    private double[]? Corner(Window? start)
+    {
+        if (start is not CornerStartWindow { SetupFace: { ActualWidth: > 2 } face } || PresentationSource.FromVisual(face) == null) return null;
+        var at = new Rect(face.PointToScreen(new Point()), face.PointToScreen(new Point(face.ActualWidth, face.ActualHeight)));
+        at.Inflate((54 * at.Width / face.ActualWidth - at.Width) / 2, (54 * at.Width / face.ActualWidth - at.Height) / 2);
+        return Here(at) ? Part(at) : null;
+    }
+
     private static Rect? Bar()
     {
         IntPtr bar = FindWindow("Shell_TrayWnd", null);
@@ -102,7 +111,7 @@ internal sealed class SetupLive : IDisposable
         return new
         {
             bar = bar ? Part(Bar()!.Value) : null, buttons, dock = Place(app.DesktopDock?.Dock), stage = Place(app.DesktopDock?.Stage), isl = Place(app.Island),
-            finL = Place(finder?.TrafficWindow), finR = Place(finder?.ToolsWindow), start = Place(start), note = Place(Windows("note").FirstOrDefault(window => window.IsVisible)), icons = Icons(start, pictures),
+            finL = Place(finder?.TrafficWindow), finR = Place(finder?.ToolsWindow), start = Corner(start) ?? Place(start), note = Place(Windows("note").FirstOrDefault(window => window.IsVisible)), icons = Icons(start, pictures),
             faces = new { finL = Face(finder?.TrafficWindow), finR = Face(finder?.ToolsWindow), note = Face(Windows("note").FirstOrDefault()) }
         };
     }
@@ -130,8 +139,10 @@ internal sealed class SetupLive : IDisposable
 
     private static BitmapSource Draw(FrameworkElement element, Rect part, double scale)
     {
-        var drawing = new DrawingVisual(); var size = new Rect(part.Size);
-        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = part }, null, size);
+        // A visual brush sees the element where its parent has put it, not from its own corner.
+        var from = VisualTreeHelper.GetParent(element) is Visual parent ? element.TransformToAncestor(parent).TransformBounds(part) : part;
+        var drawing = new DrawingVisual(); var size = new Rect(from.Size); scale *= part.Width / from.Width;
+        using (var context = drawing.RenderOpen()) context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = from }, null, size);
         var picture = new RenderTargetBitmap(Math.Max(1, (int)Math.Round(size.Width * scale)), Math.Max(1, (int)Math.Round(size.Height * scale)), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         picture.Render(drawing); picture.Freeze(); return picture;
     }

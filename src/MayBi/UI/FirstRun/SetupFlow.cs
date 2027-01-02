@@ -71,11 +71,12 @@ internal sealed class SetupFlow
             case "apply": Next(message, async kinds =>
             {
                 live.Hold(kinds); bool done = Put(SetupDesk.Read(message.GetProperty("desk")), message.TryGetProperty("bare", out var bare) && bare.GetBoolean());
+                app.WindowsShell?.EndSetupHide();
                 await live.Settle();
                 return new { done, real = live.Describe(true) };
             }); break;
             case "release": Next(message, async kinds => { live.Release(kinds); await Task.Delay(40); return new { }; }); break;
-            case "hold": Next(message, async kinds => { live.Hold(kinds); await Task.Delay(1); return new { real = live.Describe(false) }; }); break;
+            case "hold": Next(message, async kinds => { live.Hold(kinds); if (kinds.Contains("bar")) app.WindowsShell?.HideForSetup(); await Task.Delay(1); return new { real = live.Describe(false) }; }); break;
             case "width":
                 // The question changes its width every frame; the capsules follow the newest one.
                 bool waiting = width.Waiting;
@@ -149,7 +150,7 @@ internal sealed class SetupFlow
     internal void GiveBack()
     {
         if (settled) return;
-        settled = true; app.FollowSetup(null); app.SetupHoldsCorners = false;
+        settled = true; app.FollowSetup(null); app.SetupHoldsCorners = false; app.WindowsShell?.EndSetupHide();
         try
         {
             if (note != null) app.Tools.DesktopNotes.Delete(note);

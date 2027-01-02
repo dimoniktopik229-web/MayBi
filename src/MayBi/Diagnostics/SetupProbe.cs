@@ -117,20 +117,24 @@ internal static class SetupProbe
         // The look is checked with all of its glass, whatever this machine is advised.
         await scene.Core.ExecuteScriptAsync("QS.S.speed=0");
         // The taskbar melts into the dock: several pictures on the way.
-        await scene.Core.ExecuteScriptAsync("QS.act('begin','p0')"); await Film("melt", 16);
+        var melt = Film("melt", 30); await scene.Core.ExecuteScriptAsync("QS.act('begin','p0')"); await melt;
         await Task.Delay(3500);
         foreach (string step in Steps)
         {
             await scene.Core.ExecuteScriptAsync("QS.go('" + step + "')");
             await Task.Delay(4500); Capture(step);
+            if (step is "look" or "corners") Note("Pictures that fly, filled: " + await scene.Core.ExecuteScriptAsync(Filled));
             if (step == "look")
             {
-                await scene.Core.ExecuteScriptAsync("QS.act('warm','d1')"); await Film("wave", 12);
+                var wave = Film("wave", 25); await scene.Core.ExecuteScriptAsync("QS.act('warm','d1')"); await wave;
                 await Task.Delay(1500); await scene.Core.ExecuteScriptAsync("QS.act('wall','d0')"); await Task.Delay(2500);
             }
         }
         if (gone.IsCompleted) Environment.ExitCode = 1;
     }
+
+    // How much of each small picture is not empty; an empty one would fly unseen.
+    private const string Filled = "[...document.images].filter(i=>/shot/.test(i.src)&&i.naturalWidth).map(i=>{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let n=0;for(let k=3;k<d.length;k+=4)n+=d[k]>20;return c.width+'x'+c.height+' '+Math.round(n*400/d.length)+'%'}).join(', ')";
 
     private static async Task Desk(App app, SetupScene scene, Task gone, string name, string desk)
     {
