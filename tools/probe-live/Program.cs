@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("habits", Habits), ("folders", Folders), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("scale", Scale), ("habits", Habits), ("folders", Folders), ("runapp", RunApp), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -315,6 +315,18 @@ static class Program
         {
             mode.Width = x; mode.Height = y; mode.Fields = 0x180000; int r = ChangeDisplaySettings(ref mode, 0); Thread.Sleep(3500); Say($"screen {x}x{y}: {r}, now {Forms.Screen.PrimaryScreen!.Bounds}"); Press3($"at {x}x{y}"); Shot($"42-screen-{x}");
         }
+    }
+    // The scale of Windows changes while MayBi runs: everything has to stand, catch the mouse and open as before.
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SetScale(uint action, int step, IntPtr none, uint save);
+    static void Scale()
+    {
+        var mode = new Mode { Size = (short)Marshal.SizeOf<Mode>() }; EnumDisplaySettings(null, -1, ref mode); int w = mode.Width, t = mode.Height; mode.Width = 1920; mode.Height = 1080; mode.Fields = 0x180000; Say($"screen: {ChangeDisplaySettings(ref mode, 0)}"); Thread.Sleep(3500);
+        foreach (int step in new[] { 0, 1, 2, 0 })
+        {
+            Say($"scale step {step}: {SetScale(0x9F, step, 0, 1)}"); Thread.Sleep(4000); Press3($"scale step {step}"); Shot($"60-scale-{step}"); Holes(); Shot($"61-scale-{step}");
+            foreach (string name in new[] { "Поиск", "Центр управления", "Библиотека приложений" }) { var tile = Tile(name); if (tile.IsEmpty) { Say(name + ": no such button"); continue; } var own = Own(); Click(tile); Thread.Sleep(1200); Say($"{name}: new windows {Own().Except(own).Count()}, front {Front()}"); Shot($"62-scale-{step}-" + name.Length); Key(0x1B); Thread.Sleep(300); Key(0x1B); Thread.Sleep(500); }
+        }
+        mode.Width = w; mode.Height = t; ChangeDisplaySettings(ref mode, 0);
     }
     // Start from its own corner: pressed while a program is in front, typed into at once, left with Esc.
     static void Corner()
