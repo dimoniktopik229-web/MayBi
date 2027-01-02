@@ -53,6 +53,8 @@ internal static class FirstRunTests
         {
             var apps = new[] { new Shortcut { Name = "Probe", Target = @"C:\Probe\probe.exe" } };
             Assert(Apply(plain, null, apps).MayDockPins.Single().Name == "Probe", "The programs did not move.");
+            var fresh = Apply(plain, null, apps); var docked = Apply(plain.Replace("\"place\":\"corner\"", "\"place\":\"dock\""), null, apps);
+            Assert(fresh is { MayDockIdleRail: true, MayDockIdleMonochrome: false } && fresh.MayDockHiddenUtilities.Contains(DockLayoutPolicy.Start) && !docked.MayDockHiddenUtilities.Contains(DockLayoutPolicy.Start), "The dock is not as drawn, or Start stands twice.");
             var own = new Settings { MayDockPins = [new Shortcut { Name = "Mine", Target = @"C:\Mine\mine.exe" }] };
             Assert(Apply(plain, own, apps).MayDockPins.Single().Name == "Mine", "The dock of the person was replaced.");
         });

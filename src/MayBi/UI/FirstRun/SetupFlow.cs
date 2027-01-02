@@ -114,7 +114,7 @@ internal sealed class SetupFlow
                 case "save": SavePreset(SetupDesk.Read(message.GetProperty("desk"))); break;
                 case "finish":
                     var desk = SetupDesk.Read(message.GetProperty("desk"));
-                    if (!Put(desk)) return;
+                    if (!Put(desk, last: true)) return;
                     ApplyAssistant(desk.Ai); Done();
                     if (message.TryGetProperty("tips", out _)) SetupTip.Show(app, message);
                     break;
@@ -165,10 +165,11 @@ internal sealed class SetupFlow
         if (desk == null) SetupDesk.Clear(settings); else desk.Apply(settings, Pins());
     }
 
-    private bool Put(SetupDesk? desk, bool bare = false)
+    private bool Put(SetupDesk? desk, bool bare = false, bool last = false)
     {
-        if (!Write(settings => Compose(settings, bare ? null : desk))) { app.Notify(Localization.Text("Quick setup"), Localization.Text(app.SettingsApplyError)); return false; }
-        if (!bare && desk?.On.GetValueOrDefault("note") == true && app.Tools.DesktopNotes.Document.Items.Count == 0) note = app.Tools.DesktopNotes.Create();
+        if (!Write(settings => { Compose(settings, bare ? null : desk); if (!last && !bare && desk != null) SetupDesk.KeepInSight(settings); })) { app.Notify(Localization.Text("Quick setup"), Localization.Text(app.SettingsApplyError)); return false; }
+        if (!bare && desk?.On.GetValueOrDefault("note") == true && app.Tools.DesktopNotes.Document.Items.Count == 0) 
+            note = app.Tools.DesktopNotes.Create(.985, .085); // At the right under the capsule, where the page brings it.
         return true;
     }
 

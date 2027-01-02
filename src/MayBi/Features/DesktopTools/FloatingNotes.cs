@@ -55,16 +55,16 @@ internal sealed class FloatingNotesService:IDisposable
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=DisplayChanged;
         ProcessExpiries(DateTimeOffset.UtcNow);Configure();
     }
-    internal FloatingNoteData Create()
-        =>CreateInCurrentZone().Note??throw new InvalidOperationException("The configured floating note zone cannot fit a note.");
-    internal (FloatingNoteData? Note,FloatingNoteZoneStatus Status) CreateInCurrentZone()
+    internal FloatingNoteData Create(double x=.5,double y=.3)
+        =>CreateInCurrentZone(x,y).Note??throw new InvalidOperationException("The configured floating note zone cannot fit a note.");
+    internal (FloatingNoteData? Note,FloatingNoteZoneStatus Status) CreateInCurrentZone(double x=.5,double y=.3)
     {
         // The cap used to be applied only at load, silently dropping extra notes on the next start.
         if(Document.Items.Count>=MaxNotes)return(null,FloatingNoteZoneStatus.LimitReached);
         var screens=WorkspaceService.Screens();var zone=FloatingNoteZonePlacement.Normalize(app.Settings.FloatingNoteZone);
         var screen=FloatingNoteZonePlacement.Display(zone.Enabled?zone:new(),screens);
         if(screen==null)return(null,FloatingNoteZoneStatus.Disconnected);
-        var note=new FloatingNoteData{Position=new(){Monitor=screen.Id,X=.5,Y=.3}};
+        var note=new FloatingNoteData{Position=new(){Monitor=screen.Id,X=x,Y=y}};
         if(zone.Enabled)
         {
             var occupied=FloatingNoteZonePlacement.NotesOn(screen,screens,Document.Items).Select(item=>FloatingNoteZonePlacement.Position(screen,item));

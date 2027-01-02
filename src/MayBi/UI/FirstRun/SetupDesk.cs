@@ -65,8 +65,15 @@ internal sealed class SetupDesk
         if (Has("dock"))
         {
             s.MayDockEdge = Edge switch { "left" => "Left", "right" => "Right", _ => "Bottom" };
-            // The programs move over from the taskbar, unless the dock was already arranged by hand.
-            if (apps.Count > 0 && Untouched(s.MayDockPins)) s.MayDockPins = apps.Where(DockPinPolicy.Valid).Select(app => new Shortcut { Name = app.Name, Target = app.Target, AppId = app.AppId }).ToList();
+            // As drawn in the setup: the glass and the colours stay when the pointer is away.
+            s.MayDockIdleRail = true; s.MayDockIdleMonochrome = false; s.MayDockIdleOpacity = 100;
+            // The programs move over from the taskbar, unless the dock was already arranged by hand. A new dock begins with them alone.
+            bool untouched = Untouched(s.MayDockPins);
+            if (untouched) s.MayDockHiddenUtilities = s.MayDockHiddenUtilities.Union(["utility:library", "utility:add", "utility:recycle", "utility:settings"], StringComparer.OrdinalIgnoreCase).ToList();
+            // Start stands in one place only.
+            s.MayDockHiddenUtilities.RemoveAll(id => id.Equals(DockLayoutPolicy.Start, StringComparison.OrdinalIgnoreCase));
+            if (Place != "dock") s.MayDockHiddenUtilities.Add(DockLayoutPolicy.Start);
+            if (apps.Count > 0 && untouched) s.MayDockPins = apps.Where(DockPinPolicy.Valid).Select(app => new Shortcut { Name = app.Name, Target = app.Target, AppId = app.AppId }).ToList();
         }
         s.WindowsTaskbarHideEnabled = !KeepsTaskbar;
         s.FloatingNoteEnabled = Has("note");
@@ -97,6 +104,14 @@ internal sealed class SetupDesk
         if (hat.Length > 0) { s.PetSparkAccessoryMode = "Manual"; s.PetSparkAccessory = hat; }
         foreach (var widget in s.Widgets.Where(widget => widget.Id == "voice")) widget.Enabled = Ai != "off";
         s.Normalize();
+    }
+
+    // While the setup is open every panel stays in sight, even where a window lies under it; afterwards the person's own rule counts again.
+    internal static void KeepInSight(Settings s)
+    {
+        s.MayDockVisibility = s.MayStageVisibility = "Always";
+        s.MayFinderLeftCapsuleAutoHide = s.MayFinderControlsAutoHide = s.StartMenuAutoHide = s.HideMaximized = false;
+        if (MayFinderLayout.Strip(s)) MayFinderLayout.Edit(s).Hide = false;
     }
 
     // "Give Windows back": no panel, no key, no window of Windows stays changed. The island has no switch and remains.

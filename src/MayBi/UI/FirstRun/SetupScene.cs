@@ -32,7 +32,7 @@ internal sealed class SetupScene
     private string host = "";
     private int shotNumber;
     private bool shown;
-    private volatile bool closed;
+    private volatile bool closed, dim;
     // What of the page takes the mouse, in pixels of the screen.
     private volatile Drawing.RectangleF[] solid = [];
 
@@ -168,6 +168,7 @@ internal sealed class SetupScene
                 .Select(box => new Drawing.RectangleF(at.Left + box[0] * at.Width, at.Top + box[1] * at.Height, box[2] * at.Width, box[3] * at.Height)).ToArray();
             return;
         }
+        if (name == "dim") { dim = message.GetProperty("to").GetDouble() > 0; return; }
         if (name == "ready")
         {
             if (message.TryGetProperty("gpu", out var gpu)) Graphics = gpu.ToString();
@@ -190,11 +191,12 @@ internal sealed class SetupScene
     // Only the drops and what belongs to them take the mouse. Everywhere else it goes to the real windows under the page.
     private void Watch()
     {
+        using var shade = new SetupShade(screen.Bounds);
         bool through = true; Native.Point last = default; int beat = 0;
         IntPtr handle = window.Handle;
         while (!closed)
         {
-            Thread.Sleep(8);
+            Thread.Sleep(8); shade.Step(dim);
             if (!Native.GetCursorPos(out var at)) continue;
             // A press keeps going where it began.
             bool held = GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0, over = Array.Exists(solid, box => box.Contains(at.X, at.Y));

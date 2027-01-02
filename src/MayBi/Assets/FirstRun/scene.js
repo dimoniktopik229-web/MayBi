@@ -88,13 +88,13 @@ function reset() {
 const GROUP = { finL: 'fin', finR: 'fin', dock: 'dock', start: 'start', note: 'note' }, PANELS = Object.keys(GROUP), ICONS = 26;
 // real: where the panels stand, as MayBi told last; want/applied: the chosen desk and the one that is in place; still: a panel waits under its still
 const live = { id: 0, wait: {}, real: {}, known: {}, icons: {}, faces: {}, desk: null, applied: '', key: '', at: 0, busy: false, sync: true, still: false, held: new Set(), until: [], shots: [], wave: null, w: null };
-const ask = (type, data) => new Promise(ok => { const id = ++live.id; live.wait[id] = ok; send(type, Object.assign({ id, groups: [] }, data)); setTimeout(() => { if (live.wait[id]) { delete live.wait[id]; ok({}); } }, 9000); });
+const ask = (type, data) => new Promise(ok => { const id = ++live.id; const from = performance.now(); live.wait[id] = a => { if (HOST.perf) { const q = perf['wait ' + type] || (perf['wait ' + type] = { n: 0, sum: 0, max: 0, slow: 0 }), ms = performance.now() - from; q.n++; q.sum += ms; q.max = Math.max(q.max, ms); } ok(a); }; send(type, Object.assign({ id, groups: [] }, data)); setTimeout(() => { if (live.wait[id]) { delete live.wait[id]; ok({}); } }, 9000); });
 const box = a => a && { x: (a[0] + a[2] / 2) * W, y: (a[1] + a[3] / 2) * H, w: a[2] * W, h: a[3] * H };
 const until = (c, max) => new Promise(ok => live.until.push({ c, end: T + max, ok }));
 function told(type, m) {
   if (type === 'answer') { const ok = live.wait[m.id]; delete live.wait[m.id]; if (ok) ok(m.answer || {}); }
   else if (type === 'mouse') { ptr = [m.x * W, m.y * H]; mouse = [m.x * 2 - 1, m.y * 2 - 1]; if (m.outside) for (const n of DROPS) if (sp[n].hot) dom[n].hot(false); }
-  else if (type === 'finished') { V.over = true; dom.stage.classList.add('bye'); setTimeout(() => send('gone'), calm ? 30 : 340); }
+  else if (type === 'finished') { V.over = true; send('dim', { to: 0 }); dom.stage.classList.add('bye'); setTimeout(() => send('gone'), calm ? 30 : 340); }
 }
 // while the corners are chosen, Start steps out of its corner
 const aside = () => S.step === 'corners' && hasLogo() && !isBar() && place() === 'corner' ? (S.corner[1] === 'r' ? -180 : 180) * Z : 0;
@@ -534,7 +534,7 @@ function paintDom() {
     const show = S.step === 'corners' && r > 20, tz = Z; if (!show && t.style.visibility === 'hidden') continue; const tw = (t.w0 || (t.w0 = t.offsetWidth)) * tz; tf(t, sx > 0 ? r + 12 : W - r - 12 - tw, mid ? y - 16 * tz : y ? H - 46 * tz : 14, tz, show ? (r - 22) / 5 : 0); }
   const t = sp.tip, tw = dom.tip.w0 || 1; tf(dom.tip, t.x.x - tw / 2, t.y.x - 18, clamp(t.w.x / tw, 0, 1), (t.w.x / tw - .6) * 3); ink(dom.tip, lit('tip'));
   if (live.wave && live.wave.shots) for (const q of live.wave.shots) { const s = q.g === 'stage' ? V.stage : sp[q.g], r = s && s.f ? fr(s.f) : -999; if (r < 0) continue; const x = s.x.x + s.f.dx - q.b.x + q.b.w / 2, y = s.y.x + s.f.dy - q.b.y + q.b.h / 2, v = `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px,#0000 ${r.toFixed(1)}px,#000 ${(r + 4).toFixed(1)}px)`; q.i.style.maskImage = v; }
-  { const d = clamp(sp.dim.x, 0, 1); if (d !== V.dim) { V.dim = d; dom.dim.style.opacity = d; } let p = ''; if (d > .01) for (const k of ['finL', 'finR', 'start', 'note']) { if (sp['s_' + k].to > .5 || !live.real[k] || fin() === 'line' && GROUP[k] === 'fin') continue; const b = box(live.real[k]); if (GROUP[k] === 'fin') b.x = where(k).x; const r = Math.min(16, b.h / 2), x = b.x - b.w / 2, y = b.y - b.h / 2; p += `M${(x + r).toFixed(1)} ${y.toFixed(1)}h${(b.w - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${(b.h - 2 * r).toFixed(1)}a${r} ${r} 0 0 1 ${-r} ${r}h${(2 * r - b.w).toFixed(1)}a${r} ${r} 0 0 1 ${-r} ${-r}v${(2 * r - b.h).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${-r}z`; } if (p !== V.holes) { V.holes = p; dom.dim.style.clipPath = p ? `path(evenodd,"M0 0H${W}V${H}H0z${p}")` : ''; } }
+  if (sp.dim.to !== V.dim) { V.dim = sp.dim.to; send('dim', { to: V.dim }); } // MayBi lays the shade itself, over the windows but under its panels
   dom.ncard.style.transform = `translate(${(W / 2 - 210).toFixed(1)}px,${(S.low + 22).toFixed(1)}px)`; drawSpark();
 }
 /* ---------- the wallpaper on this PC: «По обоям» takes its colour from it ---------- */
@@ -546,7 +546,7 @@ function tintFrom(im) {
 
 /* ---------- build the page ---------- */
 function build() {
-  const ids = { stage: 'stage', lay: 'lay', dim: 'dim', shots: 'shots', isl: 'isl', isc: 'isc', head: 'head', demos: 'demos', tip: 'tip', note: 'note', finL: 'finL', finR: 'finR', clk: 'clk', logo: 'logo', spark: 'spark', sparkClip: 'sparkclip', runw: 'runw', ctx: 'ctx', runm: 'runm', toast: 'toast', ncard: 'ncard', fbig: 'fbig' }; for (const k in ids) dom[k] = $('#' + ids[k]); dom.panes = {}; $$('[data-pane]').forEach(p => { dom.panes[p.dataset.pane] = p; p.inert = true; });
+  const ids = { stage: 'stage', lay: 'lay', shots: 'shots', isl: 'isl', isc: 'isc', head: 'head', demos: 'demos', tip: 'tip', note: 'note', finL: 'finL', finR: 'finR', clk: 'clk', logo: 'logo', spark: 'spark', sparkClip: 'sparkclip', runw: 'runw', ctx: 'ctx', runm: 'runm', toast: 'toast', ncard: 'ncard', fbig: 'fbig' }; for (const k in ids) dom[k] = $('#' + ids[k]); dom.panes = {}; $$('[data-pane]').forEach(p => { dom.panes[p.dataset.pane] = p; p.inert = true; });
   $$('[data-i]').forEach(e => e.insertAdjacentHTML('afterbegin', ic(e.dataset.i, e.dataset.s || 20))); $('#clock').textContent = now(); setInterval(() => $('#clock').textContent = now(), 5000);
   let hold = null; const at = e => { const r = dom.stage.getBoundingClientRect(); return [(e.clientX - r.left) / U, (e.clientY - r.top) / U]; };
   const area = $('#drops'); DROPS.forEach(n => { const b = el(n[0] === 'd' ? 'drop' : 'pill', '', 'button'); b.type = 'button'; b.hidden = true; area.append(b); dom[n] = b; b.onclick = () => { if (S.noClick && T - S.noClick < .35) { S.noClick = 0; return; } act(b.dataset.id, n); };

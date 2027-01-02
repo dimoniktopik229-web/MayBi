@@ -107,7 +107,7 @@ internal sealed class SetupLive : IDisposable
         };
     }
 
-    private static string Plain(string key) => key == DockLayoutPolicy.Start ? "start" : key;
+    private string Plain(string key) => key == DockLayoutPolicy.Start && StartDockLayout.InDock(app.Settings) ? "start" : key;
 
     private object[] Icons(Window? start, bool pictures)
     {

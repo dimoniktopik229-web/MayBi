@@ -114,9 +114,10 @@ internal static class SetupProbe
     private static async Task Walk(SetupScene scene, Task gone)
     {
         Capture("hello");
+        // The look is checked with all of its glass, whatever this machine is advised.
+        await scene.Core.ExecuteScriptAsync("QS.S.speed=0");
         // The taskbar melts into the dock: several pictures on the way.
-        await scene.Core.ExecuteScriptAsync("QS.act('begin','p0')");
-        for (int i = 0; i < 9; i++) { await Task.Delay(140); Capture("melt-" + i); }
+        await scene.Core.ExecuteScriptAsync("QS.act('begin','p0')"); await Film("melt", 16);
         await Task.Delay(3500);
         foreach (string step in Steps)
         {
@@ -124,8 +125,7 @@ internal static class SetupProbe
             await Task.Delay(4500); Capture(step);
             if (step == "look")
             {
-                await scene.Core.ExecuteScriptAsync("QS.act('warm','d1')");
-                for (int i = 0; i < 9; i++) { await Task.Delay(140); Capture("wave-" + i); }
+                await scene.Core.ExecuteScriptAsync("QS.act('warm','d1')"); await Film("wave", 12);
                 await Task.Delay(1500); await scene.Core.ExecuteScriptAsync("QS.act('wall','d0')"); await Task.Delay(2500);
             }
         }
@@ -140,20 +140,34 @@ internal static class SetupProbe
         await scene.Core.ExecuteScriptAsync("QS.act('try','p0')");
         await Task.WhenAny(gone, Task.Delay(20000)); await Task.Delay(900); Capture(name + "-2-real");
         await Task.Delay(1700); Capture(name + "-3-tip");
-        if (app.StartMenu is { } start) { start.Open(); await Task.Delay(2500); Capture(name + "-4-start"); }
+        if (app.StartMenu is { } start) { start.Open(); await Task.Delay(2500); Capture(name + "-4-start"); if (app.Settings.StartKind == "Windows") Forms.SendKeys.SendWait("{ESC}"); else start.Collapse(); await Task.Delay(600); }
         if (!gone.IsCompleted) Environment.ExitCode = 1;
     }
 
-    private static void Capture(string name)
+    // Pictures of a movement, one each 100 ms, away from the interface so that they do not wait for it.
+    private static Task Film(string name, int count) => Task.Run(() =>
+    {
+        var clock = Stopwatch.StartNew(); var frames = new List<(long At, System.Drawing.Bitmap Picture)>();
+        for (int i = 0; i < count; i++)
+        {
+            while (clock.ElapsedMilliseconds < i * 100) Thread.Sleep(2);
+            if (Screen() is { } picture) frames.Add((clock.ElapsedMilliseconds, picture));
+        }
+        foreach (var (at, picture) in frames) using (picture) picture.Save(Path.Combine(folder, $"{name}-{at:0000}.png"), System.Drawing.Imaging.ImageFormat.Png);
+    });
+
+    private static void Capture(string name) { using var picture = Screen(); picture?.Save(Path.Combine(folder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png); }
+
+    private static System.Drawing.Bitmap? Screen()
     {
         var bounds = (Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens[0]).Bounds;
         try
         {
-            using var picture = new System.Drawing.Bitmap(bounds.Width, bounds.Height);
+            var picture = new System.Drawing.Bitmap(bounds.Width, bounds.Height);
             using (var graphics = System.Drawing.Graphics.FromImage(picture)) graphics.CopyFromScreen(bounds.Location, System.Drawing.Point.Empty, bounds.Size);
-            picture.Save(Path.Combine(folder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+            return picture;
         }
-        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException) { Note("No picture " + name + ": " + error.Message); }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException) { Note("No picture: " + error.Message); return null; }
     }
 
     private static void Note(string line) => log.Append(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append(' ').AppendLine(line);
