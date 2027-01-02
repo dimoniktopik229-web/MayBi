@@ -1,1 +1,1 @@
-seek
+dock library start focus
