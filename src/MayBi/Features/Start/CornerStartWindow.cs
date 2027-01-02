@@ -137,7 +137,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         // The dock may have moved or grown since the last time.
         bool dock=FromDock;if(dock){MeasureViewport();Paint();}
         app.InterruptPetReaction();opened=true;if(!diagnostic&&app.Settings.StartSearchApps){installedApps=SharedAppCatalog.Current.Known??installedApps;SharedAppCatalog.Current.Warm();}app.PetEvent(PetCue.Menu);
-        previousWindow=activate?Native.GetForegroundWindow():IntPtr.Zero;
+        previousWindow=activate?visibilityCoordinator.WindowInFront():IntPtr.Zero;
         RefreshGreeting();if(search.Text.Length>0)search.Clear();FinishResults();content.Visibility=Visibility.Visible;trigger.IsHitTestVisible=spark!=null;trigger.Focusable=false;UpdateSparkPose();phonePresence?.SetInteractive(true);SyncCompanion();QueueRecent();
         outside?.Dispose();outside=diagnostic?null:new OutsideClick(this,()=>{if(!startPinned&&!backgroundEditorActive&&startBackgroundMenu?.IsOpen!=true)Collapse(false);},p=>contour.FillContains(p),additionalScreenArea:AdditionalArea);
         // The first letters may come before the pane has finished growing, so the field waits for them from the start.

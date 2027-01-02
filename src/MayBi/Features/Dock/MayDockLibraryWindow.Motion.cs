@@ -70,7 +70,7 @@ internal sealed partial class MayDockLibraryWindow
     }
 
     // The person leaves without choosing anything, so the keyboard goes back to the window the library was opened over.
-    private readonly IntPtr openedOver = Native.GetForegroundWindow();
+    private readonly IntPtr openedOver;
     private bool leaving;
     internal void LeaveToPrevious() => leaving = IsActive && !coordinator.Fixture;
     private void ReturnFocus() { if (leaving && Native.IsWindowVisible(openedOver)) RunKeyHook.BringForward(openedOver); }
