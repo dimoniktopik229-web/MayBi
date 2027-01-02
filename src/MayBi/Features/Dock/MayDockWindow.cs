@@ -532,8 +532,8 @@ internal sealed partial class MayDockWindow:DockSurface
     private FrameworkElement Utility(string id,string glyph,string caption,Action clicked)
     {
         bool rounded=SurfaceSettings.MayDockIconStyle!="Original";double size=UtilitySize(SurfaceSettings);
-        // Start and search take the focus themselves, and on Esc give it back to the window that was in front, not to the dock.
-        var button=CreateButton(ItemName(id,caption),size+5,size+6,id is DockLayoutPolicy.Start or DockLayoutPolicy.Search?_=>true:null);
+        // Start, search and the library take the focus themselves, and on Esc give it back to the window that was in front, not to the dock.
+        var button=CreateButton(ItemName(id,caption),size+5,size+6,id is DockLayoutPolicy.Start or DockLayoutPolicy.Search or "utility:library"?_=>true:null);
         string shape=SurfaceSettings.MayDockIconStyle;var icon=DockIconVisual.Create(size,shape,glyph,MayFinderAppearance.Ink);bool tiled=DockIconVisual.Tiled(rounded,DockAppearancePolicy.Get(SurfaceSettings,id));
         DockIconVisual.SetUtility(icon,DockUtilityArtwork.Face(id,app.Settings),size,tiled);
         button.Tag=id;

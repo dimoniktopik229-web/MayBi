@@ -154,7 +154,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(startBackgroundMenu!=null)startBackgroundMenu.IsOpen=false;
         content.CacheMode=Motion.Enabled?new BitmapCache():null;MayFinderGlass.Moving(this,true);Animate(ProgressProperty,0,240,completed:()=>{MayFinderGlass.Moving(this,false);ReleaseContentMotionCache();if(!opened){content.Visibility=Visibility.Hidden;trigger.IsHitTestVisible=true;trigger.Focusable=true;}});
         // Only return focus when our own menu still owns it, never after the person switched apps.
-        if(restoreFocus && hwnd!=IntPtr.Zero && (Native.GetForegroundWindow()==hwnd || phone?.IsActive==true) && previousWindow!=IntPtr.Zero && Native.IsWindowVisible(previousWindow))SetForegroundWindow(previousWindow);
+        if(restoreFocus && hwnd!=IntPtr.Zero && (Native.GetForegroundWindow()==hwnd || phone?.IsActive==true) && previousWindow!=IntPtr.Zero && Native.IsWindowVisible(previousWindow))RunKeyHook.BringForward(previousWindow);
         previousWindow=IntPtr.Zero;
         if(FromDock)app.DesktopDock?.RefreshAfterAction();
     }
