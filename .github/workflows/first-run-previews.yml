@@ -44,6 +44,71 @@ jobs:
           Get-ChildItem (Join-Path $out 'profile') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
           Write-Output "exit: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { exit 1 }
+      # TEMPORARY: where the interface thread spends its time.
+      - name: Profile the interface thread
+        if: always()
+        shell: pwsh
+        run: |
+          dotnet tool install -g dotnet-trace | Out-Null; $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
+          $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'profiled'; New-Item -ItemType Directory $out -Force | Out-Null
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"')) -PassThru
+          Start-Sleep -Milliseconds 1500
+          dotnet-trace collect -p $p.Id --profile dotnet-sampled-thread-time --duration 00:01:50 --format speedscope -o "$out/t.nettrace" *> "$out/trace.txt"
+          Get-Content "$out/trace.txt" -Tail 8
+          $null = $p.WaitForExit(200000); if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
+          @'
+          import json,sys,glob
+          f=glob.glob(sys.argv[1]+'/*.speedscope.json')[0]; d=json.load(open(f,encoding='utf-8-sig')); names=[x['name'] for x in d['shared']['frames']]
+          best=None
+          for q in d['profiles']:
+              used={e['frame'] for e in q['events']}
+              if any('App.Main' in names[i] or 'Application.Run' in names[i] for i in used) and (best is None or len(q['events'])>len(best['events'])): best=q
+          print('profile',best['name'],len(best['events']),best.get('unit'))
+          class N:
+              def __init__(s,n,a): s.n=n;s.a=a;s.t=0;s.c={}
+          stack=[];spans=[]
+          def add(path,t,root):
+              o=root
+              for n in path:
+                  o=o.c.setdefault(n,N(n,0)); o.t+=t
+          cur=None;last=0;skip=('GetMessage','WaitForSingle','MsgWait')
+          def idle(st):
+              k=[i for i,n in enumerate(st) if 'PushFrameImpl' in n]
+              return not k or any(any(w in n for w in skip) for n in st[k[0]:]) or len(st)<=k[0]+1
+          for e in best['events']:
+              at=e['at']; dt=at-last
+              if dt>0:
+                  if idle(stack):
+                      if cur and dt>1.5: spans.append(cur);cur=None
+                  else:
+                      if cur is None: cur=[last,0,N('',0)]
+                      cur[1]+=dt
+                      k=[i for i,n in enumerate(stack) if 'PushFrameImpl' in n][0]
+                      add([n for n in stack[k+1:] if 'CPU_TIME' not in n],dt,cur[2])
+              last=at
+              if e['type']=='O': stack.append(names[e['frame']])
+              elif stack: stack.pop()
+          if cur: spans.append(cur)
+          print('busy spans',len(spans),'over 60 ms',sum(s[1]>60 for s in spans),'total busy',round(sum(s[1] for s in spans)),'of',round(last))
+          def show(n,d,least):
+              for c in sorted(n.c.values(),key=lambda c:-c.t):
+                  if c.t<least: continue
+                  m=c
+                  own='MayBi' in m.n
+                  if own or not any('MayBi' in x for x in [m.n]) and d<2 and False: print('  '*d+f'{m.t:.0f} '+m.n[:170])
+                  elif not m.c or c.t-sum(x.t for x in m.c.values())>least: print('  '*d+f'{m.t:.0f} . '+m.n[:150])
+                  show(m,d+(1 if own else 0),least)
+          for s in sorted(spans,key=lambda s:-s[1])[:22]:
+              print(f'==== at {s[0]:.0f} ms, {s[1]:.0f} ms'); show(s[2],0,max(12,s[1]*.05))
+          tot=N('',0)
+          def merge(a,b):
+              for k,c in b.c.items(): o=a.c.setdefault(k,N(k,0)); o.t+=c.t; merge(o,c)
+          for s in spans: merge(tot,s[2])
+          print('==== everything'); show(tot,0,last*.004)
+          '@ | Set-Content "$out/p.py" -Encoding utf8
+          python "$out/p.py" $out
       # From the chosen desk to the real one, each time from a clean start.
       - name: Put five desks in place
         if: always()
