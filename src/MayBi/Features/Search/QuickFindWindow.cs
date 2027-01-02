@@ -220,7 +220,7 @@ internal sealed class QuickFindWindow:StableWindow
                 string chosen=id;var chip=Chip(Localization.Text(id),filter==id,()=>{filter=chosen;Render();field.Focus();},palette);
                 AutomationProperties.SetAutomationId(chip,"quick-find-"+id);AutomationProperties.SetItemStatus(chip,filter==id?Localization.Text("Selected"):"");chips.Children.Add(chip);
             }
-            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,app.Settings.StartSearchEverything&&filesFor==text?files:[],Clips,diagnostic?null:most=>WindowsSettingsSearch.Find(text,most));
+            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,!app.Settings.StartSearchEverything?[]:filesFor==text?files:diagnostic?[]:StartFileSearch.Near(text),Clips,diagnostic?null:most=>WindowsSettingsSearch.Find(text,most),diagnostic?null:RunSuggestions.Where);
             foreach(var group in groups){Heading(group.Title);foreach(var row in group.Rows)Add(row,text);}
             if(filter==QuickFind.Files&&groups.Length==0&&(!app.Settings.StartSearchEverything||filesNote.Length>0))Note(app.Settings.StartSearchEverything?Localization.Text(filesNote):Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));
             else if(groups.Length==0)Note(Localization.Text("Nothing here. Look in “All”¦find"));
