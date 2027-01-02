@@ -201,6 +201,7 @@ static class Program
     delegate void WinEvent(IntPtr hook, uint kind, IntPtr window, int obj, int child, uint thread, uint time);
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEvent callback, uint process, uint thread, uint flags);
     // Every change of the window in front, also those that last a moment.
+    static string Who() { var h = GetForegroundWindow(); return $"{h:X} {(h == 0 ? "none" : Class(h)[..Math.Min(12, Class(h).Length)])} '{Title(h)}'"; }
     static void Trace()
     {
         if (Notes().Count == 0) { Click(Tile("Блокнот")); Until(() => Notes().Count > 0, 9000); Thread.Sleep(900); }
@@ -210,12 +211,13 @@ static class Program
         var loop = new Thread(() => { SetWinEventHook(3, 3, 0, keep, 0, 0, 0); Forms.Application.Run(); }) { IsBackground = true }; loop.SetApartmentState(ApartmentState.STA); loop.Start(); Thread.Sleep(300);
         foreach (string name in new[] { "Пуск MayBi", "Поиск", "Библиотека приложений", "Пуск MayBi" })
         {
-            ShowWindow(note, 9); SetForegroundWindow(note); Thread.Sleep(600); lock (seen) seen.Clear(); var r = Tile(name);
-            Move(r.X + r.Width / 2, r.Y + r.Height / 2); Thread.Sleep(20); Mark("press"); Press("left"); Thread.Sleep(60); Mark($"held, front '{Title(GetForegroundWindow())}'"); Release("left"); Thread.Sleep(1300); Mark($"open, front '{Title(GetForegroundWindow())}'");
-            Mark("esc"); Key(0x1B); Thread.Sleep(900); Mark($"closed, front '{Title(GetForegroundWindow())}'"); lock (seen) Say($"trace {name}: " + string.Join("; ", seen)); Move(40, 400); Press("left"); Release("left"); Thread.Sleep(600);
+            ShowWindow(note, 9); SetForegroundWindow(note); GetWindowRect(note, out var at); Move((at.L + at.Rr) / 2, at.T + 120); Press("left"); Release("left"); Thread.Sleep(600); var r = Tile(name); lock (seen) seen.Clear(); Mark($"before {Who()} at {r.X:0},{r.Y:0}");
+            Move(r.X + r.Width / 2, r.Y + r.Height / 2); Thread.Sleep(20); Mark("press"); Press("left"); Thread.Sleep(60); Mark("held " + Who()); Release("left"); Thread.Sleep(1300); Mark("open " + Who());
+            Mark("esc"); Key(0x1B); Thread.Sleep(900); Mark("closed " + Who()); lock (seen) Say($"trace {name}: " + string.Join("; ", seen)); Move(40, 400); Press("left"); Release("left"); Thread.Sleep(600);
         }
         GC.KeepAlive(keep);
         Say($"note {note:X}, windows of MayBi: " + string.Join(", ", All(h => Pid(h) == app.Id).Select(h => $"{h:X} {Title(h)}")));
+        Say("temp " + Path.GetTempPath() + ": " + string.Join(", ", Directory.GetFiles(Path.GetTempPath()).Select(Path.GetFileName)));
         foreach (string f in Directory.GetFiles(Path.GetTempPath(), "MayBi-stage-click-trace-*.log")) foreach (string l in File.ReadAllLines(f)) Say("click " + l);
     }
     // Esc gives the keyboard back to the program in front, whatever was opened from the dock or from MayFinder.
