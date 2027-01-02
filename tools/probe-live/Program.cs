@@ -192,6 +192,13 @@ static class Program
         {
             Click(Tile("Пуск MayBi")); Type(word, 20); Thread.Sleep(900); Say($"'{word}': " + string.Join(" | ", Rows().Take(4))); Key(0x1B); Thread.Sleep(150); Key(0x1B); Thread.Sleep(300);
         }
+        foreach (string word in new[] { "cmd", "regedit", "%temp%", "C:\\Windows", "services.msc", "winver", "ncpa.cpl", "сьв" })
+        {
+            var was = All(h => Title(h).Length > 0).ToHashSet(); Click(Tile("Пуск MayBi")); Type(word, 20); var clock = Stopwatch.StartNew(); Key(0x0D);
+            double at = Until(() => All(h => Title(h).Length > 0 && Pid(h) != app.Id).Any(h => !was.Contains(h)), 9000); Thread.Sleep(900);
+            var fresh = All(h => Title(h).Length > 0 && !was.Contains(h)).ToArray(); Say($"'{word}' and Enter at once, {at} ms: " + string.Join(", ", fresh.Select(h => $"{Title(h)} ({Class(h)})")) + ", front " + Who()); Shot("53-habit-" + clock.ElapsedMilliseconds % 1000);
+            foreach (var h in fresh) PostMessage(h, 0x10, 0, 0); Key(0x1B); Thread.Sleep(700);
+        }
     }
     // The app "Run" of Windows, found in Start.
     static void RunApp()
@@ -305,6 +312,11 @@ static class Program
             Type("note", 25); Thread.Sleep(900); var box = Mine().SelectMany(w => w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)).Cast<AutomationElement>()).Select(e => e.TryGetCurrentPattern(ValuePattern.Pattern, out object v) ? ((ValuePattern)v).Current.Value : "").Where(t => t.Length > 0);
             Say($"pressed and typed 'note' at once: the box holds '{string.Join("|", box)}', front {Who()}"); Shot("32-corner-" + i);
             Key(0x1B); Thread.Sleep(150); Key(0x1B); double back = Until(() => GetForegroundWindow() == note, 1500); Say($"    Esc: the program is back after {back} ms, front {Who()}"); Move(500, 300); Thread.Sleep(900);
+        }
+        foreach (string word in new[] { "run", "notepad" })
+        {
+            var was = All(h => Title(h).Length > 0).ToHashSet(); Move(995, 692); Press("left"); Thread.Sleep(30); Release("left"); Type(word, 25); Thread.Sleep(900); Key(0x0D);
+            Until(() => All(h => Title(h).Length > 0).Any(h => !was.Contains(h)), 6000); Thread.Sleep(700); Say($"'{word}' and Enter: " + string.Join(", ", All(h => Title(h).Length > 0 && !was.Contains(h)).Select(h => $"{Title(h)} ({Class(h)}, {(Pid(h) == app.Id ? "MayBi" : "other")})")) + ", front " + Who()); Shot("33-corner-" + word); Key(0x1B); Thread.Sleep(500);
         }
     }
     // Every button of MayBi has to catch the mouse over its whole face, also while its panel is faded or fully clear.
