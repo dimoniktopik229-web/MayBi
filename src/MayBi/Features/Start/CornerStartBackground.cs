@@ -44,7 +44,7 @@ internal sealed partial class CornerStartWindow
         if(disposed||generation!=backgroundGeneration)return;
         if(startPhoto!=null)root.Children.Remove(startPhoto);
         startPhoto=StartBackground.Surface(settings,source);startPhoto.Margin=StartPhotoMargin;
-        startPhoto.VerticalAlignment=VerticalAlignment.Top;startPhoto.Opacity=content.Opacity;root.Children.Insert(1,startPhoto);paintedBackground=key;BackgroundImagePath=source==null?"":settings.StartBackgroundPath;
+        startPhoto.VerticalAlignment=VerticalAlignment.Top;startPhoto.Opacity=content.Opacity;root.Children.Insert(root.Children.IndexOf(skin)+1,startPhoto);paintedBackground=key;BackgroundImagePath=source==null?"":settings.StartBackgroundPath;
     }
     private void EditStartBackground()
     {
