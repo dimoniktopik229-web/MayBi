@@ -63,10 +63,10 @@ public sealed partial class OverlayWindow
         }));
         root.MouseEnter+=(_,_)=>{if(DiagnosticRun)return;if(IsTucked){RevealTuckedPreview();return;}leaveDelay.Stop();if(peeking){automaticPreview=false;activityDismiss.Stop();}else{previewKind=activityTitle=activityDetail="";}if(!coverGesture.Pressed && !expanded && !peeking && app.Settings.HoverPeek && app.Settings.CompactLayout && !userHidden && !TuckRequested)hoverDelay.Start();};
         root.MouseLeave+=(_,_)=>{if(DiagnosticRun)return;hoverDelay.Stop();if(peeking || TuckRequested)leaveDelay.Start();};
-        hoverDelay.Tick+=(_,_)=>{hoverDelay.Stop();if(assistantCharacterButton.IsMouseOver){if(!hintShown)PreviewAssistant();return;}if(PointerInside() && !expanded && !userHidden && !TuckRequested)PreviewActivity();};
+        hoverDelay.Tick+=(_,_)=>{hoverDelay.Stop();if(assistantCharacterButton.IsMouseOver){if(!SparkHoverHints())PreviewAssistant();return;}if(PointerInside() && !expanded && !userHidden && !TuckRequested)PreviewActivity();};
         leaveDelay.Tick+=(_,_)=>
         {
-            leaveDelay.Stop();if(!(peeking || TuckRequested) || AssistantReplyVisible || PointerInside() || fileDragActive)return;
+            leaveDelay.Stop();if(!(peeking || TuckRequested) || AssistantReplyVisible || hintShown || PointerInside() || fileDragActive)return;
             // A drop-down hanging outside the panel keeps it open; collapse once it closes with the pointer outside.
             if(OwnedPopupOpen){leaveDelay.Start();return;}
             if(!PeekInteractionActive)Collapse();

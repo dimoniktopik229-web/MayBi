@@ -58,6 +58,8 @@ internal static class NoticeLook
         "game"=>(violet,"gamepad"),
         "smart-warning"=>Reason(notice) switch{"disk"=>(orange,"drive"),"ram"=>(violet,"chip"),"hung"=>(red,"hourglass"),_=>(orange,"warning-triangle")},
         "rights"=>(green,"shield-check"),
+        // Something the person has to do; Reason names the sign.
+        "action"=>(teal,Reason(notice)),
         "failure"=>(red,"error-circle"),
         _=>(blue,null)
     };
@@ -103,6 +105,8 @@ internal static class NoticeLook
 }
 
 internal sealed record NoticeButton(string Caption,Action Run,bool Primary);
+// The corner of a request: how many more wait (a click shows the next one) and whether it has a cross.
+internal sealed record NoticeCorner(int More,bool Cross,Action Next);
 
 // The alert itself, without the surface it lies on.
 internal sealed class NoticeCard
@@ -118,16 +122,18 @@ internal sealed class NoticeCard
     // A picture and one button on the same row, as "GIF copied" on mockup mk42-gif.
     private readonly bool picture;
     internal const double PictureBody=392;
+    // A request stays until it is answered: no time, and the corner does not change under the pointer.
+    private readonly bool steady;
     private bool open;
     internal Border Root {get;}
     internal double Width=>picture?PictureBody:line?LineBody:Body;
     internal event Action? Activated;
 
-    internal NoticeCard(InternalNotice notice,string look,bool hideText,IReadOnlyList<NoticeButton> buttons,double side,Action dismiss)
+    internal NoticeCard(InternalNotice notice,string look,bool hideText,IReadOnlyList<NoticeButton> buttons,double side,Action dismiss,NoticeCorner? fixedCorner=null)
     {
         var (tint,icon)=NoticeLook.For(notice);var (headline,detail)=NoticeLook.Words(notice);
         if(hideText)detail=Localization.Text("New notification");
-        picture=notice.Kind=="gif";line=!picture&&look==NoticeLook.Line;
+        steady=fixedCorner!=null;picture=notice.Kind=="gif";line=!picture&&look==NoticeLook.Line;
         var row=new Grid{MinHeight=line?LineFace:picture?30:44};
         row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var face=Face(notice,tint,icon,line?LineFace:FaceSize);face.Margin=new(0,0,line?9:12,0);face.VerticalAlignment=line||picture?VerticalAlignment.Center:VerticalAlignment.Top;row.Children.Add(face);
@@ -152,7 +158,8 @@ internal sealed class NoticeCard
         var corner=new Grid{Margin=new(8,line?0:2,0,0),VerticalAlignment=line?VerticalAlignment.Center:VerticalAlignment.Top};
         if(!line)corner.Children.Add(time);corner.Children.Add(more);corner.Children.Add(close);
         foreach(FrameworkElement part in corner.Children)part.HorizontalAlignment=HorizontalAlignment.Right;
-        Grid.SetColumn(corner,2);row.Children.Add(corner);
+        if(fixedCorner!=null)Steady(row,corner,title,fixedCorner);
+        else{Grid.SetColumn(corner,2);row.Children.Add(corner);}
         if(picture)
         {
             corner.VerticalAlignment=VerticalAlignment.Center;corner.Children.Remove(time);
@@ -177,15 +184,36 @@ internal sealed class NoticeCard
             content.Children.Add(actions);
             if(line){actions.Visibility=Visibility.Collapsed;unfold=actions;}
         }
-        Root=new Border{Child=content,Cursor=Cursors.Hand,Background=look==NoticeLook.Glow&&!picture&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
+        Root=new Border{Child=content,Cursor=steady?Cursors.Arrow:Cursors.Hand,Background=look==NoticeLook.Glow&&!picture&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
         AutomationProperties.SetName(Root,NotificationCenterText.Kind(notice)+": "+headline);
         Root.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject source&&Inside<Button>(source))return;e.Handled=true;Activated?.Invoke();};
         Root.MouseEnter+=(_,_)=>Unfold(true);Root.MouseLeave+=(_,_)=>Unfold(false);
         Unfold(false);
     }
+    // How many more requests wait, and the cross; the text below uses the whole width.
+    private void Steady(Grid row,Grid corner,TextBlock title,NoticeCorner fixedCorner)
+    {
+        corner.Children.Clear();
+        var parts=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(8,0,-5,0),VerticalAlignment=VerticalAlignment.Top};
+        if(fixedCorner.More>0)
+        {
+            moreText.Text="+"+fixedCorner.More;moreText.TextWrapping=TextWrapping.NoWrap;more.Padding=new(7,1,7,1);more.Visibility=Visibility.Visible;more.VerticalAlignment=VerticalAlignment.Top;more.Margin=new(0,0,fixedCorner.Cross?8:5,0);
+            more.Cursor=Cursors.Hand;more.ToolTip=Localization.Text("Click for the next");more.MouseLeftButtonUp+=(_,e)=>{e.Handled=true;fixedCorner.Next();};
+            parts.Children.Add(more);
+        }
+        if(fixedCorner.Cross)
+        {
+            close.Visibility=Visibility.Visible;close.Content=Icons.Create("x",18,Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#9A9DA4"));
+            close.ToolTip=Localization.Text("Do not remind again");close.Background=Brushes.Transparent;close.BorderThickness=new(0);parts.Children.Add(close);
+        }
+        if(parts.Children.Count==0)return;
+        if(line||title.Parent is not StackPanel words){Grid.SetColumn(parts,2);row.Children.Add(parts);return;}
+        var head=new DockPanel();words.Children.Remove(title);DockPanel.SetDock(parts,Dock.Right);head.Children.Add(parts);head.Children.Add(title);words.Children.Insert(0,head);
+    }
     // Waiting alerts are a number here and the edge of the next card below.
     internal void Waiting(int count)
     {
+        if(steady)return;
         moreText.Text=count>0?Localization.Format("{0} more",count):"";
         more.Visibility=count>0&&!open?Visibility.Visible:Visibility.Collapsed;
         time.Visibility=count>0||open?Visibility.Collapsed:Visibility.Visible;
@@ -196,8 +224,9 @@ internal sealed class NoticeCard
         open=value;
         body.TextWrapping=line&&!value?TextWrapping.NoWrap:TextWrapping.Wrap;
         body.MaxHeight=body.LineHeight*(value?6:line?1:2);
-        close.Visibility=value?Visibility.Visible:Visibility.Collapsed;
+        if(!steady)close.Visibility=value?Visibility.Visible:Visibility.Collapsed;
         if(unfold!=null){unfold.Visibility=value?Visibility.Visible:Visibility.Collapsed;if(value&&Motion.Enabled)Motion.Fade(unfold,1,160);}
+        if(steady)return;
         bool waiting=moreText.Text.Length>0;more.Visibility=waiting&&!value?Visibility.Visible:Visibility.Collapsed;time.Visibility=waiting||value?Visibility.Collapsed:Visibility.Visible;
     }
 

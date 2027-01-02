@@ -154,16 +154,18 @@ internal sealed class NetworkCounterAccess:IDisposable
             }
         }
         catch(Win32Exception ex)
-        {lock(gate)status=ex.NativeErrorCode==1223?"TCP counter access was cancelled. Application speeds are unavailable.":"Could not start traffic counting. Counter access was not changed.";return false;}
+        {lock(gate)status=ex.NativeErrorCode==1223?Cancelled:"Could not start traffic counting. Counter access was not changed.";return false;}
         catch(Exception ex)when(ex is InvalidOperationException or UnauthorizedAccessException or System.IO.IOException or WaitHandleCannotBeOpenedException)
         {lock(gate)status="Traffic counting is unavailable. Application speeds are not measured.";return false;}
         finally{lock(gate){starting=false;if(disposed||worker==null)CloseHandles();}}
     }
+    // The person said no in the administrator prompt.
+    internal const string Cancelled="TCP counter access was cancelled. Application speeds are unavailable.";
     internal static bool TryLaunch(ProcessStartInfo info,Func<ProcessStartInfo,Process?> launcher,out Process? worker,out string failure)
     {
         worker=null;failure="Could not start traffic counting. Counter access was not changed.";
         try{worker=launcher(info);return worker!=null;}
-        catch(Win32Exception ex){if(ex.NativeErrorCode==1223)failure="TCP counter access was cancelled. Application speeds are unavailable.";return false;}
+        catch(Win32Exception ex){if(ex.NativeErrorCode==1223)failure=Cancelled;return false;}
         catch(Exception ex)when(ex is InvalidOperationException or UnauthorizedAccessException or System.IO.IOException){return false;}
     }
     internal static ProcessStartInfo LaunchRequest(string executable,int pid,long created,string nonce)

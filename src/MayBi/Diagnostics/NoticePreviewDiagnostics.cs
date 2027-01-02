@@ -54,6 +54,7 @@ internal static class NoticePreviewDiagnostics
             var all=new List<(string,BitmapSource)>();
             foreach(var (name,notice) in kinds)await Both(name,NoticeLook.Glow,[notice],false,all);
             Sheet(all,Path.Combine(directory,"notice-kinds.png"));
+            await Requests(app,overlay,directory,check);
         }
         finally{s.NoticePlaces.Clear();s.NoticeLook=NoticeLook.Glow;overlay.DiagnosticBanners=false;app.Notifications.Clear();app.Notifications.ClearHistory();File.Delete(file);}
 
@@ -76,6 +77,47 @@ internal static class NoticePreviewDiagnostics
                 app.Notifications.Clear();
             }
         }
+    }
+    // What the person has to do (mockup mk71-svc): the question, the work, the failure and several at once.
+    private static async Task Requests(App app,OverlayWindow overlay,string directory,Action<string,bool> check)
+    {
+        var s=app.Settings;s.NoticeLook=NoticeLook.Glow;overlay.Collapse();app.Notifications.Clear();await Task.Delay(450);
+        overlay.StartActionHints();var hints=app.ActionHints;var tiles=new List<(string,BitmapSource)>();int ran=0;
+        ActionHint Service(string id,string reason,int priority)=>new(id,"refresh",Localization.Text("Update MayBi service"),Localization.Text(reason),Localization.Text("Update now"),()=>ran++,priority,true,
+            Localization.Text("Updating the service"),Localization.Text("Answer in the Windows window"),Localization.Text("The service was not updated"));
+        Border? Card()=>typeof(OverlayWindow).GetField("noticeCard",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(overlay) as Border;
+        List<Button> Buttons()=>Card() is {} card?Diagnostics.Descendants(card).OfType<Button>().Where(button=>button.IsVisible).ToList():[];
+        void Press(int index){var wide=Buttons().Where(button=>button.ActualHeight>=30).ToList();if(index<wide.Count)wide[index].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));}
+        bool Says(string text)=>Card() is {} card&&Diagnostics.Descendants(card).OfType<TextBlock>().Any(words=>words.IsVisible&&words.Text==Localization.Text(text));
+        async Task Show(string name){await Task.Delay(900);tiles.Add((name,Tile(overlay,null)));}
+        try
+        {
+            hints.Update("a",Service("a","It starts another copy of the app",10));await Show("Out of the island");
+            check("A request hangs out of the island with two buttons and a cross",overlay.ActionHintOpen&&Buttons().Count==3&&Says("Update MayBi service"));
+            app.Notifications.Post(s,new InternalNotice("timer","Time's up","",null,"MayBi",Reason:"timer:"),false,_=>{},DateTimeOffset.UtcNow,insideOnly:true);await Task.Delay(300);
+            check("An alert waits while a request is open",overlay.ActionHintOpen&&!overlay.NoticeBannerOpen);app.Notifications.Clear();await Task.Delay(300);
+            check("Clearing alerts leaves the request alone",overlay.ActionHintOpen);
+            Press(1);await Show("Update pressed");
+            check("While the service is updated there is nothing to press",ran==1&&overlay.ActionHintOpen&&Buttons().Count==0&&Says("Updating the service"));
+            hints.Finish("a",Localization.Text("Windows gave no permission"));await Show("It did not work");
+            check("A failure says why and offers another try",overlay.ActionHintOpen&&Buttons().Count==2&&Says("The service was not updated")&&Says("Windows gave no permission"));
+            Press(1);await Task.Delay(300);check("Another try runs the same action",ran==2&&hints.IsBusy("a"));
+            hints.Finish("a",Localization.Text("MayBi service setup was not verified. Existing settings were preserved."));await Show("A long reason");
+            Press(0);await Show("Put away: the sign on Spark");
+            check("Putting a failure away leaves only the sign on Spark",!overlay.ActionHintOpen&&hints.Count==1&&hints.Failure("a")==null);
+            hints.Update("a",null);hints.Update("b",Service("b","Needed for the wallpaper on the lock screen",12));await Show("For the lock screen");
+            hints.Update("a",Service("a","It starts another copy of the app",10));await Show("Several");
+            check("Several requests show how many more wait",overlay.ActionHintOpen&&Says("+1"));
+            Press(0);await Task.Delay(700);check("Later moves on to the next request",overlay.ActionHintOpen&&hints.Count==1&&hints.Visible[0].Id=="b"&&!Says("+1"));
+            Buttons()[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));await Task.Delay(700);
+            check("The cross puts the request away for good",!overlay.ActionHintOpen&&hints.Count==0);
+            hints.Update("u",new("u","refresh",Localization.Text("A new MayBi is out"),Localization.Format("Version {0}","9.9.9"),Localization.Text("Open updates"),()=>ran++,20));await Show("A new version");
+            hints.Update("u",null);hints.Update("s",new("s","gamepad",Localization.Text("Scene engine not found"),Localization.Text("Scene wallpapers do not play without it"),Localization.Text("Open wallpapers"),()=>ran++,15));await Show("The scene engine");
+            Press(1);await Task.Delay(700);check("An action that opens something closes the request",ran==3&&!overlay.ActionHintOpen);
+            hints.Update("s",null);await Task.Delay(500);check("Without requests the island is closed again",!overlay.ActionHintOpen&&!overlay.NoticeBannerOpen);
+            Sheet(tiles,Path.Combine(directory,"notice-requests.png"));
+        }
+        finally{foreach(var hint in hints.Visible.ToArray())hints.Update(hint.Id,null);}
     }
     private static BitmapSource Tile(OverlayWindow overlay,NoticeCardWindow? window)
     {
