@@ -8,7 +8,7 @@ permissions:
 jobs:
   live:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.0.0
@@ -27,8 +27,7 @@ jobs:
         shell: pwsh
         run: |
           if (Test-Path tools/probe-live/source.txt) {
-            dotnet publish src/MayBi/MayBi.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o "$env:RUNNER_TEMP/own" --nologo -v q
-            if ($LASTEXITCODE -ne 0) { throw "publish failed" }
+            ./build.ps1 -SkipTests -OutputDirectory "$env:RUNNER_TEMP/own"
             $old = (Get-ChildItem "$env:RUNNER_TEMP/maybi" -Recurse -Filter MayBi.exe)[0]; Copy-Item "$env:RUNNER_TEMP/own/MayBi.exe" $old.FullName -Force
           }
       - shell: pwsh

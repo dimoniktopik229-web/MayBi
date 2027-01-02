@@ -56,7 +56,7 @@ internal static partial class WindowsSettingsSearch
     internal static Task Warm()
     {
         if(Interlocked.Exchange(ref started,1)!=0)return read.Task;
-        new Thread(()=>{try{Volatile.Write(ref list,Load());}catch(Exception error){Trace.TraceWarning("The settings of Windows could not be read: "+error.Message);}finally{read.SetResult();}})
+        new Thread(()=>{ProbeTrace.Add("settings read starts");var clock=System.Diagnostics.Stopwatch.StartNew();try{Volatile.Write(ref list,Load());}catch(Exception error){Trace.TraceWarning("The settings of Windows could not be read: "+error.Message);}finally{ProbeTrace.Add($"settings read after {clock.ElapsedMilliseconds} ms, {list.Length}");read.SetResult();}})
             {IsBackground=true,Priority=ThreadPriority.BelowNormal,Name="MayBi Windows settings"}.Start();return read.Task;
     }
     internal static WindowsSetting[] Find(string text,int most){Warm();return Find(Volatile.Read(ref list),text,most);}
