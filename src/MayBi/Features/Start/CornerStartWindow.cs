@@ -316,7 +316,7 @@ internal sealed partial class CornerStartWindow:StableWindow
         if(environmentVisible==visible&&!motionMustSettle&&(visible||!hardHide||!IsVisible))return;bool first=environmentVisible==null;environmentVisible=visible;int generation=++visibilityGeneration;
         if(visible)
         {
-            if(!IsVisible){Show();UpdateSparkPose();PrepareQuietly();}
+            if(!IsVisible){Show();UpdateSparkPose();}PrepareQuietly();
             if(first){visibilitySlide.Y=0;Paint();}
             else VisibilityTransition.Go(visibilitySlide,TranslateTransform.YProperty,0,app.Settings);
         }
