@@ -30,6 +30,7 @@ internal static class FirstRunTests
             var s = Apply(plain, before);
             Assert(s.MayDockEnabled && s.WindowsTaskbarHideEnabled && s.StartMenuEnabled && s.StartPlace == "Corner" && s.StartKind == "MayBi" && s.StartWindowsAlign == "Keep", "The dock or Start is not as chosen.");
             Assert(s.UiAccent == "#FFA97B" && s.LiquidGlass && s.MayFinderLayout == MayFinderLayout.Capsules && !s.HotCornersEnabled && !s.FloatingNoteEnabled && !s.MayStageEnabled, "The look or the desk is not as chosen.");
+            Assert(Apply(plain.Replace("\"wall\"", "\"warm\"")) is { GlassPalette: "Paint", LiquidGlassTint: 65 } warm && GlassTransparency.Tone(System.Windows.Media.Color.FromRgb(23, 36, 43), warm) is { R: > 95 and < 108, G: > 66 and < 80, B: > 48 and < 62 }, "The warm panels are not in the colour of the question.");
             Assert(s.StartMenuWinKey && s.ReplaceSystemVolumeKeys && !s.NativeRunDialogEnabled && !s.DesktopContextMenuEnabled && !s.ExternalNotificationPopup, "Windows is not as chosen.");
             Assert(s.DesktopEffect == "None" && s.UiLanguage == "ru" && s.WindowsTaskbarHotkeyKey == "K", "Something the setup did not ask about was changed.");
             Assert(Apply(plain.Replace("\"dock\":true", "\"dock\":false")) is { MayDockEnabled: false, WindowsTaskbarHideEnabled: false, StartMenuEnabled: false }, "Without the dock the taskbar and its own Start must stay.");

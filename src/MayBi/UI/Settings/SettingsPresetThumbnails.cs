@@ -12,7 +12,7 @@ public sealed partial class SettingsWindow
     {
         if(p.Style=="Light")return Color.FromRgb(0xEC,0xEC,0xF0);
         if(p.Style=="Dark")return Color.FromRgb(0x10,0x10,0x12);
-        var tint=p.Palette switch
+        var tint=GlassTransparency.Listed(p.Palette) switch
         {
             "Warm"=>Color.FromRgb(0x8A,0x78,0x60),"Original"=>Color.FromRgb(0x6C,0x82,0x9A),
             "Wallpaper"=>Color.FromRgb(0x5E,0x72,0x78),"Custom"=>(Color)ColorConverter.ConvertFromString(p.Tint),

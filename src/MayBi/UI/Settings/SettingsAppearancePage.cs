@@ -205,11 +205,11 @@ public sealed partial class SettingsWindow
                 paletteTiles.Children.Clear();
                 if(current=="Appearance")paletteTiles.Children.Add(TileCaption("Glass color palette"));
                 paletteTiles.Children.Add(LayoutTiles(5,[..GlassPaletteShort.Select((label,at)=>(label,(string?)null,(FrameworkElement)PaletteSample(s,GlassPalettes[at])))],
-                    at=>s.GlassPalette==GlassPalettes[at],at=>{s.GlassPalette=GlassPalettes[at];Save();RequestAppearancePreview();},"appearance-palette"));
+                    at=>GlassTransparency.Listed(s.GlassPalette)==GlassPalettes[at],at=>{s.GlassPalette=GlassPalettes[at];Save();RequestAppearancePreview();},"appearance-palette"));
                 if(current=="Appearance")((FrameworkElement)paletteTiles.Children[^1]).Margin=new(0,8,-8,0);
             }
             PaintPalettes();
-            Add("palette",paletteTiles,()=>Localization.Text(GlassPaletteLabels[Math.Max(0,Array.IndexOf(GlassPalettes,s.GlassPalette))]));
+            Add("palette",paletteTiles,()=>Localization.Text(GlassPaletteLabels[Math.Max(0,Array.IndexOf(GlassPalettes,GlassTransparency.Listed(s.GlassPalette)))]));
             ColorChoice("tint","Custom glass tint",s.GlassTintColor,["#909090","#FFFFFF","#1D1D1D","#B6A699","#8195B8"],value=>
             {
                 s.GlassTintColor=value;
@@ -237,7 +237,7 @@ public sealed partial class SettingsWindow
             if(current=="Appearance"){lensTiles.Margin=new(0,8,-8,0);Add("lensPlaces",new StackPanel{Children={TileCaption("Where the lens shows"),lensTiles}});}
             else Add("lensPlaces",lensTiles);
             Range("lensStrength",s.LiquidGlassStrength,10,100,"%",value=>Lens(()=>s.LiquidGlassStrength=(int)Math.Round(value)),5);
-            Range("lensTint",s.LiquidGlassTint,0,60,"%",value=>Lens(()=>s.LiquidGlassTint=(int)Math.Round(value)),2);
+            Range("lensTint",s.LiquidGlassTint,0,90,"%",value=>Lens(()=>s.LiquidGlassTint=(int)Math.Round(value)),2);
             var surfaceRows=new StackPanel();
             void PaintSurfaces()
             {

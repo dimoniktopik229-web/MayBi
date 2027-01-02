@@ -135,7 +135,12 @@ internal sealed class SetupDesk
         // The glass looks were drawn as glass that bends the wallpaper, and MayBi has that glass.
         // How much of the theme's own colour lies over it follows the drawn glass too.
         if (Look is "wall" or "warm" or "graph") s.LiquidGlass = true;
-        if (Look is "warm" or "graph") s.LiquidGlassTint = Look == "warm" ? 45 : 60;
+        if (Look is "warm" or "graph")
+        {
+            // Every panel in the very colour of the question (LOOKS in the page), and as dense.
+            (s.GlassPalette, s.GlassTintStrength, s.GlassOpacity) = ("Paint", 1, .98);
+            (s.GlassTintColor, s.LiquidGlassTint) = Look == "warm" ? ("#7A523A", 65) : ("#2F323A", 88);
+        }
         // One colour for everything; each part may get its own later.
         s.SurfaceAccents = []; s.Accent = "#FFFFFF";
         if (Settings.ValidColor(Acc)) s.UiAccent = Acc;

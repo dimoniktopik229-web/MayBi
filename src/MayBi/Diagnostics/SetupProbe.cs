@@ -109,7 +109,7 @@ internal static class SetupProbe
         if (ready.Task.IsCompletedSuccessfully)
         {
             await Task.Delay(3500);
-            if (args.Length > 3 && Desks.TryGetValue(args[3], out var desk)) await Desk(app, scene, gone.Task, args[3], desk); else await Walk(scene, gone.Task);
+            if (args.Length > 3 && Desks.TryGetValue(args[3], out var desk)) await Desk(app, scene, gone.Task, args[3], desk); else await Walk(app, scene, gone.Task);
         }
         else { Note("The page did not get ready."); Environment.ExitCode = 1; }
         var s = app.Settings;
@@ -117,7 +117,7 @@ internal static class SetupProbe
         app.Quit();
     }
 
-    private static async Task Walk(SetupScene scene, Task gone)
+    private static async Task Walk(App app, SetupScene scene, Task gone)
     {
         Capture("hello");
         // The look is checked with all of its glass, whatever this machine is advised.
@@ -135,9 +135,28 @@ internal static class SetupProbe
                 var wave = Film("wave", 25); await scene.Core.ExecuteScriptAsync("QS.act('warm','d1')"); await wave;
                 await Task.Delay(1500); await scene.Core.ExecuteScriptAsync("QS.act('wall','d0')"); await Task.Delay(2500);
             }
+            if (step == "desk")
+            {
+                // The open windows fly into the cards, the dock is pulled to the left edge by the mouse, and the windows fly back.
+                var gather = Film("gather", 20); await scene.Core.ExecuteScriptAsync("QS.act('stage','d1')"); await gather; await Task.Delay(1500);
+                if (app.DesktopDock?.Dock is { IsVisible: true } dock) { var at = FullscreenSurfaceVisibility.Painted(dock); var pull = Film("pull", 26); await Task.Run(() => Pull(at)); await pull; await Task.Delay(1000); await scene.Core.ExecuteScriptAsync("QS.setEdge('bottom')"); await Task.Delay(2000); }
+                var scatter = Film("scatter", 16); await scene.Core.ExecuteScriptAsync("QS.act('stage','d1')"); await scatter; await Task.Delay(1000);
+            }
+            if (step == "speed") { var again = Film("again", 20); await scene.Core.ExecuteScriptAsync("QS.setSpeed(1)"); await again; await scene.Core.ExecuteScriptAsync("QS.setSpeed(0)"); await Task.Delay(1500); }
         }
         if (gone.IsCompleted) Environment.ExitCode = 1;
     }
+
+    // Takes the dock by its end, where no icon is, and lets go of it near the left edge.
+    private static void Pull(Rect dock)
+    {
+        int x = (int)dock.Left + 7, y = (int)(dock.Top + dock.Height / 2); var screen = (Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens[0]).Bounds;
+        SetCursorPos(x, y); Thread.Sleep(300); mouse_event(2, 0, 0, 0, 0); Thread.Sleep(60);
+        for (int i = 1; i <= 50; i++) { double t = i / 50d; t = t * t * (3 - 2 * t); SetCursorPos((int)(x + (screen.Left + 60 - x) * t), (int)(y + (screen.Top + screen.Height / 2 - y) * t)); Thread.Sleep(16); }
+        Thread.Sleep(150); mouse_event(4, 0, 0, 0, 0); Thread.Sleep(900); SetCursorPos(screen.Left + screen.Width / 2, screen.Top + screen.Height - 250);
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
 
     // How much of each small picture is not empty; an empty one would fly unseen.
     private const string Filled = "[...document.images].filter(i=>/shot/.test(i.src)&&i.naturalWidth).map(i=>{const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let n=0;for(let k=3;k<d.length;k+=4)n+=d[k]>20;return c.width+'x'+c.height+' '+Math.round(n*400/d.length)+'%'}).join(', ')";

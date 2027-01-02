@@ -38,6 +38,8 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews'
+          # Two more windows, for MayStage and for the speed step.
+          Start-Process notepad; Start-Process explorer C:\; Start-Sleep -Seconds 4
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"')) -PassThru
           if (-not $p.WaitForExit(400000)) { Write-Output 'did not finish'; Stop-Process -Id $p.Id -Force }
           Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue

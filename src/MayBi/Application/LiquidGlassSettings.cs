@@ -27,6 +27,6 @@ public sealed partial class Settings
     internal void NormalizeLiquidGlass()
     {
         LiquidGlassStrength=Math.Clamp(LiquidGlassStrength,10,100);
-        LiquidGlassTint=Math.Clamp(LiquidGlassTint,0,60);
+        LiquidGlassTint=Math.Clamp(LiquidGlassTint,0,90);
     }
 }

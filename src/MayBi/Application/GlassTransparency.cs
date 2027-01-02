@@ -37,9 +37,11 @@ internal static class GlassTransparency
         string palette=s?.GlassPalette??"Neutral";
         return palette=="Wallpaper"?$"Wallpaper/{WallpaperTint.Hex}":$"{palette}/{s?.GlassTintColor}/{s?.GlassTintStrength}";
     }
+    // In the settings it is one of the own colours.
+    internal static string Listed(string palette)=>palette=="Paint"?"Custom":palette;
     internal static void NormalizePalette(Settings s)
     {
-        if(s.GlassPalette is not ("Neutral" or "Original" or "Warm" or "Custom" or "Wallpaper"))s.GlassPalette="Neutral";
+        if(s.GlassPalette is not ("Neutral" or "Original" or "Warm" or "Custom" or "Wallpaper" or "Paint"))s.GlassPalette="Neutral";
         if(!ValidTint(s.GlassTintColor,out _))s.GlassTintColor="#909090";
         s.GlassTintStrength=double.IsFinite(s.GlassTintStrength)?Math.Clamp(s.GlassTintStrength,0,1):.65;
     }
@@ -53,11 +55,12 @@ internal static class GlassTransparency
     {
         var s=settings??App.Current?.Settings;string palette=s?.GlassPalette??"Neutral";
         if(palette=="Original"||color.A==0)return color;
-        if(palette=="Wallpaper")
+        // "Paint" lays the own colour on the glass the same way: as it was picked, not only its hue. The looks of the quick setup use it.
+        if(palette is "Wallpaper" or "Paint")
         {
             // The owner chose the coloured look of mockup mk65-glass (plan, glass-wall, 26.12): the glass takes the
             // wallpaper's own colour, light and clear like frosted glass, and not only its hue on a dark pane.
-            var wall=WallpaperTint.Current;double share=Math.Clamp(s?.GlassTintStrength??.65,0,1)*.8;
+            var wall=WallpaperTint.Current;if(palette=="Paint")ValidTint(s?.GlassTintColor,out wall);double share=Math.Clamp(s?.GlassTintStrength??.65,0,1)*.8;
             byte Lift(byte c,byte w)=>(byte)Math.Clamp(Math.Round(c+(w-c)*share),0,255);
             return Color.FromArgb(color.A,Lift(color.R,wall.R),Lift(color.G,wall.G),Lift(color.B,wall.B));
         }

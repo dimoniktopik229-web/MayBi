@@ -452,7 +452,7 @@ public sealed partial class SettingsWindow
         // The glass tab names the glass and whether the lens is on (mockup mk64-3).
         if(current=="Appearance"&&id is "glassOpacity" or "palette" or "tint" or "tintStrength")
         {
-            appearancePreviewName.Text=Localization.Text(GlassPaletteLabels[Math.Max(0,Array.IndexOf(GlassPalettes,Draft.GlassPalette))]);
+            appearancePreviewName.Text=Localization.Text(GlassPaletteLabels[Math.Max(0,Array.IndexOf(GlassPalettes,GlassTransparency.Listed(Draft.GlassPalette)))]);
             appearancePreviewValue.Text=Localization.Text(Draft.LiquidGlass?"with the lens¦chip":"no lens¦chip");
         }
         appearancePreviewNote.Text=Localization.Text(option.Help);
