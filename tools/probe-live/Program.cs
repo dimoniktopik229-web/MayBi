@@ -190,13 +190,17 @@ static class Program
     {
         foreach (string word in new[] { "cmd", "powershell", "regedit", "msconfig", "services", "services.msc", "devmgmt.msc", "calc", "mspaint", "notepad", "winver", "control", "%temp%", "C:\\Windows", "\\\\localhost", "ms-settings:", "github.com", "2+2", "сьв", "купувше", "блокнот", "диспетчер", "taskmgr", "explorer", "word", "chrome", "edge" })
         {
-            Click(Tile("Пуск MayBi")); Type(word, 20); Thread.Sleep(900); Say($"'{word}': " + string.Join(" | ", Rows().Take(4))); Key(0x1B); Thread.Sleep(150); Key(0x1B); Thread.Sleep(300);
+            Click(Tile("Пуск MayBi")); Type(word, 20); Thread.Sleep(900); Say($"'{word}': " + string.Join(" | ", Rows().Take(4))); if (word is "cmd" or "C:\\Windows" or "regedit") Shot("55-rows-" + new string(word.Where(char.IsLetterOrDigit).ToArray())); Key(0x1B); Thread.Sleep(150); Key(0x1B); Thread.Sleep(300);
+        }
+        foreach (string word in new[] { "cmd", "%temp%", "C:\\Windows\\Sys", "regedit", "2+2", "D:" })
+        {
+            Click(Tile("Поиск")); Thread.Sleep(300); Type(word, 20); Thread.Sleep(900); Say($"beside Start '{word}': " + string.Join(" | ", Rows().Take(4))); Shot("54-beside-" + new string(word.Where(char.IsLetterOrDigit).ToArray())); Key(0x1B); Thread.Sleep(150); Key(0x1B); Thread.Sleep(400);
         }
         foreach (string word in new[] { "cmd", "regedit", "%temp%", "C:\\Windows", "services.msc", "winver", "ncpa.cpl", "сьв" })
         {
             var was = All(h => Title(h).Length > 0).ToHashSet(); Click(Tile("Пуск MayBi")); Type(word, 20); var clock = Stopwatch.StartNew(); Key(0x0D);
             double at = Until(() => All(h => Title(h).Length > 0 && Pid(h) != app.Id).Any(h => !was.Contains(h)), 9000); Thread.Sleep(900);
-            var fresh = All(h => Title(h).Length > 0 && !was.Contains(h)).ToArray(); Say($"'{word}' and Enter at once, {at} ms: " + string.Join(", ", fresh.Select(h => $"{Title(h)} ({Class(h)})")) + ", front " + Who()); Shot("53-habit-" + clock.ElapsedMilliseconds % 1000);
+            var fresh = All(h => Title(h).Length > 0 && !was.Contains(h)).ToArray(); Say($"'{word}' and Enter at once, {at} ms: " + string.Join(", ", fresh.Select(h => $"{Title(h)} ({Class(h)})")) + ", front " + Who()); Shot("53-habit-" + new string(word.Where(char.IsLetterOrDigit).ToArray()));
             foreach (var h in fresh) PostMessage(h, 0x10, 0, 0); Key(0x1B); Thread.Sleep(700);
         }
     }
