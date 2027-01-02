@@ -52,9 +52,12 @@ jobs:
           $exe = Get-ChildItem -Path "$env:RUNNER_TEMP/maybi" -Filter MayBi.exe -Recurse | Select-Object -First 1
           $out = Join-Path $env:RUNNER_TEMP 'previews'; $bad = 0
           foreach ($desk in 'strip','side','windows','corner','taskbar') {
+            $begun = Get-Date
             $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--first-run-probe','--pictures',('"' + $out + '"'),$desk) -PassThru
             if (-not $p.WaitForExit(150000)) { Write-Output "$desk did not finish"; Stop-Process -Id $p.Id -Force; $bad++ } elseif ($p.ExitCode -ne 0) { $bad++ }
             Write-Output "=== $desk, exit $($p.ExitCode)"
+            # What Windows wrote down about a crash: the module and the managed stack.
+            if ($p.HasExited -and $p.ExitCode -ne 0) { Start-Sleep -Seconds 4; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $begun } -ErrorAction SilentlyContinue | Where-Object ProviderName -in '.NET Runtime', 'Application Error' | ForEach-Object { Write-Output $_.Message } }
             Get-Content (Join-Path $out 'maybi-setup-probe.txt') -ErrorAction SilentlyContinue
             Get-ChildItem (Join-Path $out 'profile') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
             Start-Sleep -Seconds 3
