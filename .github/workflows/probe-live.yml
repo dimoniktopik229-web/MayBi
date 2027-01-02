@@ -19,6 +19,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$(cat tools/probe-live/run.txt)" -n MayBi-windows-x64 -D "$RUNNER_TEMP/maybi"
+      - shell: powershell
+        run: |
+          Set-Content "$env:USERPROFILE\Documents\maybi probe report.txt" 'hello'; New-Item -ItemType Directory "$env:USERPROFILE\Documents\Old maybi probes" | Out-Null
+          Set-Service WSearch -StartupType Manual; Start-Service WSearch
       - shell: pwsh
         run: dotnet run --project tools/probe-live/probe-live.csproj -c Release -- "$env:RUNNER_TEMP/maybi"
       - if: always()

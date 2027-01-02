@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("run", Run), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) })
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("run", Run), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -129,6 +129,27 @@ static class Program
         { Click(Tile("Пуск MayBi")); Type(word, 25); Thread.Sleep(900); Say($"typed right after the click '{word}', the box holds '{Text(Box())}'"); Shot("15-start-" + word.Replace("*", "x")); Key(0x1B); Thread.Sleep(250); Key(0x1B); Thread.Sleep(600); }
         int had = Notes().Count; Click(Tile("Пуск MayBi")); Type("notepad", 25); Thread.Sleep(150); Key(0x0D);
         Say($"Enter starts the program: {Until(() => Notes().Count == had + 1, 9000)} ms, in front {Until(() => GetForegroundWindow() != note && Class(GetForegroundWindow()) == "Notepad")} ms; front {Front()}"); Thread.Sleep(900);
+    }
+    // Start finds the settings of Windows and, without Everything, files of the index.
+    static void Seek()
+    {
+        foreach (var h in Notes()) ShowWindow(h, 6); Thread.Sleep(500);
+        foreach (string word in new[] { "bluetooth", "uninstall", "device manager", "wifi", "environment", "maybi probe", "startup" })
+        {
+            Click(Tile("Пуск MayBi")); Type(word, 25); Thread.Sleep(2200); Say($"'{word}': " + string.Join(" | ", Rows())); Shot("23-seek-" + word.Replace(" ", "-")); Key(0x1B); Thread.Sleep(250); Key(0x1B); Thread.Sleep(500);
+        }
+        foreach (string word in new[] { "bluetooth", "maybi probe" })
+        {
+            Click(Tile("Поиск")); Thread.Sleep(300); Type(word, 25); Thread.Sleep(2200); Say($"beside Start '{word}': " + string.Join(" | ", Rows())); Shot("24-beside-" + word.Replace(" ", "-")); Key(0x1B); Thread.Sleep(250); Key(0x1B); Thread.Sleep(500);
+        }
+        var before = All(h => Title(h).Length > 0).ToHashSet();
+        foreach (string word in new[] { "bluetooth", "environment" })
+        { Click(Tile("Пуск MayBi")); Type(word, 25); Thread.Sleep(900); Key(0x0D); double at = Until(() => All(h => Title(h).Length > 0 && Pid(h) != app.Id).Any(h => !before.Contains(h)), 9000); Say($"Enter on '{word}' opens after {at} ms: " + string.Join(", ", All(h => Title(h).Length > 0 && !before.Contains(h)).Select(Title))); Thread.Sleep(1500); Shot("25-open-" + word); foreach (var h in All(h => Title(h).Length > 0 && !before.Contains(h) && Pid(h) != app.Id)) PostMessage(h, 0x10, 0, 0); Thread.Sleep(700); }
+    }
+    static IEnumerable<string> Rows()
+    {
+        foreach (var w in Mine()) foreach (AutomationElement e in w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)))
+            { string? row = null; try { var c = e.Current; if (c.BoundingRectangle.Width > 250 && c.HelpText.Length > 0) row = c.Name + " [" + c.HelpText + "]"; } catch (ElementNotAvailableException) { } if (row != null) yield return row; }
     }
     static void Run()
     {
