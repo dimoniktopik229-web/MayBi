@@ -112,7 +112,7 @@ internal sealed partial class CornerStartWindow
     private async Task LoadFileResults(string query,CancellationToken token)
     {
         if(!app.Settings.StartSearchEverything || query.Length<2 || diagnostic)return;
-        var result=await EverythingSearch.Find(app.Store.DirectoryPath,query,token);
+        var result=await StartFileSearch.Find(app.Store.DirectoryPath,query,token);
         if(!CurrentSearch(query,token) || !app.Settings.StartSearchEverything)return;
         fileQuery=query;fileResults=result.Paths;fileStatus=result.Status;
         if(fileResults.Length>0 || fileStatus.Length>0)RenderEntries();

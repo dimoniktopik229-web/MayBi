@@ -439,7 +439,7 @@ internal sealed class QuickFindWindow:StableWindow
     {
         try
         {
-            await Task.Delay(180,token);var found=await EverythingSearch.Find(app.Store.DirectoryPath,text,token);
+            await Task.Delay(180,token);var found=await StartFileSearch.Find(app.Store.DirectoryPath,text,token);
             if(token.IsCancellationRequested||!opened||field.Text.Trim()!=text)return;filesFor=text;files=found.Paths;filesNote=found.Status;Render();
         }
         catch(OperationCanceledException){}

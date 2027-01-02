@@ -54,6 +54,12 @@ internal static class WindowsSettingsSearchTests
             var path=Read(value:1).Single(item=>item.Title=="Переменные среды").Start();
             Assert(path.FileName.EndsWith(@"\system32\rundll32.exe",StringComparison.OrdinalIgnoreCase)&&path.Arguments=="sysdm.cpl,EditEnvironmentVariables","A program of Windows lost its arguments.");
         });
+        test("Start asks the index of Windows only for the beginnings of words in names",()=>
+        {
+            Assert(WindowsFileIndex.Question("отчёт-2026 \"*' OR 1=1")?.Contains("'\"отчёт*\" AND \"2026*\" AND \"OR*\" AND \"1*\" AND \"1*\"'")==true&&WindowsFileIndex.Question(" *'\" ")==null,"A sign of the question got into the query.");
+            string[] paths=[@"C:\Fixture\My plan.docx","relative.txt",@"C:\Fixture\Plan.lnk",@"C:\Fixture\plan B.txt"];
+            Assert(WindowsFileIndex.Choose(paths,"plan").SequenceEqual([@"C:\Fixture\plan B.txt",@"C:\Fixture\My plan.docx"]),"The files stand in the wrong order, or a shortcut is among them.");
+        });
         test("Settings of Windows lead only when they are named like the question",()=>
         {
             var s=new Settings();s.Normalize();var list=Read();
