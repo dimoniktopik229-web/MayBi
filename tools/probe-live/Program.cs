@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("shell", Shell), ("layout", Layout), ("open", Open), ("corner", Corner), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -184,6 +184,18 @@ static class Program
             Part("windows close", CloseNotes, 2500);
         }
         end = true; meter.Join();
+    }
+    // Words of a Russian hand on the English layout and the other way round, in the Run window.
+    static void Layout()
+    {
+        foreach (string word in new[] { "сьв", "тщеузфв", "ылщз", "зфште", "ls" })
+        {
+            Click(Tile("Пуск MayBi")); Type("выполнить", 25); Thread.Sleep(500); Key(0x0D); if (Until(() => All(h => Pid(h) == app.Id && Title(h) == "Выполнить").Count > 0, 3000) < 0) { Say("no Run window"); return; }
+            Thread.Sleep(400); Type(word, 25); Thread.Sleep(500); var list = Find(c => c.ControlType == ControlType.List && c.BoundingRectangle.Width > 100);
+            Say($"«Выполнить» '{word}': " + (list == null ? "nothing" : string.Join(" | ", list.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Select(e => e.Current.Name + (e.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object v) && ((SelectionItemPattern)v).Current.IsSelected ? " *" : ""))))); Shot("50-layout-" + word);
+            if (word == "сьв") { var was = All(h => Title(h).Length > 0).ToHashSet(); Key(0x0D); Until(() => All(h => Title(h).Length > 0).Any(h => !was.Contains(h) && Pid(h) != app.Id), 5000); Say("    Enter opens: " + string.Join(", ", All(h => Title(h).Length > 0 && !was.Contains(h) && Pid(h) != app.Id).Select(Title))); }
+            Key(0x1B); Thread.Sleep(300); Key(0x1B); Thread.Sleep(700);
+        }
     }
     static void Run()
     {
