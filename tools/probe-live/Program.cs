@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("run", Run), ("finder", Finder), ("island", Island), ("stage", Stage) })
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("run", Run), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) })
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -141,6 +141,19 @@ static class Program
             if (i == 2) { Key(0x1B); Say($"Esc closes it: {Until(() => All(h => Pid(h) == app.Id && Title(h) == "Выполнить").Count == 0, 2000)} ms"); return; }
             int had = Notes().Count; Type(i == 0 ? "notepad" : "notepad.exe", 20); Thread.Sleep(200); Key(0x0D);
             Say($"Enter starts the program: {Until(() => Notes().Count == had + 1, 9000)} ms, in front {Until(() => Class(GetForegroundWindow()) == "Notepad")} ms, front {Front()}"); Thread.Sleep(900);
+        }
+    }
+    // Esc gives the keyboard back to the program in front, whatever was opened from the dock or from MayFinder.
+    static void Focus()
+    {
+        if (Notes().Count == 0) { Click(Tile("Блокнот")); Until(() => Notes().Count > 0, 9000); Thread.Sleep(900); }
+        var note = Notes()[0]; ShowWindow(note, 9); SetForegroundWindow(note); Thread.Sleep(500); Say("before: " + Front());
+        foreach (string name in new[] { "Пуск MayBi", "Поиск", "Библиотека приложений", "Центр управления", "Системный трей", "Уведомления" })
+        {
+            var tile = Tile(name); if (tile.IsEmpty) { Say(name + ": no such button"); continue; }
+            var own = Own(); Click(tile); Thread.Sleep(1500); Say($"{name}: in front {Front()}"); Shot("22-focus-" + Array.IndexOf(new[] { "Пуск MayBi", "Поиск", "Библиотека приложений", "Центр управления", "Системный трей", "Уведомления" }, name));
+            Key(0x1B); double back = Until(() => GetForegroundWindow() == note, 1500); Say($"    Esc: the program is in front again {back} ms, still open {Own().Except(own).Count()}, front {Front()}"); Thread.Sleep(400);
+            Move(40, 400); Press("left"); Release("left"); Thread.Sleep(500); SetForegroundWindow(note); Thread.Sleep(400);
         }
     }
     static void Finder()
