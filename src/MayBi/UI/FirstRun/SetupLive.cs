@@ -131,10 +131,18 @@ internal sealed class SetupLive : IDisposable
             try
             {
                 var at = new Rect(element.PointToScreen(new Point()), element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight)));
-                if (Here(at)) icons.Add(new { k = key, n = name, at = Part(at), pic = pictures ? scene.Keep(SetupPc.Png(Draw(element, new Rect(0, 0, element.ActualWidth, element.ActualHeight), at.Width / element.ActualWidth)), ".png") : null });
+                if (Here(at)) icons.Add(new { k = key, n = name, at = Part(at), pic = pictures && Draw(element, new Rect(0, 0, element.ActualWidth, element.ActualHeight), at.Width / element.ActualWidth) is var picture && !Empty(picture) ? scene.Keep(SetupPc.Png(picture), ".png") : null });
             }
             catch (InvalidOperationException) { /* It left the window meanwhile. */ }
         }
+    }
+
+    // The dock loads its icons in the background; one that is not there yet must not replace the picture the page already has.
+    private static bool Empty(BitmapSource picture)
+    {
+        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4]; picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+        int seen = 0; for (int i = 3; i < pixels.Length; i += 4) if (pixels[i] > 20) seen++;
+        return seen * 20 < picture.PixelWidth * picture.PixelHeight;
     }
 
     private static BitmapSource Draw(FrameworkElement element, Rect part, double scale)

@@ -120,7 +120,7 @@ async function change() {
     const fresh = [...g].filter(k => !live.held.has(k)), wave = live.wave && !fly, bar = g.has('dock') && from && !live.held.has('dock');
     if (g.has('start') || g.has('dock')) send('start', { open: false });
     if (fresh.length) {
-      const a = await ask('snap', { groups: bar ? [...fresh, 'bar'] : fresh }); live.still = true; live.sync = false; if (bar) { learn(a.real); await barIn(a.shots); } take(a.real || {}, fresh, last);
+      const a = await ask('snap', { groups: bar ? [...fresh, 'bar'] : fresh }); live.still = true; live.sync = false; if (bar) { learn(a.real); seed(); await barIn(a.shots); } take(a.real || {}, fresh, last);
       await cover((a.shots || []).filter(q => q.g !== 'bar')); await ask('hold', { groups: bar ? [...fresh, 'bar'] : fresh }); fresh.forEach(k => live.held.add(k)); live.still = false; uncover(); layout();
     } else if (wave) { const a = await ask('snap', { groups: ['fin', 'dock', 'start', 'note', 'stage'] }); learn(a.real); layout(); await cover(a.shots || [], true); }
     // Windows brings its taskbar back at once, so the drawn one has to lie there first
@@ -159,10 +159,10 @@ function learn(real) {
 // small pictures that fly with the glass: the icons of the dock, the words of the finder, the note
 async function pictures(real, from) {
   if (!real) return; const list = [], get = src => { const i = new Image(); i.src = src; list.push(i.decode().catch(() => { })); return i; };
-  const ics = (real.icons || []).filter(q => q.k !== 'start' && q.pic), st = (real.icons || []).find(q => q.k === 'start' && q.pic), set = [];
-  for (const q of ics) { get(q.pic); set.push(q); } if (st) get(st.pic); for (const k of ['finL', 'finR', 'note']) if (real.faces && real.faces[k]) get(real.faces[k]); await Promise.all(list);
-  const keep = {}; for (const q of set) { let o = live.icons[q.k]; if (!o) { const used = new Set([...Object.values(live.icons), ...Object.values(keep)].map(a => a.i)); let i = 0; while (used.has(i)) i++; if (i >= ICONS) continue; o = { i }; const b = from && button(q.n), p = sp['i' + i], t = b ? { x: b.x, y: b.y, s: Math.min(b.w, b.h) * .55 } : { x: sp.dock.x.x, y: sp.dock.y.x, s: 0 }; for (const k in t) { p[k].x = p[k].to = t[k]; p[k].v = 0; } } o.n = q.n; o.at = q.at; keep[q.k] = o; const im = dom['i' + o.i]; if (im.src !== q.pic) im.src = q.pic; }
-  if (set.length) live.icons = keep; if (V.shot) { gl.picture(V.shot, empty(V.shot, ['start', ...set.map(q => q.n)])); V.shot = null; } if (st) { dom.logo.lastChild.src = st.pic; V.logo = true; }
+  const ics = (real.icons || []).filter(q => q.k !== 'start' && (q.pic || live.icons[q.k] || seeded(q.n))), st = (real.icons || []).find(q => q.k === 'start' && q.pic), set = [];
+  for (const q of ics) { if (q.pic) get(q.pic); set.push(q); } if (st) get(st.pic); for (const k of ['finL', 'finR', 'note']) if (real.faces && real.faces[k]) get(real.faces[k]); await Promise.all(list);
+  const keep = {}; for (const q of set) { let o = live.icons[q.k] || live.icons[seeded(q.n)]; if (!o) { const used = new Set([...Object.values(live.icons), ...Object.values(keep)].map(a => a.i)); let i = 0; while (used.has(i)) i++; if (i >= ICONS) continue; o = { i }; const b = from && button(q.n), p = sp['i' + i], t = b ? { x: b.x, y: b.y, s: Math.min(b.w, b.h) * .55 } : { x: sp.dock.x.x, y: sp.dock.y.x, s: 0 }; for (const k in t) { p[k].x = p[k].to = t[k]; p[k].v = 0; } } o.n = q.n; o.at = q.at; keep[q.k] = o; const im = dom['i' + o.i]; if (q.pic && im.src !== q.pic) im.src = q.pic; }
+  if (set.length) { for (const k in live.icons) if (!Object.values(keep).includes(live.icons[k])) { drop('ico' + live.icons[k].i); sp['i' + live.icons[k].i].s.to = 0; } live.icons = keep; } if (V.shot) { gl.picture(V.shot, empty(V.shot, ['start', ...set.map(q => q.n)])); V.shot = null; } if (st) { dom.logo.lastChild.src = st.pic; V.logo = true; }
   for (const k of ['finL', 'finR', 'note']) { const f = real.faces && real.faces[k], b = box(real[k]), e = dom[k].firstChild; if (!f || !b) continue; e.src = f; e.style.width = b.w + 'px'; e.style.height = b.h + 'px'; live.faces[k] = { t: T }; }
 }
 // stills of the panels, laid over them before anything moves
@@ -173,8 +173,13 @@ async function cover(list, wave) {
 }
 // the taskbar lies in the glass before the drawn one is seen; its icons stay on it until they can fly as pictures
 async function barIn(all) {
-  const q = (all || []).find(q => q.g === 'bar'), i = new Image(); V.shot = null; if (!q) return; i.src = q.pic; try { await i.decode(); } catch { return; } V.pic = box(q.at); V.shot = i; gl.picture(i, empty(i, ['start']));
+  const q = (all || []).find(q => q.g === 'bar'), i = new Image(); V.shot = null; if (!q) return; i.src = q.pic; try { await i.decode(); } catch { return; } V.pic = box(q.at); V.shot = i; gl.picture(i, empty(i, ['start', ...Object.values(live.icons).map(q => q.n)]));
 }
+// MayBi needs a moment to make its dock; the programs on the taskbar are known before, so they fly at once and get the look of the dock on the way
+function seed() {
+  if (Object.keys(live.icons).length) return; (HOST.apps || []).filter(a => a.pin !== false && button(a.name)).slice(0, ICONS).forEach((a, i) => { live.icons['app:' + a.name] = { i, n: a.name }; dom['i' + i].src = a.icon; });
+}
+const seeded = n => Object.keys(live.icons).find(k => k.startsWith('app:') && k.slice(4).toLowerCase() === (n || '').toLowerCase());
 // the taskbar without its icons: each place is filled with the bar beside it
 function empty(i, names) {
   const c = document.createElement('canvas'), x = c.getContext('2d'), b = V.pic, k = i.width / b.w; c.width = i.width; c.height = i.height; x.drawImage(i, 0, 0);
@@ -231,7 +236,7 @@ function layout(hard) {
 }
 function icons(hard, bar) {
   const d = bar ? barBox() : where('dock'), ok = live.sync && live.applied, old = live.desk && !onBar(live.desk) && live.dbox, v = S.edge !== 'bottom'; if (ok && !bar) live.dbox = { ...d, v };
-  Object.values(live.icons).forEach((q, i) => { const o = sp['i' + q.i]; let t; if (bar) { const b = button(q.n); t = b ? { x: b.x, y: b.y, s: Math.min(b.w, b.h) * .55 } : { x: o.x.to, y: d.y, s: 0 }; } else { const b = box(q.at); if (ok || !old) t = { x: b.x, y: b.y, s: b.w }; else { const off = old.v ? b.y - old.y : b.x - old.x; t = { x: v ? d.x : d.x + off, y: v ? d.y + off : d.y, s: b.w }; } } stagger(o, t, hard, q.i, i); });
+  Object.values(live.icons).forEach((q, i) => { const o = sp['i' + q.i]; let t; if (bar) { const b = button(q.n); t = b ? { x: b.x, y: b.y, s: Math.min(b.w, b.h) * .55 } : { x: o.x.to, y: d.y, s: 0 }; } else { const b = box(q.at); if (!b) { const n = Object.keys(live.icons).length, off = (i - (n - 1) / 2) * 50; t = { x: v ? d.x : d.x + off, y: v ? d.y + off : d.y, s: 46 }; } else if (ok || !old) t = { x: b.x, y: b.y, s: b.w }; else { const off = old.v ? b.y - old.y : b.x - old.x; t = { x: v ? d.x : d.x + off, y: v ? d.y + off : d.y, s: b.w }; } } stagger(o, t, hard, q.i, i); });
 }
 function stagger(o, t, hard, n, i) { const tag = 'ico' + n, set = () => { for (const k in t) o[k].to = t[k]; }; if (near({ a: { x: o.x.to, to: t.x, v: 0 }, b: { x: o.y.to, to: t.y, v: 0 } }, ['a', 'b'], .5) && o.s.to === t.s) return; drop(tag); if (hard || calm) { for (const k in t) { o[k].x = o[k].to = t[k]; o[k].v = 0; } } else after(i * .028, set, tag); }
 /* ---------- drops and buttons under the island ---------- */
@@ -533,7 +538,7 @@ function paintDom() {
      off = V.pic ? clamp((1 - sp.pic.x) * 14, 0, 1) : 1; for (let i = 0; i < ICONS; i++) { const s = sp['i' + i]; tf(dom['i' + i], s.x.x - 32, s.y.x - 32, s.s.x / 64, dk * off * s.s.x / 12); }
   for (const k of ['finL', 'finR', 'note']) { const q = live.faces[k], s = sp[k], o = clamp(sp['s_' + k].x * 3, 0, 1); if (!q || o < .01 || live.still || !q.old && !has(k)) { tf(dom[k], 0, 0, 1, 0); continue; } const age = T - q.t; if (q.old) { tf(dom[k], s.x.x + q.dx, s.y.x + q.dy, 1, o * clamp(1 - age / .14, 0, 1)); continue; }
     const b = where(k), ln = k !== 'note' && fin() === 'line', t = ln ? null : formed(k, b, fin()), near = ln ? 1 : clamp((Math.min(s.w.x / (t.w || 1), s.h.x / (t.h || 1)) - .75) * 5, 0, 1) * clamp(1.6 - Math.abs(s.x.x - t.x) / 25 - Math.abs(s.y.x - t.y) / 25, 0, 1); tf(dom[k], b.x + (ln ? 0 : s.x.x - t.x), b.y + (ln ? 0 : s.y.x - t.y), 1, o * near * clamp(age / .16, 0, 1)); }
-  const g = sp.logo, own = isBar() || place() === 'dock' ? 's_dock' : place() === 'finder' ? 's_finL' : 's_start', lo = hasLogo() || isBar() ? clamp(Math.max(sp[own].x * 3, g.keep || 0), 0, 1) : 0; g.keep = sp[own].x > .99 ? 1 : Math.max(0, (g.keep || 0) * (sp.s_start.to || sp.s_dock.to ? 1 : .7)); tf(dom.logo, g.x.x - 24, g.y.x - 24, g.s.x / 48, lo * off * g.s.x / 8); dom.logo.firstChild.style.opacity = bar; dom.logo.lastChild.style.opacity = V.logo ? 1 - bar : 0;
+  const g = sp.logo, own = isBar() || place() === 'dock' ? 's_dock' : place() === 'finder' ? 's_finL' : 's_start', lo = hasLogo() || isBar() ? clamp(Math.max(sp[own].x * 3, g.keep || 0), 0, 1) : 0; g.keep = sp[own].x > .99 ? 1 : Math.max(0, (g.keep || 0) * (sp.s_start.to || sp.s_dock.to ? 1 : .7)); tf(dom.logo, g.x.x - 24, g.y.x - 24, g.s.x / 48, lo * off * g.s.x / 8); dom.logo.firstChild.style.opacity = V.logo ? bar : 1; dom.logo.lastChild.style.opacity = V.logo ? 1 - bar : 0;
   for (const k in SPOTS) { const s = sp['c' + k], [x, y] = spotAt(k), sx = x ? -1 : 1, mid = midSpot(k), r = s.w.x / 2, i = mid ? .46 : .36, b = dom['c' + k], t = dom['l' + k]; tf(b, x + sx * r * i - 24, mid ? y - 24 : y + (y ? -1 : 1) * r * i - 24, clamp(r / 50, .5, 1.3), (r - 24) / 12 * (S.hc[k] === 'None' ? .6 : 1)); ink(b, lit('c' + k)); b.tabIndex = S.step === 'corners' ? 0 : -1;
     const show = S.step === 'corners' && r > 20, tz = Z; if (!show && t.style.visibility === 'hidden') continue; const tw = (t.w0 || (t.w0 = t.offsetWidth)) * tz; tf(t, sx > 0 ? r + 12 : W - r - 12 - tw, mid ? y - 16 * tz : y ? H - 46 * tz : 14, tz, show ? (r - 22) / 5 : 0); }
   const t = sp.tip, tw = dom.tip.w0 || 1; tf(dom.tip, t.x.x - tw / 2, t.y.x - 18, clamp(t.w.x / tw, 0, 1), (t.w.x / tw - .6) * 3); ink(dom.tip, lit('tip'));

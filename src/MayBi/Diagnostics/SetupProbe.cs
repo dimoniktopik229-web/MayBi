@@ -44,7 +44,11 @@ internal static class SetupProbe
     {
         if (Directory.Exists(Profile)) Directory.Delete(Profile, true);
         Directory.CreateDirectory(Profile);
-        if (pictures != null) return true;
+        if (pictures != null)
+        {
+            // A server keeps its movements off, and then there would be nothing to film.
+            SystemParametersInfo(0x1043, 0, 1, 2); return true;
+        }
         bool running = Mutex.TryOpenExisting(@"Local\MayBi.Desktop", out var mutex); mutex?.Dispose();
         string text = "Проба идёт прямо на вашем рабочем столе. На это время она спрячет панель задач Windows и поставит свои панели. При выходе всё вернётся.\n\n" +
             "Ваши настройки MayBi не меняются, проба работает на их копии." + (running ? "\n\nОткрытый MayBi сейчас закроется и сам откроется после пробы." : "") + "\n\nНачать?";
@@ -65,6 +69,8 @@ internal static class SetupProbe
         if (File.Exists(saved)) File.Copy(saved, Path.Combine(Profile, "settings.json"), true);
         return true;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint number, nint value, uint flags);
 
     private static string? PathOf(Process process)
     {

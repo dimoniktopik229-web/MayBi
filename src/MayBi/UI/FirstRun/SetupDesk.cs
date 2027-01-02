@@ -133,7 +133,9 @@ internal sealed class SetupDesk
         AppearancePackPolicy.Apply(s, pack);
         if (Look == "win") { s.MayFinderStyle = "System"; s.PreviousAppearance = null; }
         // The glass looks were drawn as glass that bends the wallpaper, and MayBi has that glass.
+        // How much of the theme's own colour lies over it follows the drawn glass too.
         if (Look is "wall" or "warm" or "graph") s.LiquidGlass = true;
+        if (Look is "warm" or "graph") s.LiquidGlassTint = Look == "warm" ? 45 : 60;
         // One colour for everything; each part may get its own later.
         s.SurfaceAccents = []; s.Accent = "#FFFFFF";
         if (Settings.ValidColor(Acc)) s.UiAccent = Acc;

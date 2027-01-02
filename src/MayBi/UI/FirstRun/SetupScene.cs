@@ -110,7 +110,7 @@ internal sealed class SetupScene
             string? running = entry.Windows.FirstOrDefault()?.Path;
             if (await MayDockLibraryIcons.GetAsync(entry.Shortcut, 128, running) is not {} icon) continue;
             string name = "app" + apps.Count + ".png"; pictures[name] = SetupPc.Png(icon);
-            apps.Add(new { name = entry.Shortcut.Name, icon = name, run = entry.Windows.Length > 0 });
+            apps.Add(new { name = entry.Shortcut.Name, icon = name, pin = entry.Pinned, run = entry.Windows.Length > 0 });
         }
         return apps.ToArray();
     }
