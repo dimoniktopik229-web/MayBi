@@ -247,8 +247,11 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
             // Contour animation changes only painted geometry. Monitor/DPI discovery
             // belongs to placement, display, settings and follow events, not each frame.
             if(!contourOnly || !positionContextReady){var screen=Native.ChooseScreen(s);positionScale=Native.Scale(screen);positionBounds=s.DockEdge=="Top"?screen.Bounds:screen.WorkingArea;positionContextReady=true;}
-            var scale=positionScale;var b=positionBounds;var width=(int)Math.Ceiling(ActualWidth*scale);var height=(int)Math.Ceiling(ActualHeight*scale);if(width<1 || height<1)return;
-            var point=MonitorFollowPolicy.Place(s,b,scale,width,Math.Min(height,(int)Math.Ceiling(PaintedHeight*scale)),TuckRequested,(int)Math.Ceiling(PaintedWidth*scale));Native.GetWindowRect(hwnd,out var current);if(followMoving){followTarget=point;return;}if(current.Left!=point.X || current.Top!=point.Y)Native.SetWindowPos(hwnd,new IntPtr(-1),point.X,point.Y,0,0,0x0010|0x0001);
+            var scale=positionScale;var b=positionBounds;Native.GetWindowRect(hwnd,out var current);
+            // A new scale of Windows can leave the window its old pixels while Width is right already: the open island was cut off.
+            bool stale=!contourOnly && VisualTreeHelper.GetDpi(this).DpiScaleX==scale && (Math.Abs(current.Right-current.Left-Width*scale)>2 || Math.Abs(current.Bottom-current.Top-Height*scale)>2);
+            var width=(int)Math.Ceiling((stale?Width:ActualWidth)*scale);var height=(int)Math.Ceiling((stale?Height:ActualHeight)*scale);if(width<1 || height<1)return;
+            var point=MonitorFollowPolicy.Place(s,b,scale,width,Math.Min(height,(int)Math.Ceiling(PaintedHeight*scale)),TuckRequested,(int)Math.Ceiling(PaintedWidth*scale));if(followMoving){followTarget=point;return;}if(stale || current.Left!=point.X || current.Top!=point.Y)Native.SetWindowPos(hwnd,new IntPtr(-1),point.X,point.Y,width,height,stale?0x0010u:0x0010|0x0001);
         }finally{positioning=false;SyncPowerCountdown();}
     }
     public void CheckEnvironment()

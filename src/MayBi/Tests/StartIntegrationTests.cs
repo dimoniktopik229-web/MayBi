@@ -306,6 +306,7 @@ internal static class StartIntegrationTests
                 &&StartAppSearch.VariantDetail(two)=="C:/c.lnk","Available version/source or unresolved shortcut was lost.");
             InstalledApp Same(string shortcut,string arguments)=>new("Browser",shortcut){ExecutablePath="C:/normal/browser.exe",Arguments=arguments};
             Assert(StartAppSearch.Match(new[]{Same("C:/menu.lnk",""),Same("C:/desktop.lnk",""),Same("C:/private.lnk","--private")},"browser").Select(a=>a.Target).SequenceEqual(["C:/menu.lnk","C:/private.lnk"]),"Two shortcuts of one program stand twice, or one with its own arguments is lost.");
+            Assert(StartAppSearch.Match(new[]{Same("C:/menu.lnk","--source-shortcut-location=start-menu"),Same("C:/desktop.lnk","--source-shortcut-location=desktop"),Same("C:/profile.lnk","--profile=2 --source-shortcut-location=desktop")},"browser").Select(a=>a.Target).SequenceEqual(["C:/menu.lnk","C:/profile.lnk"]),"The place a shortcut names makes a second program, or a profile is lost.");
             var preference=new Settings{StartPreferredAppVariants=new(){{"Browser",two.Identity}}};preference.NormalizeStartMenu();
             Assert(StartAppSearch.Match(matches,new StartSearchQuery("browser"),preference.StartPreferredAppVariants)[0]==two,"Preferred app did not lead its own group.");
         });

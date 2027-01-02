@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -15,7 +16,7 @@ internal readonly record struct StartSearchSources(bool Apps,bool Files)
 {
     internal static StartSearchSources Of(Settings settings)=>new(settings.StartSearchApps,settings.StartSearchEverything);
 }
-internal static class StartAppSearch
+internal static partial class StartAppSearch
 {
     // The programs known from before answer at once, however old they are; installs and uninstalls since then
     // arrive with the background read. With programs switched off nobody asks the shared list from here.
@@ -40,7 +41,7 @@ internal static class StartAppSearch
         return found.OrderByDescending(a=>a.Score).ThenByDescending(a=>uses[a.App.Name]).ThenBy(a=>a.App.Name,StringComparer.CurrentCultureIgnoreCase)
             .ThenByDescending(a=>IsPreferred(a.App,preferred)).Select(a=>a.App)
             // A shortcut on the desktop and one in the Start menu that start the same thing are one program.
-            .DistinctBy(a=>a.Arguments is {} arguments?a.Name+"\n"+a.ExecutablePath+"\n"+arguments:a.Identity,StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
+            .DistinctBy(a=>a.Arguments is {} arguments?a.Name+"\n"+a.ExecutablePath+"\n"+ShortcutPlace().Replace(arguments,"").Trim():a.Identity,StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
         // «regedit» and «cmd» are names too, and «notepad» is one on a Russian Windows: the program stands under the name Windows gives it.
         bool Commands(string text)
         {
@@ -56,6 +57,8 @@ internal static class StartAppSearch
             return any;
         }
     }
+    // Chrome and Edge write into every shortcut where it lies; what starts is the same.
+    [GeneratedRegex(@"\s*--source-shortcut-location=\S+")] private static partial Regex ShortcutPlace();
     private static int Uses(Settings settings,Shortcut item)=>settings.MayDockLibraryUsage.Count>0&&settings.MayDockLibraryUsage.TryGetValue(MayDockLibraryPolicy.Id(item),out var usage)?usage.Count:0;
     internal static bool IsPreferred(InstalledApp entry,IReadOnlyDictionary<string,string>? preferred)
         => preferred!=null&&preferred.TryGetValue(entry.Name,out var identity)&&identity.Equals(entry.Identity,StringComparison.OrdinalIgnoreCase);
