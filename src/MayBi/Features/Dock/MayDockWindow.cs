@@ -84,6 +84,9 @@ internal sealed partial class MayDockWindow:DockSurface
     private readonly Grid surface=new(){Background=Brushes.Transparent};
     private readonly Grid railHost=new();
     private readonly System.Windows.Shapes.Path rail=new(){IsHitTestVisible=false,StrokeThickness=.65,Stretch=Stretch.None};
+    // Windows lets a press through fully clear pixels. While the rail of the idle dock is faded away this one, too faint to see, keeps
+    // the place clickable: without it a press inside the ring of the search icon or between two icons was lost.
+    private readonly System.Windows.Shapes.Path touch=new(){IsHitTestVisible=false,Stretch=Stretch.None,Fill=new SolidColorBrush(Color.FromArgb(1,0,0,0))};
     private LiquidShapeLayer? liquid;
     private readonly ScaleTransform railScale=new(1,1);
     private readonly Canvas dragOverlay=new(){IsHitTestVisible=false};
@@ -209,7 +212,7 @@ internal sealed partial class MayDockWindow:DockSurface
         previewLeave=new(DispatcherPriority.Background,Dispatcher){Interval=TimeSpan.FromMilliseconds(320)};
         previewLeave.Tick+=(_,_)=>{previewLeave.Stop();if(windowPreview?.IsMouseOver!=true&&previewTile?.Root.IsMouseOver!=true)ClosePreview();};
         railHost.RenderTransformOrigin=new(.5,.5);railHost.RenderTransform=railScale;railHost.Opacity=0;
-        rail.RenderTransformOrigin=new(.5,.5);rail.RenderTransform=railScale;rail.Opacity=0;
+        rail.RenderTransformOrigin=touch.RenderTransformOrigin=new(.5,.5);rail.RenderTransform=touch.RenderTransform=railScale;rail.Opacity=0;
         scroll=new ScrollViewer{Content=line,HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false,Padding=new(0),PanningMode=PanningMode.None,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};
         // The general settings ScrollViewer reserves a vertical gutter even
         // for a disabled bar. Dock uses an invisible, two-axis viewport.
@@ -221,7 +224,7 @@ internal sealed partial class MayDockWindow:DockSurface
         dragOverlay.Children.Add(dropMarker);
         liquid=new LiquidShapeLayer(rail,"Dock",()=>Math.Min(railCross/2,SurfaceSettings.MayDockCornerRadius));
         liquid.ActiveChanged+=_=>PaintRail();
-        surface.Children.Add(liquid);surface.Children.Add(rail);surface.Children.Add(scroll);surface.Children.Add(railHost);surface.Children.Add(dragOverlay);
+        surface.Children.Add(touch);surface.Children.Add(liquid);surface.Children.Add(rail);surface.Children.Add(scroll);surface.Children.Add(railHost);surface.Children.Add(dragOverlay);
         Content=surface;AllowDrop=true;PreviewDrop+=ExternalDrop;PreviewDragOver+=DragOverDock;
         DragLeave+=(_,e)=>{if(!InsideSurface(e.GetPosition(surface)))EndExternalDrag();};
         PreviewMouseWheel+=(_,e)=>{double delta=-e.Delta/120d*(iconSize+15)*2;if(horizontal)scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset+delta);else scroll.ScrollToVerticalOffset(scroll.VerticalOffset+delta);e.Handled=true;};
@@ -470,7 +473,7 @@ internal sealed partial class MayDockWindow:DockSurface
         scroll.Margin=new(0);
         railWidth=Math.Max(1,Math.Min(restLength+8,longSize));
         railCross=DockMaterial.RailDepth(restCross);
-        foreach(var element in new FrameworkElement[]{rail,railHost})
+        foreach(var element in new FrameworkElement[]{rail,touch,railHost})
         {
             double depth=railCross;
             element.Width=horizontal?railWidth:depth;element.Height=horizontal?depth:railWidth;
