@@ -275,7 +275,7 @@ UI.LocalizedName(volume,"Windows volume");volume.Margin=new(12,0,10,0);mute=Icon
         environmentHidden=hide;
         if(TuckRequested)
         {
-            bool engaged=DiagnosticRun&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:fileDragActive || forcedAway&&noticeShowing || PointerInside() || PeekInteractionActive || IsMouseCaptureWithin || (expanded && IsKeyboardFocusWithin);
+            bool engaged=DiagnosticRun&&DiagnosticVisibilityEngaged.HasValue?DiagnosticVisibilityEngaged.Value:fileDragActive || forcedAway&&PassingNotice || PointerInside() || PeekInteractionActive || IsMouseCaptureWithin || (expanded && IsKeyboardFocusWithin);
             if(AutoTuckPolicy.ShouldTuck(TuckRequested,userHidden,expanded,peeking,engaged)){Collapse();ApplyEnvironmentTuck();}
         }
         else SetTucked(false);

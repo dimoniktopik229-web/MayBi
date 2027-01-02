@@ -76,11 +76,11 @@ public sealed partial class OverlayWindow
     // The next alerts show as edges under the island.
     private void RefreshNoticeStack()
     {
-        int waiting=NoticesWaiting;
+        int waiting=hintShown?Math.Max(0,app.ActionHints.Count-1):NoticesWaiting;
         banner?.Waiting(waiting);
         if(NoticeWindowOpen)noticeWindow!.Waiting(waiting);
         if(noticeStack.Parent==null){root.Children.Insert(0,noticeStack);surface.ContourChanged+=PlaceNoticeStack;}
-        NoticeStack.Fill(noticeStack,NoticeBannerOpen&&app.Settings.DockEdge!="Bottom"?waiting:0);PlaceNoticeStack();
+        NoticeStack.Fill(noticeStack,(NoticeBannerOpen||hintShown)&&app.Settings.DockEdge!="Bottom"?waiting:0);PlaceNoticeStack();
     }
     private void PlaceNoticeStack()
     {

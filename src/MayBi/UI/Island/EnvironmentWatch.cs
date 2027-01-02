@@ -26,7 +26,7 @@ public sealed partial class OverlayWindow
     private void PromotePassingNotice()
     {if(ForcedAway&&!noticeShowing)app.Notifications.Promote(notice=>ForcedHidePolicy.Passes(app.Settings,notice));}
     // Lets the island, and nothing else, out of the mask while a passing alert is on it.
-    internal bool PassingNotice=>noticeShowing;
+    internal bool PassingNotice=>noticeShowing&&!hintShown;
     private readonly PetWindowReactionTracker petWindowReactions = new();
     internal bool GameSuppressed=>gameSuppressed;
     internal bool HiddenByFullscreen=>gameSuppressed||fullscreenMasked;

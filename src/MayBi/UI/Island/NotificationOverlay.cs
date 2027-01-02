@@ -42,16 +42,16 @@ public sealed partial class OverlayWindow
         UpdateBellBadges();
         // When the head is removed outside this card, its actions must not
         // continue operating on whatever notice follows it in the queue.
-        if(noticeShowing && noticeRevision!=app.Notifications.CurrentRevision)Collapse();
+        if(noticeShowing && !hintShown && noticeRevision!=app.Notifications.CurrentRevision)Collapse();
         if(NoticeWindowOpen && noticeWindow!.Revision!=app.Notifications.CurrentRevision)noticeWindow.Dismiss();
-        if(NoticeBannerOpen||NoticeWindowOpen)RefreshNoticeStack();
+        if(NoticeBannerOpen||NoticeWindowOpen||hintShown)RefreshNoticeStack();
         QueueNoticeBanner();
         // Never replace controls under a pointer, keyboard editor, or active drag.
         app.PublishUpdate(RuntimeChange.Clock);
     }
     private void HideNotice()
     {
-        noticeShowing=false;noticeRevision=0;bannerShowing=false;bannerTimer.Stop();surface.Reading=false;
+        ForgetHintCard();noticeShowing=false;noticeRevision=0;bannerShowing=false;bannerTimer.Stop();surface.Reading=false;
         if(noticeCard!=null)visuals.Children.Remove(noticeCard);
         noticeCard=null;banner=null;noticeStack.Children.Clear();noticeQueue=null;noticeRepeats=null;noticeNext=null;
     }

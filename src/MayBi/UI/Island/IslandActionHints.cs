@@ -8,25 +8,25 @@ using System.Windows.Threading;
 
 namespace MayBi;
 
-// Spark's "!" badge and the capsule beside the island for things the person has to do (see ActionHints).
+// Spark's "!" badge and the card that slides out of the island for things the person has to do (see ActionHints).
 public sealed partial class OverlayWindow
 {
     private Border? actionBadge;
     private TextBlock? actionBadgeText;
-    private ActionHintWindow? hintWindow;
     private readonly DispatcherTimer hintTimer = new() { Interval = TimeSpan.FromSeconds(12) };
     private readonly DispatcherTimer hintWatch = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly HashSet<string> hintAnnounced = new(StringComparer.Ordinal);
     private int hintIndex;
-    private double hintSeconds = 12;
-    private bool hintOpen, hintPointerInside, hintShown, hintReady;
+    private string hintState = "";
+    private bool hintOpen, hintShown, hintChanging, hintReady;
     internal bool ActionHintOpen => hintShown;
-    private bool HintCapsuleAllowed => IsVisible && !userHidden && !environmentHidden && !TuckRequested && !IsTucked && !expanded && !peeking
-        && !noticeShowing && !assistantOpen && !assistantPeeking && !FeedbackVisible && !dockEditing && !app.WindowsSessionLocked;
+    private bool HintCardAllowed => IsVisible && !userHidden && !environmentHidden && !TuckRequested && !IsTucked && !expanded && (hintShown || !peeking && !noticeShowing)
+        && !assistantOpen && !assistantPeeking && !FeedbackVisible && !dockEditing && !app.WindowsSessionLocked;
 
-    private void InitializeActionHints()
+    private void InitializeActionHints() { if (!app.DiagnosticMode && !DiagnosticRun) StartActionHints(); }
+
+    internal void StartActionHints()
     {
-        if (app.DiagnosticMode || DiagnosticRun) return;
         hintReady = true;
         actionBadgeText = new TextBlock { Text = "!", FontSize = 10, FontWeight = FontWeights.ExtraBold, Foreground = UI.Brush("#1A1204"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         actionBadge = new Border
@@ -42,10 +42,11 @@ public sealed partial class OverlayWindow
         hintTimer.Tick += (_, _) =>
         {
             hintTimer.Stop();
-            if (hintPointerInside || PointerInside()) { hintTimer.Start(); return; }
-            hintOpen = false; UpdateHintCapsule();
+            // The window of Windows may stay open for a while: "updating" waits for its end.
+            if (PointerInside() || HintWorking) { hintTimer.Start(); return; }
+            CloseHintCard();
         };
-        hintWatch.Tick += (_, _) => UpdateHintCapsule();
+        hintWatch.Tick += (_, _) => UpdateHintCard();
         app.ActionHints.Changed += RefreshActionHints;
         RefreshActionHints();
     }
@@ -56,29 +57,31 @@ public sealed partial class OverlayWindow
         hintReady = false;
         app.ActionHints.Changed -= RefreshActionHints;
         hintTimer.Stop(); hintWatch.Stop();
-        hintWindow?.Close(); hintWindow = null;
     }
 
-    // A click on Spark's badge opens the capsule (or closes it when it is already open).
+    private bool HintWorking
+    {
+        get { foreach (var hint in app.ActionHints.Visible) if (app.ActionHints.IsBusy(hint.Id)) return true; return false; }
+    }
+
+    // A click on Spark's badge opens the card (or closes it when it is already open).
     private void ToggleActionHints()
     {
         if (!hintReady) return;
-        if (hintShown) { hintOpen = false; hintTimer.Stop(); }
-        else { hintOpen = true; hintSeconds = 60; hintTimer.Stop(); hintWatch.Start(); }
-        UpdateHintCapsule();
+        if (hintShown) { CloseHintCard(); return; }
+        hintOpen = true; hintWatch.Start(); UpdateHintCard();
     }
 
-    // Pointing at Spark shows the pending hints every time and keeps them for a minute; a click opens May Ai as usual.
-    private void SparkHoverHints()
+    // Resting on Spark shows what is pending instead of the greeting of May Ai; a click still opens May Ai.
+    private bool SparkHoverHints()
     {
-        if (!hintReady || app.ActionHints.Count == 0) return;
-        assistantHover.Stop();
-        hintOpen = true; hintSeconds = 60; hintTimer.Stop(); hintWatch.Start();
-        UpdateHintCapsule();
-        if (hintShown) RestartHintTimer();
+        if (!hintReady || app.ActionHints.Count == 0) return false;
+        hintOpen = true; UpdateHintCard();
+        if (hintShown) hintWatch.Start(); else hintOpen = false;
+        return hintShown;
     }
 
-    private void RestartHintTimer() { hintTimer.Stop(); if (hintOpen) { hintTimer.Interval = TimeSpan.FromSeconds(hintSeconds); hintTimer.Start(); } }
+    private void RestartHintTimer() { hintTimer.Stop(); if (hintOpen) { hintTimer.Start(); } }
 
     private void RefreshActionHints()
     {
@@ -90,15 +93,20 @@ public sealed partial class OverlayWindow
         actionBadge.ToolTip = hints.Count == 0 ? null : Localization.Text("Needs your attention:") + "\n" + string.Join("\n", System.Linq.Enumerable.Select(hints, h => "• " + h.Title));
         if (hints.Count == 0)
         {
-            hintWatch.Stop(); hintTimer.Stop(); hintOpen = false; hintIndex = 0; UpdateHintCapsule(); return;
+            hintWatch.Stop(); hintTimer.Stop(); hintOpen = false; hintIndex = 0; UpdateHintCard(); return;
         }
         hintIndex = Math.Clamp(hintIndex, 0, hints.Count - 1);
         bool fresh = false;
-        foreach (var hint in hints) if (hintAnnounced.Add(hint.Id)) fresh = true;
-        // A new situation slides the capsule out by itself; later it is reachable through the badge.
-        if (fresh) { hintOpen = true; hintSeconds = 12; }
-        if (!hintWatch.IsEnabled) hintWatch.Start();
-        UpdateHintCapsule();
+        foreach (var hint in hints)
+        {
+            if (hintAnnounced.Add(hint.Id)) fresh = true;
+            string failed = hint.Id + "|failed";
+            if (app.ActionHints.Failure(hint.Id) == null) hintAnnounced.Remove(failed); else if (hintAnnounced.Add(failed)) fresh = true;
+        }
+        // A new situation or a failure slides the card out by itself; later it is reachable through the badge.
+        if (fresh) hintOpen = true;
+        if (hintOpen) hintWatch.Start();
+        UpdateHintCard();
     }
 
     // The badge sits on the corner of Spark in the closed island.
@@ -110,59 +118,70 @@ public sealed partial class OverlayWindow
         actionBadge.Margin = new(0, top, 4, 0);
     }
 
-    private Rect? ActionHintIslandRect()
-    {
-        if (!IsVisible || !surface.IsLoaded || PresentationSource.FromVisual(surface) == null) return null;
-        var contour = surface.Contour.Bounds;
-        if (contour.IsEmpty || contour.Width <= 0 || contour.Height <= 0) return null;
-        return new Rect(surface.PointToScreen(contour.TopLeft), surface.PointToScreen(contour.BottomRight));
-    }
-
-    private void UpdateHintCapsule()
+    // The request hangs out of the island like an alert (approved mockup mk71-svc).
+    private void UpdateHintCard()
     {
         var hints = app.ActionHints.Visible;
-        if (!hintReady || !hintOpen || hints.Count == 0 || !HintCapsuleAllowed || ActionHintIslandRect() is not Rect island)
+        if (!hintReady || !hintOpen || hints.Count == 0 || !HintCardAllowed)
         {
-            if (hintShown) { hintWindow?.Dismiss(); hintShown = false; hintPointerInside = false; }
-            // A closed capsule has nothing to watch for; whatever opens it starts the watch again.
+            if (hintShown)
+            {
+                // A card that only has to step aside comes back as soon as the island is free.
+                bool again = hintReady && hintOpen && hints.Count > 0;
+                Collapse(); hintOpen = again;
+            }
             if (!hintOpen) hintWatch.Stop();
             return;
         }
-        if (hintWindow == null)
-        {
-            hintWindow = new ActionHintWindow();
-            hintWindow.PointerChanged += inside => { hintPointerInside = inside; if (inside) hintTimer.Stop(); else RestartHintTimer(); };
-            hintWindow.NextRequested += () => { hintIndex = (hintIndex + 1) % Math.Max(1, app.ActionHints.Count); RestartHintTimer(); UpdateHintCapsule(); };
-            hintWindow.SnoozeRequested += id => app.ActionHints.Snooze(id, TimeSpan.FromHours(1));
-            hintWindow.HideRequested += id => app.ActionHints.Hide(id);
-            hintWindow.RunRequested += RunActionHint;
-        }
         hintIndex = Math.Clamp(hintIndex, 0, hints.Count - 1);
-        bool animate = !hintShown && !app.Settings.ReduceMotion;
-        if (!hintShown) RestartHintTimer();
-        try
-        {
-            var avoid = new List<Rect>();
-            if (app.MayFinder is { } finder)
-            {
-                if (finder.RightCapsuleScreenBounds() is Rect right) avoid.Add(right);
-                if (finder.LeftCapsuleScreenBounds() is Rect leftBounds) avoid.Add(leftBounds);
-                avoid.AddRange(finder.ActivityScreenBounds());
-            }
-            // The slot beside the island belongs to the activity capsule and the power countdown, even while
-            // they are hidden, so the hint never lands on them when they appear (or when the right capsule is off).
-            if ((app.MayFinder != null || powerCountdown?.IsVisible == true) && ActionHintWindow.CompanionSlot(island) is Rect slot) avoid.Add(slot);
-            hintWindow.Present(hints, hintIndex, app.ActionHints.IsBusy(hints[hintIndex].Id), island, app.Settings.DockEdge, surface.Fill, avoid, animate);
-            hintShown = true;
-        }
+        var hint = hints[hintIndex];
+        bool busy = app.ActionHints.IsBusy(hint.Id);
+        string? failure = app.ActionHints.Failure(hint.Id);
+        string state = string.Join("|", hint.Id, hint.Title, hint.Detail, hint.Button, hints.Count, busy, failure, app.Settings.NoticeLook);
+        if (hintShown && state == hintState) return;
+        try { ShowHintCard(hint, hints.Count - 1, busy, failure); hintState = state; }
         catch (Exception error)
         {
-            // Never let a broken capsule take the island down: log it once and stop trying.
-            app.Store.Log(error); hintOpen = false; hintTimer.Stop();
-            try { hintWindow.Close(); } catch (InvalidOperationException) { }
-            hintWindow = null; hintShown = false;
+            // Never let a broken card take the island down: log it once and stop trying.
+            app.Store.Log(error); Collapse(); hintOpen = false; hintTimer.Stop(); hintWatch.Stop();
         }
     }
+
+    private void ShowHintCard(ActionHint hint, int more, bool busy, string? failure)
+    {
+        string id = hint.Id;
+        bool opening = !hintShown, asking = !busy && failure == null;
+        hintChanging = true;
+        try { HideNotice(); } finally { hintChanging = false; }
+        StopHoverTimers(); SetTucked(false); peeking = true; noticeShowing = true; hintShown = true;
+        peekPanel.Visibility = Visibility.Collapsed; SyncAssistantVisibility(); RefreshNoticeEdge();
+        var notice = failure != null ? new InternalNotice("failure", hint.Failed, failure)
+            : busy ? new InternalNotice("action", hint.Working, hint.WorkingDetail, Reason: hint.Icon)
+            : new InternalNotice("action", hint.Title, hint.Detail, Reason: hint.Icon);
+        NoticeButton[] buttons = asking ? [new("Later", () => app.ActionHints.Snooze(id, TimeSpan.FromHours(1)), false), new(hint.Button, () => RunActionHint(id), true)]
+            : failure != null ? [new("Hide", () => { CloseHintCard(); app.ActionHints.ForgetFailure(id); }, false), new("Do it again", () => RunActionHint(id), true)]
+            : [];
+        var corner = new NoticeCorner(asking ? more : 0, asking, () =>
+        {
+            hintIndex = (hintIndex + 1) % Math.Max(1, app.ActionHints.Count); RestartHintTimer(); UpdateHintCard();
+        });
+        double side = surface.Notch ? IslandMockupStyle.Shoulder : 0;
+        var card = new NoticeCard(notice, app.Settings.NoticeLook, false, buttons, side, () => app.ActionHints.Hide(id), corner);
+        card.Root.MouseEnter += (_, _) => hintTimer.Stop();
+        card.Root.MouseLeave += (_, _) => RestartHintTimer();
+        PresentNoticeCard(card.Root, card.Width + 2 * side, 0);
+        RefreshNoticeStack();
+        if (opening || !asking) RestartHintTimer();
+    }
+
+    // Whatever takes the island over, or a click elsewhere, puts the request away; the badge on Spark stays.
+    private void ForgetHintCard()
+    {
+        if (!hintShown || hintChanging) return;
+        hintShown = false; hintOpen = false; hintState = ""; hintTimer.Stop();
+    }
+
+    private void CloseHintCard() { hintOpen = false; hintTimer.Stop(); UpdateHintCard(); }
 
     private void RunActionHint(string id)
     {
@@ -170,8 +189,8 @@ public sealed partial class OverlayWindow
         {
             bool keep = false;
             foreach (var hint in app.ActionHints.Visible) if (hint.Id == id) keep = hint.KeepOpen;
+            if (!keep) CloseHintCard();
             app.ActionHints.Run(id);
-            if (!keep) { hintOpen = false; hintTimer.Stop(); UpdateHintCapsule(); }
         }
         catch (Exception error) { app.Store.Log(error); app.Notify(Localization.Text("Could not do that"), error.Message); }
     }

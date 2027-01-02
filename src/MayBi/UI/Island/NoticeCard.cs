@@ -58,6 +58,8 @@ internal static class NoticeLook
         "game"=>(violet,"gamepad"),
         "smart-warning"=>Reason(notice) switch{"disk"=>(orange,"drive"),"ram"=>(violet,"chip"),"hung"=>(red,"hourglass"),_=>(orange,"warning-triangle")},
         "rights"=>(green,"shield-check"),
+        // Something the person has to do; Reason names the sign.
+        "action"=>(teal,Reason(notice) is "refresh"?"arrow-sync":Reason(notice)),
         "failure"=>(red,"error-circle"),
         _=>(blue,null)
     };
@@ -103,6 +105,8 @@ internal static class NoticeLook
 }
 
 internal sealed record NoticeButton(string Caption,Action Run,bool Primary);
+// The corner of a request: how many more wait (a click shows the next one) and whether it has a cross.
+internal sealed record NoticeCorner(int More,bool Cross,Action Next);
 
 // The alert itself, without the surface it lies on.
 internal sealed class NoticeCard
@@ -118,16 +122,18 @@ internal sealed class NoticeCard
     // A picture and one button on the same row, as "GIF copied" on mockup mk42-gif.
     private readonly bool picture;
     internal const double PictureBody=392;
+    // A request stays until it is answered: no time, and the corner does not change under the pointer.
+    private readonly bool steady;
     private bool open;
     internal Border Root {get;}
     internal double Width=>picture?PictureBody:line?LineBody:Body;
     internal event Action? Activated;
 
-    internal NoticeCard(InternalNotice notice,string look,bool hideText,IReadOnlyList<NoticeButton> buttons,double side,Action dismiss)
+    internal NoticeCard(InternalNotice notice,string look,bool hideText,IReadOnlyList<NoticeButton> buttons,double side,Action dismiss,NoticeCorner? fixedCorner=null)
     {
         var (tint,icon)=NoticeLook.For(notice);var (headline,detail)=NoticeLook.Words(notice);
         if(hideText)detail=Localization.Text("New notification");
-        picture=notice.Kind=="gif";line=!picture&&look==NoticeLook.Line;
+        steady=fixedCorner!=null;picture=notice.Kind=="gif";line=!picture&&look==NoticeLook.Line;
         var row=new Grid{MinHeight=line?LineFace:picture?30:44};
         row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var face=Face(notice,tint,icon,line?LineFace:FaceSize);face.Margin=new(0,0,line?9:12,0);face.VerticalAlignment=line||picture?VerticalAlignment.Center:VerticalAlignment.Top;row.Children.Add(face);
@@ -152,7 +158,8 @@ internal sealed class NoticeCard
         var corner=new Grid{Margin=new(8,line?0:2,0,0),VerticalAlignment=line?VerticalAlignment.Center:VerticalAlignment.Top};
         if(!line)corner.Children.Add(time);corner.Children.Add(more);corner.Children.Add(close);
         foreach(FrameworkElement part in corner.Children)part.HorizontalAlignment=HorizontalAlignment.Right;
-        Grid.SetColumn(corner,2);row.Children.Add(corner);
+        if(fixedCorner!=null)Steady(row,corner,title,fixedCorner);
+        else{Grid.SetColumn(corner,2);row.Children.Add(corner);}
         if(picture)
         {
             corner.VerticalAlignment=VerticalAlignment.Center;corner.Children.Remove(time);
@@ -177,15 +184,38 @@ internal sealed class NoticeCard
             content.Children.Add(actions);
             if(line){actions.Visibility=Visibility.Collapsed;unfold=actions;}
         }
-        Root=new Border{Child=content,Cursor=Cursors.Hand,Background=look==NoticeLook.Glow&&!picture&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
+        Root=new Border{Child=content,Cursor=steady?Cursors.Arrow:Cursors.Hand,Background=look==NoticeLook.Glow&&!picture&&!Accessibility.HighContrast?NoticeLook.Light(tint):Brushes.Transparent};
+        // Letters as wide as the font draws them: the reason of a request fits on one line.
+        if(steady){body.Margin=new(0,line?0:1,line?0:-4,0);TextOptions.SetTextFormattingMode(Root,TextFormattingMode.Ideal);TextOptions.SetTextRenderingMode(Root,TextRenderingMode.Grayscale);}
         AutomationProperties.SetName(Root,NotificationCenterText.Kind(notice)+": "+headline);
         Root.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is DependencyObject source&&Inside<Button>(source))return;e.Handled=true;Activated?.Invoke();};
         Root.MouseEnter+=(_,_)=>Unfold(true);Root.MouseLeave+=(_,_)=>Unfold(false);
         Unfold(false);
     }
+    // How many more requests wait, and the cross; the text below uses the whole width.
+    private void Steady(Grid row,Grid corner,TextBlock title,NoticeCorner fixedCorner)
+    {
+        corner.Children.Clear();
+        var parts=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(8,0,-5,0),VerticalAlignment=VerticalAlignment.Top};
+        if(fixedCorner.More>0)
+        {
+            moreText.Text="+"+fixedCorner.More;moreText.TextWrapping=TextWrapping.NoWrap;more.Padding=new(7,1,7,1);more.Visibility=Visibility.Visible;more.VerticalAlignment=VerticalAlignment.Top;more.Margin=new(0,0,fixedCorner.Cross?8:5,0);
+            more.Cursor=Cursors.Hand;more.ToolTip=Localization.Text("Click for the next");more.MouseLeftButtonUp+=(_,e)=>{e.Handled=true;fixedCorner.Next();};
+            parts.Children.Add(more);
+        }
+        if(fixedCorner.Cross)
+        {
+            close.Visibility=Visibility.Visible;close.Content=Icons.Create("x",18,Accessibility.HighContrast?SystemColors.WindowTextBrush:UI.Brush("#9A9DA4"));
+            close.ToolTip=Localization.Text("Do not remind again");close.Background=Brushes.Transparent;close.BorderThickness=new(0);parts.Children.Add(close);
+        }
+        if(parts.Children.Count==0)return;
+        if(line||title.Parent is not StackPanel words){Grid.SetColumn(parts,2);row.Children.Add(parts);return;}
+        var head=new DockPanel();words.Children.Remove(title);DockPanel.SetDock(parts,Dock.Right);head.Children.Add(parts);head.Children.Add(title);words.Children.Insert(0,head);
+    }
     // Waiting alerts are a number here and the edge of the next card below.
     internal void Waiting(int count)
     {
+        if(steady)return;
         moreText.Text=count>0?Localization.Format("{0} more",count):"";
         more.Visibility=count>0&&!open?Visibility.Visible:Visibility.Collapsed;
         time.Visibility=count>0||open?Visibility.Collapsed:Visibility.Visible;
@@ -196,8 +226,9 @@ internal sealed class NoticeCard
         open=value;
         body.TextWrapping=line&&!value?TextWrapping.NoWrap:TextWrapping.Wrap;
         body.MaxHeight=body.LineHeight*(value?6:line?1:2);
-        close.Visibility=value?Visibility.Visible:Visibility.Collapsed;
+        if(!steady)close.Visibility=value?Visibility.Visible:Visibility.Collapsed;
         if(unfold!=null){unfold.Visibility=value?Visibility.Visible:Visibility.Collapsed;if(value&&Motion.Enabled)Motion.Fade(unfold,1,160);}
+        if(steady)return;
         bool waiting=moreText.Text.Length>0;more.Visibility=waiting&&!value?Visibility.Visible:Visibility.Collapsed;time.Visibility=waiting||value?Visibility.Collapsed:Visibility.Visible;
     }
 
@@ -239,6 +270,8 @@ internal sealed class NoticeCard
             "calendar"=>"F0 M7,2 H9 V4 H15 V2 H17 V4 H18 A3,3 0 0 1 21,7 V19 A3,3 0 0 1 18,22 H6 A3,3 0 0 1 3,19 V7 A3,3 0 0 1 6,4 H7 Z M5,9.5 V19 A1,1 0 0 0 6,20 H18 A1,1 0 0 0 19,19 V9.5 Z M7,12 H9 V14 H7 Z M11,12 H13 V14 H11 Z M15,12 H17 V14 H15 Z M7,16 H9 V18 H7 Z M11,16 H13 V18 H11 Z",
             "error-circle"=>"F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,6.5 V13.5 H13 V6.5 Z M11,15.5 V17.5 H13 V15.5 Z",
             "downloads"=>"M11,3 H13 V13.6 L16.8,9.8 L18.2,11.2 L12,17.4 L5.8,11.2 L7.2,9.8 L11,13.6 Z M5,19 H19 V21 H5 Z",
+            // Fluent UI System Icons, arrow_sync_24_regular.
+            "arrow-sync"=>"F1 M16.25 5.18c-.25.33-.19.8.14 1.05a7.24 7.24 0 0 1-3.6 12.98l.68-.68a.75.75 0 0 0-.98-1.13l-.08.07-2 2a.75.75 0 0 0-.07.98l.07.08 2 2a.75.75 0 0 0 1.13-.98l-.07-.08-.75-.75A8.75 8.75 0 0 0 17.3 5.04a.75.75 0 0 0-1.05.14m-5.72-3.71c-.3.3-.3.77 0 1.06l.75.75a8.75 8.75 0 0 0-4.85 15.47.75.75 0 1 0 .96-1.16A7.23 7.23 0 0 1 11.2 4.8l-.68.68a.75.75 0 1 0 1.06 1.06l2-2c.3-.3.3-.77 0-1.06l-2-2a.75.75 0 0 0-1.06 0",
             "chat"=>"M12,2 A10,10 0 1 1 7,20.7 L2,22 L3.3,17 A10,10 0 0 1 12,2 Z M7.5,9 H16.5 V11 H7.5 Z M7.5,13 H13.5 V15 H7.5 Z",
             _=>null
         };

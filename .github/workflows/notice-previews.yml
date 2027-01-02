@@ -6,6 +6,8 @@ on:
     paths:
       - 'src/MayBi/UI/Island/Notice*.cs'
       - 'src/MayBi/UI/Island/Notification*.cs'
+      - 'src/MayBi/UI/Island/IslandActionHints.cs'
+      - 'src/MayBi/Application/*ActionHints.cs'
       - 'src/MayBi/Diagnostics/NoticePreviewDiagnostics.cs'
       - '.github/workflows/notice-previews.yml'
   # Also by hand, to look at the combined build.

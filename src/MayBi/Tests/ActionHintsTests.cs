@@ -1,5 +1,4 @@
 using System;
-using System.Windows;
 
 namespace MayBi;
 
@@ -26,20 +25,16 @@ internal static class ActionHintsTests
         check("A keep-open action hint runs once while busy",ran==1&&hints.IsBusy("c"));
         hints.Tick(DateTimeOffset.UtcNow+ActionHints.BusyTime+TimeSpan.FromSeconds(1));
         check("The busy state ends by itself",!hints.IsBusy("c"));
-        var display=new Rect(0,0,1920,1080);var island=new Rect(800,0,320,40);var tools=new Rect(1124,0,160,38);var traffic=new Rect(600,0,196,38);
-        var free=ActionHintWindow.Place(island,display,new Size(150,40),"Top",1,new[]{tools,traffic});
-        check("The action capsule sits beyond the island's right capsule",free.Left>=tools.Right&&free.Top==0);
-        var leftSide=ActionHintWindow.Place(new Rect(1500,0,320,40),display,new Size(150,40),"Top",1,new[]{new Rect(1824,0,90,38),new Rect(1300,0,196,38)});
-        check("The action capsule moves left of the left capsule when the right has no room",leftSide.Right<=1300&&leftSide.Left>=0);
-        var below=ActionHintWindow.Place(new Rect(100,0,320,40),new Rect(0,0,420,1080),new Size(300,40),"Top",1,new[]{new Rect(424,0,0.5,38),new Rect(0,0,95,38)});
-        check("With no room beside the island the action capsule hangs under it",below.Top>=40);
-        var slot=ActionHintWindow.CompanionSlot(island,display,1);
-        check("The activity slot is beside the island",slot is Rect s0&&s0.Left>=island.Right&&s0.Top<island.Bottom);
-        var noTools=ActionHintWindow.Place(island,display,new Size(150,40),"Top",1,new[]{slot!.Value,traffic});
-        check("Without the right capsule the action capsule keeps clear of the activity capsule",noTools.Left>=slot.Value.Right&&noTools.Top==0);
-        var reelOpen=new Rect(slot.Value.Left,0,96,120);
-        var unfolded=ActionHintWindow.Place(island,display,new Size(340,160),"Top",1,new[]{slot.Value,reelOpen,tools,traffic});
-        check("The unfolded action capsule keeps clear of the open activity carousel",!unfolded.IntersectsWith(reelOpen)&&!unfolded.IntersectsWith(tools));
+        hints.Run("c");hints.Finish("c","No permission");
+        check("A failed action hint says why and can be tried again",ran==2&&!hints.IsBusy("c")&&hints.Failure("c")=="No permission"&&hints.Count==2);
+        hints.Run("c");
+        check("A new try forgets the failure",ran==3&&hints.IsBusy("c")&&hints.Failure("c")==null);
+        hints.Finish("c");
+        check("A finished action hint is no longer busy",!hints.IsBusy("c")&&hints.Failure("c")==null);
+        hints.Run("c");hints.Finish("c","No permission");hints.ForgetFailure("c");
+        check("Putting a failure away keeps the action hint",hints.Failure("c")==null&&hints.Count==2);
+        hints.Run("c");hints.Update("c",null);hints.Finish("c","Late");
+        check("A solved action hint keeps no failure",hints.Failure("c")==null&&hints.Count==1);
         string path=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maybi-hints-"+Guid.NewGuid().ToString("N")+".txt");
         try
         {
