@@ -49,6 +49,8 @@ internal sealed class QuickFindWindow:StableWindow
     private Answer? answer;
     private sealed record Answer(string Question,string? Text=null,bool Failed=false);
     private int selected=-1,opening;
+    // Files and programs answer a moment later. A row the person chose stays chosen then; otherwise the first one is, as in Start.
+    private bool chosen;
     private bool opened,disposed,fromDock;
     private string lookBefore="Glass";
     private IntPtr hwnd,previous;
@@ -76,7 +78,7 @@ internal sealed class QuickFindWindow:StableWindow
         MayFinderGlass.Attach(this,0,()=>contour,scaleBackdropWithThemeOpacity:false);MayFinderGlass.Blur(this,app.Settings.StartBackdropBlur);
         field=new TextBox{MaxLength=200,Background=Brushes.Transparent,BorderThickness=new(0),Padding=new(0),FocusVisualStyle=null,VerticalContentAlignment=VerticalAlignment.Center,FontFamily=StartCards.Font,FontSize=15.5,FontWeight=FontWeights.Medium};
         UI.LocalizedName(field,"What to find?¦find");AutomationProperties.SetAutomationId(field,"quick-find-text");
-        field.TextChanged+=(_,_)=>{answer=null;Render();Ask();};
+        field.TextChanged+=(_,_)=>{answer=null;chosen=false;Render();Ask();};
         body.RenderTransform=growth;root.Children.Add(skin);root.Children.Add(body);Content=root;
         PreviewKeyDown+=Keys;
         Deactivated+=(_,_)=>{if(!diagnostic&&opened)Collapse(false);};
@@ -110,7 +112,7 @@ internal sealed class QuickFindWindow:StableWindow
         if(activate){Activate();if(!diagnostic&&Native.GetForegroundWindow()!=hwnd)RunKeyHook.BringForward(hwnd);field.Focus();}
         app.DesktopDock?.RefreshAfterAction();OpenChanged?.Invoke();int round=++opening;
         Run(ProgressProperty,1,StartDockLayout.OpenMs);
-        if(!diagnostic){sources=StartSearchSources.Of(app.Settings);_=ReadWindows(round);_=ReadApps(round);}
+        if(!diagnostic){sources=StartSearchSources.Of(app.Settings);_=ReadWindows(round);_=ReadApps(round);_=ReadSettings(round);}
     }
     internal void Collapse(bool restore)
     {
@@ -197,7 +199,7 @@ internal sealed class QuickFindWindow:StableWindow
         if(body.Child==null)return;var palette=MayFinderAppearance.Live;string text=field.Text.Trim();
         hint.Visibility=field.Text.Length==0?Visibility.Visible:Visibility.Collapsed;clear.Visibility=field.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
         // Late answers to the same words keep the marked row; new words begin at the first answer again.
-        var held=text==drawnFor&&selected>=0&&selected<rows.Count?rows[selected].Row:null;drawnFor=text;
+        var held=chosen&&text==drawnFor&&selected>=0&&selected<rows.Count?rows[selected].Row:null;drawnFor=text;
         answers.Children.Clear();rows.Clear();
         if(text.Length==0)
         {
@@ -218,7 +220,7 @@ internal sealed class QuickFindWindow:StableWindow
                 string chosen=id;var chip=Chip(Localization.Text(id),filter==id,()=>{filter=chosen;Render();field.Focus();},palette);
                 AutomationProperties.SetAutomationId(chip,"quick-find-"+id);AutomationProperties.SetItemStatus(chip,filter==id?Localization.Text("Selected"):"");chips.Children.Add(chip);
             }
-            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,app.Settings.StartSearchEverything&&filesFor==text?files:[],Clips);
+            var groups=QuickFind.Find(text,filter,app.Settings,windows,installed,app.Settings.StartSearchEverything&&filesFor==text?files:[],Clips,diagnostic?null:most=>WindowsSettingsSearch.Find(text,most));
             foreach(var group in groups){Heading(group.Title);foreach(var row in group.Rows)Add(row,text);}
             if(filter==QuickFind.Files&&groups.Length==0&&(!app.Settings.StartSearchEverything||filesNote.Length>0))Note(app.Settings.StartSearchEverything?Localization.Text(filesNote):Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));
             else if(groups.Length==0)Note(Localization.Text("Nothing here. Look in “All”¦find"));
@@ -237,7 +239,7 @@ internal sealed class QuickFindWindow:StableWindow
         void Add(FindRow row,string query)
         {
             var (button,plate,key)=row.Kind==FindKind.Action?ActionRow(row,palette):Row(row,query,palette);
-            int index=rows.Count;rows.Add((button,plate,key,row,()=>Start(row)));button.MouseMove+=(_,e)=>{if(PointerMoved(button.PointToScreen(e.GetPosition(button)))&&index<rows.Count&&ReferenceEquals(rows[index].Button,button))Select(index);};
+            int index=rows.Count;rows.Add((button,plate,key,row,()=>Start(row)));button.MouseMove+=(_,e)=>{if(PointerMoved(button.PointToScreen(e.GetPosition(button)))&&index<rows.Count&&ReferenceEquals(rows[index].Button,button)){chosen=true;Select(index);}};
             answers.Children.Add(button);
         }
     }
@@ -252,6 +254,7 @@ internal sealed class QuickFindWindow:StableWindow
         {
             FindKind.Window=>StartCards.AppTile(((DockWindow)row.Target!).Shortcut,30,!diagnostic,palette),
             FindKind.App=>StartCards.AppTile((Shortcut)row.Target!,30,!diagnostic,palette),
+            FindKind.WindowsSetting=>StartCards.AppTile(((WindowsSetting)row.Target!).Face,30,!diagnostic,palette),
             FindKind.File=>CornerStartWindow.SearchFileTile((string)row.Target!,30,!diagnostic,palette),
             FindKind.Clip=>StartCards.Tile("clipboard",StartCards.Gradient("#5FC0A8","#2B8A74"),30),
             FindKind.Ask=>StartCards.Tile("messages",StartCards.Gradient("#A08BFF","#6A4FD8"),30),
@@ -330,7 +333,7 @@ internal sealed class QuickFindWindow:StableWindow
     {
         if(e.Key==Key.Escape){e.Handled=true;Collapse(true);return;}
         if(!field.IsKeyboardFocusWithin)return;
-        if(e.Key is Key.Down or Key.Up&&Keyboard.Modifiers==ModifierKeys.None&&rows.Count>0){e.Handled=true;Select(e.Key==Key.Down?Math.Min(selected+1,rows.Count-1):Math.Max(selected-1,0));rows[selected].Button.BringIntoView();}
+        if(e.Key is Key.Down or Key.Up&&Keyboard.Modifiers==ModifierKeys.None&&rows.Count>0){e.Handled=chosen=true;Select(e.Key==Key.Down?Math.Min(selected+1,rows.Count-1):Math.Max(selected-1,0));rows[selected].Button.BringIntoView();}
         else if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.Control&&field.Text.Trim().Length>0&&app.Settings.StartSearchWeb){e.Handled=true;Start(new(FindKind.Web,field.Text.Trim(),""));}
         else if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){e.Handled=true;if(selected<0||selected>=rows.Count)return;if(rows[selected].Row.Kind==FindKind.Action)rows[selected].Button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));else rows[selected].Run();}
     }
@@ -351,6 +354,7 @@ internal sealed class QuickFindWindow:StableWindow
                     case FindKind.Clip:await Paste((ClipItem)row.Target!,home);break;
                     case FindKind.File:await app.Open(new(){Name=row.Name,Target=(string)row.Target!});break;
                     case FindKind.Setting:var found=(SettingsSearchItem)row.Target!;app.ShowSettings(found.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(found);break;
+                    case FindKind.WindowsSetting:await app.Launch(((WindowsSetting)row.Target!).Open);break;
                     case FindKind.Tool:if((string)row.Target! is "notifications")app.OpenNotifications();else app.OpenStartFeature((string)row.Target!);break;
                     default:await app.Launch(()=>StartWebSearch.Open(app.Settings,row.Name));break;
                 }
@@ -427,6 +431,11 @@ internal sealed class QuickFindWindow:StableWindow
         }
         catch(Exception ex){if(!disposed)app.Store.Log(ex);}
     }
+    private async Task ReadSettings(int round)
+    {
+        if(WindowsSettingsSearch.Warm() is not {IsCompleted:false} read)return;
+        await read;if(round==opening&&opened&&!disposed&&field.Text.Trim().Length>0)Render();
+    }
     private void Cancel(){var old=request;request=null;old?.Cancel();old?.Dispose();}
     private void Ask()
     {
@@ -437,7 +446,7 @@ internal sealed class QuickFindWindow:StableWindow
     {
         try
         {
-            await Task.Delay(180,token);var found=await EverythingSearch.Find(app.Store.DirectoryPath,text,token);
+            await Task.Delay(180,token);var found=await StartFileSearch.Find(app.Store.DirectoryPath,text,token);
             if(token.IsCancellationRequested||!opened||field.Text.Trim()!=text)return;filesFor=text;files=found.Paths;filesNote=found.Status;Render();
         }
         catch(OperationCanceledException){}

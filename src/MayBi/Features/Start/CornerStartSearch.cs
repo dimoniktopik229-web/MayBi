@@ -89,7 +89,7 @@ internal sealed partial class CornerStartWindow
         {
             await Task.Delay(180,token);
             // A slow Windows app catalogue must not delay independent Everything results.
-            await Task.WhenAll(LoadAppResults(query,token),LoadFileResults(query,token));
+            await Task.WhenAll(LoadAppResults(query,token),LoadFileResults(query,token),LoadWindowsSettings(query,token));
             if(CurrentSearch(query,token))app.PetEvent(PetCue.Search);
         }
         catch(OperationCanceledException){}
@@ -109,10 +109,16 @@ internal sealed partial class CornerStartWindow
             installedApps=apps;RenderEntries();
         }
     }
+    // The first question can come before the list of Windows is read.
+    private async Task LoadWindowsSettings(string query,CancellationToken token)
+    {
+        if(diagnostic||WindowsSettingsSearch.Warm() is not {IsCompleted:false} read)return;
+        await read.WaitAsync(token);if(CurrentSearch(query,token))RenderEntries();
+    }
     private async Task LoadFileResults(string query,CancellationToken token)
     {
         if(!app.Settings.StartSearchEverything || query.Length<2 || diagnostic)return;
-        var result=await EverythingSearch.Find(app.Store.DirectoryPath,query,token);
+        var result=await StartFileSearch.Find(app.Store.DirectoryPath,query,token);
         if(!CurrentSearch(query,token) || !app.Settings.StartSearchEverything)return;
         fileQuery=query;fileResults=result.Paths;fileStatus=result.Status;
         if(fileResults.Length>0 || fileStatus.Length>0)RenderEntries();
@@ -155,7 +161,8 @@ internal sealed partial class CornerStartWindow
         foreach(var saved in pinned[leading..])PinnedRow(saved);
         if(paths.Length>0)Heading("Files");
         AppendFileSearchResults(paths);
-        var settings=StartUniversalSearch.Settings(matcher);
+        var settings=StartUniversalSearch.Settings(matcher);var windows=diagnostic?[]:WindowsSettingsSearch.Find(query,3);
+        bool windowsLead=WindowsSettingsSearch.Lead(windows,query,settings,matcher);if(windowsLead)WindowsRows();
         if(settings.Length>0)Heading("MayBi settings");
         foreach(var item in settings)
         {
@@ -163,6 +170,7 @@ internal sealed partial class CornerStartWindow
             entries.Children.Add(SearchResult(Localization.Text(item.Title),SettingsWindow.SearchResultPath(item).Replace("  /  "," › "),StartCards.Tile("settings",SettingTile,SearchTile),
                 ()=>{app.ShowSettings(result.Category);app.ActiveSettingsWindow?.OpenSettingsSearchResult(result);},"settings:"+item.Title));SearchExtraCount++;
         }
+        if(!windowsLead)WindowsRows();
         var commands=StartUniversalSearch.Actions(matcher,tools.Select(tool=>tool.Name));
         if(tools.Length+commands.Length>0)Heading("MayBi tools");
         foreach(var tool in tools)
@@ -173,6 +181,14 @@ internal sealed partial class CornerStartWindow
             string icon=MayBiTools.Entries.FirstOrDefault(tool=>tool.Id==command.Id).Icon??command.Id switch{"files"=>"folder","timer" or "focus"=>"timer","notifications"=>"remind",_=>"grid"};
             entries.Children.Add(SearchResult(Localization.Text(command.Title),Localization.Text("Open MayBi tool"),ToolTile(icon),()=>{if(target.Id=="notifications")app.OpenNotifications();else app.OpenStartFeature(target.Id);},"action:"+command.Id));SearchExtraCount++;
         }
+        void WindowsRows()
+        {
+            if(windows.Length>0)Heading("Windows settings");
+            foreach(var item in windows)
+            {
+                entries.Children.Add(SearchResult(item.Title,Localization.Text(item.Place),StartCards.AppTile(item.Face,SearchTile,!diagnostic||diagnosticIcons,palette),()=>app.Launch(item.Open),"windows:"+item.Target));SearchExtraCount++;
+            }
+        }
         void PinnedRow(Shortcut saved)
         {
             var row=SearchResult(saved.Name,Localization.Text("Application"),StartCards.AppTile(saved,SearchTile,!diagnostic||diagnosticIcons,palette),()=>app.Open(saved),
@@ -182,7 +198,7 @@ internal sealed partial class CornerStartWindow
         TextBlock Note(string text){var note=StartCards.Text(text,13,StartCards.Muted(palette),FontWeights.Normal);note.TextWrapping=TextWrapping.Wrap;note.Margin=new(12,12,12,4);MayFinderAppearance.Preserve(note);entries.Children.Add(note);return note;}
         if(app.Settings.StartSearchEverything && fileQuery==query && fileStatus.Length>0)
         {
-            Note(fileStatus);
+            Note(Localization.Text(fileStatus));
             Action connect=()=>app.ShowSettings("StartMenu");var setup=UI.CaptionButton("Connect Everything",()=>Run(connect));setup.Margin=new(12,4,12,4);entries.Children.Add(setup);RegisterSearchResult(setup,connect,"everything",primary:false);
         }
         if(!app.Settings.StartSearchEverything)Note(Localization.Text("File search needs Everything. Apps, settings and MayBi actions remain available."));

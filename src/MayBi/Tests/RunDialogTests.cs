@@ -134,6 +134,8 @@ internal static class RunDialogTests
             Check(Find("not", entries).SequenceEqual([history[0], "notepad.exe"]));
             Check(Find("", entries).SequenceEqual(history));
             Check(Find("ms-sett")[0] == "ms-settings:" && Find("ms-sett").Length == RunSuggestions.Limit);
+            // The other keyboard layout: «тщеуз» is notep.
+            Check(Find("тщеуз")[0] == "notepad.exe" && Find("щщ").Length == 0);
         });
         test("Run finds the beginning of a word anywhere and never the middle of one", () =>
         {
