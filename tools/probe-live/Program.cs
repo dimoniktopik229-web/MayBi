@@ -68,7 +68,7 @@ static class Program
         string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MayBi"); Directory.CreateDirectory(profile);
         File.WriteAllText(Path.Combine(profile, "settings.json"), File.ReadAllText("tools/probe-live/settings.json"));
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
-        app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false })!;
+        app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
         foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
@@ -217,8 +217,9 @@ static class Program
         }
         GC.KeepAlive(keep);
         Say($"note {note:X}, windows of MayBi: " + string.Join(", ", All(h => Pid(h) == app.Id).Select(h => $"{h:X} {Title(h)}")));
-        Say("temp " + Path.GetTempPath() + ": " + string.Join(", ", Directory.GetFiles(Path.GetTempPath()).Select(Path.GetFileName)));
-        foreach (string f in Directory.GetFiles(Path.GetTempPath(), "MayBi-stage-click-trace-*.log")) foreach (string l in File.ReadAllLines(f)) Say("click " + l);
+        foreach (string folder in new[] { Path.GetTempPath(), @"C:\Windows\Temp", @"C:\Windows\SystemTemp", @"C:\Temp", "." })
+            try { foreach (string f in Directory.GetFiles(folder, "MayBi*.log")) { Say("file " + f); if (f.Contains("click")) foreach (string l in File.ReadAllLines(f)) Say("click " + l); } } catch (Exception ex) { Say(folder + " " + ex.Message); }
+        string errors = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MayBi", "errors.log"); if (File.Exists(errors)) foreach (string l in File.ReadLines(errors).Take(12)) Say("error " + l);
     }
     // Esc gives the keyboard back to the program in front, whatever was opened from the dock or from MayFinder.
     static void Focus()
