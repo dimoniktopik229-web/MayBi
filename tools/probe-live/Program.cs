@@ -70,7 +70,7 @@ static class Program
         string exe = Directory.GetFiles(args[0], "MayBi.exe", SearchOption.AllDirectories)[0];
         app = Process.Start(new ProcessStartInfo(exe, "--background --stage-click-trace") { UseShellExecute = false })!;
         Thread.Sleep(25000); Shot("01-start"); Dump("after the start");
-        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
+        foreach (var step in new (string Name, Action Do)[] { ("dock", Dock), ("drag", Drag), ("library", Library), ("start", Start), ("seek", Seek), ("smooth", Smooth), ("run", Run), ("holes", Holes), ("trace", Trace), ("focus", Focus), ("finder", Finder), ("island", Island), ("stage", Stage) }.Where(one => File.ReadAllText("tools/probe-live/steps.txt").Split(' ', StringSplitOptions.TrimEntries).Contains(one.Name)))
             try { Say("=== " + step.Name); step.Do(); } catch (Exception ex) { Say(step.Name + " failed: " + ex.ToString().Replace('\n', ' ')); }
         Say("alive " + !app.HasExited);
         string log = Path.Combine(profile, "errors.log"); if (File.Exists(log)) foreach (string l in File.ReadLines(log).Where(l => !l.Contains("NAudio") && !l.Contains("AudioService") && !l.Contains("ThrowExceptionForHR") && !l.Contains("0x80070490")).Take(60)) Say("log " + l);
@@ -224,6 +224,19 @@ static class Program
         foreach (string folder in new[] { Path.GetTempPath(), @"C:\Windows\Temp", @"C:\Windows\SystemTemp", @"C:\Temp", "." })
             try { foreach (string f in Directory.GetFiles(folder, "MayBi*.log")) { Say("file " + f); if (f.Contains("click")) foreach (string l in File.ReadAllLines(f)) Say("click " + l); } } catch (Exception ex) { Say(folder + " " + ex.Message); }
         string errors = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MayBi", "errors.log"); if (File.Exists(errors)) foreach (string l in File.ReadLines(errors).Take(12)) Say("error " + l);
+    }
+    // Every button of MayBi has to catch the mouse over its whole face, also while its panel is faded or fully clear.
+    static void Holes()
+    {
+        Move(500, 250); Thread.Sleep(1500); Shot("31-holes");
+        foreach (var w in Mine()) foreach (AutomationElement e in w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)))
+            try
+            {
+                var r = e.Current.BoundingRectangle; if (r.IsEmpty || r.Width < 8 || r.Height < 8 || e.Current.IsOffscreen) continue; var lost = new List<string>(); int all = 0;
+                for (int i = 1; i < 8; i++) for (int k = 1; k < 8; k++) { var h = WindowFromPoint(new System.Drawing.Point((int)(r.X + r.Width * i / 8), (int)(r.Y + r.Height * k / 8))); GetWindowThreadProcessId(h, out int pid); all++; if (pid != app.Id || Title(h).Contains("backdrop")) lost.Add(pid == app.Id ? "backdrop" : Class(h)); }
+                Say($"holes '{e.Current.Name}' {r.X:0},{r.Y:0} {r.Width:0}x{r.Height:0}: {lost.Count} of {all} {string.Join(" ", lost.GroupBy(x => x).Select(g => g.Key + " " + g.Count()))}");
+            }
+            catch (ElementNotAvailableException) { }
     }
     // Esc gives the keyboard back to the program in front, whatever was opened from the dock or from MayFinder.
     static void Focus()
